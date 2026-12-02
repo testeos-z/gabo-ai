@@ -3,9 +3,9 @@
 | field | value |
 |---|---|
 | intent id | 0034-per-user-configuration-layers |
-| status | Ready for spec |
+| status | Specified |
 | owner | gabo-pm |
-| product card | TBD (not invented here; owner to confirm which card holds [#921](https://github.com/testeos-z/gabo-ai/issues/921)) |
+| product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#921](https://github.com/testeos-z/gabo-ai/issues/921) |
 | date | 2026-12-02 |
 
@@ -41,7 +41,7 @@ Today gabo has two config layers, the user file and the project file `gabo.yaml`
 
 | # | question | status |
 |---|---|---|
-| 1 | Which product card holds issue #921? | open (not invented here) |
+| 1 | Which product card holds issue #921? | answered (2026-12-02, owner delegated the choice): #171 Runtime integrations, the card for engines, models and providers; #492 is closed |
 | 2 | Which keys are team-locked, team-default user-overridable and personal? | carried to spec (S1-S3) |
 | 3 | What file holds a developer's per-project settings, and what is the precedence? | carried to spec (S4, S5) |
 | 4 | How does the team bound what a user may choose? | carried to spec (S7) |
@@ -52,7 +52,7 @@ Today gabo has two config layers, the user file and the project file `gabo.yaml`
 | kind | reference |
 |---|---|
 | intent issue | [#921](https://github.com/testeos-z/gabo-ai/issues/921) |
-| product card | TBD (not invented here) |
+| product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | PRD | [PRD](../../PRD.md) |
 | TRD | [TRD](../../TRD.md) |
 | spec | [spec](spec.md) |
