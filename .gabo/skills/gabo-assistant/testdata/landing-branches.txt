@@ -1,3 +1,0 @@
-# intent folders double as landing-branch names (homonymous, no new gabo.yaml key)
-0032-intent-landing-branches
-0031-backport-fix-908
