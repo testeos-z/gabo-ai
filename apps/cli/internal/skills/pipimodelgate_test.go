@@ -134,8 +134,9 @@ func TestNoGaboFileCreatesAddsOrRequiresTheApprovalLabel(t *testing.T) {
 var topLevelKey = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_-]*):`)
 
 // modelPin matches a model named in text: a --model flag, a model key or
-// assignment, or a sentence that pins a model.
-var modelPin = regexp.MustCompile(`(?i)--model\b|(?m)^\s*model\s*:|\bmodel\s*[:=]\s*\S|\bpin\w*\s+(a\s+|the\s+)?model\b`)
+// assignment with a value, or a sentence that pins a model. A placeholder
+// value (`model: <model>`, intent 0034 S10) names no model and is not a pin.
+var modelPin = regexp.MustCompile(`(?i)--model\b|(?m)^\s*model\s*:|\bmodel\s*[:=]\s*[^\s<]|\bpin\w*\s+(a\s+|the\s+)?model\b`)
 
 // approvalSentence splits text into sentences on a full stop, a semicolon or
 // a newline; it does not split on the colon of `status:approved`.
