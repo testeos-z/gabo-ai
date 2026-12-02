@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
@@ -100,6 +102,9 @@ type Settings struct {
 	// Base reads whether a test file is tracked at the worktree's base commit
 	// (intent 0028 D6); nil reads nothing, so no test file is recorded.
 	Base BaseTracker
+	// Index reads whether gabo.local.yaml is tracked by git (intent 0034 S6);
+	// nil reads nothing, so no file counts as tracked.
+	Index IndexTracker
 }
 
 // Report is the human-readable result. Failed is true when any check failed.
@@ -130,6 +135,7 @@ func (u *UseCase) Run() (Report, error) {
 	if err := u.checkFormer(&r); err != nil {
 		return Report{}, err
 	}
+	u.checkLocalTracked(&r)
 	cfg, ok, err := u.checkConfig(&r)
 	if err != nil {
 		return Report{}, err
@@ -255,7 +261,52 @@ func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
 	if err != nil {
 		return config.Config{}, false, err
 	}
+	if err := u.checkProjectLimits(r, projectPath); err != nil {
+		return config.Config{}, false, err
+	}
 	return res.Config, true, nil
+}
+
+// checkLocalTracked fails when gabo.local.yaml exists and git tracks it: the
+// file is personal and must never be committed (intent 0034 S6). A missing
+// file or an unreadable index reports nothing.
+func (u *UseCase) checkLocalTracked(r *Report) {
+	if u.s.Index == nil {
+		return
+	}
+	for _, l := range u.s.Layers {
+		if l.Name != config.LayerLocal || l.Path == "" {
+			continue
+		}
+		if _, err := u.config.ReadFile(l.Path); err != nil {
+			return
+		}
+		if tracked, err := u.s.Index.Tracked(config.LocalFile); err == nil && tracked {
+			r.fail("✗ "+config.LocalFile+" is tracked by git; it is personal and must never be committed",
+				"next: run git rm --cached "+config.LocalFile+" and keep it in .gitignore, then rerun gabo check")
+		}
+	}
+}
+
+// checkProjectLimits fails for each class B default of the project file that
+// is beyond the project's own limits (intent 0034 S8, D4). The user layers'
+// violations are warnings and come from the loader.
+func (u *UseCase) checkProjectLimits(r *Report, projectPath string) error {
+	b, err := u.config.ReadFile(projectPath)
+	if err != nil {
+		return fmt.Errorf("read config %s: %w", projectPath, err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		return nil // the loader already accepted this file
+	}
+	if errs := config.ProjectLimitErrors(projectPath, doc); len(errs) > 0 {
+		for _, e := range errs {
+			r.fail("✗ " + e)
+		}
+		r.fail(NextFixConfig)
+	}
+	return nil
 }
 
 // checkStamp compares the catalog stamp with the CLI version: older warns,
