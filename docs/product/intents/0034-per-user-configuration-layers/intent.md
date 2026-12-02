@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0034-per-user-configuration-layers |
-| status | Specified |
+| status | Planned |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#921](https://github.com/testeos-z/gabo-ai/issues/921) |
@@ -56,5 +56,5 @@ Today gabo has two config layers, the user file and the project file `gabo.yaml`
 | PRD | [PRD](../../PRD.md) |
 | TRD | [TRD](../../TRD.md) |
 | spec | [spec](spec.md) |
-| plan | [plan](plan.md) (not written: spec awaits acceptance) |
+| plan | [plan](plan.md) |
 | related intent | [0008 Stricter gabo check](../0008-stricter-gabo-check/intent.md) |
