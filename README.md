@@ -100,23 +100,37 @@ Deeper reading: [architecture](docs/architecture.md), the [PRD](docs/product/PRD
 
 ## Commands
 
-The CLI has four commands. Everything else is done by your agent through the skills.
+The CLI has five commands. Everything else is done by your agent through the skills.
 
 | command | what it does |
 |---|---|
 | `gabo init` | Copies the skill catalog to `.gabo/skills/`, writes `.gabo/VERSION` and `.gabo/CATALOG_HASH` (a content hash, so a changed catalog at the same version is refreshed too), installs the reviewer skill at user level, replacing a copy whose `VERSION` differs or whose content differs at the same version (`REVIEWER_HASH`), and, with a `gabo.yaml`, configures each declared engine at project level, including the main-session key (for OpenCode only `default_agent`; it never writes or edits `experimental.subagent_depth`). Never touches an existing config or your global engine config. |
 | `gabo check` | Validates, read-only, the config, the agents, slot coverage and the catalog version, and `docs/product/DESIGN.md` when present. Exits non-zero on any failure. |
+| `gabo config show [key]` | Read-only. Prints one line per user-overridable or personal key, `<key>`, `<value>` and `<source>` separated by tabs, where the source is `local`, `user`, `project` or `default`. Values are the effective ones after the team limits; it never prints a secret and writes nothing. |
 | `gabo version` | Prints the gabo version. |
 | `gabo prompt` | Prints the setup prompt again. |
 
 ## Configuration
 
-| file | scope | holds |
-|---|---|---|
-| `gabo.yaml` (project root) | team, committed | `repo`, `runtimes`, `slots`, `review`, `mode`, `plan_change`, `parallelism`, `developers`, `worktree` |
-| `~/.config/gabo/config.yaml` | personal | `alias`, `language`, `tone`, `interaction_level` |
+Three layers, lowest to highest:
 
-The project file overrides the user file key by key; unknown keys fail. Secrets never go in either file, only the names of the environment variables that hold them. See the annotated [`gabo.example.yaml`](apps/cli/gabo.example.yaml) and the [JSON Schemas](schemas/).
+| layer | file | scope | holds |
+|---|---|---|---|
+| project | `gabo.yaml` (project root) | team, committed | every key; the team's locked settings and its defaults for the user-overridable keys |
+| global user | `~/.config/gabo/config.yaml` | one person, every project | personal keys and that person's own choices for the user-overridable keys |
+| project-local user | `gabo.local.yaml` (project root) | one person, this project only, gitignored | the same keys as the global user file |
+
+Each key belongs to one class, and the class decides who wins:
+
+| class | keys | rule |
+|---|---|---|
+| team-locked | `repo.*`, `mode`, `plan_change.*`, `review.*`, `reviewer.*`, every reviewer-role key (`runtimes.reviewer`, `models.reviewer`, `effort.reviewer`, `provider.reviewer`), the slots `tasks`, `repository_host`, `memory`, `methodology` and `reviewer_placement`, `eval.*`, `locks`, `wave.after`, `developers`, `coder.login`, `limits.*` | `gabo.yaml` only. A value in a user layer is ignored with a warning naming the key, the file and "team-locked". |
+| team default, user-overridable | `runtimes.assistant`, `runtimes.coder`, `models.<role>`, `effort.<role>`, `provider.<role>` (roles `assistant` and `coder`), `parallelism`, `slots.agent_host`, `slots.direct_sessions`, the names of credential environment variables | Resolved key by key: `gabo.local.yaml`, else the global user file, else `gabo.yaml`. The `models`, `effort` and `provider` maps resolve per role, not as a whole map. |
+| personal | `alias`, `language`, `tone`, `interaction_level` | `gabo.local.yaml`, else the global user file; `gabo.yaml` is never read for them, and a value there is ignored with a warning. |
+
+The team can bound the user-overridable keys with `limits.allowed_engines`, `limits.allowed_providers` and `limits.max_parallelism` in `gabo.yaml`. A user value beyond a limit is ignored with a warning naming the key, the value and the limit, and the next layer that complies applies; `parallelism` above `limits.max_parallelism` is clamped to it. With no limits there is no restriction.
+
+`gabo.local.yaml` is gitignored: `gabo init` adds it to `.gitignore`, and `gabo check` fails when the file is tracked by git. `gabo check` also fails on an unknown key or an invalid value in it, and reports a user-layer limit violation as a warning, but fails when `gabo.yaml` itself sets a user-overridable key beyond its own limits. To see what is in effect and where it comes from, run `gabo config show`. `--config <file>` still loads exactly that file, with no layering. Unknown keys fail. Secrets never go in any of the files, only the names of the environment variables that hold them. See the annotated [`gabo.example.yaml`](apps/cli/gabo.example.yaml) and the [JSON Schemas](schemas/).
 
 ## Upgrading
 
