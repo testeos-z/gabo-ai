@@ -20,6 +20,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/basecommit"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/gitindex"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/outcomefile"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/prbase"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/configshow"
@@ -122,6 +123,7 @@ func checkFactory(runner kernel.Runner, version string, getenv func(string) stri
 			Outcomes:     outcomefile.File{},
 			PullRequests: prbase.GH{Runner: runner, Dir: project},
 			Base:         basecommit.Git{Runner: runner, Dir: project},
+			Index:        gitindex.Git{Runner: runner, Dir: project},
 			Task:         getenv(check.EnvTask),
 			Engine:       getenv(check.EnvEngine),
 		}), nil
