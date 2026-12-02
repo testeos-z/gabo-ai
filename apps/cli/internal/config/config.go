@@ -121,6 +121,12 @@ type Config struct {
 	Eval Eval `yaml:"eval,omitempty"`
 	// Locks are the deterministic hook locks (intent 0028, see locks.go).
 	Locks Locks `yaml:"locks,omitempty"`
+	// Models, Effort and Provider hold one value per role (intent 0034 S9,
+	// D5); Limits are the team limits (see rolekeys.go).
+	Models   RoleValues `yaml:"models,omitempty"`
+	Effort   RoleValues `yaml:"effort,omitempty"`
+	Provider RoleValues `yaml:"provider,omitempty"`
+	Limits   Limits     `yaml:"limits,omitempty"`
 	// Personal keys (see PersonalKeys): read from the global layers only.
 	Alias            string `yaml:"alias,omitempty"`
 	InteractionLevel string `yaml:"interaction_level,omitempty"`
@@ -382,5 +388,6 @@ func (c Config) validate(parallelismSet bool) error {
 	errs = append(errs, c.validateProjectKeys()...)
 	errs = append(errs, c.validateEvalKeys()...)
 	errs = append(errs, c.validateLockKeys()...)
+	errs = append(errs, c.validateRoleKeys()...)
 	return withNextSetup(errors.Join(errs...), missing)
 }
