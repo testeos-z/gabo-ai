@@ -35,31 +35,29 @@ func TestCycleLedgerTraceEngineModelProvider(t *testing.T) {
 	})
 }
 
-// traceLines renders the three lines the skills describe: label, colon, space,
-// value, in the order engine, model, provider; an empty value reads default and
-// a session engine resolves to the session engine.
-func traceLines(sessionEngine, engine, model, provider string) string {
-	if engine == "session" {
-		engine = sessionEngine
-	}
-	val := func(v string) string {
-		if v == "" {
-			return "default"
+// columnNamed returns the 0-based column of a `gabo config show` line that
+// the skill text names as holding the value ("the second column" -> 1), or -1.
+func columnNamed(doc string) int {
+	for i, w := range []string{"first", "second", "third"} {
+		if strings.Contains(doc, "the value is the "+w+" column of each line") {
+			return i
 		}
-		return v
 	}
-	return strings.Join([]string{"engine: " + val(engine), "model: " + val(model), "provider: " + val(provider)}, "\n")
+	return -1
 }
 
-func TestTraceLinesFixtureExamples(t *testing.T) {
-	cases := []struct{ name, got, want string }{
-		{"concrete", traceLines("claude", "claude", "m", "p"), "engine: claude\nmodel: m\nprovider: p"},
-		{"unset", traceLines("claude", "", "", ""), "engine: default\nmodel: default\nprovider: default"},
-		{"session", traceLines("codex", "session", "m", ""), "engine: codex\nmodel: m\nprovider: default"},
-	}
-	for _, c := range cases {
-		if c.got != c.want {
-			t.Errorf("%s: got %q, want %q", c.name, c.got, c.want)
+// A sample line of `gabo config show` is key, value and source separated by
+// tabs; reading it the way each skill text describes must yield the value.
+func TestTraceValueColumnMatchesConfigShowOutput(t *testing.T) {
+	const sample = "models.coder\tm\tlocal"
+	cols := strings.Split(sample, "\t")
+	for _, name := range []string{"gabo-coder/SKILL.md", "gabo-cycle/SKILL.md"} {
+		i := columnNamed(readCatalog(t, name))
+		if i < 0 || i >= len(cols) {
+			t.Fatalf("%s: names no value column of the config show line", name)
+		}
+		if cols[i] != "m" {
+			t.Errorf("%s: names column %d, which reads %q in %q, want the value %q", name, i+1, cols[i], sample, "m")
 		}
 	}
 }
