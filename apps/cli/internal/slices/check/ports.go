@@ -28,6 +28,14 @@ type PRBaseReader interface {
 	PRBase(repo, ref string) (string, error)
 }
 
+// IndexTracker reports whether a project-relative path is tracked by git in the
+// working tree's index (intent 0034 S6). An error means the index cannot be
+// read, for example outside a git repository; the caller then counts the path
+// as not tracked.
+type IndexTracker interface {
+	Tracked(rel string) (bool, error)
+}
+
 // BaseTracker reports whether a project-relative path is tracked at the
 // worktree's base commit, the merge base of HEAD and ref (intent 0028 D6). An
 // error means the base cannot be read; the caller then counts the path as not

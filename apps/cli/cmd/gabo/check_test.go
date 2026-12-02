@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -148,11 +150,17 @@ func runCheck(t *testing.T, project, version string, args ...string) (string, er
 // standard input.
 func runCheckStdin(t *testing.T, project, version, stdin string, args ...string) (string, error) {
 	t.Helper()
+	return runCheckWith(t, deps{version: version}, project, stdin, args...)
+}
+
+// runCheckWith runs `gabo check args...` with d wired into the root command.
+func runCheckWith(t *testing.T, d deps, project, stdin string, args ...string) (string, error) {
+	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("GABO_UPGRADE_PR", "")
 	t.Chdir(project)
 	var out bytes.Buffer
-	root := newRootCommand(deps{version: version})
+	root := newRootCommand(d)
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetIn(strings.NewReader(stdin))
@@ -372,5 +380,74 @@ func TestCheckNewerCLIReadsTheProjectSpec(t *testing.T) {
 	out, err := runCheck(t, project, "1.4.0")
 	if exitOf(err) != 0 || strings.Contains(out, "gabo-coder") {
 		t.Fatalf("exit %d: %v\n%s", exitOf(err), err, out)
+	}
+}
+
+// gitInProject runs git in project; the check reads the index, never writes it.
+func gitInProject(t *testing.T, project string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = project
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+}
+
+// Intent 0034 S6: a tracked gabo.local.yaml exits non-zero naming the file;
+// the same file untracked passes; the command writes nothing.
+func TestCheckFailsForATrackedLocalFile(t *testing.T) {
+	project := checkProject(t, "1.2.3")
+	gitInProject(t, project, "init", "-q")
+	if err := os.WriteFile(filepath.Join(project, "gabo.local.yaml"), []byte("models:\n  coder: m\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := deps{version: "1.2.3", runner: execrunner.New()}
+	if out, err := runCheckWith(t, d, project, ""); exitOf(err) != 0 {
+		t.Fatalf("untracked: exit %d: %v\n%s", exitOf(err), err, out)
+	}
+	gitInProject(t, project, "add", "-f", "gabo.local.yaml") // -f: init already ignores it
+	before, beforeTimes := snapshot(t, project), modes(t, project)
+	out, err := runCheckWith(t, d, project, "")
+	if exitOf(err) != 1 || !strings.Contains(out, "✗ gabo.local.yaml is tracked by git") {
+		t.Fatalf("tracked: exit %d: %v\n%s", exitOf(err), err, out)
+	}
+	if !maps.Equal(before, snapshot(t, project)) || !maps.Equal(beforeTimes, modes(t, project)) {
+		t.Fatal("check changed the project tree or modification times")
+	}
+}
+
+// Intent 0034 S4: an invalid gabo.local.yaml exits non-zero naming file and key.
+func TestCheckFailsForAnInvalidLocalFile(t *testing.T) {
+	project := checkProject(t, "1.2.3")
+	if err := os.WriteFile(filepath.Join(project, "gabo.local.yaml"), []byte("colour: blue\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCheck(t, project, "1.2.3")
+	if exitOf(err) != 1 || !strings.Contains(out, "✗ "+filepath.Join(project, "gabo.local.yaml")+": decode yaml:") || !strings.Contains(out, "colour") {
+		t.Fatalf("exit %d: %v\n%s", exitOf(err), err, out)
+	}
+}
+
+// Intent 0034 S8, D4: the project default beyond its limit exits non-zero; the
+// same violation only in gabo.local.yaml exits zero with a warning.
+func TestCheckLimitSeverities(t *testing.T) {
+	project := checkProject(t, "1.2.3")
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(project, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("gabo.local.yaml", "parallelism: 5\n")
+	write("gabo.yaml", checkConfig+"limits:\n  max_parallelism: 3\n")
+	out, err := runCheck(t, project, "1.2.3")
+	if exitOf(err) != 0 || !strings.Contains(out, "! "+filepath.Join(project, "gabo.local.yaml")+": key \"parallelism\" value 5 is beyond the team limit") {
+		t.Fatalf("user layer: exit %d: %v\n%s", exitOf(err), err, out)
+	}
+	write("gabo.local.yaml", "")
+	write("gabo.yaml", strings.Replace(checkConfig, "parallelism: 3", "parallelism: 5", 1)+"limits:\n  max_parallelism: 3\n")
+	out, err = runCheck(t, project, "1.2.3")
+	if exitOf(err) != 1 || !strings.Contains(out, "✗ "+filepath.Join(project, "gabo.yaml")+": parallelism: value 5 is beyond limits.max_parallelism 3") {
+		t.Fatalf("project: exit %d: %v\n%s", exitOf(err), err, out)
 	}
 }
