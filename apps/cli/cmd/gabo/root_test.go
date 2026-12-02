@@ -180,8 +180,11 @@ func TestInitCopiesEmbeddedCatalogWithoutReviewer(t *testing.T) {
 		t.Fatalf("stamp = %q", stamp)
 	}
 	entries, _ := os.ReadDir(project)
-	if len(entries) != 1 || entries[0].Name() != ".gabo" {
-		t.Fatalf("project holds %v, want only .gabo", entries)
+	if len(entries) != 2 || entries[0].Name() != ".gabo" || entries[1].Name() != ".gitignore" {
+		t.Fatalf("project holds %v, want only .gabo and .gitignore", entries)
+	}
+	if ig, _ := os.ReadFile(filepath.Join(project, ".gitignore")); string(ig) != "gabo.local.yaml\n" {
+		t.Fatalf(".gitignore = %q", ig)
 	}
 	// The setup prompt follows the next step verbatim and is written nowhere (D25).
 	if !strings.HasSuffix(out, "next: open your agent in this project and paste this prompt\n"+setupprompt.Text) {
