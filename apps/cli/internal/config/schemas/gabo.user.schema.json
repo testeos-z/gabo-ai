@@ -9,18 +9,22 @@
       "description": "Keys that resolve from this file only; in the project file they are ignored with a warning.",
       "properties": {
         "alias": {
+          "x-gabo-class": "C",
           "description": "How the assistant addresses this person (R16).",
           "type": ["string", "null"]
         },
         "interaction_level": {
+          "x-gabo-class": "C",
           "description": "Preferred number of interactions (R17).",
           "enum": ["low", "balanced", "high", "", null]
         },
         "tone": {
+          "x-gabo-class": "C",
           "description": "Tone and speaking style, free text (R17).",
           "type": ["string", "null"]
         },
         "language": {
+          "x-gabo-class": "C",
           "description": "Conversation language as a BCP 47 tag; generated artifacts stay English.",
           "type": ["string", "null"],
           "pattern": "^([A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)?$"
