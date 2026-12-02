@@ -23,6 +23,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/gitindex"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/outcomefile"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/prbase"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/configshow"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters"
@@ -126,6 +127,18 @@ func checkFactory(runner kernel.Runner, version string, getenv func(string) stri
 			Task:         getenv(check.EnvTask),
 			Engine:       getenv(check.EnvEngine),
 		}), nil
+	}
+}
+
+// configLoader reads the three layers of the project at the working directory
+// for `gabo config show`. It reads files only.
+func configLoader(runner kernel.Runner, getenv func(string) string, getwd func() (string, error)) configshow.Loader {
+	return func(ctx context.Context) (config.Resolution, error) {
+		wd, err := getwd()
+		if err != nil {
+			return config.Resolution{}, err
+		}
+		return config.LoadLayers(osfs.FS{}, config.LayerPaths(getenv, config.ProjectRoot(ctx, runner, wd)))
 	}
 }
 

@@ -87,6 +87,9 @@ type Resolution struct {
 	// Warnings are non-fatal problems, such as a personal key set in the
 	// project file and ignored.
 	Warnings []string
+	// Settings is the effective value and source layer of every class B and
+	// C key (intent 0034 S11), set whenever layers were read.
+	Settings []Setting
 }
 
 // FileError is a config problem in one file: File is its path, or "merged
@@ -265,6 +268,7 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 			merged = Merge(merged, docs[i])
 		}
 	}
+	res.Settings = effectiveSettings(res.Layers, docs)
 	if len(used) == 0 {
 		var looked []string
 		for _, l := range res.Layers {

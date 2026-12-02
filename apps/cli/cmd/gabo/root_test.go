@@ -17,7 +17,8 @@ import (
 
 // The work-time (T042) and the review and plan commands (T043) were retired
 // (D18, D24): the CLI is an agent compiler with init, check, version and
-// prompt (R31, R39).
+// prompt (R31, R39); `gabo config show` is the read-only view of the
+// effective per-user configuration (intent 0034 S11, TRD D31).
 func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	t.Parallel()
 	root := newRootCommand(deps{version: "1.2.3"})
@@ -25,7 +26,7 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	if want := []string{"check", "init", "prompt", "version"}; !slices.Equal(got, want) {
+	if want := []string{"check", "config", "init", "prompt", "version"}; !slices.Equal(got, want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}
 	var out bytes.Buffer
@@ -34,12 +35,12 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	for _, name := range []string{"init", "check", "version", "prompt"} {
+	for _, name := range []string{"init", "check", "version", "prompt", "config"} {
 		if !strings.Contains(out.String(), "  "+name+" ") {
 			t.Fatalf("help does not list %s:\n%s", name, out.String())
 		}
 	}
-	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "config ", "review", "plan"} {
+	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
 		if strings.Contains(out.String(), "  "+removed) {
 			t.Fatalf("help still lists %s:\n%s", removed, out.String())
 		}
