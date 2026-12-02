@@ -97,25 +97,25 @@ func twoLayers() []Layer {
 func TestLoadLayersHigherLayersWin(t *testing.T) {
 	t.Parallel()
 	r := files{
-		"/home/o/.config/gabo/config.yaml": with("parallelism: 4\ncoder:\n  login: helper\nreview:\n  checks: [make test]\n  auto_merge: true\n"),
-		"/src/p/gabo.yaml":                 "parallelism: 6\nreview:\n  checks: [go test, go vet]\n",
+		"/home/o/.config/gabo/config.yaml": "parallelism: 4\n",
+		"/src/p/gabo.yaml":                 with("parallelism: 6\ncoder:\n  login: helper\nreview:\n  checks: [go test, go vet]\n  auto_merge: true\n"),
 	}
 	res, err := LoadLayers(r, twoLayers())
 	if err != nil {
 		t.Fatalf("LoadLayers() error = %v", err)
 	}
 	c := res.Config
-	if c.Parallelism != 6 {
-		t.Errorf("parallelism = %d, want project 6", c.Parallelism)
+	if c.Parallelism != 4 {
+		t.Errorf("parallelism = %d, want the user layer's 4 (class B, intent 0034 D2)", c.Parallelism)
 	}
 	if c.Coder.Login != "helper" {
-		t.Errorf("coder.login = %q, want user layer value", c.Coder.Login)
+		t.Errorf("coder.login = %q, want the project value", c.Coder.Login)
 	}
 	if !reflect.DeepEqual(c.Review.Checks, []string{"go test", "go vet"}) {
 		t.Errorf("checks = %q, want the project list only", c.Review.Checks)
 	}
 	if !c.Review.AutoMerge {
-		t.Errorf("auto_merge lost: a key absent in higher layers must keep the user value")
+		t.Errorf("auto_merge lost: a key absent in the user layers must keep the project value")
 	}
 	if c.Repo.Name != "cappy-lab/vulcam" || c.Repo.IntegrationBranch != "dev" {
 		t.Errorf("user values lost: %+v", c.Repo)
@@ -153,9 +153,9 @@ func TestLoadLayersEmptyPathAndEmptyFile(t *testing.T) {
 	if res.Layers[0].Found || !res.Layers[1].Found {
 		t.Fatalf("layers = %+v", res.Layers)
 	}
-	res, err = LoadLayers(files{"/home/o/.config/gabo/config.yaml": minimal, "/src/p/gabo.yaml": "# nothing yet\n"}, twoLayers())
+	res, err = LoadLayers(files{"/home/o/.config/gabo/config.yaml": "# nothing yet\n", "/src/p/gabo.yaml": minimal}, twoLayers())
 	if err != nil {
-		t.Fatalf("LoadLayers() with an empty project file error = %v", err)
+		t.Fatalf("LoadLayers() with an empty user file error = %v", err)
 	}
 	if !res.Layers[0].Found || !res.Layers[1].Found {
 		t.Fatalf("layers = %+v", res.Layers)
@@ -183,8 +183,8 @@ func TestLoadLayersRequiresKeysOnlyOnTheMergedResult(t *testing.T) {
 	t.Parallel()
 	// Neither file is complete alone; merged they are.
 	r := files{
-		"/home/o/.config/gabo/config.yaml": string(without(t, "review.checks")),
-		"/src/p/gabo.yaml":                 "review:\n  checks: [go test ./...]\n",
+		"/home/o/.config/gabo/config.yaml": "parallelism: 4\n",
+		"/src/p/gabo.yaml":                 string(without(t, "parallelism")),
 	}
 	if _, err := LoadLayers(r, twoLayers()); err != nil {
 		t.Fatalf("LoadLayers() error = %v", err)
@@ -350,8 +350,8 @@ func TestLoadLayersRejectsUnsupportedVersionInAnyLayer(t *testing.T) {
 func TestLoadLayersKeepsVersionOutOfTheMergedConfig(t *testing.T) {
 	t.Parallel()
 	r := files{
-		"/home/o/.config/gabo/config.yaml": minimal + "version: 1\n",
-		"/src/p/gabo.yaml":                 "parallelism: 4\n",
+		"/home/o/.config/gabo/config.yaml": "version: 1\n",
+		"/src/p/gabo.yaml":                 minimal,
 	}
 	res, err := LoadLayers(r, twoLayers())
 	if err != nil {
