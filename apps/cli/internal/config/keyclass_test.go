@@ -15,8 +15,8 @@ func TestFileWithoutVersionReadsAsVersionZero(t *testing.T) {
 		t.Fatalf("version = %d, want 0", cfg.Version)
 	}
 	res, err := LoadLayers(files{
-		"/home/o/.config/gabo/config.yaml": minimal + "version: 1\nalias: Leo\n",
-		"/src/p/gabo.yaml":                 "parallelism: 3\n",
+		"/home/o/.config/gabo/config.yaml": "version: 1\nalias: Leo\n",
+		"/src/p/gabo.yaml":                 minimal,
 	}, twoLayers())
 	if err != nil {
 		t.Fatalf("LoadLayers() error = %v", err)
@@ -41,8 +41,8 @@ func TestVersionMustBeSupported(t *testing.T) {
 func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 	t.Parallel()
 	r := files{
-		"/home/o/.config/gabo/config.yaml": minimal + "alias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\n",
-		"/src/p/gabo.yaml":                 "alias: Other\ninteraction_level: high\ntone: chatty\nlanguage: en\nparallelism: 5\n",
+		"/home/o/.config/gabo/config.yaml": "alias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\n",
+		"/src/p/gabo.yaml":                 with("alias: Other\ninteraction_level: high\ntone: chatty\nlanguage: en\nparallelism: 5\n"),
 	}
 	res, err := LoadLayers(r, twoLayers())
 	if err != nil {
@@ -53,7 +53,7 @@ func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 		t.Errorf("personal keys = %q %q %q %q, want the global values", c.Alias, c.InteractionLevel, c.Tone, c.Language)
 	}
 	if c.Parallelism != 5 {
-		t.Errorf("parallelism = %d, want project 5: project keys keep user -> project merge", c.Parallelism)
+		t.Errorf("parallelism = %d, want project 5: no user layer sets it", c.Parallelism)
 	}
 	if len(res.Warnings) != 4 {
 		t.Fatalf("warnings = %q, want one per ignored personal key", res.Warnings)
@@ -82,7 +82,8 @@ func TestProjectPersonalKeyIsIgnoredEvenWithoutAGlobalValue(t *testing.T) {
 func TestNoWarningsWithoutProjectPersonalKeys(t *testing.T) {
 	t.Parallel()
 	res, err := LoadLayers(files{
-		"/home/o/.config/gabo/config.yaml": minimal + "alias: Leo\n",
+		"/home/o/.config/gabo/config.yaml": "alias: Leo\n",
+		"/src/p/gabo.yaml":                 minimal,
 	}, twoLayers())
 	if err != nil {
 		t.Fatalf("LoadLayers() error = %v", err)

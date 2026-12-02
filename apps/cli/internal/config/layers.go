@@ -194,7 +194,7 @@ var ErrNoConfig = errors.New("no config file found")
 // against its JSON Schema before the merge. Layers are returned with Found set, even on error.
 func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 	res := Resolution{Layers: append([]Layer(nil), layers...)}
-	var merged map[string]any
+	docs := make([]map[string]any, len(res.Layers))
 	var used []string
 	for i, l := range res.Layers {
 		if l.Path == "" {
@@ -237,8 +237,21 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		}
 		// version describes one file, not the merged document.
 		delete(doc, "version")
-		merged = Merge(merged, doc)
+		if l.Name == LayerUser || l.Name == LayerLocal {
+			// Class A belongs to the team: ignored here with a warning, and an
+			// unset value never overrides a lower layer (intent 0034 S2, S5).
+			res.Warnings = append(res.Warnings, dropTeamLockedKeys(doc, l.Path)...)
+			pruneUnset(doc)
+		}
+		docs[i] = doc
 		used = append(used, l.Path)
+	}
+	// Merge lowest first: project, global user file, project-local file.
+	var merged map[string]any
+	for _, i := range mergeOrder(res.Layers) {
+		if res.Layers[i].Found {
+			merged = Merge(merged, docs[i])
+		}
 	}
 	if len(used) == 0 {
 		var looked []string
