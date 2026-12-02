@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent | [0034-per-user-configuration-layers](intent.md) |
-| status | Draft |
+| status | Accepted |
 | owner | gabo-pm |
 | contributors | — (no screen and no stored data: sections 3 and 4 are not applicable) |
 | date | 2026-12-02 |
@@ -78,9 +78,9 @@ Not applicable: no stored data changes. The config format change is additive; th
 
 | # | question | status |
 |---|---|---|
-| 1 | Product card for #921 | carried to owner |
-| 2 | Should more limits exist (allowed models, max effort)? | carried to a later intent |
-| 3 | Behavior of `gabo config show` as a new command or a flag of an existing one | carried to the plan |
+| 1 | Product card for #921 | answered (2026-12-02): #171 Runtime integrations |
+| 2 | Should more limits exist (allowed models, max effort)? | answered (owner, 2026-12-02): no, only `allowed_engines`, `allowed_providers` and `max_parallelism` here; allowed models and max effort are a later intent if needed |
+| 3 | Behavior of `gabo config show` as a new command or a flag of an existing one | carried to the `gabo-dev-lead` plan (owner, 2026-12-02) |
 
 ## 7. Acceptance
 
@@ -88,4 +88,4 @@ Filled by a human only.
 
 | accepted by | date | notes |
 |---|---|---|
-| — | — | — |
+| owner | 2026-12-02 | Replied "aprobado" to "accept spec 0034 as is?"; recorded by gabo-pm at the owner's instruction. Section 6 items resolved as above. |
