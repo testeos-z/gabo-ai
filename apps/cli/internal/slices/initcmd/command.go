@@ -52,6 +52,8 @@ func NewCommand(factory Factory) *cobra.Command {
 			"With opencode not listed it removes that exact \"default_agent\" value from each of those\n" +
 			"files, also when opencode is no longer in runtimes.\n" +
 			"init never writes experimental.subagent_depth and leaves an existing value as it is.\n" +
+			"It also adds a gabo.local.yaml line to .gitignore when the file has none (the per-user project\n" +
+			"layer is never committed); the rest of .gitignore is kept and a second run adds nothing.\n" +
 			"init never creates or edits " + ConfigFile + " or the user config.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
