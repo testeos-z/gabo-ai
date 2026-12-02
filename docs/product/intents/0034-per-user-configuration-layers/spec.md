@@ -70,7 +70,7 @@ Not applicable: no stored data changes. The config format change is additive; th
 
 | policy | conflict | resolution |
 |---|---|---|
-| Key classes D11/D22 (user then project, project wins for non-personal keys) | D2 lets user layers win for class B keys, and a user file that already sets `runtimes.coder` or `parallelism` changes effective value | **Proposed (auto)**: documented as a behavior change in the TRD and DB_SCHEMA key-class section by the plan; release note required |
+| Key classes D11/D22 (user then project, project wins for non-personal keys) | D2 lets user layers win for class B keys, and a user file that already sets `runtimes.coder` or `parallelism` changes effective value | **Proposed (auto)**: documented as a behavior change in the TRD and TRD 9.3 "Layering and key classes" by the plan; release note required |
 | R21 (no secrets in config) | A local file could hold credentials | Names only in schema, rejected otherwise (S9); file gitignored and checked (S6) |
 | TRD D13 and reviewer rules | User must not weaken the merge gate | Class A (D3, S2) |
 
