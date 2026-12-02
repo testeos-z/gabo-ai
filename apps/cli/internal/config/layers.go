@@ -246,6 +246,18 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		docs[i] = doc
 		used = append(used, l.Path)
 	}
+	// Team limits come from the project layer and bind the two user layers.
+	var limits Limits
+	for i, l := range res.Layers {
+		if l.Name == LayerProject && l.Found {
+			limits = projectLimits(docs[i])
+		}
+	}
+	for _, i := range mergeOrder(res.Layers) {
+		if l := res.Layers[i]; l.Found && (l.Name == LayerUser || l.Name == LayerLocal) {
+			res.Warnings = append(res.Warnings, applyLimits(docs[i], limits, l.Path)...)
+		}
+	}
 	// Merge lowest first: project, global user file, project-local file.
 	var merged map[string]any
 	for _, i := range mergeOrder(res.Layers) {
