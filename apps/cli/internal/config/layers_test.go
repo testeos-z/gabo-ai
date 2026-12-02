@@ -249,6 +249,7 @@ func TestLayerPathsOrder(t *testing.T) {
 	want := []Layer{
 		{Name: LayerUser, Path: "/home/o/.config/gabo/config.yaml"},
 		{Name: LayerProject, Path: "/src/p/gabo.yaml"},
+		{Name: LayerLocal, Path: "/src/p/gabo.local.yaml"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("LayerPaths() = %+v, want %+v", got, want)

@@ -21,11 +21,18 @@ import (
 const (
 	LayerUser    = "user"
 	LayerProject = "project"
-	LayerFlag    = "flag"
+	// LayerLocal is gabo.local.yaml at the project root, the project-local
+	// user layer and the top one (intent 0034 D1).
+	LayerLocal = "local"
+	LayerFlag  = "flag"
 )
 
 // ProjectFile is the project layer's file name at the project root.
 const ProjectFile = "gabo.yaml"
+
+// LocalFile is the project-local user layer's file name at the project root;
+// it is gitignored and never committed (intent 0034 D1).
+const LocalFile = "gabo.local.yaml"
 
 // Names from before the gabo-ai rename (TRD D26): never read, only reported.
 const (
@@ -101,15 +108,18 @@ type Reader interface {
 	ReadFile(name string) ([]byte, error)
 }
 
-// LayerPaths returns the user and project layers in precedence order.
+// LayerPaths returns the user, project and project-local layers in precedence
+// order.
 func LayerPaths(getenv func(string) string, projectRoot string) []Layer {
-	project := ""
+	project, local := "", ""
 	if projectRoot != "" {
 		project = path.Join(projectRoot, ProjectFile)
+		local = path.Join(projectRoot, LocalFile)
 	}
 	return []Layer{
 		{Name: LayerUser, Path: UserPath(getenv)},
 		{Name: LayerProject, Path: project},
+		{Name: LayerLocal, Path: local},
 	}
 }
 
@@ -211,7 +221,7 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		}
 		// The switches live in gabo.yaml only (intent 0028 decision 9): a user
 		// config that sets locks is refused, not merged into every project.
-		if _, ok := doc["locks"]; ok && l.Name == LayerUser {
+		if _, ok := doc["locks"]; ok && (l.Name == LayerUser || l.Name == LayerLocal) {
 			return res, &FileError{File: l.Path, Err: errors.New("locks: only gabo.yaml may set it; remove the block from the user config")}
 		}
 		// Engine names get their own lines first, as in Parse (intent 0017
@@ -280,14 +290,15 @@ func layerRuntimeNames(doc map[string]any) error {
 	return errors.Join(errs...)
 }
 
-// validateLayer validates one decoded layer: the user file against the user
-// schema, any other layer against the layer schema. Required keys are left to
+// validateLayer validates one decoded layer: the two user files (global and
+// project-local) against the user schema, any other layer against the layer
+// schema. Required keys are left to
 // the merged result.
 func validateLayer(name string, doc map[string]any) error {
 	if doc == nil {
 		return nil
 	}
-	if name == LayerUser {
+	if name == LayerUser || name == LayerLocal {
 		return validateValue(SchemaUser, doc)
 	}
 	return validateValue(SchemaLayer, doc)

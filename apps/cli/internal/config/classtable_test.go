@@ -155,17 +155,10 @@ func TestClassOfFollowsTheSpecKeyMap(t *testing.T) {
 // disagrees with the table.
 func TestKeyClassTableIsMirroredInSchemas(t *testing.T) {
 	t.Parallel()
-	// Keys of intent 0034 T2 that the schemas gain later: the table already
-	// classifies them (spec section 0).
-	planned := []string{"models.*", "effort.*", "provider.*", "limits.*", "models.reviewer", "effort.reviewer",
-		"provider.reviewer", "models.assistant", "models.coder", "effort.assistant", "effort.coder",
-		"provider.assistant", "provider.coder"}
 	for _, e := range KeyClasses {
 		node, ok := schemaNodeAt(t, strings.TrimSuffix(e.Key, ".*"))
 		if !ok {
-			if !slices.Contains(planned, e.Key) {
-				t.Errorf("table key %q is in no schema and is not a planned key", e.Key)
-			}
+			t.Errorf("table key %q is in no schema", e.Key)
 			continue
 		}
 		if got, _ := node["x-gabo-class"].(string); got != string(e.Class) {
