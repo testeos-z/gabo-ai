@@ -24,6 +24,13 @@ func NewCommand(load Loader) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
 		Short: "Show the effective per-user configuration",
+		Long: "Show which value of each per-user key is in effect and which layer it comes from.\n\n" +
+			"Layers, lowest to highest: gabo.yaml (project, committed), the global user\n" +
+			"file (~/.config/gabo/config.yaml) and gabo.local.yaml (project root,\n" +
+			"gitignored). Each key has one class:\n\n" +
+			"  team-locked       only gabo.yaml counts; a user-layer value is ignored with a warning\n" +
+			"  user-overridable  local, else the global user file, else gabo.yaml\n" +
+			"  personal          local, else the global user file; never gabo.yaml\n",
 	}
 	cmd.AddCommand(&cobra.Command{
 		Use:   "show [key]",
@@ -32,7 +39,9 @@ func NewCommand(load Loader) *cobra.Command {
 			"  <key>\t<value>\t<source>\n\n" +
 			"source is local (gabo.local.yaml), user (the global user file), project\n" +
 			"(gabo.yaml) or default (no layer sets it). Values are the effective ones\n" +
-			"after the team limits. Nothing is written. Warnings go to stderr.",
+			"after the team limits. Team-locked keys are not listed: gabo.yaml alone sets\n" +
+			"them and a user-layer value is ignored with a team-locked warning.\n" +
+			"Nothing is written. Warnings go to stderr.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return run(cmd.Context(), load, cmd.OutOrStdout(), cmd.ErrOrStderr(), args)
