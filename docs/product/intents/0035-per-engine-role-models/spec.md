@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent | [0035-per-engine-role-models](intent.md) |
-| status | Draft |
+| status | Accepted |
 | owner | gabo-pm |
 | contributors | — (no screen and no stored data: sections 3 and 4 are not applicable) |
 | date | 2026-12-03 |
@@ -98,4 +98,4 @@ Filled by a human only.
 
 | accepted by | date | notes |
 |---|---|---|
-| — | — | — |
+| owner | 2026-12-03 | Replied "Aprobado" to "publish spec 0035 for review and acceptance"; recorded by gabo-pm at the owner's instruction. Open questions 1-3 carried to plan probes (S12). |
