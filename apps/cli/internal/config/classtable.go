@@ -1,6 +1,9 @@
 package config
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // KeyClass is who owns a config key (intent 0034 S1).
 type KeyClass string
@@ -23,8 +26,39 @@ type KeyClassEntry struct {
 }
 
 // KeyClasses is the one key-class table. The schemas mirror it with an
-// x-gabo-class annotation (TestKeyClassTableIsMirroredInSchemas).
-var KeyClasses = []KeyClassEntry{
+// x-gabo-class annotation (TestKeyClassTableIsMirroredInSchemas). The
+// engine-keyed role keys of models, effort and provider (intent 0035 S2) are
+// added to the static entries below.
+var KeyClasses = append(baseKeyClasses, engineRoleKeyClasses()...)
+
+// engineRoleKeyClasses lists models, effort and provider for every engine and
+// role: plan-reviewer and reviewer are class A, the other roles and default
+// class B (intent 0035 D2).
+func engineRoleKeyClasses() []KeyClassEntry {
+	var out []KeyClassEntry
+	for _, key := range []string{"models", "effort", "provider"} {
+		for _, e := range ModelEngines {
+			for _, r := range ModelRoles {
+				class := ClassTeamDefault
+				if slices.Contains(teamLockedRoles, r) {
+					class = ClassTeamLocked
+				}
+				out = append(out, KeyClassEntry{key + "." + e + "." + r, class})
+			}
+		}
+	}
+	return out
+}
+
+// isEngineRoleKey reports a models, effort or provider key of the form
+// <key>.<engine>.<role>.
+func isEngineRoleKey(key string) bool {
+	parts := strings.Split(key, ".")
+	return len(parts) == 3 && slices.Contains([]string{"models", "effort", "provider"}, parts[0]) &&
+		slices.Contains(ModelEngines, parts[1])
+}
+
+var baseKeyClasses = []KeyClassEntry{
 	// A: team-locked. version, worktree.*, wave.* and slots.notifications
 	// are not in the spec key map; they are team-owned shared policy.
 	{"version", ClassTeamLocked},
@@ -50,6 +84,7 @@ var KeyClasses = []KeyClassEntry{
 	{"effort.reviewer", ClassTeamLocked},
 	{"provider.reviewer", ClassTeamLocked},
 	{"limits.*", ClassTeamLocked},
+	{"limits.allowed_models", ClassTeamLocked},
 	// B: team-default, user-overridable.
 	{"runtimes.assistant", ClassTeamDefault},
 	{"runtimes.coder", ClassTeamDefault},

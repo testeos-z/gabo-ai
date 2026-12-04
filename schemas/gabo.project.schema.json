@@ -295,33 +295,45 @@
           }
         },
         "models": {
-          "description": "Model per role, free text read by the engine. A user layer may set assistant and coder; reviewer is team-locked (intent 0034 D6).",
+          "description": "Model per engine and role: models.<engine>.<role>, free text read by the engine (intent 0035 S1). Engines: claude, codex, opencode, pi. Roles: assistant, coder, pm, dev-lead, db-master, frontend, plan-reviewer, reviewer, default. plan-reviewer and reviewer are team-locked.",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "assistant": { "x-gabo-class": "B", "type": ["string", "null"] },
-            "coder": { "x-gabo-class": "B", "type": ["string", "null"] },
-            "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "type": ["string", "null"] }
+            "claude": { "$ref": "#/$defs/engineRoles" },
+            "codex": { "$ref": "#/$defs/engineRoles" },
+            "opencode": { "$ref": "#/$defs/engineRoles" },
+            "pi": { "$ref": "#/$defs/engineRoles" },
+            "assistant": { "x-gabo-class": "B", "description": "Deprecated: the 0034 scalar form, shorthand for the role's configured engine (intent 0035 S14).", "$ref": "#/$defs/roleValue" },
+            "coder": { "x-gabo-class": "B", "description": "Deprecated: see assistant.", "$ref": "#/$defs/roleValue" },
+            "reviewer": { "x-gabo-class": "A", "description": "Deprecated: see assistant. Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" }
           }
         },
         "effort": {
-          "description": "Effort level per role, free text read by the engine; same roles as models.",
+          "description": "Effort level per engine and role, free text read by the engine; same shape as models.",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "assistant": { "x-gabo-class": "B", "type": ["string", "null"] },
-            "coder": { "x-gabo-class": "B", "type": ["string", "null"] },
-            "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "type": ["string", "null"] }
+            "claude": { "$ref": "#/$defs/engineRoles" },
+            "codex": { "$ref": "#/$defs/engineRoles" },
+            "opencode": { "$ref": "#/$defs/engineRoles" },
+            "pi": { "$ref": "#/$defs/engineRoles" },
+            "assistant": { "x-gabo-class": "B", "description": "Deprecated: the 0034 scalar form, shorthand for the role's configured engine (intent 0035 S14).", "$ref": "#/$defs/roleValue" },
+            "coder": { "x-gabo-class": "B", "description": "Deprecated: see assistant.", "$ref": "#/$defs/roleValue" },
+            "reviewer": { "x-gabo-class": "A", "description": "Deprecated: see assistant. Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" }
           }
         },
         "provider": {
-          "description": "Provider per role, a map like models and effort (intent 0034 D5); a name, never a credential.",
+          "description": "Provider per engine and role, same shape as models; a name, never a credential (intent 0034 D5).",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "assistant": { "x-gabo-class": "B", "type": ["string", "null"] },
-            "coder": { "x-gabo-class": "B", "type": ["string", "null"] },
-            "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "type": ["string", "null"] }
+            "claude": { "$ref": "#/$defs/engineRoles" },
+            "codex": { "$ref": "#/$defs/engineRoles" },
+            "opencode": { "$ref": "#/$defs/engineRoles" },
+            "pi": { "$ref": "#/$defs/engineRoles" },
+            "assistant": { "x-gabo-class": "B", "description": "Deprecated: the 0034 scalar form, shorthand for the role's configured engine (intent 0035 S14).", "$ref": "#/$defs/roleValue" },
+            "coder": { "x-gabo-class": "B", "description": "Deprecated: see assistant.", "$ref": "#/$defs/roleValue" },
+            "reviewer": { "x-gabo-class": "A", "description": "Deprecated: see assistant. Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" }
           }
         },
         "limits": {
@@ -339,6 +351,18 @@
               "description": "Providers a user layer may choose in provider.<role>.",
               "type": ["array", "null"],
               "items": { "type": "string", "pattern": "\\S" }
+            },
+            "allowed_models": {
+              "x-gabo-class": "A",
+              "description": "Exact model names a user layer may choose, per engine (intent 0035 S7, D6). An absent or empty list means no restriction.",
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "properties": {
+                "claude": { "$ref": "#/$defs/modelList" },
+                "codex": { "$ref": "#/$defs/modelList" },
+                "opencode": { "$ref": "#/$defs/modelList" },
+                "pi": { "$ref": "#/$defs/modelList" }
+              }
             },
             "max_parallelism": {
               "description": "Most coder sessions a user layer may ask for; a larger value is clamped.",
@@ -429,6 +453,32 @@
         { "$ref": "#/$defs/layer" },
         { "$ref": "#/$defs/complete" }
       ]
+    },
+    "engineRoles": {
+      "description": "The values of one engine, one per role (intent 0035 S1, D2). plan-reviewer and reviewer are team-locked (class A); the other roles and default are team defaults a user layer may override (class B).",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "assistant": { "x-gabo-class": "B", "$ref": "#/$defs/roleValue" },
+        "coder": { "x-gabo-class": "B", "$ref": "#/$defs/roleValue" },
+        "pm": { "x-gabo-class": "B", "$ref": "#/$defs/roleValue" },
+        "dev-lead": { "x-gabo-class": "B", "$ref": "#/$defs/roleValue" },
+        "db-master": { "x-gabo-class": "B", "$ref": "#/$defs/roleValue" },
+        "frontend": { "x-gabo-class": "B", "$ref": "#/$defs/roleValue" },
+        "plan-reviewer": { "x-gabo-class": "A", "description": "Team-locked: independent checks stay identical for the team (intent 0035 D2).", "$ref": "#/$defs/roleValue" },
+        "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" },
+        "default": { "x-gabo-class": "B", "description": "Fallback for the roles of this engine that are not set.", "$ref": "#/$defs/roleValue" }
+      }
+    },
+    "roleValue": {
+      "description": "A model, effort or provider name, free text the engine reads. A value that looks like a credential is refused (R21).",
+      "type": ["string", "null"],
+      "not": { "type": "string", "pattern": "^(sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[abprs]-|AKIA|AIza|Bearer )" }
+    },
+    "modelList": {
+      "description": "A list of exact model names.",
+      "type": ["array", "null"],
+      "items": { "type": "string", "pattern": "\\S" }
     },
     "engine": {
       "description": "An engine name (intent 0017 D2): lower case letters, digits and '-', starting with a letter. Any such name is accepted here; gabo check then needs its runtime skill. session is not an engine.",

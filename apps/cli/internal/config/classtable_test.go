@@ -18,6 +18,7 @@ func schemaKeyPaths(t *testing.T) []string {
 	walk = func(props map[string]any, prefix string) {
 		for name, v := range props {
 			node, _ := v.(map[string]any)
+			node = expandRef(project, node)
 			sub, _ := node["properties"].(map[string]any)
 			if len(sub) == 0 {
 				out = append(out, prefix+name)
@@ -30,6 +31,33 @@ func schemaKeyPaths(t *testing.T) []string {
 	walk(schemaProps(user, "personalKeys"), "")
 	slices.Sort(out)
 	return out
+}
+
+// expandedDefs are the definitions the key walks follow a $ref into: the
+// per-engine role maps, whose keys are table entries of their own.
+var expandedDefs = map[string]bool{"engineRoles": true}
+
+// expandRef returns the definition a node refers to when it is one of
+// expandedDefs, else the node itself.
+func expandRef(project, node map[string]any) map[string]any {
+	ref, _ := node["$ref"].(string)
+	name, ok := strings.CutPrefix(ref, "#/$defs/")
+	if !ok || !expandedDefs[name] {
+		return node
+	}
+	defs, _ := project["$defs"].(map[string]any)
+	def, _ := defs[name].(map[string]any)
+	// Keep the annotations of the referring node over the definition's.
+	merged := map[string]any{}
+	for k, v := range def {
+		merged[k] = v
+	}
+	for k, v := range node {
+		if k != "$ref" {
+			merged[k] = v
+		}
+	}
+	return merged
 }
 
 func schemaProps(doc map[string]any, def string) map[string]any {
@@ -49,13 +77,14 @@ func schemaNodeAt(t *testing.T, path string) (map[string]any, bool) {
 	for k, v := range schemaProps(readSchemaJSON(t, UserSchemaFile), "personalKeys") {
 		props[k] = v
 	}
+	project := readSchemaJSON(t, ProjectSchemaFile)
 	var node map[string]any
 	for _, part := range strings.Split(path, ".") {
 		next, ok := props[part].(map[string]any)
 		if !ok {
 			return nil, false
 		}
-		node = next
+		node = expandRef(project, next)
 		props, _ = node["properties"].(map[string]any)
 	}
 	return node, true
@@ -137,13 +166,33 @@ func TestClassOfFollowsTheSpecKeyMap(t *testing.T) {
 		"language":                    ClassPersonal,
 		"tone":                        ClassPersonal,
 		"interaction_level":           ClassPersonal,
+		// Intent 0035 S2: engine-keyed roles.
+		"models.claude.reviewer":       ClassTeamLocked,
+		"models.codex.plan-reviewer":   ClassTeamLocked,
+		"effort.opencode.reviewer":     ClassTeamLocked,
+		"effort.pi.plan-reviewer":      ClassTeamLocked,
+		"provider.claude.reviewer":     ClassTeamLocked,
+		"provider.codex.plan-reviewer": ClassTeamLocked,
+		"limits.allowed_models":        ClassTeamLocked,
+		"limits.allowed_models.claude": ClassTeamLocked,
+		"models.claude.assistant":      ClassTeamDefault,
+		"models.claude.coder":          ClassTeamDefault,
+		"models.codex.pm":              ClassTeamDefault,
+		"models.opencode.dev-lead":     ClassTeamDefault,
+		"models.pi.db-master":          ClassTeamDefault,
+		"models.claude.frontend":       ClassTeamDefault,
+		"models.pi.default":            ClassTeamDefault,
+		"effort.codex.coder":           ClassTeamDefault,
+		"effort.claude.default":        ClassTeamDefault,
+		"provider.opencode.assistant":  ClassTeamDefault,
+		"provider.pi.default":          ClassTeamDefault,
 	}
 	for key, want := range cases {
 		if got, ok := ClassOf(key); !ok || got != want {
 			t.Errorf("ClassOf(%q) = %q, %v; want %q", key, got, ok, want)
 		}
 	}
-	for _, key := range []string{"", "nope", "models.unknown", "runtimes.unknown", "slots.unknown", "repository", "repo_x"} {
+	for _, key := range []string{"", "nope", "models.unknown", "models.gemini.coder", "models.claude.planner", "runtimes.unknown", "slots.unknown", "repository", "repo_x"} {
 		if got, ok := ClassOf(key); ok {
 			t.Errorf("ClassOf(%q) = %q, want unknown", key, got)
 		}
