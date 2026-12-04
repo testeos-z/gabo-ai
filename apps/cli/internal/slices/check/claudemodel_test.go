@@ -17,10 +17,16 @@ import (
 // description for an agent (intent 0035 S4): the model from the team value, or
 // nothing.
 func modelLine(res *config.Resolution, id string) string {
+	return engineModelLine(res, "claude", id)
+}
+
+// engineModelLine is the model frontmatter line of an agent for an engine, or
+// nothing.
+func engineModelLine(res *config.Resolution, engine, id string) string {
 	if res == nil {
 		return ""
 	}
-	if key, value, ok := res.TeamModelSetting("claude", id); ok {
+	if key, value, ok := res.TeamModelSetting(engine, id); ok {
 		return config.FrontmatterLine(key, value) + "\n"
 	}
 	return ""

@@ -1,0 +1,6 @@
+description: "Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge."
+mode: subagent
+permissions:
+  - {action: shell, resource: "*", effect: deny}
+  - {action: subagent, resource: "*", effect: deny}
+  - {action: skill, resource: gabo-reviewer, effect: deny}
