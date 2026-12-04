@@ -20,11 +20,78 @@ func TestNativeKeysClaudeRow(t *testing.T) {
 	}
 }
 
+// Intent 0035 S12, T11: the OpenCode row is filled from the T3 probe: the
+// frontmatter key model carries provider/model#variant; effort is the variant
+// suffix of that value, so there is no separate effort key; the launch flag is
+// --model.
+func TestNativeKeysOpencodeRow(t *testing.T) {
+	t.Parallel()
+	got, ok := NativeKeysFor("opencode")
+	if !ok {
+		t.Fatal("NativeKeysFor(opencode) has no row")
+	}
+	want := NativeKeys{
+		ModelKey:      "model",
+		EffortKey:     "",
+		LaunchChannel: "opencode run --model provider/model#variant",
+	}
+	if got != want {
+		t.Errorf("opencode row = %+v, want %+v", got, want)
+	}
+}
+
+// Intent 0035 S4, S12, T11: the OpenCode team value is provider/model with the
+// effort appended as #variant (T3 probe, Implications for T11); a value with
+// no provider is joined from provider.opencode.<role> then its default, and
+// when none is set nothing is written.
+func TestTeamModelSettingOpencode(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name      string
+		project   string
+		user, loc string
+		agent     string
+		wantValue string
+		wantOK    bool
+	}{
+		{"qualified model", "models:\n  opencode:\n    coder: p/m\n", "", "", "gabo-coder", "p/m", true},
+		{"provider joined", "models:\n  opencode:\n    coder: m\nprovider:\n  opencode:\n    coder: p\n", "", "", "gabo-coder", "p/m", true},
+		{"provider default fallback", "models:\n  opencode:\n    coder: m\nprovider:\n  opencode:\n    default: dp\n", "", "", "gabo-coder", "dp/m", true},
+		{"model provider wins", "models:\n  opencode:\n    coder: q/m\nprovider:\n  opencode:\n    coder: p\n", "", "", "gabo-coder", "q/m", true},
+		{"no provider writes nothing", "models:\n  opencode:\n    coder: m\n", "", "", "gabo-coder", "", false},
+		{"effort appended", "models:\n  opencode:\n    coder: p/m\neffort:\n  opencode:\n    coder: high\n", "", "", "gabo-coder", "p/m#high", true},
+		{"effort default without a model", "models:\n  opencode:\n    coder: m\nprovider:\n  opencode:\n    default: p\neffort:\n  opencode:\n    default: low\n", "", "", "gabo-pm", "", false},
+		{"effort without model writes nothing", "effort:\n  opencode:\n    coder: high\n", "", "", "gabo-coder", "", false},
+		{"model variant is kept", "models:\n  opencode:\n    coder: p/m#max\neffort:\n  opencode:\n    coder: low\n", "", "", "gabo-coder", "p/m#max", true},
+		{"unset writes nothing", "runtimes:\n  coder: opencode\n", "", "", "gabo-coder", "", false},
+		{"user layer never reaches the file", "", "models:\n  opencode:\n    coder: p/mine\n", "", "gabo-coder", "", false},
+		{"local provider never reaches the file", "models:\n  opencode:\n    coder: m\n", "", "provider:\n  opencode:\n    coder: p\n", "gabo-coder", "", false},
+		{"other engine value never written", "models:\n  claude:\n    coder: p/m\n", "", "", "gabo-coder", "", false},
+		{"assistant agent", "models:\n  opencode:\n    assistant: p/a\n", "", "", "gabo-assistant", "p/a", true},
+		{"reviewer is no agent file", "models:\n  opencode:\n    reviewer: p/r\n", "", "", "gabo-reviewer", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			res := resolveWith(t, with(c.project), c.user, c.loc)
+			key, value, ok := res.TeamModelSetting("opencode", c.agent)
+			wantKey := ""
+			if c.wantOK {
+				wantKey = "model"
+			}
+			if key != wantKey || value != c.wantValue || ok != c.wantOK {
+				t.Errorf("TeamModelSetting(opencode, %s) = (%q, %q, %v), want (%q, %q, %v)",
+					c.agent, key, value, ok, wantKey, c.wantValue, c.wantOK)
+			}
+		})
+	}
+}
+
 // An engine whose probe task has not filled its row has none, and so does an
 // unknown name: the table never invents a key (S12).
 func TestNativeKeysUnfilledAndUnknownEngines(t *testing.T) {
 	t.Parallel()
-	for _, engine := range []string{"codex", "opencode", "pi", "bogus", ""} {
+	for _, engine := range []string{"codex", "pi", "bogus", ""} {
 		if _, ok := NativeKeysFor(engine); ok {
 			t.Errorf("NativeKeysFor(%q) has a row before its task fills it", engine)
 		}
@@ -76,6 +143,8 @@ func TestFrontmatterModelLine(t *testing.T) {
 	for _, c := range []struct{ key, value, want string }{
 		{"model", "m", "model: m"},
 		{"model", "claude-opus-5-5", "model: claude-opus-5-5"},
+		{"model", "p/m#high", "model: p/m#high"},
+		{"model", "#x", "model: '#x'"},
 		{"model", "a: b", "model: 'a: b'"},
 		{"model", "it's", "model: 'it''s'"},
 	} {
