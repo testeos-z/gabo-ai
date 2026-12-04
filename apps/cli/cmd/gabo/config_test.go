@@ -76,8 +76,13 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 	got := map[string]string{}
 	for _, l := range lines {
 		f := strings.Split(l, "\t")
-		if strings.HasPrefix(l, "models.claude.") {
-			continue // engine-keyed row, tested in configengine_test.go (T15)
+		if f[0] == "models.claude.coder" {
+			// The one engine-keyed row (scalar models.coder resolves to it) has a
+			// fourth column, the apply channel (intent 0035 S11).
+			if l != "models.claude.coder\tlocal-model\tlocal\tnot applied at launch: alias only" {
+				t.Errorf("engine-keyed row = %q", l)
+			}
+			continue
 		}
 		if len(f) != 3 {
 			t.Fatalf("line %q is not <key>\\t<value>\\t<source>", l)

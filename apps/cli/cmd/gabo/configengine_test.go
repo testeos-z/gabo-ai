@@ -72,7 +72,7 @@ provider:
   opencode:
     pm: anthropic
 `)
-	local := "models:\n  claude:\n    coder: claude-opus-4-1\n  opencode:\n    coder: anthropic/y\n    assistant: anthropic/y\neffort:\n  opencode:\n    pm: low\n    assistant: low\n"
+	local := "models:\n  claude:\n    coder: claude-opus-4-1\n  opencode:\n    coder: anthropic/y\n    assistant: anthropic/y\neffort:\n  opencode:\n    pm: low\n    assistant: low\n  claude:\n    pm: high\n"
 	writeFile(t, project+"/gabo.local.yaml", local)
 	rows := showRows(t)
 	for key, want := range map[string]string{
@@ -88,6 +88,7 @@ provider:
 		"effort.codex.coder":        "agent file",
 		"effort.pi.coder":           "not applied: set it in your Pi profile",
 		"effort.claude.coder":       "not applied: a team effort is not written to the Claude agent file",
+		"effort.claude.pm":          "launch",
 		"provider.claude.coder":     "not applied: provider is read only by opencode",
 		"provider.opencode.pm":      "agent file",
 	} {

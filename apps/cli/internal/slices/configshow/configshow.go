@@ -41,7 +41,7 @@ func NewCommand(load Loader) *cobra.Command {
 			"(gabo.yaml) or default (no layer sets it). Values are the effective ones\n" +
 			"after the team limits. Team-locked keys are not listed: gabo.yaml alone sets\n" +
 			"them and a user-layer value is ignored with a team-locked warning.\n" +
-			"An engine-keyed role value (models, effort and provider, intent 0035) prints\n" +
+			"An engine-keyed role value (models, effort and provider) prints\n" +
 			"a fourth column, how it is applied: agent file (the team value written by\n" +
 			"the runtime), launch (a user-layer value carried by the engine's per-launch\n" +
 			"channel) or not applied: <reason>, for example no reviewer agent, set it in\n" +
