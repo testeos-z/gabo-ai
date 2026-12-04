@@ -128,6 +128,75 @@ func enforceLimits(doc map[string]any, l Limits) []limitHit {
 	return hits
 }
 
+// scalarRoleEngines returns, per role of the 0034 scalar form, the single
+// engine its merged runtimes names; a role on session, a list or nothing is
+// absent. The layers are merged as LoadLayers merges them.
+func scalarRoleEngines(layers []Layer, docs []map[string]any) map[string]string {
+	var merged map[string]any
+	for _, i := range mergeOrder(layers) {
+		if layers[i].Found {
+			merged = Merge(merged, docs[i])
+		}
+	}
+	out := map[string]string{}
+	raw, ok := merged["runtimes"]
+	if !ok || raw == nil {
+		return out
+	}
+	var rt Runtimes
+	if b, err := yaml.Marshal(raw); err != nil || yaml.Unmarshal(b, &rt) != nil {
+		return out
+	}
+	for role, r := range map[string]Runtime{"coder": rt.Coder, "reviewer": rt.Reviewer, "assistant": rt.Assistant.Single()} {
+		if r != "" && r != RuntimeSession {
+			out[role] = string(r)
+		}
+	}
+	return out
+}
+
+// applyModelLimits enforces limits.allowed_models (intent 0035 S7, D6) on one
+// user layer's document: a models.<engine>.<role> value outside the engine's
+// list, and a 0034 scalar models.<role> whose role runs on that engine, is
+// removed so the next compliant layer applies. It returns one warning per
+// removed value, sorted by key. An engine without a list is not restricted.
+func applyModelLimits(doc map[string]any, l Limits, roleEngines map[string]string, file string) []string {
+	models, _ := doc["models"].(map[string]any)
+	if models == nil {
+		return nil
+	}
+	var warnings []string
+	ignore := func(m map[string]any, field, key, value, limit string) {
+		delete(m, field)
+		warnings = append(warnings, fmt.Sprintf(
+			"%s: key %q value %s is beyond the team limit %s and is ignored; the next layer applies", file, key, value, limit))
+	}
+	for _, engine := range ModelEngines {
+		allowed := l.AllowedModels.For(engine)
+		if len(allowed) == 0 {
+			continue
+		}
+		limit := "limits.allowed_models." + engine + " [" + strings.Join(allowed, ", ") + "]"
+		if em, ok := models[engine].(map[string]any); ok {
+			for _, role := range ModelRoles {
+				if v, ok := em[role].(string); ok && v != "" && !contains(allowed, v) {
+					ignore(em, role, "models."+engine+"."+role, v, limit)
+				}
+			}
+			if len(em) == 0 {
+				delete(models, engine)
+			}
+		}
+		for _, role := range scalarRoles {
+			if v, ok := models[role].(string); ok && v != "" && roleEngines[role] == engine && !contains(allowed, v) {
+				ignore(models, role, "models."+role, v, limit)
+			}
+		}
+	}
+	sort.Strings(warnings)
+	return warnings
+}
+
 func contains(list []string, s string) bool {
 	for _, e := range list {
 		if e == s {
