@@ -185,7 +185,7 @@ func TestCatalogHasSixAgentsLaunchedByTheMainSession(t *testing.T) {
 	if n := strings.Count(spec, "\n  - id: "); n != 6 {
 		t.Errorf("agents.yaml: %d agents, want 6", n)
 	}
-	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report]"} {
+	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status]"} {
 		if !strings.Contains(spec, s) {
 			t.Errorf("agents.yaml: missing %q", s)
 		}

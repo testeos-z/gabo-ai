@@ -725,7 +725,7 @@ func TestWaveReportFormatLivesInOneSkill(t *testing.T) {
 				}
 			}
 		case "gabo-agent-templates/agents.yaml":
-			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report]") {
+			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status]") {
 				t.Errorf("%s: the main session must load gabo-cycle and gabo-wave-report", f.Path)
 			}
 		}

@@ -112,6 +112,7 @@ func codexBuiltModels(t *testing.T, version string, res *config.Resolution) fste
 	proj[".agents/skills/gabo-assistant"] = symlink("../../.gabo/skills/gabo-assistant")
 	proj[".agents/skills/gabo-cycle"] = symlink("../../.gabo/skills/gabo-cycle")
 	proj[".agents/skills/gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
+	proj[".agents/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
 	proj["AGENTS.md"] = file("# Project\n\n" + assistantBlock(t))
 	return proj
 }
