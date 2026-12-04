@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -53,6 +54,15 @@ func tomlEscape(s string, multi bool) string {
 // the fixed-name links of codexConfig's skill adapters.
 func codexBuilt(t *testing.T, version string) fstest.MapFS {
 	t.Helper()
+	return codexBuiltModels(t, version, nil)
+}
+
+// codexBuiltModels is codexBuilt with the team layer of gabo.yaml: res, when
+// set, gives each agent file its model and model_reasoning_effort lines (intent
+// 0035 S4, T10), through the same config.TeamModelSetting and
+// config.TeamEffortSetting the skill's rule is written from.
+func codexBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
+	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".codex/config.toml": file(codexKeysTOML)}
 	files, err := skills.Files()
 	if err != nil {
@@ -90,7 +100,7 @@ func codexBuilt(t *testing.T, version string) fstest.MapFS {
 		}
 		proj[".codex/agents/"+a.ID+".toml"] = file("# gabo-version: " + version + "\n" +
 			`name = "` + a.ID + "\"\n" +
-			`description = "` + tomlEscape(a.Role, false) + "\"\n" +
+			`description = "` + tomlEscape(a.Role, false) + "\"\n" + codexModelLines(res, a.ID) +
 			`developer_instructions = """` + "\n" + tomlEscape(body, true) + `"""` + "\n")
 		for _, name := range a.Skills {
 			proj[".agents/skills/"+name] = symlink("../../.gabo/skills/" + name)
