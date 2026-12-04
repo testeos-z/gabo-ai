@@ -116,6 +116,7 @@ Before step 1, if the print-mode check in the Hard Rules applies to this session
 - **Status** uses the intent lifecycle Draft, Specified, Planned, In wave, Done, plus Blocked, each with an emoji: white Draft, yellow Specified, purple Planned, blue In wave, green Done, red Blocked. **Machine** is Local or Cloud, each with an emoji. The template holds the legend.
 - **Footer:** the table ends with a footer that gives the count per status, one count for each of the six statuses.
 - **Agent, Session and Machine** come from the intent claim comment of `gabo-cycle` (session id and engine). For a planning-only intent (a planning-only intent has no session yet) Agent is the agent that wrote it and Session a dash. A claim comment that does not carry the machine, or no claim, gives Machine `unknown`: it is never invented.
+- **Keeping it current:** the assistant updates that intent's row and the footer in the same step at each of five status changes: spec accepted (Specified), plan merged (Planned), wave start (In wave), wave close (Done when the intent issue is closed, else Planned) and blocked (Blocked); a Blocked row shows red until it is unblocked, then returns to its previous status. Agent, Session and Machine are read from the claim comment (`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`), and a claim without the machine gives Machine `unknown`. This update is the assistant's own step, on files and the tracker only, and works without `gabo-status`.
 
 ## Agent Eval Trigger (intent 0030 S3)
 

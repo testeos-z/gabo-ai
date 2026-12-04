@@ -263,3 +263,30 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 		"When the holder cannot resume a ledger coder, the cycle's step 3 launches a new `gabo-coder` for it",
 	})
 }
+
+// Spec 0036 S10 (plan T10): the assistant updates the intent row and the
+// footer in the same step at each of the five status changes, reads Agent,
+// Session and Machine from the claim comment, shows a Blocked row red until it
+// is unblocked, and works without gabo-status.
+func TestAssistantKeepsTheStatusTableCurrent(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	_, sec, ok := strings.Cut(doc, "## Intent Status Table")
+	if !ok {
+		t.Fatal("gabo-assistant/SKILL.md: no ## Intent Status Table section")
+	}
+	sec, _, _ = strings.Cut(sec, "\n## ")
+	requireIn(t, "gabo-assistant Intent Status Table (keeps it current)", sec, []string{
+		"at each of five status changes",
+		"spec accepted (Specified)",
+		"plan merged (Planned)",
+		"wave start (In wave)",
+		"wave close (Done when the intent issue is closed, else Planned)",
+		"blocked (Blocked)",
+		"that intent's row and the footer in the same step",
+		"Agent, Session and Machine are read from the claim comment",
+		"intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>",
+		"a Blocked row shows red until it is unblocked",
+		"works without `gabo-status`",
+	})
+}
