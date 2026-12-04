@@ -3,6 +3,7 @@ package skills
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"strings"
 	"testing"
 
@@ -10,13 +11,18 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/configshow"
 )
 
-// Intent 0034 S10, D8 (plan T8): the task PR body and the wave ledger entry
-// of a task record the engine, model and provider that produced it. The engine
-// is the one the coder ran on, never the configured `runtimes.coder`; model and
-// provider come from the effective config; an unset key reads `default` and no
-// credential name or value is recorded.
+// Intent 0034 S10, D8 (plan T8) and intent 0035 S10 (plan T16): the task PR body
+// and the wave ledger entry of a task record the engine, model and provider
+// that produced it. The engine is the one the coder ran on, never the
+// configured `runtimes.coder`; model and provider are the APPLIED values read
+// from `gabo config show models.<engine>.coder` and
+// `gabo config show provider.<engine>.coder`: the value when its fourth column
+// says it is applied (agent file, launch), `default` when it is unset or not
+// applied (Pi, an S5 fallback). No credential name or value is recorded.
 const (
-	traceModelProviderCmds = "`gabo config show models.coder` and `gabo config show provider.coder`"
+	traceModelProviderCmds = "`gabo config show models.<engine>.coder` and `gabo config show provider.<engine>.coder`"
+	traceAppliedRule       = "the recorded model and provider are the applied ones: the value when the fourth column of its line is `agent file` or `launch`, and `default` when the fourth column starts with `not applied`"
+	traceColumn4           = "the fourth column is how the value is applied"
 	traceLabels            = "in the order engine, model, provider: the labels are the words engine, model and provider, each followed by a colon, a space and then the value"
 	traceColumn            = "the value is the second column of each line (the tab-separated `<key>`, `<value>`, `<source>`)"
 	traceEngineConfigCmd   = "gabo config show runtimes.coder"
@@ -31,6 +37,8 @@ func TestCoderPRBodyTraceEngineModelProvider(t *testing.T) {
 		traceModelProviderCmds,
 		"run from the main checkout",
 		traceColumn,
+		traceColumn4,
+		traceAppliedRule,
 		"a key that reads empty or unset is written `default`",
 		"never a credential name or value",
 	})
@@ -48,6 +56,8 @@ func TestCycleLedgerTraceEngineModelProvider(t *testing.T) {
 		traceModelProviderCmds,
 		"run from the main checkout",
 		traceColumn,
+		traceColumn4,
+		traceAppliedRule,
 		"a key that reads empty or unset is written `default`",
 		"never a credential name or value",
 	})
@@ -67,30 +77,106 @@ func columnNamed(doc string) int {
 	return -1
 }
 
-// The sample line is produced by the real `gabo config show` command, so a
-// change of its column order fails here; reading it the way each skill text
-// describes must yield the value.
-func TestTraceValueColumnMatchesConfigShowOutput(t *testing.T) {
-	t.Parallel()
-	load := func(context.Context) (config.Resolution, error) {
-		return config.Resolution{Settings: []config.Setting{{Key: "models.coder", Value: "m", Source: "local"}}}, nil
+// appliedColumnNamed is the same for the applied column ("the fourth column").
+func appliedColumnNamed(doc string) int {
+	if strings.Contains(doc, "the fourth column is how the value is applied") {
+		return 3
 	}
-	cmd := configshow.NewCommand(load)
+	return -1
+}
+
+// showLine runs the real `gabo config show <key>` over res and returns its
+// tab-separated columns, so a change of the column order fails here.
+func showLine(t *testing.T, res config.Resolution, key string) []string {
+	t.Helper()
+	cmd := configshow.NewCommand(func(context.Context) (config.Resolution, error) { return res, nil })
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
-	cmd.SetArgs([]string{"show", "models.coder"})
+	cmd.SetArgs([]string{"show", key})
 	if err := cmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	cols := strings.Split(strings.TrimRight(out.String(), "\n"), "\t")
+	return strings.Split(strings.TrimRight(out.String(), "\n"), "\t")
+}
+
+// recordedValue reads a line the way the skill text describes: the value of
+// the value column when the applied column is "agent file" or "launch",
+// "default" when the value is empty or the applied column says "not applied".
+func recordedValue(cols []string, valueCol, appliedCol int) string {
+	if valueCol >= len(cols) || appliedCol >= len(cols) {
+		return "?"
+	}
+	v := cols[valueCol]
+	if v == "" || strings.HasPrefix(cols[appliedCol], "not applied") {
+		return "default"
+	}
+	return v
+}
+
+func TestTraceReadsTheAppliedValueFromConfigShow(t *testing.T) {
+	t.Parallel()
+	res := config.Resolution{Settings: []config.Setting{{Key: "models.coder", Value: "m", Source: "local"}}}
+	cols := showLine(t, res, "models.coder")
 	for _, name := range []string{"gabo-coder/SKILL.md", "gabo-cycle/SKILL.md"} {
-		i := columnNamed(readCatalog(t, name))
-		if i < 0 || i >= len(cols) {
-			t.Fatalf("%s: names no value column of the config show line %q", name, cols)
+		doc := readCatalog(t, name)
+		i := columnNamed(doc)
+		if i < 0 || i >= len(cols) || cols[i] != "m" {
+			t.Errorf("%s: names value column %d of %q, want the value %q", name, i+1, cols, "m")
 		}
-		if cols[i] != "m" {
-			t.Errorf("%s: names column %d, which reads %q in %q, want the value %q", name, i+1, cols[i], cols, "m")
+		if appliedColumnNamed(doc) < 0 {
+			t.Errorf("%s: names no applied column", name)
+		}
+	}
+}
+
+type mapReader map[string]string
+
+func (m mapReader) ReadFile(name string) ([]byte, error) {
+	if s, ok := m[name]; ok {
+		return []byte(s), nil
+	}
+	return nil, fs.ErrNotExist
+}
+
+const traceProject = "version: 1\nrepo:\n  name: o/r\n  integration_branch: dev\nruntimes:\n  coder: claude\n  reviewer: claude\n  assistant: [claude]\nparallelism: 3\nreview:\n  checks: [go test ./...]\n  human_only_paths: [.github/]\n"
+
+// loadRoles loads a project file (gabo.yaml) and a local file (gabo.local.yaml)
+// through the real layer loader.
+func loadRoles(t *testing.T, project, local string) config.Resolution {
+	t.Helper()
+	layers := config.LayerPaths(func(string) string { return "" }, "/p")
+	files := mapReader{"/p/" + config.ProjectFile: traceProject + project}
+	if local != "" {
+		files["/p/"+config.LocalFile] = local
+	}
+	res, err := config.LoadLayers(files, layers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// Intent 0035 S10: the recorded value follows what config show says is applied.
+func TestTraceRecordsTheAppliedModelOnly(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	v, a := columnNamed(doc), appliedColumnNamed(doc)
+	if v < 0 || a < 0 {
+		t.Fatalf("gabo-cycle names value column %d and applied column %d", v, a)
+	}
+	for _, tc := range []struct {
+		name, project, local, key, want string
+	}{
+		{"user value launched on claude", "models:\n  claude: {coder: sonnet}\n", "models:\n  claude: {coder: opus}\n", "models.claude.coder", "opus"},
+		{"team value written to the agent file", "models:\n  claude: {coder: sonnet}\n", "", "models.claude.coder", "sonnet"},
+		{"pi value is not applied", "models:\n  pi: {coder: m}\n", "", "models.pi.coder", "default"},
+		{"claude full model ID is not applied at launch", "", "models:\n  claude: {coder: claude-sonnet-4-5}\n", "models.claude.coder", "default"},
+		{"unset", "", "", "models.claude.coder", "default"},
+	} {
+		cols := showLine(t, loadRoles(t, tc.project, tc.local), tc.key)
+		if got := recordedValue(cols, v, a); got != tc.want {
+			t.Errorf("%s: recorded %q, want %q (line %q)", tc.name, got, tc.want, cols)
 		}
 	}
 }

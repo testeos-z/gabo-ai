@@ -80,7 +80,8 @@ var tomlKey = regexp.MustCompile(`(?m)^\s*\[?([A-Za-z0-9_.-]+)\]?\s*(=|$)`)
 
 // The agent file has the shape of spec section 2: the gabo-version comment,
 // then name, description and developer_instructions ending with the skill
-// line; no model, sandbox_mode or features key (D6).
+// line; no sandbox_mode or features key (D6); the model keys are optional and
+// written only from the team layer (intent 0035 S4, T10).
 func TestRuntimeCodexWritesTheSpecTOMLShape(t *testing.T) {
 	t.Parallel()
 	block := tomlBlock(t, runtimeCodexDoc(t))
@@ -112,7 +113,7 @@ func TestRuntimeCodexWritesTheSpecTOMLShape(t *testing.T) {
 		t.Errorf("keys before and after developer_instructions = %v, want %v", keys, want)
 	}
 	doc := runtimeCodexDoc(t)
-	for _, s := range []string{"No `model`, `sandbox_mode` or `features` key", "`.codex/agents/<id>.toml`"} {
+	for _, s := range []string{"No `sandbox_mode` or `features` key", "`.codex/agents/<id>.toml`"} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("%s: missing %q", runtimeCodex, s)
 		}

@@ -124,13 +124,39 @@ Each key belongs to one class, and the class decides who wins:
 
 | class | keys | rule |
 |---|---|---|
-| team-locked | `repo.*`, `mode`, `plan_change.*`, `review.*`, `reviewer.*`, every reviewer-role key (`runtimes.reviewer`, `models.reviewer`, `effort.reviewer`, `provider.reviewer`), the slots `tasks`, `repository_host`, `memory`, `methodology` and `reviewer_placement`, `eval.*`, `locks`, `wave.after`, `developers`, `coder.login`, `limits.*` | `gabo.yaml` only. A value in a user layer is ignored with a warning naming the key, the file and "team-locked". |
-| team default, user-overridable | `runtimes.assistant`, `runtimes.coder`, `models.<role>`, `effort.<role>`, `provider.<role>` (roles `assistant` and `coder`), `parallelism`, `slots.agent_host`, `slots.direct_sessions`, the names of credential environment variables | Resolved key by key: `gabo.local.yaml`, else the global user file, else `gabo.yaml`. The `models`, `effort` and `provider` maps resolve per role, not as a whole map. |
+| team-locked | `repo.*`, `mode`, `plan_change.*`, `review.*`, `reviewer.*`, every reviewer-role key (`runtimes.reviewer`, `models.<engine>.reviewer`, `models.<engine>.plan-reviewer` and the same for `effort` and `provider`), the slots `tasks`, `repository_host`, `memory`, `methodology` and `reviewer_placement`, `eval.*`, `locks`, `wave.after`, `developers`, `coder.login`, `limits.*` (including `limits.allowed_models.<engine>`, a list of exact model names) | `gabo.yaml` only. A value in a user layer is ignored with a warning naming the key, the file and "team-locked". |
+| team default, user-overridable | `runtimes.assistant`, `runtimes.coder`, `models.<engine>.<role>`, `effort.<engine>.<role>`, `provider.<engine>.<role>` (engines `claude`, `codex`, `opencode`, `pi`; roles `assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend` and `default`; the 0034 scalar `models.<role>` form is deprecated shorthand), `parallelism`, `slots.agent_host`, `slots.direct_sessions`, the names of credential environment variables | Resolved key by key: `gabo.local.yaml`, else the global user file, else `gabo.yaml`. The `models`, `effort` and `provider` maps resolve per role, not as a whole map. |
 | personal | `alias`, `language`, `tone`, `interaction_level` | `gabo.local.yaml`, else the global user file; `gabo.yaml` is never read for them, and a value there is ignored with a warning. |
 
 The team can bound the user-overridable keys with `limits.allowed_engines`, `limits.allowed_providers` and `limits.max_parallelism` in `gabo.yaml`. A user value beyond a limit is ignored with a warning naming the key, the value and the limit, and the next layer that complies applies; `parallelism` above `limits.max_parallelism` is clamped to it. With no limits there is no restriction.
 
 `gabo.local.yaml` is gitignored: `gabo init` adds it to `.gitignore`, and `gabo check` fails when the file is tracked by git. `gabo check` also fails on an unknown key or an invalid value in it, and reports a user-layer limit violation as a warning, but fails when `gabo.yaml` itself sets a user-overridable key beyond its own limits. To see what is in effect and where it comes from, run `gabo config show`. `--config <file>` still loads exactly that file, with no layering. Unknown keys fail. Secrets never go in any of the files, only the names of the environment variables that hold them. See the annotated [`gabo.example.yaml`](apps/cli/gabo.example.yaml) and the [JSON Schemas](schemas/).
+
+### Per-engine role models
+
+A model name belongs to one engine, so `models`, `effort` and `provider` are keyed by engine and then by role: `models.<engine>.<role>`, `effort.<engine>.<role>` and `provider.<engine>.<role>`. Engines are `claude`, `codex`, `opencode` and `pi`; roles are `assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend`, `plan-reviewer`, `reviewer` and `default`. Values are free text. An unknown engine or role fails `gabo check` naming the file and key. The reviewer roles (`reviewer`, `plan-reviewer`) are team-locked; the others are user-overridable.
+
+```yaml
+models:
+  claude:
+    default: sonnet      # every Claude role without its own value
+    coder: opus
+  codex:
+    coder: gpt-5
+limits:
+  allowed_models:
+    claude: [sonnet, opus]
+```
+
+- **Resolution.** For each engine and role, the value resolves independently inside each layer, trying `models.<engine>.<role>` and then `models.<engine>.default` before the next layer. With `models.claude.default` in `gabo.yaml` and `models.claude.coder` in `gabo.local.yaml`, the coder gets the local value and every other Claude role gets the project value. Nothing set means unset: the engine keeps its own default.
+- **Team limit.** `limits.allowed_models.<engine>` is a list of exact model names. A user-layer model outside the list is ignored with a warning naming the key, the value and the limit, and the next compliant layer applies. `gabo check` fails when `gabo.yaml` itself sets a model outside its own list, and warns for a violation in a user layer. With no list there is no restriction.
+- **How a value is applied.** A team value from `gabo.yaml` is written by the runtime into the engine's native model setting of the agent file (Claude `model` in `.claude/agents/<id>.md`, Codex `model` and `model_reasoning_effort` in `.codex/agents/<id>.toml`, OpenCode `model` in `.opencode/agents/<id>.md`); no key is written when it is unset. A user-layer value never changes a committed agent file: gabo applies it at launch through the engine's per-launch model channel (the Agent tool `model` parameter on Claude, `codex exec -m` on Codex, `--model` on OpenCode). `gabo check` reports an agent file whose model differs from the team value and never compares user-layer values.
+- **Channel limits.** The Claude channel takes aliases only; a user value that is a full model ID is not applied at launch, gabo launches with the team value and warns. OpenCode's `--model` works only for primary or all-mode agents; for a subagent-mode agent gabo launches with the team value and warns. An engine with no per-launch channel gets the team value and one warning naming the key, the engine and "no per-launch model channel".
+- **Pi.** gabo writes no model for Pi, neither `subagents.json` nor any Pi or subagent-package file, and Pi has no per-launch model channel. A value under `models.pi` is recorded, bounded by the limits and shown by `gabo config show` as `not applied: set it in your Pi profile`; set the model in your Pi profile.
+- **Effort and provider.** `effort.<engine>.<role>` applies only where the engine has a verified key (Codex `model_reasoning_effort`, the Claude subagent `effort` key through the launch path, an OpenCode `#variant` appended to the model); elsewhere it shows as not applied. For OpenCode the model carries its provider as `provider/model`, joined from `provider.opencode.<role>` when the model has none.
+- **`gabo config show`.** Each (engine, role) with a value prints a fourth column, how it is applied: `agent file` (the team value written by the runtime), `launch` (a user-layer value carried by the per-launch channel) or `not applied: <reason>`. The first three columns stay key, value and source (`local`, `user` or `project`). Name a key, for example `gabo config show models.claude.coder`, to see its row even when unset.
+- **The 0034 scalar form is deprecated shorthand.** `models.<role>`, `effort.<role>` and `provider.<role>` still load, read as the role's configured engine (`runtimes.<role>`), with one warning `deprecated: use models.<engine>.<role>`. When both forms are set, the engine form wins. Nothing is rewritten; move the values when you are ready.
+- **Record.** The wave ledger and the task PR body record the engine, the model applied and the provider, with `default` for an unset value or one not applied.
 
 ## Upgrading
 

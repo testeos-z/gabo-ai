@@ -136,7 +136,8 @@ func (u *UseCase) Run() (Report, error) {
 		return Report{}, err
 	}
 	u.checkLocalTracked(&r)
-	cfg, ok, err := u.checkConfig(&r)
+	res, ok, err := u.checkConfig(&r)
+	cfg := res.Config
 	if err != nil {
 		return Report{}, err
 	}
@@ -146,9 +147,10 @@ func (u *UseCase) Run() (Report, error) {
 	}
 	stamp, hasStamp := u.checkStamp(&r)
 	if ok {
-		if err := u.checkAgents(&r, cfg, stamp, hasStamp); err != nil {
+		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
 			return Report{}, err
 		}
+		u.checkModelKeys(&r, res)
 		if err := u.checkLinks(&r, cfg); err != nil {
 			return Report{}, err
 		}
@@ -213,7 +215,7 @@ func (u *UseCase) checkFormer(r *Report) error {
 // checkConfig loads the layers through the config package: each layer and
 // the merged result are validated against their schemas, personal keys in
 // the project file warn and former cloud keys fail.
-func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
+func (u *UseCase) checkConfig(r *Report) (config.Resolution, bool, error) {
 	var projectPath string
 	for _, l := range u.s.Layers {
 		if l.Name == config.LayerProject {
@@ -225,12 +227,12 @@ func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			projectPath = ""
 		} else if err != nil {
-			return config.Config{}, false, fmt.Errorf("read config %s: %w", projectPath, err)
+			return config.Resolution{}, false, fmt.Errorf("read config %s: %w", projectPath, err)
 		}
 	}
 	if projectPath == "" {
 		r.fail("✗ no "+config.ProjectFile+" found", "next: run gabo init, then ask your agent to configure gabo-ai")
-		return config.Config{}, false, nil
+		return config.Resolution{}, false, nil
 	}
 	res, err := config.LoadLayers(u.config, u.s.Layers)
 	for _, w := range res.Warnings {
@@ -256,15 +258,15 @@ func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
 			r.fail(line)
 		}
 		r.fail(NextFixConfig)
-		return config.Config{}, false, nil
+		return config.Resolution{}, false, nil
 	}
 	if err != nil {
-		return config.Config{}, false, err
+		return config.Resolution{}, false, err
 	}
 	if err := u.checkProjectLimits(r, projectPath); err != nil {
-		return config.Config{}, false, err
+		return config.Resolution{}, false, err
 	}
-	return res.Config, true, nil
+	return res, true, nil
 }
 
 // checkLocalTracked fails when gabo.local.yaml exists and git tracks it: the
@@ -345,7 +347,8 @@ func (u *UseCase) checkStamp(r *Report) (string, bool) {
 // the stamp when the stamp is valid (checkAgentVersion), and each agent
 // file, also the main-session agent, built for the runtime of its directory
 // (checkAgentEngine).
-func (u *UseCase) checkAgents(r *Report, cfg config.Config, stamp string, hasStamp bool) error {
+func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, hasStamp bool) error {
+	cfg := res.Config
 	checkVersionsComparable(r, hasStamp)
 	catalog, err := fs.Sub(u.project, CatalogDir)
 	if err != nil {
@@ -382,6 +385,9 @@ func (u *UseCase) checkAgents(r *Report, cfg config.Config, stamp string, hasSta
 				}
 				u.checkAgentName(r, id, rt, path.Join(dir, name))
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
+					return err
+				}
+				if err := u.checkAgentModel(r, res, rt, id, path.Join(dir, name)); err != nil {
 					return err
 				}
 			}

@@ -113,3 +113,51 @@ func TestCheckWarnsOnAUserLayerLimitViolation(t *testing.T) {
 		t.Fatalf("a project within its limits failed:\n%s", joined(rep))
 	}
 }
+
+// Intent 0035 S8, D6: the project file's own model beyond limits.allowed_models
+// is an error naming the file, the key, the value and the limit; the same value
+// only in gabo.local.yaml is a warning and the check passes.
+func TestCheckFailsWhenTheProjectModelViolatesAllowedModels(t *testing.T) {
+	t.Parallel()
+	limits := "limits:\n  allowed_models:\n    claude: [a]\n"
+	for name, tc := range map[string]struct {
+		project string
+		want    string
+	}{
+		"engine-keyed": {
+			validConfig + "models:\n  claude:\n    coder: c\n" + limits,
+			"✗ " + projectFile + ": models.claude.coder: value c is beyond limits.allowed_models.claude [a]",
+		},
+		"scalar on the engine": {
+			validConfig + "models:\n  coder: c\n" + limits,
+			"✗ " + projectFile + ": models.coder: value c is beyond limits.allowed_models.claude [a]",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			wantFailed(t, runLocal(t, configFiles{projectFile: tc.project}, nil), tc.want, NextFixConfig)
+		})
+	}
+}
+
+func TestCheckPassesOnAllowedModelsWithinLimitsAndWarnsOnUserLayer(t *testing.T) {
+	t.Parallel()
+	limits := "limits:\n  allowed_models:\n    claude: [a]\n"
+	for name, project := range map[string]string{
+		"within the list": validConfig + "models:\n  claude:\n    coder: a\n" + limits,
+		"no list":         validConfig + "models:\n  claude:\n    coder: c\n",
+		"other engine":    validConfig + "models:\n  codex:\n    coder: c\n" + limits,
+	} {
+		if rep := runLocal(t, configFiles{projectFile: project}, nil); rep.Failed {
+			t.Fatalf("%s: Failed = true, want a pass; output:\n%s", name, joined(rep))
+		}
+	}
+	rep := runLocal(t, configFiles{projectFile: validConfig + limits, localFile: "models:\n  claude:\n    coder: c\n"}, nil)
+	if rep.Failed {
+		t.Fatalf("Failed = true, want a pass with a warning; output:\n%s", joined(rep))
+	}
+	want := "! " + localFile + ": key \"models.claude.coder\" value c is beyond the team limit limits.allowed_models.claude [a]"
+	if !strings.Contains(joined(rep), want) {
+		t.Fatalf("output:\n%s\nwant a warning containing %q", joined(rep), want)
+	}
+}
