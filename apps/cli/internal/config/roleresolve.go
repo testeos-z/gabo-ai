@@ -47,6 +47,13 @@ var scalarRoles = []string{"assistant", "coder", "reviewer"}
 // limit rules, so an ignored value never wins. An unknown kind, engine or role
 // resolves to an unset value.
 func (r Resolution) ResolveRole(kind RoleKind, engine, role string) RoleValue {
+	return r.resolveRole(kind, engine, role, false)
+}
+
+// resolveRole is ResolveRole; teamOnly reads the team layers alone (the
+// project file, or the one --config file), the only ones a committed agent
+// file may carry (intent 0035 D3).
+func (r Resolution) resolveRole(kind RoleKind, engine, role string, teamOnly bool) RoleValue {
 	unset := RoleValue{Source: SourceDefault}
 	if !slices.Contains(roleKinds, kind) || !slices.Contains(ModelEngines, engine) || !slices.Contains(ModelRoles, role) {
 		return unset
@@ -56,6 +63,9 @@ func (r Resolution) ResolveRole(kind RoleKind, engine, role string) RoleValue {
 	for i := len(order) - 1; i >= 0; i-- {
 		l := r.Layers[order[i]]
 		if !l.Found || order[i] >= len(r.docs) {
+			continue
+		}
+		if teamOnly && l.Name != LayerProject && l.Name != LayerFlag {
 			continue
 		}
 		keys := []string{string(kind) + "." + engine + "." + role, string(kind) + "." + engine + ".default"}

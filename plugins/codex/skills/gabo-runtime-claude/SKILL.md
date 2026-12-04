@@ -25,7 +25,7 @@ Load when `runtimes.coder` or `runtimes.reviewer` in `gabo.yaml` is `claude`, or
 
 - Build every agent of `.gabo/skills/gabo-agent-templates/agents.yaml`, each as `.claude/agents/<id>.md`, whatever runtime each agent plays: `gabo check` requires all of them in `.claude/agents`.
 - Read the spec, the templates and `.gabo/VERSION` from the project; never build from memory. A missing or empty `.gabo/VERSION` or catalog: stop and tell the user to run `gabo init`.
-- Fill only the template slots, as below, and invent nothing: no frontmatter key, tool, skill, model or rule the spec and template do not give.
+- Fill only the template slots, as below, and invent nothing: no frontmatter key, tool, skill or rule the spec and template do not give, and no model except the team model of build step 6 (intent 0035 S4, D3; this amends the former rule of intent 0026 D4 that no model is written). Read that model from the project `gabo.yaml` only, never `gabo.local.yaml` or the user file: a personal value reaches no committed file (intent 0035 S5, D3).
 - Never grant an agent the `Agent` tool, and never write a built agent's `tools` with it.
 - Never place `gabo-reviewer` in the project: no `.claude/skills/gabo-reviewer`, no copy of its scripts, and never in an agent's `skills`. Only link the user-level copy that `gabo init` installs (D20).
 - Overwrite only the agent files named after a spec id, the links this skill makes, the main-session entry below and the probe file it writes. Any other existing entry at a path you would write (a real file or folder, or a link to another target): leave it and report it; never delete or move it.
@@ -51,6 +51,15 @@ Checked on 2026-10-28 against Claude Code 2.1.302 (`claude --version`), its `cla
 | `claude --agent <name>` runs the main thread as that agent; `agent` in the project `.claude/settings.json`, which `gabo init` writes and this skill only reads, makes it the default for every session in the project; the CLI flag overrides the setting. A non-empty agent body replaces the default system prompt and reaches the main session, but the agent's `skills` do not preload in this mode (probe of spec 0009 T2 on Claude Code 2.1.302, #321). | main-session entry | https://code.claude.com/docs/en/sub-agents, probe |
 | Edits under `.claude/agents/` load without restart, unless the folder did not exist when the session started. | rebuild | https://code.claude.com/docs/en/sub-agents |
 | `claude plugin validate <dir>` reports agent files whose frontmatter does not parse (2.1.233 or later); `--strict` turns the unknown `gabo-version` key into an error, so never pass it. | verify | https://code.claude.com/docs/en/sub-agents |
+
+Intent 0035 probe (T1, `docs/product/intents/0035-per-engine-role-models/probes.md`, section Claude), run 2026-12-04 on Claude Code 2.1.336; the same rows are the Claude row of the native-key table in `apps/cli/internal/config/nativekeys.go`, which Codex, OpenCode and Pi rows reuse:
+
+| fact | used for | source |
+|---|---|---|
+| The model of a `.claude/agents` file is the frontmatter key `model`: an alias (`sonnet`, `opus`, `haiku`, `fable`), a full model ID or `inherit`; omitted, the subagent model order applies. | team model of build step 6 | https://code.claude.com/docs/en/sub-agents, probes.md Claude row a |
+| The Agent tool takes a per-invocation `model` parameter (alias only) and `effort`; they beat the file's `model`. No CLI flag sets them. | per-launch channel (intent 0035 S5) | https://code.claude.com/docs/en/sub-agents, probes.md Claude row b |
+| The effort key is `effort` (`low`, `medium`, `high`, `xhigh`, `max`); an out-of-list value is accepted silently, so gabo validates the vocabulary. | effort key of the table | https://code.claude.com/docs/en/sub-agents, probes.md Claude row c |
+| An unknown model name is an error at launch (`model_not_found`), never a fallback. | free-text model value | probes.md Claude row d |
 
 Recheck before you build: run `claude --version`. When it is not 2.1.302, read both pages and `claude --help` again and confirm each row. A row that no longer holds: stop, build nothing and report the row with what you found.
 
@@ -138,6 +147,7 @@ Report each piece written, kept or removed, and each one left.
    ---
    name: <id>
    description: '<role, with each single quote doubled>'
+   model: <team model, only when set, see below>
    tools: <Tool Map of the spec tools, comma-separated>
    skills:
      - <each spec skill, in spec order>
@@ -148,6 +158,7 @@ Report each piece written, kept or removed, and each one left.
    ---
    ```
 
+   `model` (intent 0035 S4, D3): the team model of this agent for `claude`, written right after `description`, from `gabo.yaml` only. Take the value of the first key set in this order: `models.claude.<role>`, then `models.claude.default`, then, when `runtimes.<role>` is `claude`, the deprecated scalar `models.<role>` (`<role>` is the agent id without the `gabo-` prefix: `assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend`, `plan-reviewer`; `gabo-assistant` included). Write it as `model: <value>`, single-quoted with each quote doubled when it is not made of letters, digits and `._/@-`. Unset: omit the key, so the file is byte-identical to a build without models. A value under `models.codex`, `models.opencode` or `models.pi` is never written. No other key changes, and `effort` is not written. The value is free text: gabo does not check it against Claude's model list, and an unknown name fails at launch with `model_not_found` (probes.md, Claude row d). A changed team model needs a rebuild of the agents; a change in `gabo.local.yaml` or the user file needs none, since those values reach Claude at launch (intent 0035 D4).
    Omit `skills` when the list is empty. Write `maxTurns: <wave.max_coder_turns>` for `gabo-coder` only, after `skills` and before `gabo-version`, and omit it when `wave.max_coder_turns` is unset; no other agent gets the key. Claude Code stops the agent at that many turns and returns its partial output, which the cycle counts as stopped at the turn cap. A changed `wave.max_coder_turns` needs a rebuild of the agents: a stale built coder keeps the old `maxTurns`. `gabo check` does not read the key.
 7. Verify: run `claude plugin validate .claude/agents`, then `gabo check`, which also checks every link of steps 2 to 4. Fix every failure this skill caused and rerun until `gabo check` passes, except the `✗ agent <id> missing` lines of agents you skipped and reported in step 5; report any other failure.
 8. Probe, on every build. When `.claude/agents` or `.claude/skills` did not exist when this Claude Code session started (you created it in this build), the session cannot see the new agent or links: skip the probe, change nothing, and report `probe not run: restart Claude Code and rebuild`. Otherwise write `.claude/agents/gabo-probe.md` in the same format, with `tools: Bash`, `skills:` listing every fixed-name link made in step 3, and the body: run `git rev-parse --show-toplevel` once and reply with its output, then one line per preloaded skill with the name it was listed under and its first Markdown heading. launch it once from the main session, the way spec agents are launched, and expect that no agent launches another; then delete the file whatever the result. It passes when it ran the command and every link shows its adapter's heading. Only a probe that ran in such a session can fail a link. A link that does not preload: in `skills:` and in its slot fill, use the adapter's frontmatter `name` instead of the link name, rebuild the affected agents, repeat step 7 and probe once more; still failing, stop and report the link. A `gabo-probe.md` that this skill did not write: leave it and report it, and report the probe as not run.
