@@ -16,10 +16,21 @@ Load whenever an agent writes a gabo config value: the setup skill at J1 step 7 
 |---|---|---|
 | global user file | personal keys of one person, for every repository (D11, D22) | `$XDG_CONFIG_HOME/gabo/config.yaml` when that variable is an absolute path, else `~/.config/gabo/config.yaml` |
 | project file | team keys of this project | `gabo.yaml` at the repository root |
+| project-local file | the keys of one person in this project, gitignored and never committed (intent 0034 D1) | `gabo.local.yaml` at the repository root |
 
 - **Personal keys** are exactly `alias`, `interaction_level`, `tone`, `language`. Write them only to the global user file, never to `gabo.yaml` (there they are ignored with a warning).
-- **Team keys** are every other key (`version`, `mode`, `repo`, `slots`, `runtimes`, `plan_change`, `review`, `worktree`, `developers`, and the rest of the project schema). Write them only to `gabo.yaml`, never to the global user file, even though that file would accept them as a fallback.
+- **Team keys** are every other key (`version`, `mode`, `repo`, `slots`, `runtimes`, `plan_change`, `review`, `worktree`, `developers`, and the rest of the project schema). Write them only to `gabo.yaml`, never to the global user file, even though that file would accept them as a fallback; the one exception is the per-engine role models below.
 - The allowed keys, types and enums come from the JSON Schemas (`gabo.user.schema.json`, `gabo.project.schema.json`, draft 2020-12, `additionalProperties: false`), published at the URL on each file's first line and embedded in the CLI that `gabo check` runs.
+
+## Per-engine role models
+
+The models of the roles are the one team-default key family a person overrides (intent 0035 S13): `models.<engine>.<role>`, `effort.<engine>.<role>` and `provider.<engine>.<role>`, engines claude, codex, opencode, pi, roles `assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend` and `default`.
+
+- Write them to `gabo.local.yaml` by default, or to the global user file only when the owner asks; never to `gabo.yaml` (team values there stay a human edit). If `gabo.local.yaml` does not exist, create it with the first line `# yaml-language-server: $schema=https://raw.githubusercontent.com/testeos-z/gabo-ai/main/schemas/gabo.user.schema.json`; it needs no `version`.
+- Write only what the owner answered and leave an unset role unset; never copy a default into the file.
+- `reviewer` and `plan-reviewer` stay team-locked (class A, with `limits.allowed_models`): never write them to a user layer.
+- Pi is report-only, so never write `models.pi` (the owner sets the model in the Pi profile). For OpenCode, write the provider as `provider.opencode.<role>` or as `provider/model` in the model value, and the optional effort variant as `effort.opencode.<role>`.
+- Values are model names only, never a credential (R21).
 
 ## Hard Rules
 
