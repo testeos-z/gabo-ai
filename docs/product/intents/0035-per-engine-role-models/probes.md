@@ -1,6 +1,42 @@
 # Probes 0035 Per-engine role models
 
-Probe notes for [spec](spec.md) S5 and S12 and D7, one section per engine. Each section records the engine version and a source for every row. A row marked "not testable" says why.
+Probe notes for spec S12. Each engine has its own section, written by its own probe task, so sections merge without conflict. A finding that contradicts the spec opens a plan change (J6); it never edits the spec.
+
+## Claude
+
+Probed 2026-12-04 with Claude Code 2.1.336 (`claude --version`). Sources: the documentation page https://code.claude.com/docs/en/sub-agents (fetched 2026-12-04) and runs in `mktemp -d` scratch projects (a git repo with one `.claude/agents/probe.md`; `claude -p ... --model haiku --output-format json`, with the main session on Haiku so a subagent model change shows in `modelUsage`).
+
+| row | question | finding | source |
+|---|---|---|---|
+| a | Native model key of the `.claude/agents` file | Frontmatter key `model`. Values: aliases `sonnet`, `opus`, `haiku`, `fable`; a full model ID that `--model` accepts (for example `claude-opus-5-5`); or `inherit`. Omitted: the subagent model order applies. | Docs, "Supported frontmatter fields" and "Choose a model". Run: `model: sonnet` with the main session on Haiku gave `modelUsage` with both `claude-haiku-5-5` and `claude-sonnet-5-5`. |
+| b | Per-launch model channel | Yes. The Agent tool takes a `model` parameter and an `effort` parameter (on a non-fork subagent). The `model` parameter takes an alias only, not a full model ID and not `inherit`. Precedence: the per-invocation `model` parameter, then the `model` field of the definition, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the main conversation model. The parameter is chosen by the calling Claude from the launch prompt; no CLI flag sets it. | Docs, "Choose a model" (order of sources). Run: with the prompt asking for `model: haiku` and `effort: high`, the recorded Agent tool_use input was `{"subagent_type":"probe","model":"haiku","effort":"high",...}` and the call was accepted. |
+| c | Accepted effort values and the key | Frontmatter key `effort`. Values `low`, `medium`, `high`, `xhigh`, `max`; the levels available depend on the model. The field overrides the session effort; the per-invocation Agent `effort` parameter (Claude Code 2.1.292 or later) overrides the field; the `CLAUDE_CODE_EFFORT_LEVEL` environment variable beats both. A value outside the list (`ultra`) was accepted without an error or a warning at launch, and `claude plugin validate .claude/agents` passed, so gabo must validate the vocabulary itself. | Docs, "Supported frontmatter fields" and "Choose an effort level"; `claude --help` (`--effort`: low, medium, high, xhigh, max). Run: `effort: ultra` with `model: sonnet` ran on Sonnet, no error. |
+| d | Unknown model name | Error, no fallback. The subagent ends with `Agent terminated early due to an API error: There's an issue with the selected model (bogus-model-xyz). It may not exist or you may not have access to it. (error type model_not_found, HTTP 404 ...)` and the model sent to the API is the literal unknown name. The session printed `[claude-code:unrecognized_model]` on stderr. The parent session continues and reports the failure. | Run: `model: bogus-model-xyz`; `modelUsage` held only the main Haiku model, so no other model served the subagent. |
+
+### Implications for the plan
+
+- The spec design for Claude holds (D3 team value in the file through `model`, user value at launch). No contradiction found, so no plan change is opened.
+- Spec open questions 3 and 5 for Claude: a per-launch channel exists (row b) and effort has a native key (row c); the "effort key unverified" remark in the spec is now verified for Claude.
+- For T9 and T14: the per-launch `model` parameter takes an alias only. A user-layer value that is a full model ID cannot go through that parameter; T14 should pass aliases there and treat a full ID as "not applied at launch" with the S5 warning, or the owner can decide in a plan change whether to support it. Because the definition's `model` field beats `CLAUDE_CODE_SUBAGENT_MODEL`, that environment variable cannot carry a user value while the agent file holds a team value.
+- A typo in a model name fails at launch with `model_not_found` (row d), which matches D8 and intent 0026 S2.
+## Codex
+
+Probed 2026-12-04 on the real engine: `codex-cli 0.173.0` (`codex --version`), ChatGPT-account login, installed at `~/.bun/install/global/node_modules/@openai/codex`. All runs used a scratch project and a scratch `CODEX_HOME` (symlinked auth, trusted-project entry) in a `mktemp -d` directory, outside this repository, with `codex exec --json -s read-only`. The documentation page cited in the runtime skill (https://learn.chatgpt.com/docs/agent-configuration/subagents) is the second source for (a).
+
+| row | question | finding | source |
+|---|---|---|---|
+| (a) | Native keys of `.codex/agents/<id>.toml` for model and effort | `model` and `model_reasoning_effort` are read from the agent TOML and applied to the spawned agent. With `model = "nonexistent-model-xyz"` the spawned agent errored with that model's rejection, so the key is applied and wins over the parent's `gpt-6.1-terra`; with `model_reasoning_effort = "bogus"` it errored `Reasoning effort 'bogus' is not supported for model 'gpt-6.1-terra'. Supported reasoning efforts: low, medium, high, xhigh, max, ultra`. A project agent file loads only when the project is trusted: in an untrusted project the same file gave `unknown agent_type 'probe-agent'`. | Run in a scratch trusted project; the subagents page above |
+| (a) | Accepted effort values | Model-dependent. The request enum (top-level `-c model_reasoning_effort=bogus`, HTTP 400) is `none, minimal, low, medium, high, xhigh, max`. The per-model list reported by the engine for `gpt-6.1-terra` is `low, medium, high, xhigh, max, ultra`. So the value is free text for gabo (as S1 says) and the engine validates it against the chosen model at run time, not at build time. | Both error messages above |
+| (b) | Per-launch model channel | Yes, three forms. (1) Whole session: `codex exec -m <model>` (also `codex -m`), and `-c model=<model>` / `-c model_reasoning_effort=<value>` (value parsed as TOML; the session header printed `model: nonexistent-model-xyz` and `reasoning effort: bogus` for the values passed). (2) Per spawned agent: the `spawn_agent` tool takes the parameters `task_name`, `message`, `agent_type`, `fork_turns`, `model` and `reasoning_effort`; `model` was checked (an unknown value was refused before any request, listing the available models: `gpt-6.2-sol, gpt-6.2-astra, gpt-6.1-terra, gpt-6.1-sol, gpt-6-astra, gpt-6-sol, gpt-6-luna, gpt-5.6-luna` for this account). (3) `codex exec -p <profile>` layers `$CODEX_HOME/<name>.config.toml` (from `codex exec --help`, not exercised). | `codex exec --help`, `codex --help`; runs above |
+| (c) | Unknown model name | No silent fallback. Top-level `-m nonexistent-model-xyz`: warning `Model metadata for 'nonexistent-model-xyz' not found. Defaulting to fallback metadata; this can degrade performance and cause issues.`, then the request fails with `The 'nonexistent-model-xyz' model is not supported when using Codex with a ChatGPT account.`. Agent TOML `model`: the spawned agent fails with the same text at its first request. `spawn_agent` `model`: refused at spawn with `Unknown model ... for spawn_agent. Available models: ...`. The failure text depends on the login (ChatGPT account here; an API-key login returns the API error). | Runs above |
+
+### Implications for the plan
+
+- No finding contradicts the spec, so no plan change (J6) is opened. S4 for Codex (`model` and `model_reasoning_effort` in the agent TOML) is confirmed (T10). D7 is confirmed: Codex has an effort key, the values are free text validated per model.
+- Open question 3 of the spec, for Codex: a per-launch model channel exists, so S5 does not need its fallback for Codex. T14 should use `-m` and `-c model_reasoning_effort=<value>` for a Codex session launch, and the `spawn_agent` `model` and `reasoning_effort` parameters when the assistant spawns the coder as an agent; the T9 table row for Codex can carry the form `-m <model>` and `-c model_reasoning_effort=<value>`. The plan risk row "Codex and OpenCode have no per-launch model channel" no longer holds for Codex; the owner should confirm that reading.
+- A model refused by Codex stops at the first request (or at spawn), with the engine error text, which fits the S5 rule that a refused model stops the task with the engine error and tries no other.
+- `gabo check` cannot validate an effort value or model name offline: both depend on the account and the model, so S8 only compares against `limits.allowed_models`.
+- Project agent files need a trusted project; T10 and the runtime skill should say so next to the file path.
 
 ## OpenCode
 
@@ -23,3 +59,11 @@ Task: T3 (issue #951). Probed on 2026-12-04.
 - S5: OpenCode has a per-launch model channel (`--model`), so a user-layer value can be applied at launch without touching the committed agent file. Because a bad name in the file falls back silently to the default model while `--model` fails fast, `gabo check` is the only place that can catch a wrong team value for OpenCode.
 - D7: for OpenCode, effort is the `#variant` suffix of the model value, not a separate key. The 0035 `effort.opencode.<role>` value would be appended as `#<value>`; its accepted values depend on the model, so gabo cannot validate them offline. This does not contradict the spec text but changes how T11 and T14 build the value; it is raised for the plan owner (J6) to confirm.
 - Not testable here: the effect of the `reasoningEffort` pass-through key on a real provider call, and the V1 line's behavior.
+
+### Implications for T11
+
+Proposed answers to the two open questions; the spec is not changed.
+
+- Effort: the runtime and the launch append `effort.opencode.<role>` to the model value as `#<effort>` (for example `provider/model#high`). No separate key is written. With no model set, no effort is written either. gabo does not validate the effort name offline, because valid variants depend on the model.
+- Provider: when the model value has no provider (no `/`), the runtime joins `provider.opencode.<role>` (with the `default` fallback of S3) as `<provider>/<model>`. When the model already has a provider, that value wins and `provider.opencode.<role>` is ignored. When the model has no provider and none is set, the runtime writes no `model` key and `gabo check` reports it, because OpenCode would silently drop the agent.
+
