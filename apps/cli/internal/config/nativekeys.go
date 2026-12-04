@@ -25,6 +25,10 @@ var nativeKeys = map[string]NativeKeys{
 	// Claude Code 2.1.336, probes.md section Claude rows a to c: frontmatter
 	// model and effort; the Agent tool takes a model alias, never a full ID.
 	"claude": {ModelKey: "model", EffortKey: "effort", LaunchChannel: "Agent tool model parameter (alias only)"},
+	// OpenCode v2.4.4, probes.md section OpenCode rows a to c: frontmatter model
+	// is provider/model with an optional #variant; effort is that variant, so
+	// no effort key; opencode run --model takes the same value.
+	"opencode": {ModelKey: "model", EffortKey: "", LaunchChannel: "opencode run --model provider/model#variant"},
 }
 
 // NativeKeysFor returns the row of an engine, and false when its probe task has
@@ -66,11 +70,41 @@ func (r Resolution) TeamModelSetting(engine, agentID string) (key, value string,
 	if v.Value == "" {
 		return "", "", false
 	}
+	if engine == "opencode" {
+		value, ok := r.opencodeModel(role, v.Value)
+		if !ok {
+			return "", "", false
+		}
+		return keys.ModelKey, value, true
+	}
 	return keys.ModelKey, v.Value, true
 }
 
-// plainScalar matches a value a YAML plain scalar holds as written.
-var plainScalar = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/@-]*$`)
+// opencodeModel builds the OpenCode model value of a role from the team layer
+// (T3 probe, Implications for T11): a model with no provider (no "/") is
+// joined from provider.opencode.<role> then its default, and with none set
+// nothing is written, since OpenCode drops an agent whose model has no
+// provider; effort.opencode.<role> is appended as #<effort> unless the model
+// already carries a variant.
+func (r Resolution) opencodeModel(role, model string) (string, bool) {
+	if !strings.Contains(model, "/") {
+		p := r.resolveRole(KindProvider, "opencode", role, true)
+		if p.Value == "" {
+			return "", false
+		}
+		model = p.Value + "/" + model
+	}
+	if !strings.Contains(model, "#") {
+		if e := r.resolveRole(KindEffort, "opencode", role, true); e.Value != "" {
+			model += "#" + e.Value
+		}
+	}
+	return model, true
+}
+
+// plainScalar matches a value a YAML plain scalar holds as written; a # after
+// the first character is no comment (OpenCode's provider/model#variant).
+var plainScalar = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/@#-]*$`)
 
 // FrontmatterLine returns "key: value" for an agent file frontmatter, with the
 // value single-quoted (quotes doubled) when it is not a plain scalar.
