@@ -109,6 +109,14 @@ Before step 1, if the print-mode check in the Hard Rules applies to this session
    - `wait`: stop and report; the next wave starts when the owner asks.
    - With no eligible intent, wait in either case, and say which intents are waiting and why.
 
+## Intent Status Table (intent 0036 S10)
+
+- **File:** one durable markdown file, `docs/product/intents/STATUS.md`, with one row per intent folder under `docs/product/intents/`, scaffolded by `templates/status.md` of this skill. It is created by the first update when it does not exist.
+- **Columns, in order:** Code, Name, Status, Product card, Agent, Session, Machine. Code is the intent id (`I0001`), Product card the card issue.
+- **Status** uses the intent lifecycle Draft, Specified, Planned, In wave, Done, plus Blocked, each with an emoji: white Draft, yellow Specified, purple Planned, blue In wave, green Done, red Blocked. **Machine** is Local or Cloud, each with an emoji. The template holds the legend.
+- **Footer:** the table ends with a footer that gives the count per status, one count for each of the six statuses.
+- **Agent, Session and Machine** come from the intent claim comment of `gabo-cycle` (session id and engine). For a planning-only intent (a planning-only intent has no session yet) Agent is the agent that wrote it and Session a dash. A claim comment that does not carry the machine, or no claim, gives Machine `unknown`: it is never invented.
+
 ## Agent Eval Trigger (intent 0030 S3)
 
 - **Path list:** a change to any of these paths changes the agent configuration: a `gabo-*` skill (its catalog copy under `apps/cli/internal/skills/` and its project and plugin copies), an agent definition (`.claude/agents/gabo-*.md`), the methodology adapter (`slots.methodology.adapter` in `gabo.yaml`), the instruction file (`AGENTS.md` or `CLAUDE.md`), or a hook of intent 0028: the engine relays `plugins/claude-code/hooks/` and `plugins/codex/hooks/` with their scripts under `plugins/claude-code/scripts/` and `plugins/codex/scripts/`, `packages/pi/extensions/`, and the OpenCode plugin under `apps/cli/internal/skills/gabo-runtime-opencode/plugins/`.
