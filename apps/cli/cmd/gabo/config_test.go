@@ -76,6 +76,9 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 	got := map[string]string{}
 	for _, l := range lines {
 		f := strings.Split(l, "\t")
+		if strings.HasPrefix(l, "models.claude.") {
+			continue // engine-keyed row, tested in configengine_test.go (T15)
+		}
 		if len(f) != 3 {
 			t.Fatalf("line %q is not <key>\\t<value>\\t<source>", l)
 		}
@@ -84,8 +87,8 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 		}
 		got[f[0]] = f[1] + "\t" + f[2]
 	}
-	if len(lines) != 15 {
-		t.Errorf("%d lines, want 15 (11 class B and 4 class C keys):\n%s", len(lines), stdout)
+	if len(lines) != 16 {
+		t.Errorf("%d lines, want 16 (11 class B and 4 class C keys, one engine-keyed row):\n%s", len(lines), stdout)
 	}
 	for key, want := range map[string]string{
 		"models.coder":       "local-model\tlocal",
