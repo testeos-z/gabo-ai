@@ -76,6 +76,14 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 	got := map[string]string{}
 	for _, l := range lines {
 		f := strings.Split(l, "\t")
+		if f[0] == "models.claude.coder" {
+			// The one engine-keyed row (scalar models.coder resolves to it) has a
+			// fourth column, the apply channel (intent 0035 S11).
+			if l != "models.claude.coder\tlocal-model\tlocal\tnot applied at launch: alias only" {
+				t.Errorf("engine-keyed row = %q", l)
+			}
+			continue
+		}
 		if len(f) != 3 {
 			t.Fatalf("line %q is not <key>\\t<value>\\t<source>", l)
 		}
@@ -84,8 +92,8 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 		}
 		got[f[0]] = f[1] + "\t" + f[2]
 	}
-	if len(lines) != 15 {
-		t.Errorf("%d lines, want 15 (11 class B and 4 class C keys):\n%s", len(lines), stdout)
+	if len(lines) != 16 {
+		t.Errorf("%d lines, want 16 (11 class B and 4 class C keys, one engine-keyed row):\n%s", len(lines), stdout)
 	}
 	for key, want := range map[string]string{
 		"models.coder":       "local-model\tlocal",
