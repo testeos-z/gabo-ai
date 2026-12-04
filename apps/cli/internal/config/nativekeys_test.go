@@ -142,6 +142,8 @@ func TestTeamModelSetting(t *testing.T) {
 		{"default is not an agent", "models:\n  claude:\n    default: d\n", "", "", "claude", "gabo-default", "", "", false},
 		{"reviewer is a script skill, not an agent file", "models:\n  claude:\n    reviewer: r\n", "", "", "claude", "gabo-reviewer", "", "", false},
 		{"engine without a filled row", "models:\n  pi:\n    coder: m\n", "", "", "pi", "gabo-coder", "", "", false},
+		{"codex scalar shorthand of the configured engine", "runtimes:\n  coder: codex\nmodels:\n  coder: old\n", "", "", "codex", "gabo-coder", "model", "old", true},
+		{"codex scalar ignored when the role runs on another engine", "runtimes:\n  coder: claude\nmodels:\n  coder: old\n", "", "", "codex", "gabo-coder", "", "", false},
 		{"codex role value", "models:\n  codex:\n    coder: m\n", "", "", "codex", "gabo-coder", "model", "m", true},
 		{"codex default fallback", "models:\n  codex:\n    default: d\n", "", "", "codex", "gabo-pm", "model", "d", true},
 	}
@@ -187,6 +189,9 @@ func TestTeamEffortSetting(t *testing.T) {
 		wantKey, wantValue string
 		wantOK             bool
 	}{
+		{"codex scalar shorthand of the configured engine", "runtimes:\n  coder: codex\neffort:\n  coder: low\n", "", "", "codex", "gabo-coder", "model_reasoning_effort", "low", true},
+		{"codex engine form beats the scalar", "runtimes:\n  coder: codex\neffort:\n  coder: low\n  codex:\n    coder: high\n", "", "", "codex", "gabo-coder", "model_reasoning_effort", "high", true},
+		{"codex scalar ignored when the role runs on another engine", "runtimes:\n  coder: claude\neffort:\n  coder: low\n", "", "", "codex", "gabo-coder", "", "", false},
 		{"codex role value", "effort:\n  codex:\n    coder: low\n", "", "", "codex", "gabo-coder", "model_reasoning_effort", "low", true},
 		{"codex default fallback", "effort:\n  codex:\n    default: medium\n    coder: low\n", "", "", "codex", "gabo-pm", "model_reasoning_effort", "medium", true},
 		{"claude effort key", "effort:\n  claude:\n    coder: high\n", "", "", "claude", "gabo-coder", "effort", "high", true},

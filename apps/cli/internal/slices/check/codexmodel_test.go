@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,8 +48,13 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 	got := codexBuiltModels(t, "1.2.3", teamConfig(t, "models:\n  codex:\n    coder: m\neffort:\n  codex:\n    coder: low\n"))
 	doc := string(got[".codex/agents/gabo-coder.toml"].Data)
 	kv := agentTOML(t, doc)
-	if kv["model"] != "m" || kv["model_reasoning_effort"] != "low" || len(kv) != 5 {
-		t.Errorf("gabo-coder keys = %v", kv)
+	var keys []string
+	for k := range kv {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	if want := []string{"description", "developer_instructions", "model", "model_reasoning_effort", "name"}; !slices.Equal(keys, want) || kv["model"] != "m" || kv["model_reasoning_effort"] != "low" {
+		t.Errorf("gabo-coder keys = %v, values %v", keys, kv)
 	}
 	for _, banned := range []string{"sandbox_mode", "features"} {
 		if _, ok := kv[banned]; ok {
@@ -57,7 +63,7 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 	}
 	lines := strings.Split(doc, "\n")
 	for i, l := range lines {
-		if strings.HasPrefix(l, "description = ") && (lines[i+1] != `model = "m"` || lines[i+2] != `model_reasoning_effort = "low"`) {
+		if strings.HasPrefix(l, "description = ") && (i+2 >= len(lines) || lines[i+1] != `model = "m"` || lines[i+2] != `model_reasoning_effort = "low"`) {
 			t.Errorf("model lines not right after description:\n%s", doc)
 		}
 	}
@@ -138,7 +144,7 @@ func TestCodexRuntimeSkillDocumentsTheModelRule(t *testing.T) {
 	for _, want := range []string{
 		"models.codex.<role>", "models.codex.default", "effort.codex.<role>", "effort.codex.default",
 		"model_reasoning_effort", "probes.md", "intent 0035 S4", "never `gabo.local.yaml`",
-		"trusted project", "codex exec -m",
+		"trusted project", "codex exec -m", "the deprecated scalar `effort.<role>`",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("gabo-runtime-codex/SKILL.md lacks %q", want)
