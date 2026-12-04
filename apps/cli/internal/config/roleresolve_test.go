@@ -1,20 +1,53 @@
 package config
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
-// withoutDeprecation drops the S14 deprecation warnings, for the 0034 tests that
-// use the scalar form on purpose and count only their own warnings.
-func withoutDeprecation(warnings []string) []string {
+// expectedDeprecations lists, from the layer files a test loads, the exact
+// deprecation warning prefix of every set 0034 scalar key (S14), one per key
+// and file, so a test of 0034 behavior that uses the scalar form on purpose
+// still asserts every warning it gets.
+func expectedDeprecations(t *testing.T, layerFiles files) []string {
+	t.Helper()
 	var out []string
-	for _, w := range warnings {
-		if !strings.Contains(w, "is deprecated: use ") {
-			out = append(out, w)
+	for name, content := range layerFiles {
+		var doc map[string]any
+		if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
+			t.Fatalf("decode %s: %v", name, err)
+		}
+		for _, kind := range roleKinds {
+			for _, role := range scalarRoles {
+				key := string(kind) + "." + role
+				if v, ok := lookup(doc, key); ok && !isUnset(v) {
+					out = append(out, fmt.Sprintf("%s: key %q is deprecated: use %s.", name, key, kind))
+				}
+			}
 		}
 	}
 	return out
+}
+
+// withoutDeprecation removes exactly the expected deprecation warnings (each
+// must be present once) and returns the others, which the caller asserts as
+// strictly as before.
+func withoutDeprecation(t *testing.T, warnings, expected []string) []string {
+	t.Helper()
+	rest := slices.Clone(warnings)
+	for _, prefix := range expected {
+		i := slices.IndexFunc(rest, func(w string) bool { return strings.HasPrefix(w, prefix) })
+		if i < 0 {
+			t.Errorf("missing deprecation warning %q in %q", prefix, warnings)
+			continue
+		}
+		rest = slices.Delete(rest, i, i+1)
+	}
+	return rest
 }
 
 func resolveWith(t *testing.T, project, user, local string) Resolution {

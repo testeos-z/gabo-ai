@@ -129,7 +129,10 @@ func TestLoadLayersClassBResolvesPerKey(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadLayers() error = %v", err)
 			}
-			if w := withoutDeprecation(res.Warnings); len(w) != 0 {
+			// These cases use the deprecated scalar form on purpose (0034
+			// behavior kept, intent 0035 S14): only its exact deprecation
+			// warnings are set aside; any other warning still fails.
+			if w := withoutDeprecation(t, res.Warnings, expectedDeprecations(t, r)); len(w) != 0 {
 				t.Errorf("warnings = %q, want none for a class B key", w)
 			}
 			tc.check(t, res.Config)

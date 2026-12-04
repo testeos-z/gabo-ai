@@ -13,6 +13,9 @@ import (
 // scalar <role> when the role's configured engine is that engine, so the
 // engine form wins when both are set in one layer. The first set value wins; a
 // value that is unset (null, empty) never overrides; nothing set is unset.
+// Layer order is tried before key form (plan T6): the engine form wins over the
+// scalar only inside one layer, and a scalar in a higher layer still beats an
+// engine form in a lower one.
 
 // RoleKind names a role map the resolver reads.
 type RoleKind string

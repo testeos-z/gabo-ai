@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -72,7 +73,15 @@ func TestLoadLayersLimitsIgnoreNonCompliantUserValues(t *testing.T) {
 				t.Fatalf("LoadLayers() error = %v", err)
 			}
 			tc.check(t, res.Config)
-			warnings := withoutDeprecation(res.Warnings)
+			// The limits act on the deprecated scalar form (0034), so these
+			// cases set it on purpose: only its exact deprecation warnings are
+			// set aside (intent 0035 S14); the limit warnings stay strict.
+			expected := expectedDeprecations(t, r)
+			if tc.warn != nil {
+				// The ignored value is gone before the scalar warnings run.
+				expected = slices.DeleteFunc(expected, func(p string) bool { return strings.HasPrefix(p, tc.file+":") })
+			}
+			warnings := withoutDeprecation(t, res.Warnings, expected)
 			if tc.warn == nil {
 				if len(warnings) != 0 {
 					t.Errorf("warnings = %q, want none", warnings)
