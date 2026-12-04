@@ -66,7 +66,9 @@ func ProjectLimitErrors(file string, doc map[string]any) []string {
 		return nil
 	}
 	var out []string
-	for _, h := range enforceLimits(cp, limits) {
+	hits := enforceLimits(cp, limits)
+	hits = append(hits, modelLimitHits(cp, limits, docScalarRoleEngines(cp))...)
+	for _, h := range hits {
 		out = append(out, fmt.Sprintf("%s: %s: value %s is beyond %s", file, h.Key, h.Value, h.Limit))
 	}
 	sort.Strings(out)
@@ -138,6 +140,11 @@ func scalarRoleEngines(layers []Layer, docs []map[string]any) map[string]string 
 			merged = Merge(merged, docs[i])
 		}
 	}
+	return docScalarRoleEngines(merged)
+}
+
+// docScalarRoleEngines is scalarRoleEngines for one merged document.
+func docScalarRoleEngines(merged map[string]any) map[string]string {
 	out := map[string]string{}
 	raw, ok := merged["runtimes"]
 	if !ok || raw == nil {
@@ -161,15 +168,27 @@ func scalarRoleEngines(layers []Layer, docs []map[string]any) map[string]string 
 // removed so the next compliant layer applies. It returns one warning per
 // removed value, sorted by key. An engine without a list is not restricted.
 func applyModelLimits(doc map[string]any, l Limits, roleEngines map[string]string, file string) []string {
+	var warnings []string
+	for _, h := range modelLimitHits(doc, l, roleEngines) {
+		warnings = append(warnings, fmt.Sprintf(
+			"%s: key %q value %s is beyond the team limit %s and is ignored; the next layer applies", file, h.Key, h.Value, h.Limit))
+	}
+	sort.Strings(warnings)
+	return warnings
+}
+
+// modelLimitHits removes, in doc, every model beyond limits.allowed_models and
+// returns what it found. gabo check reports the project layer's hits as errors
+// (intent 0035 S8).
+func modelLimitHits(doc map[string]any, l Limits, roleEngines map[string]string) []limitHit {
 	models, _ := doc["models"].(map[string]any)
 	if models == nil {
 		return nil
 	}
-	var warnings []string
+	var hits []limitHit
 	ignore := func(m map[string]any, field, key, value, limit string) {
 		delete(m, field)
-		warnings = append(warnings, fmt.Sprintf(
-			"%s: key %q value %s is beyond the team limit %s and is ignored; the next layer applies", file, key, value, limit))
+		hits = append(hits, limitHit{Key: key, Value: value, Limit: limit})
 	}
 	for _, engine := range ModelEngines {
 		allowed := l.AllowedModels.For(engine)
@@ -193,8 +212,7 @@ func applyModelLimits(doc map[string]any, l Limits, roleEngines map[string]strin
 			}
 		}
 	}
-	sort.Strings(warnings)
-	return warnings
+	return hits
 }
 
 func contains(list []string, s string) bool {
