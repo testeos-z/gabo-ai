@@ -56,7 +56,7 @@ Native model keys (to be confirmed by the S12 probes before the plan relies on t
 | D4 | Rebuild trigger | (a) rebuild on any layer change; (b) rebuild only when `gabo.yaml` model keys change | (b). Reason: **Proposed (auto)**, user layers never reach files (D3), so only the team layer needs it; `gabo check` reports drift (S9) | No rebuild after `gabo.local.yaml` edits |
 | D5 | Pi route | (a) write the model into Pi agent files or `subagents.json`; (b) report only and point to the Pi profile | (b). Reason: **Proposed (auto)**, no documented key, and gabo never edits the subagent package's `subagents.json` or the user's Pi config (0026 D4, runtime Hard Rules) | Pi stays on the owner's Pi model; revisited if a probe (S12) finds a documented key |
 | D6 | Allowed models | (a) exact names per engine; (b) glob or family patterns; (c) none | (a). Reason: **Proposed (auto)**, smallest checkable form; names differ per engine so the list is per engine | Patterns are a later change if lists churn; this is the "allowed models" deferred by 0034 open question 2 |
-| D7 | Effort and max effort | (a) `effort.<engine>.<role>` applied only where the engine has a key, no max-effort limit; (b) add a limit | (a). Reason: **Proposed (auto)**, effort vocabularies differ per engine and only Codex's key is verified; `max_effort` stays deferred | Effort on engines without a verified key is shown as "not applied" (S11) |
+| D7 | Effort and max effort | (a) `effort.<engine>.<role>` applied only where the engine has a key, no max-effort limit; (b) add a limit | (a). Reason: **Proposed (auto)**, effort vocabularies differ per engine and only Codex's key was verified when written (A1.2 and A1.4: the probes since verified the Claude frontmatter effort key and the OpenCode `#variant`); `max_effort` stays deferred | Effort on engines without a verified key is shown as "not applied" (S11) |
 | D8 | Validation of names | (a) check names against the subscription; (b) limits only | (b). Reason: **Proposed (auto)**, gabo cannot read subscriptions; a refused launch stops the task with the engine's error on its ledger line and no other model is tried (0026 S2) | A typo fails at launch, not at `gabo check` |
 | D9 | Reviewer agent | (a) apply `models.<engine>.reviewer` to a reviewer agent file; (b) record only | (b) while no reviewer agent is built (`agents.yaml` has none). Reason: **Proposed (auto)**, the reviewer is a script skill; the key stays class A for when one exists | Key accepted, shown as "not applied: no reviewer agent" |
 
@@ -103,7 +103,7 @@ Filled by a human only.
 
 ## A1. Amendment (recorded 2026-12-04, plan change #976)
 
-The T4 probes refined statements of this spec. The owner decided on #976 (2026-12-04, see the section 7 row). Requirement ids, acceptance criteria and verification of S1-S14 are otherwise unchanged; where a statement below differs from the text above, this amendment wins.
+The T1 to T4 probes (Claude, Codex, OpenCode and Pi) refined statements of this spec. The owner decided on #976 (2026-12-04, see the section 7 row). Requirement ids, acceptance criteria and verification of S1-S14 are otherwise unchanged; where a statement below differs from the text above, this amendment wins.
 
 ### A1.1 Pi stays report-only (S6 and D5 unchanged)
 
@@ -112,7 +112,8 @@ The T4 probe found that gentle-pi supports `model` and `thinking` in agent front
 ### A1.2 Claude
 
 - The per-launch channel is the Agent tool `model` parameter, which takes aliases only. A user-layer value that is a full model ID is "not applied at launch": gabo launches with the team value and prints the S5 warning (key, engine, reason).
-- The subagent frontmatter `effort` key accepts the vocabulary `low`..`max`; gabo validates `effort.claude.<role>` against it (`gabo check` error naming the key). Open question 5 is answered for Claude.
+- The subagent frontmatter `effort` key accepts the vocabulary `low`..`max`; gabo validates `effort.claude.<role>` against it (`gabo check` error naming the key). - A team-level Claude effort is validated (vocabulary `low`..`max`), but S4 and T9 write only `model` to the Claude agent file. Effort reaches Claude only through the user-layer launch path (T14).
+- Open question 5 is answered for Claude.
 
 ### A1.3 Codex
 
@@ -124,4 +125,4 @@ The T4 probe found that gentle-pi supports `model` and `thinking` in agent front
 - The model value is `provider/model` with an optional `#variant`.
 - `effort.opencode.<role>` is appended to the model as `#<value>`.
 - `models.opencode.<role>` must carry the provider; otherwise gabo joins it from `provider.opencode.<role>`. A bare name with no provider from either source is rejected by `gabo check`.
-- OpenCode has a per-launch channel, so the S5 fallback does not apply to it.
+- OpenCode has a per-launch channel (`--model`), so the S5 fallback does not apply to it, with one exception parallel to the Claude alias-only one: the per-launch `--model` works only for primary or all-mode agents. For a subagent-mode agent gabo launches with the team value, prints the S5 warning, and `gabo config show` reports "not applied at launch: subagent-mode agent" (plan T14 and T15, TRD D32).
