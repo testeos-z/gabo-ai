@@ -17,7 +17,8 @@ import (
 
 // The work-time (T042) and the review and plan commands (T043) were retired
 // (D18, D24): the CLI is an agent compiler with init, check, version and
-// prompt (R31, R39).
+// prompt (R31, R39); `gabo config show` is the read-only view of the
+// effective per-user configuration (intent 0034 S11, TRD D31).
 func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	t.Parallel()
 	root := newRootCommand(deps{version: "1.2.3"})
@@ -25,7 +26,7 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	if want := []string{"check", "init", "prompt", "version"}; !slices.Equal(got, want) {
+	if want := []string{"check", "config", "init", "prompt", "version"}; !slices.Equal(got, want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}
 	var out bytes.Buffer
@@ -34,12 +35,12 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	for _, name := range []string{"init", "check", "version", "prompt"} {
+	for _, name := range []string{"init", "check", "version", "prompt", "config"} {
 		if !strings.Contains(out.String(), "  "+name+" ") {
 			t.Fatalf("help does not list %s:\n%s", name, out.String())
 		}
 	}
-	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "config ", "review", "plan"} {
+	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
 		if strings.Contains(out.String(), "  "+removed) {
 			t.Fatalf("help still lists %s:\n%s", removed, out.String())
 		}
@@ -180,8 +181,11 @@ func TestInitCopiesEmbeddedCatalogWithoutReviewer(t *testing.T) {
 		t.Fatalf("stamp = %q", stamp)
 	}
 	entries, _ := os.ReadDir(project)
-	if len(entries) != 1 || entries[0].Name() != ".gabo" {
-		t.Fatalf("project holds %v, want only .gabo", entries)
+	if len(entries) != 2 || entries[0].Name() != ".gabo" || entries[1].Name() != ".gitignore" {
+		t.Fatalf("project holds %v, want only .gabo and .gitignore", entries)
+	}
+	if ig, _ := os.ReadFile(filepath.Join(project, ".gitignore")); string(ig) != "gabo.local.yaml\n" {
+		t.Fatalf(".gitignore = %q", ig)
 	}
 	// The setup prompt follows the next step verbatim and is written nowhere (D25).
 	if !strings.HasSuffix(out, "next: open your agent in this project and paste this prompt\n"+setupprompt.Text) {

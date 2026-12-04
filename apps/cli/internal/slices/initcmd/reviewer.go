@@ -172,5 +172,18 @@ func (i *Init) Run(ctx context.Context) (Output, error) {
 		return Output{Lines: append(pre, rev.Lines...)}, err
 	}
 	cat, err := i.Catalog.Run(ctx)
-	return Output{Lines: append(append(pre, rev.Lines...), cat.Lines...)}, err
+	lines := append(pre, rev.Lines...)
+	if err != nil && !errors.Is(err, ErrEngineFailures) {
+		return Output{Lines: append(lines, cat.Lines...)}, err
+	}
+	// The .gitignore line comes before the catalog lines, which end with the
+	// next step or the setup prompt.
+	added, gerr := i.Catalog.ensureGitignore()
+	if gerr != nil {
+		return Output{Lines: append(lines, cat.Lines...)}, errors.Join(err, gerr)
+	}
+	if added {
+		lines = append(lines, "added "+localLayerFile+" to "+gitignoreFile+": it holds per-user settings and is never committed")
+	}
+	return Output{Lines: append(lines, cat.Lines...)}, err
 }

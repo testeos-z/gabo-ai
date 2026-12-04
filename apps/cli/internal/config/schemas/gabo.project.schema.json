@@ -9,23 +9,26 @@
     { "$ref": "#/$defs/complete" }
   ],
   "$comment": "The names below close the object; their rules live in $defs/projectKeys.",
-  "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true },
+  "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true },
   "additionalProperties": false,
   "$defs": {
     "projectKeys": {
       "description": "Every project key with its value rules and no required key: a layer may hold only some of them.",
       "properties": {
         "version": {
+          "x-gabo-class": "A",
           "description": "Schema version of this file; missing reads as 0.",
           "type": ["integer", "null"],
           "minimum": 0,
           "maximum": 1
         },
         "mode": {
+          "x-gabo-class": "A",
           "description": "Who resolves questions (R6).",
           "enum": ["manual", "auto", "", null]
         },
         "repo": {
+          "x-gabo-class": "A",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -70,12 +73,13 @@
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "coder": { "$ref": "#/$defs/roleRuntime" },
-            "reviewer": { "$ref": "#/$defs/reviewerRuntime" },
-            "assistant": { "$ref": "#/$defs/assistant" }
+            "coder": { "x-gabo-class": "B", "$ref": "#/$defs/roleRuntime" },
+            "reviewer": { "x-gabo-class": "A", "$ref": "#/$defs/reviewerRuntime" },
+            "assistant": { "x-gabo-class": "B", "$ref": "#/$defs/assistant" }
           }
         },
         "coder": {
+          "x-gabo-class": "A",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -87,6 +91,7 @@
           }
         },
         "review": {
+          "x-gabo-class": "A",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -133,6 +138,7 @@
           }
         },
         "worktree": {
+          "x-gabo-class": "A",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -150,6 +156,7 @@
           }
         },
         "parallelism": {
+          "x-gabo-class": "B",
           "description": "Most coder sessions the cycle runs at once within one wave, that is within one intent's tasks.",
           "type": ["integer", "null"],
           "minimum": 1
@@ -159,17 +166,18 @@
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
-            "tasks": { "$ref": "#/$defs/slot" },
-            "memory": { "$ref": "#/$defs/slot" },
-            "notifications": { "$ref": "#/$defs/slot" },
-            "direct_sessions": { "$ref": "#/$defs/slot" },
-            "methodology": { "$ref": "#/$defs/slot" },
-            "repository_host": { "$ref": "#/$defs/slot" },
-            "reviewer_placement": { "$ref": "#/$defs/slot" },
-            "agent_host": { "$ref": "#/$defs/slot" }
+            "tasks": { "x-gabo-class": "A", "$ref": "#/$defs/slot" },
+            "memory": { "x-gabo-class": "A", "$ref": "#/$defs/slot" },
+            "notifications": { "x-gabo-class": "A", "$ref": "#/$defs/slot" },
+            "direct_sessions": { "x-gabo-class": "B", "$ref": "#/$defs/slot" },
+            "methodology": { "x-gabo-class": "A", "$ref": "#/$defs/slot" },
+            "repository_host": { "x-gabo-class": "A", "$ref": "#/$defs/slot" },
+            "reviewer_placement": { "x-gabo-class": "A", "$ref": "#/$defs/slot" },
+            "agent_host": { "x-gabo-class": "B", "$ref": "#/$defs/slot" }
           }
         },
         "reviewer": {
+          "x-gabo-class": "A",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -191,12 +199,14 @@
           }
         },
         "developers": {
+          "x-gabo-class": "A",
           "description": "Developer catalog: git email to alias (D10).",
           "type": ["object", "null"],
           "propertyNames": { "pattern": "^[^@\\s]+@[^@\\s]+$" },
           "additionalProperties": { "type": "string", "pattern": "\\S" }
         },
         "plan_change": {
+          "x-gabo-class": "A",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -211,6 +221,7 @@
           }
         },
         "wave": {
+          "x-gabo-class": "A",
           "description": "How waves chain. A wave is one intent; chaining is optional.",
           "type": ["object", "null"],
           "additionalProperties": false,
@@ -238,6 +249,7 @@
           }
         },
         "eval": {
+          "x-gabo-class": "A",
           "description": "The agent eval set (intent 0030). Counts default to a minimum of 2 and a maximum of 10 tasks and 1 run per task. The pass threshold and the cap have no default: unset means no threshold and no cap, and the owner sets them. The loader also checks that the effective minimum is at most the effective maximum.",
           "type": ["object", "null"],
           "additionalProperties": false,
@@ -282,7 +294,61 @@
             }
           }
         },
+        "models": {
+          "description": "Model per role, free text read by the engine. A user layer may set assistant and coder; reviewer is team-locked (intent 0034 D6).",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "assistant": { "x-gabo-class": "B", "type": ["string", "null"] },
+            "coder": { "x-gabo-class": "B", "type": ["string", "null"] },
+            "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "type": ["string", "null"] }
+          }
+        },
+        "effort": {
+          "description": "Effort level per role, free text read by the engine; same roles as models.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "assistant": { "x-gabo-class": "B", "type": ["string", "null"] },
+            "coder": { "x-gabo-class": "B", "type": ["string", "null"] },
+            "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "type": ["string", "null"] }
+          }
+        },
+        "provider": {
+          "description": "Provider per role, a map like models and effort (intent 0034 D5); a name, never a credential.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "assistant": { "x-gabo-class": "B", "type": ["string", "null"] },
+            "coder": { "x-gabo-class": "B", "type": ["string", "null"] },
+            "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "type": ["string", "null"] }
+          }
+        },
+        "limits": {
+          "x-gabo-class": "A",
+          "description": "Team limits on user-layer values (intent 0034 S7, D7). Unset means no restriction.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "allowed_engines": {
+              "description": "Engines a user layer may choose for runtimes.assistant and runtimes.coder.",
+              "type": ["array", "null"],
+              "items": { "$ref": "#/$defs/engine" }
+            },
+            "allowed_providers": {
+              "description": "Providers a user layer may choose in provider.<role>.",
+              "type": ["array", "null"],
+              "items": { "type": "string", "pattern": "\\S" }
+            },
+            "max_parallelism": {
+              "description": "Most coder sessions a user layer may ask for; a larger value is clamped.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            }
+          }
+        },
         "locks": {
+          "x-gabo-class": "A",
           "description": "The deterministic hook locks (intent 0028). Each lock has one state: off, warn, ask or block. A missing key reads as block, and as warn for test_files; enabled false turns every lock off. test_files accepts off and warn only.",
           "type": ["object", "null"],
           "additionalProperties": false,
@@ -354,7 +420,7 @@
         { "$ref": "#/$defs/projectKeys" },
         { "$ref": "gabo.user.schema.json#/$defs/personalKeys" }
       ],
-      "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "alias": true, "interaction_level": true, "tone": true, "language": true },
+      "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true, "alias": true, "interaction_level": true, "tone": true, "language": true },
       "additionalProperties": false
     },
     "file": {

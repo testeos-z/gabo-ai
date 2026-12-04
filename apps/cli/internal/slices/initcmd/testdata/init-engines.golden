@@ -1,4 +1,5 @@
 reviewer skill installed to <reviewer> (0.2.6)
+added gabo.local.yaml to .gitignore: it holds per-user settings and is never committed
 catalog updated none → 0.2.6
 next: ask your agent to rebuild the agents, then run gabo check
 engine integration:

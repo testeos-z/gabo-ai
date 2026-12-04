@@ -14,7 +14,8 @@ const MaxVersion = 1
 // global layers only, and a value in the project file is ignored with a
 // warning (DB_SCHEMA key classes, D11). Every other key is a project key and
 // keeps the user -> project deep merge.
-var PersonalKeys = []string{"alias", "interaction_level", "tone", "language"}
+// The list comes from the key-class table (class C).
+var PersonalKeys = keysOfClass(ClassPersonal)
 
 // Interaction levels (R17).
 const (
