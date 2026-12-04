@@ -129,8 +129,8 @@ func TestLoadLayersClassBResolvesPerKey(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadLayers() error = %v", err)
 			}
-			if len(res.Warnings) != 0 {
-				t.Errorf("warnings = %q, want none for a class B key", res.Warnings)
+			if w := withoutDeprecation(res.Warnings); len(w) != 0 {
+				t.Errorf("warnings = %q, want none for a class B key", w)
 			}
 			tc.check(t, res.Config)
 		})
