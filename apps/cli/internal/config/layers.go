@@ -90,6 +90,10 @@ type Resolution struct {
 	// Settings is the effective value and source layer of every class B and
 	// C key (intent 0034 S11), set whenever layers were read.
 	Settings []Setting
+
+	// docs are the layer documents after the class, personal and limit rules,
+	// indexed like Layers; the role resolver reads them (see roleresolve.go).
+	docs []map[string]any
 }
 
 // FileError is a config problem in one file: File is its path, or "merged
@@ -181,6 +185,12 @@ func LoadFile(r Reader, name string) (Resolution, error) {
 	}
 	res.Layers[0].Version = cfg.Version
 	res.Config = cfg
+	// One file is one layer: the role resolver and the scalar-form warnings read it.
+	var doc map[string]any
+	if err := yaml.Unmarshal(b, &doc); err == nil {
+		res.docs = []map[string]any{doc}
+		res.Warnings = append(res.Warnings, scalarWarnings(res, doc, name)...)
+	}
 	return res, nil
 }
 
@@ -269,6 +279,7 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		}
 	}
 	res.Settings = effectiveSettings(res.Layers, docs)
+	res.docs = docs
 	if len(used) == 0 {
 		var looked []string
 		for _, l := range res.Layers {
@@ -292,6 +303,12 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		return res, &FileError{File: "merged from " + strings.Join(used, ", "), Err: err}
 	}
 	res.Config = cfg
+	// The 0034 scalar role keys are shorthand for the role's engine (intent 0035 S14).
+	for _, i := range mergeOrder(res.Layers) {
+		if res.Layers[i].Found {
+			res.Warnings = append(res.Warnings, scalarWarnings(res, docs[i], res.Layers[i].Path)...)
+		}
+	}
 	return res, nil
 }
 
