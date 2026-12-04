@@ -75,6 +75,17 @@ func (r Resolution) TeamEffortSetting(engine, agentID string) (key, value string
 	return r.teamSetting(KindEffort, engine, agentID)
 }
 
+// ClaudeEfforts is the vocabulary of the Claude subagent frontmatter effort key
+// (probes.md section Claude row c, spec A1.2).
+var ClaudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+// TeamRoleValue is the value of kind for (engine, role) in the team layer
+// alone, with the dotted key that set it (intent 0035 S9: drift and the
+// validity of a team value never read a user layer).
+func (r Resolution) TeamRoleValue(kind RoleKind, engine, role string) RoleValue {
+	return r.resolveRole(kind, engine, role, true)
+}
+
 func (r Resolution) teamSetting(kind RoleKind, engine, agentID string) (key, value string, ok bool) {
 	keys, has := NativeKeysFor(engine)
 	role, isAgent := agentRole(agentID)

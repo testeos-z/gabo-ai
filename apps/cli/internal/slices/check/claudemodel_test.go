@@ -81,7 +81,7 @@ func TestClaudeBuildWritesTheTeamModel(t *testing.T) {
 			t.Errorf("%s changed by a coder-only model", p)
 		}
 	}
-	if rep := run(t, got, configFiles{projectFile: validConfig}, Settings{}); rep.Failed {
+	if rep := runModels(t, got, goodUser(), validConfig+"models:\n  claude:\n    coder: m\n", ""); rep.Failed {
 		t.Errorf("gabo check on the built set: %v", rep.Lines)
 	}
 }

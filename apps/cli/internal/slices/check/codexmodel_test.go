@@ -72,7 +72,7 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 			t.Errorf("%s changed by a coder-only value", p)
 		}
 	}
-	if rep := runCodex(t, got, codexUser(), "1.2.3"); rep.Failed {
+	if rep := runModels(t, got, codexUser(), codexConfig+"models:\n  codex:\n    coder: m\neffort:\n  codex:\n    coder: low\n", ""); rep.Failed {
 		t.Errorf("gabo check on the built set: %v", rep.Lines)
 	}
 }
