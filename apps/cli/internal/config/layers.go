@@ -271,6 +271,14 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 			res.Warnings = append(res.Warnings, applyLimits(docs[i], limits, l.Path)...)
 		}
 	}
+	// The model limit reads the engine each role runs on, so it runs after the
+	// engine limit above has dropped what it forbids (intent 0035 S7).
+	roleEngines := scalarRoleEngines(res.Layers, docs)
+	for _, i := range mergeOrder(res.Layers) {
+		if l := res.Layers[i]; l.Found && (l.Name == LayerUser || l.Name == LayerLocal) {
+			res.Warnings = append(res.Warnings, applyModelLimits(docs[i], limits, roleEngines, l.Path)...)
+		}
+	}
 	// Merge lowest first: project, global user file, project-local file.
 	var merged map[string]any
 	for _, i := range mergeOrder(res.Layers) {
