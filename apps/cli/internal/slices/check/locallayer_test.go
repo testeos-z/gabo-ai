@@ -22,9 +22,13 @@ func TestGaboCheckReadsTheLocalLayer(t *testing.T) {
 		local string
 		want  string
 	}{
-		"unknown key": {"colour: blue\n", "✗ " + localFile + ": decode yaml: yaml: unmarshal errors:"},
-		"credential":  {"review:\n  pi_credential_env: sk-abc123\n", "✗ " + localFile + ": review.pi_credential_env: "},
-		"valid":       {"models:\n  coder: m\nprovider:\n  coder: p\n", ""},
+		"unknown key":        {"colour: blue\n", "✗ " + localFile + ": decode yaml: yaml: unmarshal errors:"},
+		"credential":         {"review:\n  pi_credential_env: sk-abc123\n", "✗ " + localFile + ": review.pi_credential_env: "},
+		"valid":              {"models:\n  coder: m\nprovider:\n  coder: p\n", ""},
+		"valid engine-keyed": {"models:\n  claude:\n    coder: m\n    default: light\neffort:\n  codex:\n    pm: low\nlimits:\n  allowed_models:\n    claude: [m]\n", ""},
+		"unknown engine":     {"models:\n  gemini:\n    coder: x\n", "field gemini not found"},
+		"unknown role":       {"models:\n  claude:\n    planner: x\n", "field planner not found"},
+		"credential model":   {"models:\n  claude:\n    coder: sk-abc123\n", "✗ " + localFile + ": models.claude.coder: "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -39,7 +43,7 @@ func TestGaboCheckReadsTheLocalLayer(t *testing.T) {
 				}
 				return
 			}
-			if !rep.Failed || !strings.Contains(joined(rep), tc.want) {
+			if !rep.Failed || !strings.Contains(joined(rep), tc.want) || !strings.Contains(joined(rep), "✗ "+localFile+": ") {
 				t.Fatalf("output:\n%s\nwant a failure containing %q", joined(rep), tc.want)
 			}
 		})
