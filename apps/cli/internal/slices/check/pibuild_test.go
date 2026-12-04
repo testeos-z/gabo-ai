@@ -389,7 +389,7 @@ func TestSetupSkillNamesThePiProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), "set it in your Pi profile") {
+	if !strings.Contains(string(b), "set the model in your Pi profile") {
 		t.Error("gabo-setup/SKILL.md does not say where to set a Pi model")
 	}
 }

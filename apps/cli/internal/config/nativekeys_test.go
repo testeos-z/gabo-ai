@@ -113,11 +113,30 @@ func TestTeamModelSettingPiWritesNothing(t *testing.T) {
 	}
 }
 
+// Intent 0035 S4, S12, T10: Codex is filled from the T2 probe (probes.md,
+// section Codex): the agent TOML keys model and model_reasoning_effort, and the
+// per-launch channel codex exec -m and -c model_reasoning_effort.
+func TestNativeKeysCodexRow(t *testing.T) {
+	t.Parallel()
+	got, ok := NativeKeysFor("codex")
+	if !ok {
+		t.Fatal("NativeKeysFor(codex) has no row")
+	}
+	want := NativeKeys{
+		ModelKey:      "model",
+		EffortKey:     "model_reasoning_effort",
+		LaunchChannel: "codex exec -m <model>; -c model_reasoning_effort=<value>",
+	}
+	if got != want {
+		t.Errorf("codex row = %+v, want %+v", got, want)
+	}
+}
+
 // An engine whose probe task has not filled its row has none, and so does an
 // unknown name: the table never invents a key (S12).
 func TestNativeKeysUnfilledAndUnknownEngines(t *testing.T) {
 	t.Parallel()
-	for _, engine := range []string{"codex", "bogus", ""} {
+	for _, engine := range []string{"bogus", ""} {
 		if _, ok := NativeKeysFor(engine); ok {
 			t.Errorf("NativeKeysFor(%q) has a row before its task fills it", engine)
 		}
@@ -148,7 +167,11 @@ func TestTeamModelSetting(t *testing.T) {
 		{"id without the gabo prefix is no agent", "models:\n  claude:\n    default: d\n", "", "", "claude", "coder", "", "", false},
 		{"default is not an agent", "models:\n  claude:\n    default: d\n", "", "", "claude", "gabo-default", "", "", false},
 		{"reviewer is a script skill, not an agent file", "models:\n  claude:\n    reviewer: r\n", "", "", "claude", "gabo-reviewer", "", "", false},
-		{"engine without a filled row", "models:\n  codex:\n    coder: m\n", "", "", "codex", "gabo-coder", "", "", false},
+		{"engine without a filled row", "models:\n  pi:\n    coder: m\n", "", "", "pi", "gabo-coder", "", "", false},
+		{"codex scalar shorthand of the configured engine", "runtimes:\n  coder: codex\nmodels:\n  coder: old\n", "", "", "codex", "gabo-coder", "model", "old", true},
+		{"codex scalar ignored when the role runs on another engine", "runtimes:\n  coder: claude\nmodels:\n  coder: old\n", "", "", "codex", "gabo-coder", "", "", false},
+		{"codex role value", "models:\n  codex:\n    coder: m\n", "", "", "codex", "gabo-coder", "model", "m", true},
+		{"codex default fallback", "models:\n  codex:\n    default: d\n", "", "", "codex", "gabo-pm", "model", "d", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -176,6 +199,60 @@ func TestFrontmatterModelLine(t *testing.T) {
 	} {
 		if got := FrontmatterLine(c.key, c.value); got != c.want {
 			t.Errorf("FrontmatterLine(%q, %q) = %q, want %q", c.key, c.value, got, c.want)
+		}
+	}
+}
+
+// Intent 0035 S4, D3, T10: the team effort of an agent reads the project layer
+// only, tries <engine>.<role> then <engine>.default, and names the engine's
+// native effort key.
+func TestTeamEffortSetting(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name               string
+		project, user, loc string
+		engine, agent      string
+		wantKey, wantValue string
+		wantOK             bool
+	}{
+		{"codex scalar shorthand of the configured engine", "runtimes:\n  coder: codex\neffort:\n  coder: low\n", "", "", "codex", "gabo-coder", "model_reasoning_effort", "low", true},
+		{"codex engine form beats the scalar", "runtimes:\n  coder: codex\neffort:\n  coder: low\n  codex:\n    coder: high\n", "", "", "codex", "gabo-coder", "model_reasoning_effort", "high", true},
+		{"codex scalar ignored when the role runs on another engine", "runtimes:\n  coder: claude\neffort:\n  coder: low\n", "", "", "codex", "gabo-coder", "", "", false},
+		{"codex role value", "effort:\n  codex:\n    coder: low\n", "", "", "codex", "gabo-coder", "model_reasoning_effort", "low", true},
+		{"codex default fallback", "effort:\n  codex:\n    default: medium\n    coder: low\n", "", "", "codex", "gabo-pm", "model_reasoning_effort", "medium", true},
+		{"claude effort key", "effort:\n  claude:\n    coder: high\n", "", "", "claude", "gabo-coder", "effort", "high", true},
+		{"unset writes nothing", "models:\n  codex:\n    coder: m\n", "", "", "codex", "gabo-coder", "", "", false},
+		{"user layer never reaches the file", "", "effort:\n  codex:\n    coder: max\n", "", "codex", "gabo-coder", "", "", false},
+		{"other engine never written", "effort:\n  claude:\n    coder: low\n", "", "", "codex", "gabo-coder", "", "", false},
+		{"opencode has no effort key (variant suffix)", "effort:\n  opencode:\n    coder: high\n", "", "", "opencode", "gabo-coder", "", "", false},
+		{"engine without a row", "effort:\n  pi:\n    coder: low\n", "", "", "pi", "gabo-coder", "", "", false},
+		{"reviewer is no agent file", "effort:\n  codex:\n    reviewer: low\n", "", "", "codex", "gabo-reviewer", "", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			res := resolveWith(t, with(c.project), c.user, c.loc)
+			key, value, ok := res.TeamEffortSetting(c.engine, c.agent)
+			if key != c.wantKey || value != c.wantValue || ok != c.wantOK {
+				t.Errorf("TeamEffortSetting(%s, %s) = (%q, %q, %v), want (%q, %q, %v)",
+					c.engine, c.agent, key, value, ok, c.wantKey, c.wantValue, c.wantOK)
+			}
+		})
+	}
+}
+
+// The TOML line writes a value as a basic string.
+func TestTOMLLine(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ key, value, want string }{
+		{"model", "m", `model = "m"`},
+		{"model", `a"b`, `model = "a\"b"`},
+		{"model", `a\b`, `model = "a\\b"`},
+		{"model", "a\nb", `model = "a\nb"`},
+		{"model", "a\x01b", `model = "a\u0001b"`},
+	} {
+		if got := TOMLLine(c.key, c.value); got != c.want {
+			t.Errorf("TOMLLine(%q, %q) = %s, want %s", c.key, c.value, got, c.want)
 		}
 	}
 }

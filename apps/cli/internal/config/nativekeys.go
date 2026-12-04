@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -25,6 +26,9 @@ var nativeKeys = map[string]NativeKeys{
 	// Claude Code 2.1.336, probes.md section Claude rows a to c: frontmatter
 	// model and effort; the Agent tool takes a model alias, never a full ID.
 	"claude": {ModelKey: "model", EffortKey: "effort", LaunchChannel: "Agent tool model parameter (alias only)"},
+	// codex-cli 0.173.0, probes.md section Codex rows a to c: agent TOML model
+	// and model_reasoning_effort; a launch takes codex exec -m and -c.
+	"codex": {ModelKey: "model", EffortKey: "model_reasoning_effort", LaunchChannel: "codex exec -m <model>; -c model_reasoning_effort=<value>"},
 	// OpenCode v2.4.4, probes.md section OpenCode rows a to c: frontmatter model
 	// is provider/model with an optional #variant; effort is that variant, so
 	// no effort key; opencode run --model takes the same value.
@@ -67,14 +71,33 @@ func agentRole(id string) (string, bool) {
 // reaches a committed file. ok is false, and nothing is written, when the
 // engine has no row, the id is no agent, or the team value is unset.
 func (r Resolution) TeamModelSetting(engine, agentID string) (key, value string, ok bool) {
+	return r.teamSetting(KindModels, engine, agentID)
+}
+
+// TeamEffortSetting is TeamModelSetting for the effort: the native effort key
+// of the engine and the team value of effort.<engine>.<role> then
+// effort.<engine>.default (intent 0035 S4, D3).
+func (r Resolution) TeamEffortSetting(engine, agentID string) (key, value string, ok bool) {
+	return r.teamSetting(KindEffort, engine, agentID)
+}
+
+func (r Resolution) teamSetting(kind RoleKind, engine, agentID string) (key, value string, ok bool) {
 	keys, has := NativeKeysFor(engine)
 	role, isAgent := agentRole(agentID)
 	if !has || !isAgent || keys.ModelKey == "" {
 		return "", "", false
 	}
-	v := r.resolveRole(KindModels, engine, role, true)
+	v := r.resolveRole(kind, engine, role, true)
 	if v.Value == "" {
 		return "", "", false
+	}
+	if kind == KindEffort {
+		// An engine with no effort key (OpenCode folds it into the model
+		// variant) writes no separate effort line.
+		if keys.EffortKey == "" {
+			return "", "", false
+		}
+		return keys.EffortKey, v.Value, true
 	}
 	if engine == "opencode" {
 		value, ok := r.opencodeModel(role, v.Value)
@@ -119,4 +142,29 @@ func FrontmatterLine(key, value string) string {
 		return key + ": " + value
 	}
 	return key + ": '" + strings.ReplaceAll(value, "'", "''") + "'"
+}
+
+// TOMLLine returns key = "value" for an agent file in TOML, the value written
+// as a basic string: backslash, quote and control characters escaped.
+func TOMLLine(key, value string) string {
+	var b strings.Builder
+	for _, c := range value {
+		switch {
+		case c == '\\':
+			b.WriteString(`\\`)
+		case c == '"':
+			b.WriteString(`\"`)
+		case c == '\n':
+			b.WriteString(`\n`)
+		case c == '\t':
+			b.WriteString(`\t`)
+		case c == '\r':
+			b.WriteString(`\r`)
+		case c < 0x20 || c == 0x7f:
+			fmt.Fprintf(&b, `\u%04X`, c)
+		default:
+			b.WriteRune(c)
+		}
+	}
+	return key + ` = "` + b.String() + `"`
 }
