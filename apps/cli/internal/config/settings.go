@@ -29,7 +29,7 @@ type Setting struct {
 // highest layer that still sets the key.
 func effectiveSettings(layers []Layer, docs []map[string]any) []Setting {
 	order := mergeOrder(layers)
-	keys := append(keysOfClass(ClassTeamDefault), keysOfClass(ClassPersonal)...)
+	keys := settingKeys()
 	out := make([]Setting, 0, len(keys))
 	for _, key := range keys {
 		s := Setting{Key: key, Source: SourceDefault}
@@ -42,6 +42,19 @@ func effectiveSettings(layers []Layer, docs []map[string]any) []Setting {
 			}
 		}
 		out = append(out, s)
+	}
+	return out
+}
+
+// settingKeys lists the keys of effectiveSettings: class B, then class C, in
+// table order. The engine-keyed role values are not listed here; they get their
+// own rows (intent 0035 S11, a later task).
+func settingKeys() []string {
+	var out []string
+	for _, k := range append(keysOfClass(ClassTeamDefault), keysOfClass(ClassPersonal)...) {
+		if !isEngineRoleKey(k) {
+			out = append(out, k)
+		}
 	}
 	return out
 }

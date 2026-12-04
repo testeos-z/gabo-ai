@@ -35,7 +35,7 @@ func TestLoadLayersExposesTheEffectiveValueAndSourceOfEveryBAndCKey(t *testing.T
 	for _, s := range res.Settings {
 		keys = append(keys, s.Key)
 	}
-	want = append(keysOfClass(ClassTeamDefault), keysOfClass(ClassPersonal)...)
+	want = settingKeys()
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys = %v, want %v", keys, want)
 	}
