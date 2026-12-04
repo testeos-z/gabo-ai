@@ -60,7 +60,7 @@ func TestOpencodeBuildWritesTheTeamModel(t *testing.T) {
 			t.Errorf("%s changed by a coder-only model", p)
 		}
 	}
-	wantPassed(t, runOpencode(t, got, "1.2.3"), PassedLine)
+	wantPassed(t, runModels(t, got, goodUser(), readTestdata(t, "gabo.yaml")+"models:\n  opencode:\n    coder: p/m\n", ""), PassedLine)
 }
 
 // Unset values, a value under another engine and a model with no provider
