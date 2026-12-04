@@ -78,3 +78,14 @@ wave:
 
 worktree:
   keep: []
+
+# Owner 2026-12-04: per-role Claude models to stretch the subscription (intent 0035 keys).
+models:
+  claude:
+    coder: haiku
+    pm: sonnet
+    dev-lead: sonnet
+    plan-reviewer: sonnet
+    db-master: haiku
+    frontend: haiku
+    reviewer: sonnet

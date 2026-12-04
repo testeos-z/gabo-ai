@@ -1,6 +1,7 @@
 ---
 name: gabo-coder
 description: 'Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge.'
+model: haiku
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 skills:
   - gabo-coder

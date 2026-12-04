@@ -1,6 +1,7 @@
 ---
 name: gabo-pm
 description: 'Directiva product manager; writes the PRD, each intent and its spec, and opens plan-change proposals.'
+model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__engram__*, WebFetch, WebSearch, Skill
 skills:
   - gabo-pm
