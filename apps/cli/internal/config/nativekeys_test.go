@@ -87,6 +87,32 @@ func TestTeamModelSettingOpencode(t *testing.T) {
 	}
 }
 
+// Intent 0035 S6, S12, D5, T12: Pi has a row from the T4 probe and it is empty:
+// no model key, no effort key and no per-launch channel, because gabo writes no
+// Pi model; the owner sets it in the Pi profile.
+func TestNativeKeysPiRowIsEmpty(t *testing.T) {
+	t.Parallel()
+	got, ok := NativeKeysFor("pi")
+	if !ok {
+		t.Fatal("NativeKeysFor(pi) has no row")
+	}
+	if got != (NativeKeys{}) {
+		t.Errorf("pi row = %+v, want the empty row", got)
+	}
+}
+
+// Intent 0035 S6, T12: no Pi team value is ever returned for an agent file,
+// whatever models, effort and provider hold for pi.
+func TestTeamModelSettingPiWritesNothing(t *testing.T) {
+	t.Parallel()
+	res := resolveWith(t, with("models:\n  pi:\n    coder: m\n    default: d\neffort:\n  pi:\n    coder: high\nprovider:\n  pi:\n    coder: p\n"), "", "")
+	for _, agent := range []string{"gabo-coder", "gabo-pm", "gabo-assistant"} {
+		if key, value, ok := res.TeamModelSetting("pi", agent); ok || key != "" || value != "" {
+			t.Errorf("TeamModelSetting(pi, %s) = (%q, %q, %v), want nothing", agent, key, value, ok)
+		}
+	}
+}
+
 // Intent 0035 S4, S12, T10: Codex is filled from the T2 probe (probes.md,
 // section Codex): the agent TOML keys model and model_reasoning_effort, and the
 // per-launch channel codex exec -m and -c model_reasoning_effort.
@@ -110,7 +136,7 @@ func TestNativeKeysCodexRow(t *testing.T) {
 // unknown name: the table never invents a key (S12).
 func TestNativeKeysUnfilledAndUnknownEngines(t *testing.T) {
 	t.Parallel()
-	for _, engine := range []string{"pi", "bogus", ""} {
+	for _, engine := range []string{"bogus", ""} {
 		if _, ok := NativeKeysFor(engine); ok {
 			t.Errorf("NativeKeysFor(%q) has a row before its task fills it", engine)
 		}

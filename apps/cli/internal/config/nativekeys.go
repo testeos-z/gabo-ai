@@ -33,6 +33,12 @@ var nativeKeys = map[string]NativeKeys{
 	// is provider/model with an optional #variant; effort is that variant, so
 	// no effort key; opencode run --model takes the same value.
 	"opencode": {ModelKey: "model", EffortKey: "", LaunchChannel: "opencode run --model provider/model#variant"},
+	// Pi 1.8.0 with gentle-pi 5.1.0, probes.md section Pi rows a and b: the
+	// package reads a frontmatter model and thinking, and subagent_run takes
+	// no model; gabo uses neither (owner decision on #976, option B, intent
+	// 0035 S6, D5): the row is empty, nothing is written and no launch
+	// carries a model, so the owner sets it in the Pi profile.
+	"pi": {},
 }
 
 // NativeKeysFor returns the row of an engine, and false when its probe task has
@@ -89,7 +95,7 @@ func (r Resolution) TeamRoleValue(kind RoleKind, engine, role string) RoleValue 
 func (r Resolution) teamSetting(kind RoleKind, engine, agentID string) (key, value string, ok bool) {
 	keys, has := NativeKeysFor(engine)
 	role, isAgent := agentRole(agentID)
-	if !has || !isAgent {
+	if !has || !isAgent || keys.ModelKey == "" {
 		return "", "", false
 	}
 	v := r.resolveRole(kind, engine, role, true)
