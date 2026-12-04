@@ -1,6 +1,7 @@
 package check
 
 import (
+	"regexp"
 	"io/fs"
 	"path"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -108,6 +110,14 @@ const piWhere = "`.agents/skills/<name>/SKILL.md`"
 // adapters (intent 0008 S3); plus the .pi/settings.json gabo init writes.
 func piBuilt(t *testing.T, version string) fstest.MapFS {
 	t.Helper()
+	return piBuiltModels(t, version, nil)
+}
+
+// piBuiltModels is piBuilt with the team layer of gabo.yaml: res, when set, is
+// asked for each agent's model line through config.TeamModelSetting, the
+// function the skill's rule is written from (intent 0035 S6, T12).
+func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
+	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".pi/settings.json": file(piKeysJSON)}
 	files, err := skills.Files()
 	if err != nil {
@@ -132,7 +142,7 @@ func piBuilt(t *testing.T, version string) fstest.MapFS {
 		}
 		front := "---\nname: " + a.ID + "\n" +
 			`description: "` + strings.ReplaceAll(a.Role, `"`, `\"`) + "\"\n" +
-			"gabo-version: " + version + "\ntools:\n"
+			"gabo-version: " + version + "\n" + engineModelLine(res, "pi", a.ID) + "tools:\n"
 		for _, tool := range tools {
 			front += "  - " + tool + "\n"
 		}
@@ -306,5 +316,80 @@ func TestPiBuiltAgentSkillsIgnoreTheDirectory(t *testing.T) {
 			wantSkillLines(t, runPi(t, proj, Settings{}), ".pi/agents/gabo-pm.md",
 				[]string{"✗ agent gabo-pm (pi): skill gabo-plan-reviewer missing"})
 		})
+	}
+}
+
+// piTeamConfig loads piConfig plus extra as the team layer.
+func piTeamConfig(t *testing.T, extra string) *config.Resolution {
+	t.Helper()
+	res, err := config.LoadFile(fstest.MapFS{"gabo.yaml": file(piConfig + extra)}, "gabo.yaml")
+	if err != nil {
+		t.Fatalf("LoadFile() error = %v", err)
+	}
+	return &res
+}
+
+// Intent 0035 S6, D5, T12: with models.pi.coder m (and effort and provider) in
+// gabo.yaml, no model key appears in any written file, neither subagents.json
+// nor a subagent-package file is written, and every file is byte-identical to
+// the build without models; the built set still passes gabo check.
+func TestPiBuildWritesNoModel(t *testing.T) {
+	t.Parallel()
+	base := piBuilt(t, "1.2.3")
+	got := piBuiltModels(t, "1.2.3", piTeamConfig(t,
+		"models:\n  pi:\n    coder: m\n    default: d\neffort:\n  pi:\n    coder: high\nprovider:\n  pi:\n    coder: p\n"))
+	for p, f := range got {
+		b, ok := base[p]
+		if !ok {
+			t.Errorf("%s written only when models.pi is set", p)
+			continue
+		}
+		if string(b.Data) != string(f.Data) {
+			t.Errorf("%s differs from the build without models", p)
+		}
+		if strings.HasPrefix(p, ".pi/agents/") && regexp.MustCompile("(?m)^(model|thinking|effort|thinking_level):").Match(f.Data) {
+			t.Errorf("%s carries a model or effort key", p)
+		}
+		if path.Base(p) == "subagents.json" {
+			t.Errorf("%s written", p)
+		}
+	}
+	if len(got) != len(base) {
+		t.Errorf("%d files written, want %d", len(got), len(base))
+	}
+	wantPassed(t, runPi(t, got, Settings{}), PassedLine)
+}
+
+// Intent 0035 S6, T12: the runtime skill writes no model, cites the T4 probe
+// and names the Pi profile as where the owner sets it.
+func TestPiRuntimeSkillDocumentsTheNoModelRule(t *testing.T) {
+	t.Parallel()
+	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-pi/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(b)
+	for _, want := range []string{
+		"models.pi.<role>",
+		"probes.md",
+		"intent 0035 S6",
+		"set it in your Pi profile",
+		"never writes a Pi model",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("gabo-runtime-pi/SKILL.md lacks %q", want)
+		}
+	}
+}
+
+// Intent 0035 S6, T12: gabo setup says where a Pi model is set.
+func TestSetupSkillNamesThePiProfile(t *testing.T) {
+	t.Parallel()
+	b, err := fs.ReadFile(skills.Catalog(), "gabo-setup/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "set it in your Pi profile") {
+		t.Error("gabo-setup/SKILL.md does not say where to set a Pi model")
 	}
 }
