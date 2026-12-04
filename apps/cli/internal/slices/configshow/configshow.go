@@ -45,7 +45,9 @@ func NewCommand(load Loader) *cobra.Command {
 			"a fourth column, how it is applied: agent file (the team value written by\n" +
 			"the runtime), launch (a user-layer value carried by the engine's per-launch\n" +
 			"channel) or not applied: <reason>, for example no reviewer agent, set it in\n" +
-			"your Pi profile, alias only, subagent-mode agent. Without a key, only the\n" +
+			"your Pi profile, alias only, subagent-mode agent. The scalar form\n" +
+			"models.<role> (and effort, provider) is deprecated shorthand for\n" +
+			"models.<engine>.<role> with the role's configured engine. Without a key, only the\n" +
 			"engine-keyed values that are set are listed; with such a key, its row prints\n" +
 			"even when unset.\n" +
 			"Nothing is written. Warnings go to stderr.",
