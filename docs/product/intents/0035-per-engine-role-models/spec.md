@@ -31,8 +31,8 @@ Key map delta over 0034 section 0 (**Proposed (auto)**):
 | S2 | The loader shall classify the keys per the section 0 delta (one class per key, in the class table of 0034 S1). | Given `models.claude.reviewer` in `gabo.local.yaml`, Then it is ignored with the 0034 "team-locked" warning. Given `models.claude.pm` in `gabo.local.yaml`, Then it applies. | Go unit test over the class table |
 | S3 | For each (engine, role) the loader shall resolve the model, effort and provider independently by the 0034 S5 precedence, trying `<engine>.<role>` and then `<engine>.default` in each layer before moving to the next layer; when nothing is set the value is unset. | Given `models.claude.default: light` in `gabo.yaml` and `models.claude.coder: heavy` in `gabo.local.yaml`, Then coder resolves `heavy` from local and pm resolves `light` from project. Given nothing set for codex, Then unset. | Go table test per precedence step |
 | S4 | When a runtime builds an agent file for engine E, it shall write E's native model setting from the team value of (E, role) and nothing else: Claude `model` in the `.claude/agents/<id>.md` frontmatter; Codex `model` and `model_reasoning_effort` in the `.codex/agents/<id>.toml`; OpenCode `model` in the `.opencode/agents/<id>.md` frontmatter (provider-qualified as the engine requires). It shall write no key when the team value is unset, and a value of another engine is never written. | Given `models.claude.coder: m` in `gabo.yaml`, When the Claude runtime builds, Then `gabo-coder.md` frontmatter carries `model: m` and no other frontmatter key changes. Given unset, Then the file is byte-identical to today's. Given `models.codex.coder` only, Then the Claude file has no model key. | Runtime build tests per engine; golden agent files |
-| S5 | A user-layer value (`gabo.local.yaml` or the global user file) shall never change a committed agent file. gabo shall apply it at launch instead, through the engine's per-launch model channel, when one exists. When the engine has no per-launch channel, gabo shall ignore the user value for that engine, apply the team value and warn naming the key, the engine and "no per-launch model channel". | Given a team value `m1` and a local value `m2` for (claude, coder), When the cycle launches the coder, Then it asks Claude for `m2` and `gabo-coder.md` still carries `m1`. Given an engine without a channel, Then the launch uses `m1` and one warning is printed. | Cycle launch unit test; per-engine probe (S12) |
-| S6 | gabo shall not write a model for Pi: it writes neither `subagents.json` nor any Pi or subagent-package file. A value set under `models.pi` shall be recorded, bounded by limits and shown by `gabo config show` as "not applied: set it in your Pi profile", and `gabo setup` shall tell the owner where to set it. | Given `models.pi.coder: m`, When the Pi runtime builds, Then no model key appears in any written file and `gabo config show` reports "not applied". | Pi runtime build test; `gabo config show` test |
+| S5 | A user-layer value (`gabo.local.yaml` or the global user file) shall never change a committed agent file. gabo shall apply it at launch instead, through the engine's per-launch model channel, when one exists. When the engine has no per-launch channel (see A1 for the probed channels: Claude, Codex and OpenCode have one, only Pi lacks it), gabo shall ignore the user value for that engine, apply the team value and warn naming the key, the engine and "no per-launch model channel". | Given a team value `m1` and a local value `m2` for (claude, coder), When the cycle launches the coder, Then it asks Claude for `m2` and `gabo-coder.md` still carries `m1`. Given an engine without a channel, Then the launch uses `m1` and one warning is printed. | Cycle launch unit test; per-engine probe (S12) |
+| S6 | gabo shall not write a model for Pi: it writes neither `subagents.json` nor any Pi or subagent-package file. A value set under `models.pi` shall be recorded, bounded by limits and shown by `gabo config show` as "not applied: set it in your Pi profile", and `gabo setup` shall tell the owner where to set it (see A1.1: Pi stays report-only). | Given `models.pi.coder: m`, When the Pi runtime builds, Then no model key appears in any written file and `gabo config show` reports "not applied". | Pi runtime build test; `gabo config show` test |
 | S7 | The project shall be able to declare `limits.allowed_models.<engine>`, a list of exact model names (class A). When a user-layer value for that engine is not in the list, the loader shall ignore it, fall to the next compliant layer and warn naming the key, the value and the limit; no list means no restriction. | Given `limits.allowed_models.claude: [a, b]` and `models.claude.coder: c` in `gabo.local.yaml`, Then the effective model is the next compliant layer and one warning names `models.claude.coder`, `c` and the limit. | Go unit test; `gabo check` warning test |
 | S8 | `gabo check` shall fail when the `gabo.yaml` own value violates `limits.allowed_models`, and shall report each user-layer violation as a warning (0034 S8). | Given `gabo.yaml` with `models.claude.coder: c` and `limits.allowed_models.claude: [a]`, Then exit is non-zero. Given the same only in `gabo.local.yaml`, Then exit is zero with a warning. | `gabo check` test |
 | S9 | `gabo check` shall report `✗ agent <id> model differs from gabo.yaml; next: rebuild the agents` when a built agent file's model setting differs from the team value of its (engine, role), and shall not compare user-layer values. | Given a built `gabo-coder.md` with `model: m1` and `gabo.yaml` changed to `m2`, Then `gabo check` reports the line. Given only `gabo.local.yaml` changed, Then it reports nothing. | `gabo check` test |
@@ -99,3 +99,29 @@ Filled by a human only.
 | accepted by | date | notes |
 |---|---|---|
 | owner | 2026-12-03 | Replied "Aprobado" to "publish spec 0035 for review and acceptance"; recorded by gabo-pm at the owner's instruction. Open questions 1-3 carried to plan probes (S12). |
+| owner | 2026-12-04 | Replied B to the #976 question (Pi stays report-only) and accepted the other three adjustments as recommended; recorded by gabo-pm at the owner's instruction. |
+
+## A1. Amendment (recorded 2026-12-04, plan change #976)
+
+The T4 probes refined statements of this spec. The owner decided on #976 (2026-12-04, see the section 7 row). Requirement ids, acceptance criteria and verification of S1-S14 are otherwise unchanged; where a statement below differs from the text above, this amendment wins.
+
+### A1.1 Pi stays report-only (S6 and D5 unchanged)
+
+The T4 probe found that gentle-pi supports `model` and `thinking` in agent frontmatter. gabo deliberately does not use it: it cannot assume gentle-pi is installed (owner decision 2026-12-04). S6 and D5 hold as written; open question 4 is answered: no key gabo may write.
+
+### A1.2 Claude
+
+- The per-launch channel is the Agent tool `model` parameter, which takes aliases only. A user-layer value that is a full model ID is "not applied at launch": gabo launches with the team value and prints the S5 warning (key, engine, reason).
+- The subagent frontmatter `effort` key accepts the vocabulary `low`..`max`; gabo validates `effort.claude.<role>` against it (`gabo check` error naming the key). Open question 5 is answered for Claude.
+
+### A1.3 Codex
+
+- Codex has a per-launch channel: `codex exec -m <model>` and `-c model_reasoning_effort=<value>`. The S5 no-channel fallback therefore does not apply to Codex; user-layer values are applied at launch.
+- Project agent files (`.codex/agents/<id>.toml`) load only in a trusted project; S4 team values take effect only there.
+
+### A1.4 OpenCode
+
+- The model value is `provider/model` with an optional `#variant`.
+- `effort.opencode.<role>` is appended to the model as `#<value>`.
+- `models.opencode.<role>` must carry the provider; otherwise gabo joins it from `provider.opencode.<role>`. A bare name with no provider from either source is rejected by `gabo check`.
+- OpenCode has a per-launch channel, so the S5 fallback does not apply to it.
