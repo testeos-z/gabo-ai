@@ -23,6 +23,12 @@
           "description": "Tone and speaking style, free text (R17).",
           "type": ["string", "null"]
         },
+        "conventions": {
+          "x-gabo-class": "C",
+          "description": "Person conventions the owner approved (intent 0036 S4). Short text, never a secret (R21).",
+          "type": ["array", "null"],
+          "items": {"type": "string", "not": {"pattern": "^(sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[abprs]-|AKIA|AIza|Bearer )"}}
+        },
         "language": {
           "x-gabo-class": "C",
           "description": "Conversation language as a BCP 47 tag; generated artifacts stay English.",

@@ -395,6 +395,7 @@ func TestUserSchema(t *testing.T) {
 	t.Parallel()
 	for _, doc := range []string{
 		"version: 1\nalias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\n",
+		"conventions: [direct answers, short commits]\n",
 		"runtimes: {coder: pi}\nparallelism: 2\n",
 		"{}",
 	} {
@@ -407,6 +408,7 @@ func TestUserSchema(t *testing.T) {
 		"interaction_level: max\n":         "interaction_level",
 		"runtimes: {coder: \"Foo Bar\"}\n": "runtimes.coder",
 		"users: {orca: {uid: 1}}\n":        "users",
+		"conventions: [\"sk-abc123\"]\n":   "conventions",
 	} {
 		err := ValidateSchema(SchemaUser, []byte(doc))
 		if err == nil || !strings.Contains(err.Error(), key) {
