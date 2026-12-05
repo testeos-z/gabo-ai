@@ -444,7 +444,7 @@
         { "$ref": "#/$defs/projectKeys" },
         { "$ref": "gabo.user.schema.json#/$defs/personalKeys" }
       ],
-      "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true, "alias": true, "interaction_level": true, "tone": true, "language": true },
+      "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true, "alias": true, "interaction_level": true, "tone": true, "language": true, "conventions": true },
       "additionalProperties": false
     },
     "file": {
