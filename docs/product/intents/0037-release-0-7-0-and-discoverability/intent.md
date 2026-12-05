@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0037-release-0-7-0-and-discoverability |
-| status | Ready for spec |
+| status | Spec accepted by the owner on 2026-12-05 (S1 to S20); planning is next |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#1027](https://github.com/testeos-z/gabo-ai/issues/1027) |
