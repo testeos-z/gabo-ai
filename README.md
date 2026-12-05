@@ -85,6 +85,29 @@ Coder questions travel straight to the assistant, which runs the cycle in the ma
 
 **Several engines at once.** With `runtimes.assistant: [claude, pi]` you can open a main session on each listed engine and run one wave per intent in each, at the same time. A wave claims its intent before any task, and the assistant starts waves only on unclaimed intents. A second session asked for a claimed intent claims nothing and returns `intent <I####> is claimed by session <session id> (engine <engine>) since <UTC time>; it is released when that wave closes`. A claim has no timeout: it holds until that wave closes, or until you tell any assistant to release that session. Each wave keeps its own ledger and its worktrees under `<repo-parent>/<repo-name>-worktrees/<wave>/<task>`, and cleans only its own resources. Task ids repeat across waves, so to keep a worktree, list its absolute path in `worktree.keep`.
 
+## Learned conventions and the status table (intent 0036)
+
+gabo watches repeated work patterns and proposes them to you. It never applies one without your approval.
+
+- **One observation flow.** Each observation has a kind: `preference`, `convention` or `mistake`. Equal observations share one repeat counter. Preferences and mistakes keep their destinations.
+- **Thresholds.** For one person's pattern, a person convention is proposed after 3 repeats. For a company pattern, a company convention is proposed after 3 repeats across at least 2 distinct intents or people; 3 repeats inside one intent by one person make no company proposal. Fewer than 3 repeats make no proposal.
+- **Watched actions (v1).** Only branch naming, manual cleanups by the owner, merge order and repeated answers to the same question are counted; tone and style stay `preference`s.
+- **Person conventions** go in the `conventions` list of `~/.config/gabo/config.yaml` plus memory, and only after you approve it. An unapproved one stays pending and writes nothing; no repository file changes, and no secret or sensitive personal data is stored.
+- **Company conventions** are proposed as a documents PR that touches only `docs/product` and changes `docs/product/CONVENTIONS.md`. They always need your approval: the plan reviewer does not run for them, and a pending one waits while you are absent. Repeated mistakes still reach the instruction file, by proposal only.
+- **Report-only by default.** A new convention is `report-only` until you set it `mandatory` in `docs/product/CONVENTIONS.md`. A deviation of a report-only convention is reported and nothing is enforced.
+- **Retiring.** Three observations of the opposite pattern send you a retire-or-change proposal. A convention is retired only with your approval.
+- **Leftovers at intent close.** The compliance check lists leftover worktrees and branches. Merged ones are removed under the intent 0033 rule; unmerged or unsaved ones are only reported.
+
+## Intent status table and `gabo-status`
+
+`docs/product/intents/STATUS.md` holds one row per intent: Code, Name, Status, Product card, Agent, Session and Machine, with a legend and a per-status footer. The assistant updates it at each status change, and the claim comment records the machine (`local` or `cloud`); a claim written before that shows `unknown`, never a guess.
+
+Run `/gabo-status` in a Claude Code session, or `/skill:gabo-status` in Pi, to refresh the table from the tracker and the claim comments, write it and show it to you. It is a skill, not a `gabo` command. A row that cannot be refreshed keeps its last value and is marked as not refreshed with the reason.
+
+`gabo-status` is shipped and probed for Claude Code and Pi only. On Codex and OpenCode the shared link mechanism also creates a gabo-status link, but that path is not covered or probed in v1.
+
+Upgrading: after `gabo init`, ask your agent to rebuild the agents, so the new skill and its links appear.
+
 ## Concepts
 
 | concept | what it means |
