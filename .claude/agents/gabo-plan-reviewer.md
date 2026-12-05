@@ -1,6 +1,7 @@
 ---
 name: gabo-plan-reviewer
 description: 'Fresh clean-context reviewer of one plan-change proposal; returns agree or a counter-proposal. Read-only.'
+model: sonnet
 tools: Read, Grep, Glob, Bash
 skills:
   - gabo-plan-reviewer

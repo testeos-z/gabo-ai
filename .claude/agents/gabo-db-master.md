@@ -1,6 +1,7 @@
 ---
 name: gabo-db-master
 description: 'Directiva database master; designs the DB configuration, schema, migrations and the data doc.'
+model: haiku
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__engram__*, WebFetch, WebSearch, Skill
 skills:
   - gabo-db-master
