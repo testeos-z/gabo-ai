@@ -54,6 +54,11 @@ func (c Config) validateKeyClasses() []error {
 		errs = append(errs, fmt.Errorf("interaction_level: must be %q, %q or %q, got %q",
 			InteractionLow, InteractionBalanced, InteractionHigh, c.InteractionLevel))
 	}
+	for _, v := range c.Conventions {
+		if credentialValue.MatchString(v) {
+			errs = append(errs, fmt.Errorf("conventions: a value looks like a credential; set a convention, never a secret (R21)"))
+		}
+	}
 	if c.Language != "" && !languagePattern.MatchString(c.Language) {
 		errs = append(errs, fmt.Errorf("language: must be a BCP 47 language tag, got %q", c.Language))
 	}
