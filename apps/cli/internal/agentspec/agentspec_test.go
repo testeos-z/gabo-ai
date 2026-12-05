@@ -236,7 +236,7 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 	if m == nil {
 		t.Fatal("embedded spec has no main_session entry")
 	}
-	if m.ID != "gabo-assistant" || !slices.Equal(m.Skills, []string{"gabo-assistant", "gabo-cycle", "gabo-wave-report"}) ||
+	if m.ID != "gabo-assistant" || !slices.Equal(m.Skills, []string{"gabo-assistant", "gabo-cycle", "gabo-wave-report", "gabo-status"}) ||
 		m.Template != "agents/gabo-assistant.md" || m.Block != "agents/gabo-assistant-block.md" {
 		t.Fatalf("main_session = %+v", *m)
 	}

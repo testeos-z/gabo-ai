@@ -80,6 +80,7 @@ func opencodeBuiltModels(t *testing.T, version string, res *config.Resolution) f
 	proj[".agents/skills/gabo-assistant"] = symlink("../../.gabo/skills/gabo-assistant")
 	proj[".agents/skills/gabo-cycle"] = symlink("../../.gabo/skills/gabo-cycle")
 	proj[".agents/skills/gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
+	proj[".agents/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
 	proj[".opencode/agents/"+assistantID+".md"] = file("---\ndescription: \"The gabo assistant\"\nmode: primary\n" + engineModelLine(res, "opencode", assistantID) + "---\n" +
 		"<!-- gabo-version: " + version + " -->\n" + assistantBody(t))
 	return proj

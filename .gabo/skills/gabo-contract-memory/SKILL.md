@@ -74,6 +74,10 @@ Save or update one preference observation (observation, evidence, count) under t
 
 Read the observations under `user/preferences` from both scopes; project overrides global.
 
+## Observation Flow
+
+Intent 0036 S1: there is one observation flow. Each record carries a `kind` field, `preference`, `convention` or `mistake`, and one repeat counter shared by every kind: an equal observation recorded again increments the same counter. The kinds keep their destinations: `preference` records stay under `user/preferences` through `save preference` (D22); `mistake` records follow the intent 0030 path (S17 and S18); `convention` records go to `~/.config/gabo/config.yaml` plus memory (person level) or `docs/product/CONVENTIONS.md` through a documents PR (company level). Personal observations stay in the global scope; no secrets or sensitive personal data (R21).
+
 ## Output Contract
 
 An adapter answers every operation with the exact tool calls, the keys or ids they use, and how to read the result back. An agent using it returns the keys written and each save as `verified` or `unverified`.

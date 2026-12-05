@@ -165,6 +165,7 @@ func TestClassOfFollowsTheSpecKeyMap(t *testing.T) {
 		"alias":                       ClassPersonal,
 		"language":                    ClassPersonal,
 		"tone":                        ClassPersonal,
+		"conventions":                 ClassPersonal,
 		"interaction_level":           ClassPersonal,
 		// Intent 0035 S2: engine-keyed roles.
 		"models.claude.reviewer":       ClassTeamLocked,
@@ -219,7 +220,7 @@ func TestKeyClassTableIsMirroredInSchemas(t *testing.T) {
 // PersonalKeys is derived from the table, in table order.
 func TestPersonalKeysComeFromTheTable(t *testing.T) {
 	t.Parallel()
-	want := []string{"alias", "interaction_level", "tone", "language"}
+	want := []string{"alias", "interaction_level", "tone", "language", "conventions"}
 	if !slices.Equal(PersonalKeys, want) {
 		t.Errorf("PersonalKeys = %v, want %v", PersonalKeys, want)
 	}

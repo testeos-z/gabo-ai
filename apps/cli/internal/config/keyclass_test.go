@@ -41,8 +41,8 @@ func TestVersionMustBeSupported(t *testing.T) {
 func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 	t.Parallel()
 	r := files{
-		"/home/o/.config/gabo/config.yaml": "alias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\n",
-		"/src/p/gabo.yaml":                 with("alias: Other\ninteraction_level: high\ntone: chatty\nlanguage: en\nparallelism: 5\n"),
+		"/home/o/.config/gabo/config.yaml": "alias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\nconventions: [direct answers]\n",
+		"/src/p/gabo.yaml":                 with("alias: Other\ninteraction_level: high\ntone: chatty\nlanguage: en\nconventions: [from the project]\nparallelism: 5\n"),
 	}
 	res, err := LoadLayers(r, twoLayers())
 	if err != nil {
@@ -55,7 +55,7 @@ func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 	if c.Parallelism != 5 {
 		t.Errorf("parallelism = %d, want project 5: no user layer sets it", c.Parallelism)
 	}
-	if len(res.Warnings) != 4 {
+	if len(res.Warnings) != 5 {
 		t.Fatalf("warnings = %q, want one per ignored personal key", res.Warnings)
 	}
 	for i, key := range PersonalKeys {

@@ -128,10 +128,11 @@ type Config struct {
 	Provider EngineRoleValues `yaml:"provider,omitempty"`
 	Limits   Limits           `yaml:"limits,omitempty"`
 	// Personal keys (see PersonalKeys): read from the global layers only.
-	Alias            string `yaml:"alias,omitempty"`
-	InteractionLevel string `yaml:"interaction_level,omitempty"`
-	Tone             string `yaml:"tone,omitempty"`
-	Language         string `yaml:"language,omitempty"`
+	Alias            string   `yaml:"alias,omitempty"`
+	InteractionLevel string   `yaml:"interaction_level,omitempty"`
+	Tone             string   `yaml:"tone,omitempty"`
+	Language         string   `yaml:"language,omitempty"`
+	Conventions      []string `yaml:"conventions,omitempty"`
 }
 
 // Worktree configures the cycle's wave cleanup.

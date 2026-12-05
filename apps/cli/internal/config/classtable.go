@@ -102,6 +102,7 @@ var baseKeyClasses = []KeyClassEntry{
 	{"interaction_level", ClassPersonal},
 	{"tone", ClassPersonal},
 	{"language", ClassPersonal},
+	{"conventions", ClassPersonal},
 }
 
 // ClassOf returns the class of a dotted key path, and false when the table
