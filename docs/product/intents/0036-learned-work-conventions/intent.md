@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0036-learned-work-conventions |
-| status | Specified |
+| status | Done on 2026-12-05. All 14 tasks of #970 are closed (T1 to T14, #991 to #1004). The intent branch was poured into `dev` by PR #1024 (merge 48e69b2) after the sync PR #1023. S11 was probed live at wave close: `/gabo-status` in Claude Code and `/skill:gabo-status` in Pi both wrote `docs/product/intents/STATUS.md` (PR #1025). Codex and OpenCode are not covered in v1. |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#970](https://github.com/testeos-z/gabo-ai/issues/970) |
