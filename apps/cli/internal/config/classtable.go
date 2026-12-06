@@ -85,6 +85,8 @@ var baseKeyClasses = []KeyClassEntry{
 	{"provider.reviewer", ClassTeamLocked},
 	{"limits.*", ClassTeamLocked},
 	{"limits.allowed_models", ClassTeamLocked},
+	// Intent 0037 D2: the project answer to the badge question, decided once for the team.
+	{"discoverability.badge", ClassTeamLocked},
 	// B: team-default, user-overridable.
 	{"runtimes.assistant", ClassTeamDefault},
 	{"runtimes.coder", ClassTeamDefault},
@@ -103,6 +105,8 @@ var baseKeyClasses = []KeyClassEntry{
 	{"tone", ClassPersonal},
 	{"language", ClassPersonal},
 	{"conventions", ClassPersonal},
+	// Intent 0037 D2: the person's answer to the star question, in the user layer.
+	{"discoverability.star", ClassPersonal},
 }
 
 // ClassOf returns the class of a dotted key path, and false when the table
