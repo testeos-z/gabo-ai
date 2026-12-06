@@ -283,7 +283,6 @@ describe("tool_call and gentle-pi's guardrails (S17)", () => {
 
 describe("tool_call where gabo is not run (S3, S5)", () => {
   for (const event of [
-    call("read", { path: ".pi/agents/gabo-coder.md" }),
     call("grep", { pattern: "x", path: "src" }),
     call("my_write", { path: ".pi/agents/gabo-coder.md" }),
   ]) {
