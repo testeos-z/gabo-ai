@@ -339,3 +339,33 @@ func TestPinnedKeyAcceptsMinisignPubFile(t *testing.T) {
 		t.Fatal("short key accepted")
 	}
 }
+
+// TestReleaseBaseURLFollowsCLITagLayout pins the self-update download URLs to
+// the apps/cli/v<version> tags that gabo releases use (I0037 T17): the builder
+// yields <ReleaseBaseURL>/v<version>/<asset>, and the asset names are the ones
+// scripts/release/build-cli.sh writes for every platform in buildTargets.
+func TestReleaseBaseURLFollowsCLITagLayout(t *testing.T) {
+	const wantBase = "https://github.com/testeos-z/gabo-ai/releases/download/apps/cli"
+	if ReleaseBaseURL != wantBase {
+		t.Fatalf("ReleaseBaseURL = %q, want %q", ReleaseBaseURL, wantBase)
+	}
+	for _, target := range buildTargets {
+		goos, goarch, _ := strings.Cut(target, "_")
+		sg := newSigner(t)
+		files := map[string][]byte{}
+		for k, v := range selfupdatetest.Release(t, sg, want, goos, goarch, "new binary") {
+			files[wantBase+"/"+k] = v
+		}
+		rel := &fakeReleases{files: files}
+		s := Settings{BaseURL: wantBase, PublicKey: sg.PublicKey(), GOOS: goos, GOARCH: goarch, Interactive: true, Args: []string{"gabo", "init"}}
+		_, _, _ = NewUseCase(rel, &fakeBinary{exe: exe}, &fakeConsole{answer: "y"}, s).Update(context.Background(), want, have)
+		wantURLs := []string{
+			wantBase + "/v9.0.0/checksums.txt",
+			wantBase + "/v9.0.0/checksums.txt.minisig",
+			wantBase + "/v9.0.0/gabo_9.0.0_" + target + ".tar.gz",
+		}
+		if !slices.Equal(rel.got, wantURLs) {
+			t.Errorf("%s: downloaded %q, want %q", target, rel.got, wantURLs)
+		}
+	}
+}

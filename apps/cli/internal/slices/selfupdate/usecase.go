@@ -19,8 +19,9 @@ import (
 )
 
 const (
-	// ReleaseBaseURL holds one directory per release tag v<version> (TRD 9.4).
-	ReleaseBaseURL = "https://github.com/testeos-z/gabo-ai/releases/download"
+	// ReleaseBaseURL holds one directory per CLI release tag apps/cli/v<version>
+	// (TRD 9.4): the assets of v<version> live under <ReleaseBaseURL>/v<version>/.
+	ReleaseBaseURL = "https://github.com/testeos-z/gabo-ai/releases/download/apps/cli"
 	// ReleasePublicKey is the minisign public key (the base64 line of
 	// minisign.pub) of the gabo release signing key, held by the owner. It is
 	// empty until that key exists: a build without a pinned key never
