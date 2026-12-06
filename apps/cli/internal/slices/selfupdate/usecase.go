@@ -23,10 +23,10 @@ const (
 	// (TRD 9.4): the assets of v<version> live under <ReleaseBaseURL>/v<version>/.
 	ReleaseBaseURL = "https://github.com/testeos-z/gabo-ai/releases/download/apps/cli"
 	// ReleasePublicKey is the minisign public key (the base64 line of
-	// minisign.pub) of the gabo release signing key, held by the owner. It is
-	// empty until that key exists: a build without a pinned key never
-	// self-updates and prints the upgrade command instead.
-	ReleasePublicKey = ""
+	// minisign.pub, an Ed25519 key made with minisign -G -E, key id 98492F1F9C85DDA3)
+	// of the gabo release signing key, held by the owner. A build without a
+	// pinned key never self-updates and prints the upgrade command instead.
+	ReleasePublicKey = "RWSj3YWcHy9JmMLUk2+BIQFxB8DALdoqWSTmMROKDyFYhroXdl2pDbAw"
 	// OptOutEnv set to any value disables the self-update.
 	OptOutEnv = "GABO_NO_SELF_UPDATE"
 	// MaxDownload caps every downloaded file and the extracted binary.
