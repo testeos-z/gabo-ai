@@ -128,3 +128,13 @@ Codex passes all five steps. OpenCode does not: its reply step fails at the prov
 - Every Orca terminal the probe opened is closed; the listing is empty.
 - The temporary Orca repo is hidden (`orca repo hide`).
 - Leftover: the Orca worktree `/var/home/snor/orca/workspaces/project/probe-codex` (branch `leomerida15/probe-codex`, in the temporary repo). `orca worktree rm` without `--force` refused it because Orca had copied untracked `.atl/` files into it. Removal, with the owner's decision: `orca worktree rm --worktree path:/var/home/snor/orca/workspaces/project/probe-codex --force --delete-branch`.
+
+## Direct sessions decision
+
+Task T10, issue #1090. Decided 2026-12-06 (auto mode, recorded by gabo-coder from the T9 probe above).
+
+- Result: the refusal is kept for `codex` and `opencode`. Neither `apps/cli/internal/skills/gabo-direct-sessions-orca/SKILL.md` nor `apps/cli/internal/skills/directsessionsorca_test.go` changes (S9, D4).
+- Failing step: `opencode`, the reply step (T9, run 2). No reply was on screen; the engine printed `Error: This API key has expired`. Its send step was accepted with delivery `unsupported`.
+- `codex`: five of five steps passed (T9). It is not opened alone, because D4 needs both engines to pass.
+- Test: `TestDirectSessionsOrcaSendAndReadWorkForAnyEngine` still pins the refusal line for `codex` and `opencode`; `go -C apps/cli test ./internal/skills/... -run DirectSessionsOrca` passes.
+- Owner decision, not taken here: a new probe of `opencode` after its API key is renewed. A passing probe of both engines would reopen T10 under S9.
