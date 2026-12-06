@@ -14,6 +14,9 @@ import (
 // (I0038 S4).
 const credentialRoute = "the owner edits this credential path, or changes the credentials lock"
 
+// credentialReadRoute is the route for a read of a credential path (I0038 S5).
+const credentialReadRoute = "the owner reads this credential path, or changes the credentials lock"
+
 // envExample is the one name the ".env.*" credential pattern does not cover
 // (I0038 D8): an example file holds no secret.
 const envExample = ".env.example"
@@ -33,7 +36,11 @@ func (u *UseCase) judgeCredentials(paths []string, cfg config.Config, call Write
 		if !ok {
 			continue
 		}
-		rule := "a coder write to the credential path " + target + " is blocked"
+		act, route := "write to", credentialRoute
+		if call.Read {
+			act, route = "read of", credentialReadRoute
+		}
+		rule := "a coder " + act + " the credential path " + target + " is blocked"
 		d := decideFor(cfg, config.LockCredentials, call)
 		if err := u.RecordDecision(config.LockCredentials, rule, d); err != nil {
 			return ExitFailed, Explain(config.LockCredentials, rule, "fix the outcome file named by GABO_OUTCOME_FILE, then retry", Decision{}) + "\n"
@@ -41,12 +48,29 @@ func (u *UseCase) judgeCredentials(paths []string, cfg config.Config, call Write
 		if d.Exit == 0 {
 			continue
 		}
-		b.WriteString(Explain(config.LockCredentials, rule, credentialRoute, d) + "\n")
+		b.WriteString(Explain(config.LockCredentials, rule, route, d) + "\n")
 		if exit == 0 || d.Exit == ExitFailed {
 			exit = d.Exit
 		}
 	}
 	return exit, b.String()
+}
+
+// judgeRead judges a read tool call (gabo_facts operation read, I0038 S5). A
+// read writes nothing, so only the credentials lock judges it: the write-only
+// locks (human_only_paths, test_files) and the stage gate (PreWrite) judge
+// writes alone. It returns the reason lines; none lets the read run. A config
+// that cannot be read fails the read closed.
+func (u *UseCase) judgeRead(f Facts) []string {
+	cfg, err := u.lockConfig()
+	if err != nil {
+		return []string{"the project config cannot be read (" + err.Error() + "); the read counts as blocked"}
+	}
+	code, out := u.judgeCredentials(f.TargetPaths, cfg, WriteCall{Engine: f.Engine, Read: true})
+	if code == 0 {
+		return nil
+	}
+	return strings.Split(strings.TrimSuffix(out, "\n"), "\n")
 }
 
 // credentialTarget returns the path to name in the rule when a write to p is a
