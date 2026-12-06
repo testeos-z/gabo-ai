@@ -34,8 +34,8 @@ func TestCompatibilityStatusNamesTheReleaseOnDev(t *testing.T) {
 	body := read(t, "docs/compatibility.md")
 	for _, line := range strings.Split(body, "\n") {
 		if strings.HasPrefix(line, "Status for gabo ") {
-			if !strings.HasPrefix(line, "Status for gabo 0.8.0 (tag `apps/cli/v0.8.0`)") {
-				t.Errorf("docs/compatibility.md status line = %q, want the release current on dev, 0.8.0", line)
+			if !strings.HasPrefix(line, "Status for gabo 0.10.0 (tag `apps/cli/v0.10.0`)") {
+				t.Errorf("docs/compatibility.md status line = %q, want the release current on dev, 0.10.0", line)
 			}
 			return
 		}
@@ -118,8 +118,8 @@ func TestCompatibilityCoversToolsPerEngineWithoutClaimingIsolation(t *testing.T)
 func TestHarnessParityRoadmapStatesReleaseAndStatusOfEachItem(t *testing.T) {
 	t.Parallel()
 	body := read(t, "docs/harness-parity-roadmap.md")
-	if !strings.Contains(body, "`0.8.0`") {
-		t.Error("docs/harness-parity-roadmap.md: version line does not name the release 0.8.0")
+	if !strings.Contains(body, "`0.10.0`") {
+		t.Error("docs/harness-parity-roadmap.md: version line does not name the release 0.10.0")
 	}
 	if strings.Contains(body, "Not implemented in") {
 		t.Error("docs/harness-parity-roadmap.md: the post-write row still says not implemented")

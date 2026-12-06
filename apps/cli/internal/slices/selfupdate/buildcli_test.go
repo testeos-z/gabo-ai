@@ -34,7 +34,7 @@ func runBuild(t *testing.T, env []string, args ...string) (string, error) {
 // slice reads: one archive per platform, a checksums file that lists them, a
 // signature when a key is given, and a host binary that reports the version.
 func TestBuildCLILayout(t *testing.T) {
-	const version = "0.8.0"
+	const version = "0.10.0"
 	out := t.TempDir()
 	env := []string{"MINISIGN_SECRET_KEY=", "MINISIGN_PASSWORD="}
 	var pub string
@@ -125,9 +125,9 @@ func TestBuildCLILayout(t *testing.T) {
 // TestBuildCLIRejectsBadVersion refuses a tag-style version and writes nothing.
 func TestBuildCLIRejectsBadVersion(t *testing.T) {
 	out := t.TempDir()
-	msg, err := runBuild(t, nil, "v0.8.0", out)
+	msg, err := runBuild(t, nil, "v0.10.0", out)
 	if err == nil {
-		t.Fatal("build-cli.sh accepted v0.8.0")
+		t.Fatal("build-cli.sh accepted v0.10.0")
 	}
 	if !strings.Contains(msg, "version") {
 		t.Errorf("error does not name the version: %q", msg)
