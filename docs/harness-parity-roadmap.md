@@ -16,17 +16,17 @@ Status verified against the repository at release `0.10.0` (`apps/cli/v0.10.0`, 
 ╞═══════════════════╪═══════════════════════════╪═══════════════════════════╪═══════════════════════════╪═══════════════════════════╪═════════════════════╡
 │ Plugin / Package  │ 🟢 Yes: gabo@gabo-ai      │ 🟢 Yes: gabo@gabo-ai      │ 🟡 Yes: @gabo-ai/pi, but  │ 🟡 npm:                   │ 🔴 No plugin or     │
 │                   │ (plugins/claude-code)     │ (plugins/codex)           │ Pi core lacks subagents:  │ @gabo-ai/opencode@0.10.0, │ package             │
-│                   │                           │                           │ requires external pkg     │ pending until the owner   │                     │
-│                   │                           │                           │ (gentle-pi)               │ publishes it. Fallback:   │                     │
-│                   │                           │                           │                           │ file copy                 │                     │
+│                   │                           │                           │ requires external pkg     │ published on npm.         │                     │
+│                   │                           │                           │ (gentle-pi)               │ Fallback: the file copy   │                     │
+│                   │                           │                           │                           │ of the plugin:            │                     │
 │                   │                           │                           │                           │ .opencode/plugins/gabo-st │                     │
 │                   │                           │                           │                           │ age-gate.js               │                     │
 ├───────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼─────────────────────┤
 │ What gabo init    │ 🟢 .claude/settings.json: │ 🟢 .codex/config.toml:    │ 🟡 .pi/settings.json      │ 🟡 opencode.json(c) or    │ 🔴 Nothing: init    │
 │ writes            │ marketplace, plugin,      │ marketplaces, plugins,    │ (npm:@gabo-ai/pi@<ver>    │ .opencode/opencode.json(c │ does not know       │
 │                   │ agent (if assistant),     │ gabo-credentials profile  │ releases only) +          │ ): default_agent, the     │ engine-specific     │
-│                   │ permissions.deny          │                           │ runtime-guardrails.json   │ plugins entry (pending    │ files               │
-│                   │                           │                           │ (auto): no main-agent key │ publish) and V2           │                     │
+│                   │ permissions.deny          │                           │ runtime-guardrails.json   │ plugins entry (live       │ files               │
+│                   │                           │                           │ (auto): no main-agent key │ on npm) and V2            │                     │
 │                   │                           │                           │ or native deny            │ permissions               │                     │
 ├───────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼─────────────────────┤
 │ Main-session      │ 🟡                        │ 🟡 GABO_ASSISTANT block   │ 🟡 GABO_ASSISTANT block   │ 🟢                        │ 🟡 Per              │

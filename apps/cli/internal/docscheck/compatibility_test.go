@@ -136,7 +136,7 @@ func TestHarnessParityRoadmapStatesReleaseAndStatusOfEachItem(t *testing.T) {
 func TestCompatibilityOpenCodeNamesThePackage(t *testing.T) {
 	t.Parallel()
 	body := read(t, "docs/compatibility.md")
-	for _, s := range []string{"@gabo-ai/opencode@0.10.0", "`plugins`", "`gabo init`", "`gabo-stage-gate.js`", "fallback", "never both", "pending"} {
+	for _, s := range []string{"@gabo-ai/opencode@0.10.0", "`plugins`", "`gabo init`", "`gabo-stage-gate.js`", "fallback", "never both", "published"} {
 		if !strings.Contains(body, s) {
 			t.Errorf("docs/compatibility.md: missing %q", s)
 		}
@@ -154,8 +154,8 @@ func TestHarnessParityRoadmapNamesTheOpenCodePackage(t *testing.T) {
 	if !strings.Contains(body, "@gabo-ai/opencode@0.10.0") {
 		t.Error("docs/harness-parity-roadmap.md: the OpenCode plugin cell does not name @gabo-ai/opencode@0.10.0")
 	}
-	if !strings.Contains(body, "pending") {
-		t.Error("docs/harness-parity-roadmap.md: the package path is not marked pending")
+	if !strings.Contains(body, "published") {
+		t.Error("docs/harness-parity-roadmap.md: the package path is not marked published")
 	}
 }
 
