@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // MaxVersion is the newest config schema version this loader reads. A file
@@ -33,14 +34,33 @@ var languagePattern = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
 func dropPersonalKeys(doc map[string]any, file string) []string {
 	var warnings []string
 	for _, k := range PersonalKeys {
-		if _, ok := doc[k]; !ok {
+		parent, leaf, ok := personalParent(doc, k)
+		if !ok {
 			continue
 		}
-		delete(doc, k)
+		if _, ok := parent[leaf]; !ok {
+			continue
+		}
+		delete(parent, leaf)
 		warnings = append(warnings, fmt.Sprintf(
 			"%s: personal key %q is ignored in the project file; set it in the global user config", file, k))
 	}
 	return warnings
+}
+
+// personalParent returns the map that holds the leaf of a dotted key path, and
+// the leaf name, or false when a level on the way is missing or not a map.
+func personalParent(doc map[string]any, key string) (map[string]any, string, bool) {
+	parts := strings.Split(key, ".")
+	cur := doc
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := cur[p].(map[string]any)
+		if !ok {
+			return nil, "", false
+		}
+		cur = next
+	}
+	return cur, parts[len(parts)-1], true
 }
 
 func (c Config) validateKeyClasses() []error {

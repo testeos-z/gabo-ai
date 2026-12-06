@@ -9,7 +9,7 @@
     { "$ref": "#/$defs/complete" }
   ],
   "$comment": "The names below close the object; their rules live in $defs/projectKeys.",
-  "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true },
+  "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "discoverability": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true },
   "additionalProperties": false,
   "$defs": {
     "projectKeys": {
@@ -152,6 +152,23 @@
                   { "pattern": "^[^/\\n\\r]+$", "not": { "enum": [".", ".."] } }
                 ]
               }
+            }
+          }
+        },
+        "discoverability": {
+          "description": "Answers to the setup question about the star and the project badge (intent 0037 D2). Absent means not asked yet. The star answer is personal (class C): the user layer holds it, and a project file value is ignored with a warning. The badge answer is team-locked (class A).",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "star": {
+              "x-gabo-class": "C",
+              "description": "Whether this person starred the repository: yes or no.",
+              "enum": ["yes", "no", "", null]
+            },
+            "badge": {
+              "x-gabo-class": "A",
+              "description": "Whether this project carries the Made with gabo-ai badge: yes or no.",
+              "enum": ["yes", "no", "", null]
             }
           }
         },
@@ -444,7 +461,7 @@
         { "$ref": "#/$defs/projectKeys" },
         { "$ref": "gabo.user.schema.json#/$defs/personalKeys" }
       ],
-      "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true, "alias": true, "interaction_level": true, "tone": true, "language": true, "conventions": true },
+      "properties": { "version": true, "mode": true, "repo": true, "runtimes": true, "coder": true, "review": true, "worktree": true, "discoverability": true, "parallelism": true, "slots": true, "reviewer": true, "developers": true, "plan_change": true, "wave": true, "eval": true, "locks": true, "models": true, "effort": true, "provider": true, "limits": true, "alias": true, "interaction_level": true, "tone": true, "language": true, "conventions": true },
       "additionalProperties": false
     },
     "file": {
