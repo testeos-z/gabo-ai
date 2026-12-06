@@ -140,7 +140,7 @@ func TestCycleClaimsItsIntentBeforeAnyTask(t *testing.T) {
 	t.Parallel()
 	doc := readCatalog(t, "gabo-cycle/SKILL.md")
 	const (
-		claim   = "`intent claimed by session <session id> (engine <engine>) run <run id>`"
+		claim   = "`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`"
 		refusal = "`intent <I####> is claimed by session <session id> (engine <engine>) since <UTC time>; it is released when that wave closes`"
 		release = "`intent released by session <session id>`"
 		owner   = "`intent released by owner for session <session id>`"
@@ -358,5 +358,23 @@ func TestCycleResumeRulesStayPinned(t *testing.T) {
 		"`verdict=clean merge=skipped`, PR `CONFLICTING`",
 		"`verdict=clean merge=merged`",
 		"run it from the main checkout, the parent of",
+	})
+}
+
+// Intent 0036 S10 (plan T8): the claim comment records the machine, `cloud`
+// under the cloud agent host adapter and `local` otherwise; a claim comment
+// without the machine (every older one) still holds the intent and reads as
+// Machine `unknown`.
+func TestClaimCommentRecordsTheMachine(t *testing.T) {
+	t.Parallel()
+	const claim = "`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`"
+	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+		claim,
+		"The machine is `cloud` when `slots.agent_host.adapter` in `gabo.yaml` names the cloud agent host adapter (`gabo-agent-host-railway-orca`) and `local` otherwise",
+		"a claim comment without the machine (every claim comment written before intent 0036) is a valid claim that holds the intent like any other, with Machine read as `unknown`, never an invented value",
+	})
+	requireIn(t, "gabo-assistant/SKILL.md", readCatalog(t, "gabo-assistant/SKILL.md"), []string{
+		claim,
+		"a claim comment without the machine is a valid claim, and its Machine is `unknown`, never an invented value",
 	})
 }

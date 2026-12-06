@@ -60,3 +60,8 @@ The reviewer replies with exactly one of:
 
 - `AGREE` followed by at most 5 lines of evidence (file:line).
 - `COUNTER-PROPOSAL` followed by the different improvement, why, and the evidence.
+
+
+## Company conventions (intent 0036 S6)
+
+A company convention is not a plan change and never starts the plan reviewer. It never uses `plan_change.scope` or `plan_change.global_without_owner`, whatever their values; the owner's approval alone decides it. The convention stays pending while the owner is absent: not applied, nothing written.

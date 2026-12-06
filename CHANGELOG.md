@@ -1,0 +1,39 @@
+# Changelog
+
+Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
+
+## v0.7.0 - 2026-12-02
+
+Intents 0033 to 0037: per-user configuration layers (0034), per-engine role models (0035), learned work conventions (0036), coder worktree cleanup after merge (0033), and the discoverability and install changes (0037).
+
+[Release notes](docs/releases/v0.7.0.md)
+
+## v0.6.0 - 2026-11-26
+
+Intent landing branches, automerge that resumes after a pending review, and coder worktree cleanup after merge (intents 0031, 0032 and 0033), with the reviewer pour fixes of PR #913.
+
+[Release notes](docs/releases/v0.6.0.md)
+
+## v0.4.8 - 2026-11-17
+
+The Pi prerequisite fix (issue #905), which also carries the setup readiness fix (issue #904) for upgrades from 0.4.2.
+
+[Release notes](docs/releases/v0.4.8.md)
+
+## v0.4.6 - 2026-11-16
+
+The setup readiness fix (issue #904).
+
+[Release notes](docs/releases/v0.4.6.md)
+
+## v0.4.2 - 2026-11-15
+
+The first release after 0.2.10. It ships the 0.4.0 notes plus intents 0027 to 0030.
+
+[Release notes](docs/releases/v0.4.2.md)
+
+## v0.4.0 - 2026-11-13
+
+Prepared but never tagged. Its notes are carried into 0.4.2.
+
+[Release notes](docs/releases/v0.4.0.md)

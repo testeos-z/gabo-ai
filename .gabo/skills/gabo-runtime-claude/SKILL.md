@@ -81,6 +81,8 @@ Each slot of `gabo.yaml` (`slots.<name>.adapter`) whose adapter is a `<folder>/S
 
 The owner's main session runs as the gabo assistant (spec 0009 S1, S2, S4). `runtimes.assistant` is one engine or a list (intent 0013 S4). Read the Main-Session Entry table of `gabo-agent-templates` and the `main_session` entry of its `agents.yaml`; this section only says how the Claude Code row is written and how the row of every engine not listed in `runtimes.assistant` is removed. A build never removes the entry of another listed engine, so rebuilding the listed engines in any order leaves every listed entry in place.
 
+The owner invokes `gabo-status` (intent 0036 S11, plan T13) in the session as `/gabo-status`. Claude Code finds a project skill in `.claude/skills/<name>/SKILL.md`; `gabo-status` joins `main_session.skills`, so this build links `.claude/skills/gabo-status` to `../../.gabo/skills/gabo-status` with the other main-session links. Probe: `docs/product/intents/0036-learned-work-conventions/probes.md` (T12, Claude Code 2.1.336); it needs no key beyond the skill link.
+
 When `claude` is listed in `runtimes.assistant`, on every build:
 
 1. Link `.claude/skills/gabo-assistant` as a relative symlink to `../../.gabo/skills/gabo-assistant` (the catalog folder `.gabo/skills/gabo-assistant`), as build step 2 links a catalog skill (the same keep, replace and report rules), and link every other `main_session.skills` entry (`gabo-assistant`, `gabo-cycle` and `gabo-wave-report` in all, intent 0015 D3) the same way as `.claude/skills/<name>`, to `../../.gabo/skills/<name>`. Step 3 never removes them.

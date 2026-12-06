@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -20,6 +21,14 @@ import (
 // each spec skill linked as .claude/skills/<name> -> ../../.gabo/skills/<name>
 // (build step 2); and the main-session entry (spec 0009 S1, S2).
 func claudeBuilt(t *testing.T, version string) fstest.MapFS {
+	t.Helper()
+	return claudeBuiltModels(t, version, nil)
+}
+
+// claudeBuiltModels is claudeBuilt with the team layer of gabo.yaml: res, when
+// set, gives each agent file its model line (intent 0035 S4, T9), through the
+// same config.TeamModelSetting the skill's rule is written from.
+func claudeBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
 	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".claude/settings.json": file(withJSONKey(claudeKeysJSON, "agent", assistantID))}
 	files, err := skills.Files()
@@ -39,7 +48,7 @@ func claudeBuilt(t *testing.T, version string) fstest.MapFS {
 			t.Fatal(err)
 		}
 		_, rest, _ := strings.Cut(string(body), "\n")
-		proj[".claude/agents/"+a.ID+".md"] = file(claudeFrontmatter(a, string(body), version) + strings.TrimPrefix(rest, "\n"))
+		proj[".claude/agents/"+a.ID+".md"] = file(claudeFrontmatter(a, string(body), version, modelLine(res, a.ID)) + strings.TrimPrefix(rest, "\n"))
 		for _, name := range a.Skills {
 			proj[".claude/skills/"+name] = symlink("../../.gabo/skills/" + name)
 		}
@@ -49,8 +58,9 @@ func claudeBuilt(t *testing.T, version string) fstest.MapFS {
 	proj[".claude/skills/gabo-assistant"] = symlink("../../.gabo/skills/gabo-assistant")
 	proj[".claude/skills/gabo-cycle"] = symlink("../../.gabo/skills/gabo-cycle")
 	proj[".claude/skills/gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
+	proj[".claude/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
 	proj[".claude/agents/"+assistantID+".md"] = file("---\nname: " + assistantID +
-		"\ndescription: 'The gabo assistant'\nskills:\n  - gabo-assistant\ngabo-version: " + version + "\n---\n" + assistantBody(t))
+		"\ndescription: 'The gabo assistant'\n" + modelLine(res, assistantID) + "skills:\n  - gabo-assistant\ngabo-version: " + version + "\n---\n" + assistantBody(t))
 	return proj
 }
 
@@ -65,7 +75,7 @@ var claudeTools = [][2]string{
 // claudeFrontmatter writes the frontmatter of build step 6: name,
 // single-quoted description, mapped tools, spec skills then the fixed-name
 // links the template names, and the unquoted gabo-version.
-func claudeFrontmatter(a agentspec.Agent, template, version string) string {
+func claudeFrontmatter(a agentspec.Agent, template, version, model string) string {
 	var tools []string
 	for _, m := range claudeTools {
 		if slices.Contains(a.Tools, m[0]) {
@@ -83,7 +93,7 @@ func claudeFrontmatter(a agentspec.Agent, template, version string) string {
 		}
 	}
 	var b strings.Builder
-	b.WriteString("---\nname: " + a.ID + "\ndescription: '" + strings.ReplaceAll(a.Role, "'", "''") + "'\ntools: " + strings.Join(tools, ", ") + "\n")
+	b.WriteString("---\nname: " + a.ID + "\ndescription: '" + strings.ReplaceAll(a.Role, "'", "''") + "'\n" + model + "tools: " + strings.Join(tools, ", ") + "\n")
 	if len(list) > 0 {
 		b.WriteString("skills:\n")
 		for _, s := range list {

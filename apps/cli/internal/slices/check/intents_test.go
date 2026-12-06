@@ -48,6 +48,7 @@ func TestIntentStages(t *testing.T) {
 	}{
 		{fixture: "valid"},
 		{fixture: "empty"},
+		{fixture: "status-file"},
 		{fixture: "bad-name", fail: []string{
 			"✗ " + intentsP + "0002-Bad_Slug: folder name must be NNNN-slug (4 digits, then lowercase words joined by hyphens)",
 			"✗ " + intentsP + "1-Login: folder name must be NNNN-slug (4 digits, then lowercase words joined by hyphens)",

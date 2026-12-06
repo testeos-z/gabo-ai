@@ -57,3 +57,19 @@ func TestCycleSameWaveSweepFallbackGuards(t *testing.T) {
 		"except a merged coder worktree with a same-wave ledger entry, verified inactive coder ownership and no Task Close record, which the never-resumed coder fallback evaluates under the S1–S4 gate without touching task state",
 	})
 }
+
+// Intent 0036 S7 (plan T7): the intent-close compliance check lists the
+// leftover worktrees and branches of the wave, removes a merged one under the
+// intent 0033 rule, and only reports an unmerged one or one holding unsaved
+// work; it reports by default (intent 0036 S8) and never deletes unmerged work.
+func TestCycleIntentCloseLeftoverCheck(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
+		"Intent-close compliance check (intent 0036 S7, T7)",
+		"lists every leftover worktree and branch of this wave's ledger",
+		"a merged leftover is removed under the intent 0033 rule",
+		"an unmerged leftover, or one holding unsaved work, is only reported under Leftovers and never deleted",
+		"the check reports by default (intent 0036 S8)",
+	})
+}

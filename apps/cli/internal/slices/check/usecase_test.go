@@ -69,7 +69,7 @@ func file(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 // Code keys gabo init writes.
 func project() fstest.MapFS {
 	return fstest.MapFS{
-		"REVIEW.md": file("# Review policy\n"),
+		"REVIEW.md":     file("# Review policy\n"),
 		".gabo/VERSION": file("1.2.3\n"),
 		".gabo/skills/gabo-agent-templates/agents.yaml":     file(spec),
 		".gabo/skills/gabo-agent-templates/agents/alpha.md": file("gabo-version: {{gabo_version}}\n"),
@@ -216,7 +216,6 @@ func TestPiReviewerConfigPasses(t *testing.T) {
 	for name, files := range map[string]configFiles{
 		"without env": {projectFile: pi},
 		"with env":    {projectFile: pi + "  pi_credential_env: OPENAI_API_KEY\n"},
-		"user layer":  {userFile: "runtimes:\n  reviewer: pi\n", projectFile: validConfig},
 	} {
 		r := run(t, project(), files, Settings{})
 		for _, l := range r.Lines {

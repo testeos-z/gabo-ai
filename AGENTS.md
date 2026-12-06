@@ -63,3 +63,7 @@ exit: 0
 **Two-times rule:** a mistake seen once is recorded, not added here, so that a second occurrence can be recognized. When an agent makes the same mistake a second time, its correction is proposed for this section, naming both occurrences (the PR or task of each). No correction is added on the first occurrence.
 
 No entries yet.
+
+## Progress tracking
+
+When the native task tools (TaskCreate and TaskUpdate) are available in a session, track the work with them: one task per item, marked done only after its check passes.

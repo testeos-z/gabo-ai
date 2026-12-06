@@ -60,8 +60,8 @@ func TestLoaderIgnoresTheSystemFileAndNeverWrites(t *testing.T) {
 	t.Parallel()
 	fsys := &kerneltest.FS{Files: map[string]string{
 		"/etc/gabo/gabo.yaml":              "server:\n  host: orca\nparallelism: 9\n",
-		"/home/o/.config/gabo/config.yaml": minimal,
-		"/src/p/gabo.yaml":                 "parallelism: 4\n",
+		"/home/o/.config/gabo/config.yaml": "alias: Leo\n",
+		"/src/p/gabo.yaml":                 with("parallelism: 4\n"),
 	}}
 	env := map[string]string{"HOME": "/home/o"}
 	res, err := LoadLayers(fsys, LayerPaths(func(k string) string { return env[k] }, "/src/p"))

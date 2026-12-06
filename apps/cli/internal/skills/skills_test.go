@@ -17,7 +17,7 @@ var want = []string{
 	"gabo-adapter-writer", "gabo-agent-host-local", "gabo-agent-host-railway-orca", "gabo-agent-templates", "gabo-assistant", "gabo-coder", "gabo-config-writer", "gabo-contract-agent-host", "gabo-contract-direct-sessions",
 	"gabo-contract-memory", "gabo-contract-methodology", "gabo-contract-notifications",
 	"gabo-contract-repository-host", "gabo-contract-reviewer-placement", "gabo-contract-tasks", "gabo-cycle", "gabo-db-master", "gabo-dev-lead",
-	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup",
+	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-status",
 	"gabo-wave-report",
 }
 
@@ -725,7 +725,7 @@ func TestWaveReportFormatLivesInOneSkill(t *testing.T) {
 				}
 			}
 		case "gabo-agent-templates/agents.yaml":
-			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report]") {
+			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status]") {
 				t.Errorf("%s: the main session must load gabo-cycle and gabo-wave-report", f.Path)
 			}
 		}

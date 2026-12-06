@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
@@ -100,6 +102,9 @@ type Settings struct {
 	// Base reads whether a test file is tracked at the worktree's base commit
 	// (intent 0028 D6); nil reads nothing, so no test file is recorded.
 	Base BaseTracker
+	// Index reads whether gabo.local.yaml is tracked by git (intent 0034 S6);
+	// nil reads nothing, so no file counts as tracked.
+	Index IndexTracker
 }
 
 // Report is the human-readable result. Failed is true when any check failed.
@@ -130,7 +135,9 @@ func (u *UseCase) Run() (Report, error) {
 	if err := u.checkFormer(&r); err != nil {
 		return Report{}, err
 	}
-	cfg, ok, err := u.checkConfig(&r)
+	u.checkLocalTracked(&r)
+	res, ok, err := u.checkConfig(&r)
+	cfg := res.Config
 	if err != nil {
 		return Report{}, err
 	}
@@ -140,9 +147,10 @@ func (u *UseCase) Run() (Report, error) {
 	}
 	stamp, hasStamp := u.checkStamp(&r)
 	if ok {
-		if err := u.checkAgents(&r, cfg, stamp, hasStamp); err != nil {
+		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
 			return Report{}, err
 		}
+		u.checkModelKeys(&r, res)
 		if err := u.checkLinks(&r, cfg); err != nil {
 			return Report{}, err
 		}
@@ -207,7 +215,7 @@ func (u *UseCase) checkFormer(r *Report) error {
 // checkConfig loads the layers through the config package: each layer and
 // the merged result are validated against their schemas, personal keys in
 // the project file warn and former cloud keys fail.
-func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
+func (u *UseCase) checkConfig(r *Report) (config.Resolution, bool, error) {
 	var projectPath string
 	for _, l := range u.s.Layers {
 		if l.Name == config.LayerProject {
@@ -219,12 +227,12 @@ func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			projectPath = ""
 		} else if err != nil {
-			return config.Config{}, false, fmt.Errorf("read config %s: %w", projectPath, err)
+			return config.Resolution{}, false, fmt.Errorf("read config %s: %w", projectPath, err)
 		}
 	}
 	if projectPath == "" {
 		r.fail("✗ no "+config.ProjectFile+" found", "next: run gabo init, then ask your agent to configure gabo-ai")
-		return config.Config{}, false, nil
+		return config.Resolution{}, false, nil
 	}
 	res, err := config.LoadLayers(u.config, u.s.Layers)
 	for _, w := range res.Warnings {
@@ -250,12 +258,57 @@ func (u *UseCase) checkConfig(r *Report) (config.Config, bool, error) {
 			r.fail(line)
 		}
 		r.fail(NextFixConfig)
-		return config.Config{}, false, nil
+		return config.Resolution{}, false, nil
 	}
 	if err != nil {
-		return config.Config{}, false, err
+		return config.Resolution{}, false, err
 	}
-	return res.Config, true, nil
+	if err := u.checkProjectLimits(r, projectPath); err != nil {
+		return config.Resolution{}, false, err
+	}
+	return res, true, nil
+}
+
+// checkLocalTracked fails when gabo.local.yaml exists and git tracks it: the
+// file is personal and must never be committed (intent 0034 S6). A missing
+// file or an unreadable index reports nothing.
+func (u *UseCase) checkLocalTracked(r *Report) {
+	if u.s.Index == nil {
+		return
+	}
+	for _, l := range u.s.Layers {
+		if l.Name != config.LayerLocal || l.Path == "" {
+			continue
+		}
+		if _, err := u.config.ReadFile(l.Path); err != nil {
+			return
+		}
+		if tracked, err := u.s.Index.Tracked(config.LocalFile); err == nil && tracked {
+			r.fail("✗ "+config.LocalFile+" is tracked by git; it is personal and must never be committed",
+				"next: run git rm --cached "+config.LocalFile+" and keep it in .gitignore, then rerun gabo check")
+		}
+	}
+}
+
+// checkProjectLimits fails for each class B default of the project file that
+// is beyond the project's own limits (intent 0034 S8, D4). The user layers'
+// violations are warnings and come from the loader.
+func (u *UseCase) checkProjectLimits(r *Report, projectPath string) error {
+	b, err := u.config.ReadFile(projectPath)
+	if err != nil {
+		return fmt.Errorf("read config %s: %w", projectPath, err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		return nil // the loader already accepted this file
+	}
+	if errs := config.ProjectLimitErrors(projectPath, doc); len(errs) > 0 {
+		for _, e := range errs {
+			r.fail("✗ " + e)
+		}
+		r.fail(NextFixConfig)
+	}
+	return nil
 }
 
 // checkStamp compares the catalog stamp with the CLI version: older warns,
@@ -294,7 +347,8 @@ func (u *UseCase) checkStamp(r *Report) (string, bool) {
 // the stamp when the stamp is valid (checkAgentVersion), and each agent
 // file, also the main-session agent, built for the runtime of its directory
 // (checkAgentEngine).
-func (u *UseCase) checkAgents(r *Report, cfg config.Config, stamp string, hasStamp bool) error {
+func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, hasStamp bool) error {
+	cfg := res.Config
 	checkVersionsComparable(r, hasStamp)
 	catalog, err := fs.Sub(u.project, CatalogDir)
 	if err != nil {
@@ -331,6 +385,9 @@ func (u *UseCase) checkAgents(r *Report, cfg config.Config, stamp string, hasSta
 				}
 				u.checkAgentName(r, id, rt, path.Join(dir, name))
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
+					return err
+				}
+				if err := u.checkAgentModel(r, res, rt, id, path.Join(dir, name)); err != nil {
 					return err
 				}
 			}

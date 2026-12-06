@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -40,6 +41,14 @@ func readTestdata(t *testing.T, name string) string {
 // default_agent, and the main-session entry (spec 0009 S1, S2).
 func opencodeBuilt(t *testing.T, version string) fstest.MapFS {
 	t.Helper()
+	return opencodeBuiltModels(t, version, nil)
+}
+
+// opencodeBuiltModels is opencodeBuilt with the team layer of gabo.yaml: res,
+// when set, gives each agent file its model line (intent 0035 S4, T11),
+// through the same config.TeamModelSetting the skill's rule is written from.
+func opencodeBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
+	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n")}
 	files, err := skills.Files()
 	if err != nil {
@@ -57,7 +66,7 @@ func opencodeBuilt(t *testing.T, version string) fstest.MapFS {
 		list, rest := agentSkillList(t, a)
 		proj[".opencode/agents/"+a.ID+".md"] = file("---\n" +
 			`description: "` + strings.ReplaceAll(a.Role, `"`, `\"`) + "\"\n" +
-			"mode: subagent\npermissions:\n  - {action: shell, resource: \"*\", effect: deny}\n  - {action: subagent, resource: \"*\", effect: deny}\n  - {action: skill, resource: gabo-reviewer, effect: deny}\n---\n" +
+			"mode: subagent\n" + engineModelLine(res, "opencode", a.ID) + "permissions:\n  - {action: shell, resource: \"*\", effect: deny}\n  - {action: subagent, resource: \"*\", effect: deny}\n  - {action: skill, resource: gabo-reviewer, effect: deny}\n---\n" +
 			"<!-- gabo-version: " + version + " -->\n" +
 			skillsLine(opencodeWhere, list) + rest)
 		for _, name := range a.Skills {
@@ -71,7 +80,8 @@ func opencodeBuilt(t *testing.T, version string) fstest.MapFS {
 	proj[".agents/skills/gabo-assistant"] = symlink("../../.gabo/skills/gabo-assistant")
 	proj[".agents/skills/gabo-cycle"] = symlink("../../.gabo/skills/gabo-cycle")
 	proj[".agents/skills/gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
-	proj[".opencode/agents/"+assistantID+".md"] = file("---\ndescription: \"The gabo assistant\"\nmode: primary\n---\n" +
+	proj[".agents/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
+	proj[".opencode/agents/"+assistantID+".md"] = file("---\ndescription: \"The gabo assistant\"\nmode: primary\n" + engineModelLine(res, "opencode", assistantID) + "---\n" +
 		"<!-- gabo-version: " + version + " -->\n" + assistantBody(t))
 	return proj
 }
