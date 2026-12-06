@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0037-release-0-7-0-and-discoverability |
-| status | Spec accepted by the owner on 2026-12-05 (S1 to S20); planning is next |
+| status | Done on 2026-12-06. Intent 0037 and its 19 tasks (T1 to T18 of the plan, issues #1031 to #1048 and #1055) are closed and merged into dev through PR #1072. Release 0.7.0 is in dev; the release to main, the tag apps/cli/v0.7.0, npm and the owner-only steps of publish-0.7.0.sh are pending the owner. |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#1027](https://github.com/testeos-z/gabo-ai/issues/1027) |
