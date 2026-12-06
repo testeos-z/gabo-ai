@@ -1,0 +1,38 @@
+package docscheck
+
+import (
+	"strings"
+	"testing"
+)
+
+// Intent 0037 S19 (plan T16): docs/releases/v0.7.0.md has a section for each
+// of intents 0033 to 0037 and a "How to install" section with both ways.
+func TestReleaseNotesCoverIntents0033To0037AndHowToInstall(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.7.0.md"
+	body := read(t, note)
+	for _, id := range []string{"0033", "0034", "0035", "0036", "0037"} {
+		found := false
+		for _, line := range strings.Split(body, "\n") {
+			if strings.HasPrefix(line, "### ") && strings.HasSuffix(line, "(intent "+id+")") {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("%s has no ### section ending in (intent %s)", note, id)
+		}
+	}
+	how, ok := section(body, "## How to install")
+	if !ok {
+		t.Fatalf("%s has no %q section", note, "## How to install")
+	}
+	for _, want := range []string{
+		"go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.7.0",
+		"curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh",
+	} {
+		if !strings.Contains(how, want) {
+			t.Errorf("%s ## How to install is missing %q", note, want)
+		}
+	}
+}
