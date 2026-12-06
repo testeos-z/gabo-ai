@@ -266,6 +266,9 @@ type WriteCall struct {
 	// Gated reports that the stage gate already blocks the call, so no prompt
 	// is shown for it whatever the lock says.
 	Gated bool
+	// Read reports a read call (gabo_facts operation read): only the credentials
+	// lock judges it (I0038 S5).
+	Read bool
 }
 
 // writeSession reports whether a file-tool call belongs to a coder session
