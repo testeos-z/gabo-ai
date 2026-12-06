@@ -1,0 +1,127 @@
+name: Release CLI
+
+# Release workflow of the gabo CLI (I0037 T6b, S12, S13). A pushed tag apps/cli/vX.Y.Z
+# builds the CLI through scripts/release/build-cli.sh and attaches the archives,
+# checksums.txt and checksums.txt.minisig to the GitHub release of that tag. A
+# workflow_dispatch run is a dry run: it builds the same files for the version typed
+# in, keeps them as a workflow artifact and publishes nothing.
+#
+# The repository secrets MINISIGN_SECRET_KEY (the minisign secret key content) and
+# MINISIGN_PASSWORD are created by the owner; no task creates or reads them. The build
+# job writes the key to a file in the runner temp dir and gives build-cli.sh its path.
+# Only the build job reads the secrets; the publish job holds the write token only.
+
+on:
+  push:
+    tags:
+      - "apps/cli/v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the dry run, x.y.z"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cli-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "push" ]]; then
+            version="${REF_NAME#apps/cli/v}"
+          else
+            version="$INPUT_VERSION"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be x.y.z, got '$version'" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare the signing key
+        id: key
+        env:
+          EVENT: ${{ github.event_name }}
+          MINISIGN_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MINISIGN_KEY" ]]; then
+            if [[ "$EVENT" == "push" ]]; then
+              echo "MINISIGN_SECRET_KEY is not set: a release tag must be signed" >&2
+              exit 1
+            fi
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "dry run without MINISIGN_SECRET_KEY: the files are not signed"
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/minisign.key"
+          printf '%s\n' "$MINISIGN_KEY" > "$key"
+          echo "MINISIGN_SECRET_KEY=$key" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+
+      - name: Install minisign
+        if: steps.key.outputs.signed == 'true'
+        run: sudo apt-get update && sudo apt-get install -y minisign
+
+      - name: Build the archives and checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: bash scripts/release/build-cli.sh "$VERSION" dist
+
+      - name: Remove the signing key file
+        if: always() && steps.key.outputs.signed == 'true'
+        run: rm -f "$RUNNER_TEMP/minisign.key"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-cli-${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-cli-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Attach the files to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "gabo $VERSION" --generate-notes
+          fi
+          gh release upload "$TAG" dist/* --clobber
