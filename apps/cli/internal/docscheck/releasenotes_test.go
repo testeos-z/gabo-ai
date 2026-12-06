@@ -36,3 +36,28 @@ func TestReleaseNotesCoverIntents0033To0037AndHowToInstall(t *testing.T) {
 		}
 	}
 }
+
+// Intent 0038 S13 (plan T20): the 0.10.0 notes and the CHANGELOG name the
+// @gabo-ai/opencode package at 0.10.0, the gabo init plugins entry and the
+// file-copy fallback.
+func TestReleaseNotes0100CoverTheOpenCodePackage(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.10.0.md"
+	body := read(t, note)
+	for _, want := range []string{"@gabo-ai/opencode@0.10.0", "`plugins`", "`gabo init`", "fallback", "intent 0038 S13"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.10.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.10.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"@gabo-ai/opencode@0.10.0", "`gabo init`", "fallback"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.10.0: missing %q", want)
+		}
+	}
+}

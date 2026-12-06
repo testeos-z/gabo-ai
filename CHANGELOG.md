@@ -6,6 +6,8 @@ Release notes of every gabo-ai release, newest first. Each section links the ful
 
 Intent 0038: harness parity for the Full-tier engines. The credentials lock judges coder shell calls and Pi reads, post-write `gabo check` runs on Pi and OpenCode, and the compatibility document and the roadmap state what works now and what is pending. Release 0.9.0 is skipped.
 
+The OpenCode stage gate is also the npm package `@gabo-ai/opencode@0.10.0`, which `gabo init` writes into the OpenCode `plugins` entry; the file copy stays as the fallback.
+
 [Release notes](docs/releases/v0.10.0.md)
 
 ## v0.8.0 - 2026-12-02
