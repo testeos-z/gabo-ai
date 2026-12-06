@@ -2,6 +2,7 @@
   "name": "gabo",
   "version": "0.10.0",
   "description": "gabo catalog skills for Claude Code: plan, build and review work with the gabo SDLC.",
+  "keywords": ["claude-code-plugin","ai-native-sdlc","agentic-sdlc","ai-sdlc","sdlc","spec-driven-development","context-engineering","ai-agents","coding-agent","human-in-the-loop","claude-code","codex","opencode","pi"],
   "author": {
     "name": "testeos-z"
   },
