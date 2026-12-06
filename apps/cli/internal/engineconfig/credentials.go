@@ -78,11 +78,6 @@ func claudeDenyMerge(src []byte) (out []byte, added, kept bool, reason string) {
 	return src, false, false, ""
 }
 
-// opencodeNoConfigNotRun is the report line of the OpenCode credential list
-// when the project has no OpenCode config and OpenCode is not a listed
-// assistant (intent 0015 S8).
-const opencodeNoConfigNotRun = "not run: credential deny list: no OpenCode config yet (gabo creates one only for a listed assistant, intent 0015 S8)"
-
 // opencodeDenyResources are the base paths as OpenCode V2 resource patterns:
 // whole-value wildcards, where * also matches a path separator, and a leading
 // ~/ is expanded when the config loads (OpenCode permissions docs). The
