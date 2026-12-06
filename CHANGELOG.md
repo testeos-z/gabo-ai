@@ -2,11 +2,11 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
-## v0.7.0 - 2026-12-02
+## v0.8.0 - 2026-12-02
 
 Intents 0033 to 0037: per-user configuration layers (0034), per-engine role models (0035), learned work conventions (0036), coder worktree cleanup after merge (0033), and the discoverability and install changes (0037).
 
-[Release notes](docs/releases/v0.7.0.md)
+[Release notes](docs/releases/v0.8.0.md)
 
 ## v0.6.0 - 2026-11-26
 

@@ -3,7 +3,7 @@ package skills
 import "testing"
 
 // Intent 0036 S5, S8, S10 and S11 (plan T14): the public docs, the README, the
-// v0.7.0 release note and the migrations log, describe the observation flow and
+// v0.8.0 release note and the migrations log, describe the observation flow and
 // its kinds, the person and company conventions with their destinations and the
 // owner's approval, report-only by default, the two convention and status files,
 // the claim comment machine field, gabo-status for Claude Code and Pi only, and
@@ -35,7 +35,7 @@ func TestPublicDocsDescribeConventionsAndStatus(t *testing.T) {
 		"not covered or probed in v1",
 		"after `gabo init`, ask your agent to rebuild",
 	})
-	requireIn(t, "docs/releases/v0.7.0.md", repoFile(t, "docs/releases/v0.7.0.md"), []string{
+	requireIn(t, "docs/releases/v0.8.0.md", repoFile(t, "docs/releases/v0.8.0.md"), []string{
 		"### Learned conventions and the status table (intent 0036)",
 		"`preference`, `convention` or `mistake`",
 		"one repeat counter",

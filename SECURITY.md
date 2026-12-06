@@ -6,4 +6,4 @@ Do not open a public issue for a vulnerability. Report it privately through the 
 
 ## Supported versions
 
-Only the latest release receives fixes: 0.7.0 at the time of writing (see [CHANGELOG.md](CHANGELOG.md)). Older releases receive no fixes, so upgrade to the latest release before you report an issue.
+Only the latest release receives fixes: 0.8.0 at the time of writing (see [CHANGELOG.md](CHANGELOG.md)). Older releases receive no fixes, so upgrade to the latest release before you report an issue.
