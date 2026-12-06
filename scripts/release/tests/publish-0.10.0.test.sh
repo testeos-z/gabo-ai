@@ -115,7 +115,11 @@ if [ "$rc" -eq 0 ]; then pass "unchanged fixture exits 0"; else fail "unchanged 
 common_markers "5. @gabo-ai/pi (S17): unchanged: skip" > "$work/m.same"
 if msg=$(in_order "$out_u" "$work/m.same"); then pass "unchanged: ordered owner steps"; else fail "unchanged: ordered owner steps" "$msg"; fi
 if grep -v 'packages/opencode' "$out_u" | grep -q 'npm publish'; then fail "unchanged: no npm command" "npm publish printed"; else pass "unchanged: no npm command"; fi
-if grep -q 'cd packages/opencode && npm publish --access public' "$out_c" && grep -q 'cd packages/opencode && npm publish --access public' "$out_u"; then pass "opencode package publish step printed"; else fail "opencode package publish step printed" "missing 5b step"; fi
+# S13: the package goes out through its workflow on opencode/pkg-up, before the tag (3a before 3b)
+printf '%s\n' "3. Merge that PR" "3a. @gabo-ai/opencode 0.10.0 (S13)" "3b. Tag" "4. Check the binaries" > "$work/m.opencode"
+if msg=$(in_order "$out_c" "$work/m.opencode"); then pass "opencode package steps run before the tag"; else fail "opencode package steps run before the tag" "$msg"; fi
+if grep -q 'opencode/pkg-up' "$out_c" && grep -q 'publish-opencode.yml' "$out_c" && grep -q 'npm view @gabo-ai/opencode@0.10.0' "$out_c" && grep -q 'opencode plugin add @gabo-ai/opencode@0.10.0' "$out_c"; then pass "opencode package owner steps named"; else fail "opencode package owner steps named" "missing workflow, npm view or install check"; fi
+if grep -q 'packages/opencode && npm publish' "$out_c" "$out_u"; then fail "opencode package is not published by npm publish" "npm publish line for packages/opencode printed"; else pass "opencode package is not published by npm publish"; fi
 
 # S20: no remote write, on either fixture
 if only_reads "$log_c" && only_reads "$log_u"; then
