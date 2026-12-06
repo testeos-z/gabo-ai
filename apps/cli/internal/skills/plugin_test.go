@@ -297,11 +297,12 @@ func TestPluginPreWriteHookScript(t *testing.T) {
 }
 
 // releaseVersion is the gabo release the plugin manifests carry (intent 0006
-// S14; intent 0037 S16). piVersion is the Pi package version: it stays at the
-// previous release while packages/pi is unchanged since its tag (intent 0037 S17).
+// S14; intent 0037 S16). piVersion is the Pi package version: it equals the
+// release while packages/pi changed since its tag (intent 0037 S17; intent 0038
+// T5 and T6 changed it).
 const (
-	releaseVersion = "0.8.0"
-	piVersion      = "0.6.0"
+	releaseVersion = "0.10.0"
+	piVersion      = "0.10.0"
 )
 
 // The Claude Code and Codex plugin manifests read the current release version

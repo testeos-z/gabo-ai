@@ -1,6 +1,6 @@
 # gabo package for Pi
 
-`@gabo-ai/pi` is the gabo package for [Pi](https://github.com/earendil-works/pi). It brings two gabo skills into Pi and an extension that runs `gabo check --pre-write` at session start and before Pi's `write` and `edit` tool calls in a gabo project. Spec: [intent 0003](../../docs/product/intents/0003-pi-package/spec.md).
+`@gabo-ai/pi` is the gabo package for [Pi](https://github.com/earendil-works/pi). It brings two gabo skills into Pi and an extension that runs `gabo check --pre-write` at session start and before Pi's `write` and `edit` tool calls in a gabo project, and relays Pi's `read` and `bash` calls to gabo for the credentials lock (intent 0038 S5). Spec: [intent 0003](../../docs/product/intents/0003-pi-package/spec.md).
 
 ## Install
 
@@ -38,7 +38,10 @@ The extension is a thin connection layer. It collects the session facts (the nam
 
 - **`session_start`.** Runs `gabo` once and shows each notification it returns, level and text unchanged. gabo warns when no subagent package is loaded (no `subagent_run` tool), with the same refusal text as `gabo-runtime-pi`, and adds one info notification when the package version differs from the project's `.gabo/VERSION`.
 - **`tool_call`.** For `write` and `edit`, runs `gabo check --pre-write` once with the call's `path` as the target. When gabo blocks, the call is blocked with gabo's reason: a write under `.pi/agents/` while no subagent package is loaded, a `plan.md` whose intent `spec.md` is not accepted (the stage gate), or a human-only path.
+- **`tool_result` on `write` and `edit`.** After a successful write or edit to a gabo path, runs `gabo check` once in the project root (intent 0038 S1, S3). Exit 1 appends gabo's lines to the tool result and names `gabo check`; the write is not undone. Any other exit appends one warning that the post-write check was skipped and why. Nothing runs for a failed call, a path outside the gabo paths, a project without the `.gabo/VERSION` marker, or when `gabo` is not on `PATH`. The Pi package declares no checks option, so no option applies.
 - **`tool_call` on `bash`.** Runs `gabo check --pre-command` once with the tool-call JSON, unchanged. gabo's text blocks the call. Every run sets `GABO_ENGINE=pi`, so gabo records its outcomes for this engine (intent 0028 S3, S16).
+- **`tool_call` on `read`.** Runs `gabo check --pre-write` once with the call's `path` as the target and the operation `read`, unchanged. Only the `credentials` lock judges a read: a read of a credential path (for example `.env` or `*.pem`, but not `.env.example`) is blocked before it runs with gabo's reason. Other reads run as today.
+- **Credential protection (intent 0038 S5, S7).** The `credentials` lock covers the hooked tools `read`, `write`, `edit` and `bash` in a gabo project. It is protection of those tools, not process isolation: a process the agent starts can still read files the hooks do not see, for example a script or interpreter run through `bash`.
 - **Exit mapping of a judged call.** Exit 0 runs the call. Exit 1 blocks it with gabo's text. Exit 3 (an ask) blocks it as exit 1 and says Pi shows no prompt for an ask. Exit 1 with no text blocks with one generic line. Any other exit, a signal or the 30 s timeout blocks the call and names the failure (intent 0028 S15). Exit 0 with unreadable session facts shows one warning and runs the call.
 - **gabo unavailable.** When `gabo` is not on `PATH`, the call runs and one warning says that gabo's checks were skipped. The extension never edits or reads gentle-pi's guardrail list: when gentle-pi blocks a call that gabo allows, the call stays blocked, and the reverse holds too (intent 0028 S17). The allowed case returns no result, so Pi's other handlers still decide.
 

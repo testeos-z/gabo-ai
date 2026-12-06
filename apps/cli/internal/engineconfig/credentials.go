@@ -7,6 +7,13 @@ import "encoding/json"
 // and for edit. The user's global engine config is never read or written
 // (PRD R32). Pi has no native deny format, so it reports not run (S14).
 
+// BaseCredentialPatterns returns the base credential paths gabo init writes, as
+// Claude Code path patterns (I0038 S4). A "**/" prefix matches at any depth and a
+// "~/" prefix is relative to the user's home directory. The copy is the caller's.
+func BaseCredentialPatterns() []string {
+	return append([]string(nil), claudeDenyPatterns...)
+}
+
 // claudeDenyKey is the report name of the Claude Code deny list.
 const claudeDenyKey = "permissions.deny"
 

@@ -1,6 +1,6 @@
 # Engine compatibility and integrations
 
-Status for gabo 0.2.10 (tag `apps/cli/v0.2.10`), checked against the code. **Yes** means it ships in 0.2.10; **planned** means it is designed or tracked but does not work yet. The [README](../README.md#compatibility) has the short version.
+Status for gabo 0.10.0 (tag `apps/cli/v0.10.0`), checked against the code. **Yes** means it ships in 0.10.0; **planned** means it is designed or tracked but does not work yet. The [README](../README.md#compatibility) has the short version. The parity status and the roadmap are in the [harness parity status](#harness-parity-status) section and [harness-parity-roadmap.md](harness-parity-roadmap.md).
 
 ## Tiers
 
@@ -13,8 +13,8 @@ Status for gabo 0.2.10 (tag `apps/cli/v0.2.10`), checked against the code. **Yes
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Claude Code | full | yes | yes | yes | `gabo-runtime-claude` | yes: plugin `gabo@gabo-ai` ([Claude Code plugin](#claude-code-plugin)) | built in | yes, in the plugin | yes, in the plugin | `.claude/settings.json`: `extraKnownMarketplaces."gabo-ai"`, `enabledPlugins."gabo@gabo-ai"`, `agent` when `runtimes.assistant` lists `claude`, and the base credential list in `permissions.deny` (only when the file has no deny list yet; a list the project has is kept) | the same keys |
 | Codex | full | yes | yes | yes, after the one-time isolation test | `gabo-runtime-codex` | yes: plugin `gabo@gabo-ai` ([Codex plugin](#codex-plugin)) | built in | yes, in the plugin | yes, in the plugin | `.codex/config.toml`: `[marketplaces.gabo-ai]`, `[plugins."gabo@gabo-ai"]`, and the base credential profile: `default_permissions = "gabo-credentials"` with `[permissions.gabo-credentials]` (not applied when `sandbox_mode` or another `default_permissions` is set; a profile the project has is kept) | the same keys |
-| Pi | full | yes | yes | yes | `gabo-runtime-pi` | yes: package `@gabo-ai/pi`, `pi install npm:@gabo-ai/pi@<version>` ([Pi package](#pi-package)) | **required**: a subagent package such as gentle-pi; gabo refuses without one | no | yes, in the package extension | `.pi/settings.json`: the `packages` entry `npm:@gabo-ai/pi@<version>` (release builds only) | that entry, any version |
-| OpenCode | full | yes | yes | yes, after the one-time isolation test | `gabo-runtime-opencode` | no plugin to install: the runtime skill copies the stage-gate plugin `.opencode/plugins/gabo-stage-gate.js` into the project | built in | no | yes, in the stage-gate plugin | the first existing project config, else a new `.opencode/opencode.json`: `default_agent`, only when `runtimes.assistant` lists `opencode`; and the base credential rules in `permissions` (V2 rules, only when the config has no `permissions` array yet, and no new file for an OpenCode role that is not a listed assistant; an existing `experimental.subagent_depth` is left exactly as it is; the runtime skill installs the stage-gate plugin) | the same keys |
+| Pi | full | yes | yes | yes | `gabo-runtime-pi` | yes: package `@gabo-ai/pi`, `pi install npm:@gabo-ai/pi@<version>` ([Pi package](#pi-package)) | **required**: a subagent package such as gentle-pi; gabo refuses without one | yes, in the package extension (`tool_result`) | yes, in the package extension | `.pi/settings.json`: the `packages` entry `npm:@gabo-ai/pi@<version>` (release builds only) | that entry, any version |
+| OpenCode | full | yes | yes | yes, after the one-time isolation test | `gabo-runtime-opencode` | no plugin to install: the runtime skill copies the stage-gate plugin `.opencode/plugins/gabo-stage-gate.js` into the project | built in | yes, in the stage-gate plugin (`execute.after`) | yes, in the stage-gate plugin | the first existing project config, else a new `.opencode/opencode.json`: `default_agent`, only when `runtimes.assistant` lists `opencode`; and the base credential rules in `permissions` (V2 rules, only when the config has no `permissions` array yet, and no new file for an OpenCode role that is not a listed assistant; an existing `experimental.subagent_depth` is left exactly as it is; the runtime skill installs the stage-gate plugin) | the same keys |
 | any other engine | flexible | yes | yes | no | written by `gabo-runtime-builder` | none | required (the builder refuses an engine without subagents and skills) | none | none | nothing; one flexible-tier line | nothing engine-specific |
 
 ## Notes
@@ -63,6 +63,7 @@ claude plugin marketplace add testeos-z/gabo-ai
 claude plugin install gabo@gabo-ai
 ```
 
+- **Credentials (intent 0038 S4, S7).** `gabo check --pre-write` judges `Write` and `Edit`, and `--pre-command` judges `Bash`, against the `credentials` lock for coder sessions only; `.env.example` is not a credential path. `Read` is not hooked: reads of credential paths rely on the `permissions.deny` list that `gabo init` writes. It is protection of the covered tools, not process isolation: a process the agent starts can still read files the hooks do not see.
 - **The `checks` option.** On by default. Before Claude writes or edits a gabo file (`gabo.yaml`, `.gabo/`, `.claude/agents/`, `.claude/skills/`, `docs/product/`), `gabo check --pre-write` blocks a write that breaks the stage gate; after it, `gabo check` runs and reports failures to Claude. Both hooks do nothing outside a gabo project (no `.gabo/VERSION`) or when `gabo` is not on `PATH`. Turn them off with the plugin's `checks` row in `/config`.
 - **`gabo init` stays required.** The plugin does not configure a project and ships no agents; `gabo init` writes only the keys above. Per-project config (`gabo.yaml`), slots, adapters and agents still come from `gabo init` and the setup prompt. Inside a project, the copy in `.gabo/skills/` stays the source of truth: the agents preload it and `gabo check` checks it.
 - **Skill names.** Plugin skills appear namespaced as `gabo:<name>`, for example `gabo:gabo-pm`, so they never clash with the project copy. To use only the project copy in one project, disable the plugin there with `"enabledPlugins": { "gabo@gabo-ai": false }` in that project's `.claude/settings.json`.
@@ -81,6 +82,8 @@ codex plugin add gabo@gabo-ai
 ```
 
 - **Trust the hooks.** Codex runs a plugin hook only after you trust it. In a Codex session, open `/hooks` and trust both gabo hooks: the `PreToolUse` hook denies a patch to a gabo file that breaks the stage gate (`gabo check --pre-write`), and the `PostToolUse` hook runs `gabo check` after the patch and returns its failures to Codex. A hook that changes in an update stays off until you trust it again. Both hooks do nothing outside a gabo project (no `.gabo/VERSION`) or when `gabo` is not on `PATH`. To turn them off, leave them untrusted.
+- **Credentials (intent 0038 S4, S7).** The `credentials` lock is judged in `gabo check --pre-write` for `apply_patch` and in `--pre-command` for `Bash`, for coder sessions only; `.env.example` is not a credential path. Reads are not hooked: the `gabo-credentials` profile covers them where `gabo init` writes it. It is protection of the covered tools, not process isolation: a process the agent starts can still read files the hooks do not see.
+- **Codex 0.174.0 holds project hooks until you review them (intent 0038 T11).** A project hook in `.codex/hooks.json` waits for a review in Codex 0.174.0 before it runs, so a fresh project may run no gabo hook until you review it in `/hooks`. The probe did not test the gabo hook itself.
 - **Update.** Run `codex plugin marketplace upgrade gabo-ai`. Codex caches the plugin per version, so you get a new plugin when a CLI release bumps its version; then check `/hooks` again.
 - **`gabo init` stays required.** The plugin does not configure a project and builds no agents. Run `gabo init` and the setup prompt with `runtimes.coder: codex`: the `gabo-runtime-codex` skill builds the agents as `.codex/agents/<id>.toml` and links the skills under `.agents/skills/`.
 
@@ -109,11 +112,48 @@ Use the gabo CLI version as `<version>`. Before the package is on npm, install i
   - **Autonomous mode for `git push`, `gabo init` and `gabo check`.** gentle-pi asks before `git push` unless autonomous mode is on, and an unattended run denies the question, so coders stop at push. In `mode: auto` with `pi` in `runtimes.*`, `gabo init` writes `.pi/gentle-ai/runtime-guardrails.json` with `{"autonomousMode": true}` at project level; commit that file, or set `GENTLE_PI_AUTONOMOUS_MODE=1` for the session instead. An existing file keeps its other keys, and an `autonomousMode` of either boolean is kept as you left it. Any other value, or invalid JSON, is left unchanged and reported as a failure; a non-boolean `autonomousMode` makes `gabo init` exit 1. `gabo check` warns when the file is missing or `autonomousMode` is not `true`, and fails on invalid JSON or on a non-boolean `autonomousMode`.
   - **Remote branch deletion, `gabo-coder` (Task Close step 4).** gentle-pi deleted a remote branch without asking under `autonomousMode: true` ([#599](https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718), I0023 T15). In `mode: auto` the coder's Task Close deletes the remote branch of its own merged task and no other branch. A coder whose delete is refused, or asked with nobody to answer, does not retry it by another route: the branch goes under `leftovers:` as `merged remote branch left (<reason>)` with `git push origin --delete <branch>` for the owner, and the task still closes.
 
+- **Post-write check (intent 0038 S1, S3).** After a successful `write` or `edit` to a gabo path, a `tool_result` handler runs `gabo check` once in the project root. Exit 1 appends gabo's lines to the tool result and names `gabo check`; the write is kept, not undone. Any other exit appends one warning that the post-write check was skipped and why. Nothing runs for a failed call, a path outside the gabo paths, a project without `.gabo/VERSION`, or when `gabo` is not on `PATH`. The package declares no `checks` option, so none applies.
+- **Credentials lock (intent 0038 S4, S5, S7).** The `credentials` lock covers Pi's `read`, `write`, `edit` and `bash` on credential paths, such as `.env`, `*.pem`, `*.key` and `secrets/`, and refuses them before they run with gabo's reason. `.env.example` is not a credential path. The lock judges coder sessions only; Pi cannot tell its main session from a coder (Track 2 finding 3), so its hooks apply the coder rules to every call. Pi has no native deny list, so these hooks are its only credential protection. It is protection of the covered tools, not process isolation: a process the agent starts can still read files the hooks do not see, for example a script or interpreter run through `bash`.
+
 See [`packages/pi/README.md`](../packages/pi/README.md) for the package layout, coexistence rules and release pipeline, and [`packages/pi/VERIFY.md`](../packages/pi/VERIFY.md) for the manual verification run before each release.
 
 ## OpenCode
 
 OpenCode needs no plugin install. The `gabo-runtime-opencode` skill copies the stage-gate plugin `.opencode/plugins/gabo-stage-gate.js` into the project, which runs `gabo check --pre-write` before writes. It builds the agents in `.opencode/agents/` and links the skills under `.agents/skills/`. `gabo init` writes the OpenCode config keys in the first existing of `opencode.json`, `opencode.jsonc`, `.opencode/opencode.json`, `.opencode/opencode.jsonc`, else in a new `.opencode/opencode.json`, comments kept: it sets only `default_agent`, and only when `runtimes.assistant` lists `opencode`; it creates no config file otherwise, never writes `experimental.subagent_depth` and leaves an existing value exactly as it is. It also reports whether the stage-gate plugin is in place.
+
+- **Post-write check (intent 0038 S2, S3, D3).** After a successful `write`, `edit` or `patch` that touches a gabo path (`execute.after`), the stage-gate plugin runs `gabo check` once per call. A `patch` that touches several gabo files, or deletes one, runs it once. Exit 1 appends gabo's lines to the tool result as a text item; the write is kept. Any other exit adds one warning that the post-write check was skipped and why. A failed call runs nothing.
+- **Pre-write, pre-command and credentials (intent 0038 S4, S7).** `execute.before` sends `write`, `edit` and `patch` to `gabo check --pre-write` and shell calls to `--pre-command`. The `credentials` lock judges them for coder sessions only, and `.env.example` is not a credential path. Reads are covered by the V2 `read` and `edit` deny rules that `gabo init` writes. It is protection of the covered tools, not process isolation: a process the agent starts can still read files the hooks do not see.
+- **Direct sessions (intent 0038 T9, T10, D4).** `gabo-direct-sessions-orca` keeps refusing `open session` for `opencode` and `codex`. The probe passed five of five steps for codex; for opencode the reply step failed on an expired API key, so the refusal stays for both (`findings.md`).
+
+## Harness parity status
+
+The Full-tier parity work of intent 0038, as merged on `dev` for 0.10.0. Each item says whether it works now or is pending; the [roadmap](harness-parity-roadmap.md) has the owner's matrix and track text.
+
+Covered tools per engine, for the credentials protection (the hooks and the native deny lists it uses):
+
+| engine | covered by hooks | native deny list (from `gabo init`) |
+|---|---|---|
+| Claude Code | `Write`, `Edit` (`--pre-write`), `Bash` (`--pre-command`) | `Read` and `Edit` in `permissions.deny` |
+| Codex | `apply_patch` (`--pre-write`), `Bash` (`--pre-command`) | `gabo-credentials` profile (depth 5), when it applies |
+| Pi | `read`, `write`, `edit` (`tool_call`), `bash` (`--pre-command`) | none |
+| OpenCode | `write`, `edit`, `patch` (`execute.before`), shell (`--pre-command`) | V2 `read` and `edit` deny rules |
+
+A process the agent starts can still read files the hooks do not see. The credentials protection covers the tools above and literal credential paths; it is not process isolation.
+
+### Works now
+
+- Post-write `gabo check` (intent 0038 S1 to S3): Claude Code and Codex through their plugins, Pi through `tool_result`, OpenCode through `execute.after`.
+- The five deterministic locks: `shell_guard`, `release_gate`, `human_only_paths`, `credentials` and `test_files`. `--pre-command` judges `shell_guard`, `release_gate`, `human_only_paths` and `credentials` for shell calls; `test_files` judges file writes in `--pre-write`. The `credentials` lock applies in `--pre-write` and `--pre-command` for coder sessions on every engine whose hooks call them (Claude Code, Codex, OpenCode and Pi).
+- Pi `read` relayed to the `credentials` lock, with one optional `gabo_facts` operation field (intent 0038 S5, S6, D7).
+
+### Pending
+
+- Credentials lock limits, by design (S7): shell indirection such as globs, `eval`, `xargs`, nested `sh -c` and `python -c` is not judged; process isolation is not provided; `.env.example` is excluded from the Go judgment (D8).
+- The native deny lists that `gabo init` writes still match `.env.example` through their `.env.*` patterns, so Claude Code, Codex and OpenCode refuse it natively. Changing a written list is a plan-change proposal, not part of intent 0038.
+- Pi cannot tell its main session from a coder, so its hooks apply the coder rules to every call (Track 2 finding 3).
+- Direct sessions for `codex` and `opencode` stay refused (intent 0038 T10): codex passed five of five probe steps, and opencode failed the reply step on an expired API key (`findings.md`). Opening both is the owner's decision after a new probe.
+- Track 2 (`findings.md`): OpenCode main-session versus coder identity is not feasible on v2.4.5; Codex per-role tool restrictions and turn limits are not verified on 0.174.0; Pi `--print` detection is feasible while subagent attribution is not verified; native `ask` (exit 3) is feasible as `permissionDecision: "ask"` on Claude Code, not feasible as exit 3 there, and not verified on Codex.
+- Codex 0.174.0 holds project hooks until you review them.
 
 ## Checked engine versions
 
