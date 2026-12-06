@@ -114,7 +114,7 @@ run_script "$repo_same" "$log_u" "$out_u"; rc=$?
 if [ "$rc" -eq 0 ]; then pass "unchanged fixture exits 0"; else fail "unchanged fixture exits 0" "exit $rc: $(tail -n 2 "$out_u")"; fi
 common_markers "5. @gabo-ai/pi (S17): unchanged: skip" > "$work/m.same"
 if msg=$(in_order "$out_u" "$work/m.same"); then pass "unchanged: ordered owner steps"; else fail "unchanged: ordered owner steps" "$msg"; fi
-if grep -q 'cd packages/pi && npm publish' "$out_u"; then fail "unchanged: no npm command" "pi npm publish printed"; else pass "unchanged: no npm command"; fi
+if grep -v 'packages/opencode' "$out_u" | grep -q 'npm publish'; then fail "unchanged: no npm command" "npm publish printed"; else pass "unchanged: no npm command"; fi
 if grep -q 'cd packages/opencode && npm publish --access public' "$out_c" && grep -q 'cd packages/opencode && npm publish --access public' "$out_u"; then pass "opencode package publish step printed"; else fail "opencode package publish step printed" "missing 5b step"; fi
 
 # S20: no remote write, on either fixture
