@@ -181,7 +181,11 @@ describe("extension source holds no rule (S4, S7, D7, D9)", () => {
 
   test("reads no .gabo/VERSION and compares no versions", () => {
     for (const { f, text } of sources) {
-      expect({ f, gaboVersion: /\.gabo|VERSION/.test(text) }).toEqual({ f, gaboVersion: false });
+      // Intent 0038 S1 (T6) allows exactly one use of the version marker: an
+      // existence check of .gabo/VERSION before the post-write check. Any other
+      // mention of VERSION (a read, a comparison) still fails this test (0003 S7, D7, D9).
+      const rest = text.replace(/existsSync\(join\(ctx\.cwd, "\.gabo", "VERSION"\)\)/g, "");
+      expect({ f, gaboVersion: /VERSION/.test(rest) }).toEqual({ f, gaboVersion: false });
       expect({ f, semver: /semver|localeCompare|compareVersions/i.test(text) }).toEqual({ f, semver: false });
       expect({ f, compared: /version\w*\s*(===?|!==?|<=?|>=?)|(===?|!==?|<=?|>=?)\s*[\w.]*version/i.test(text) }).toEqual({
         f,

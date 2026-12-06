@@ -11,8 +11,15 @@
 //   tool_call write and edit (T7): run `gabo check --pre-write` once with the
 //   session facts plus the call's input.path, unchanged, as the one target
 //   path; gabo's block becomes { block: true, reason } with gabo's reason.
+//   tool_call read (intent 0038 S5, D7): run `gabo check --pre-write` once
+//   with the session facts, the call's input.path as the one target and
+//   operation "read", unchanged; only the credentials lock judges a read.
 //   tool_call bash (T12, intent 0028 S3): run `gabo check --pre-command` once
 //   with the tool-call JSON, unchanged; gabo's text becomes the block reason.
+//   tool_result write and edit (intent 0038 T6): after a successful write to a
+//   gabo path, run `gabo check` once in the project root with no mode; exit 1
+//   appends its lines to the tool result, any other exit appends one warning.
+//   The write is never undone.
 //
 // Every run carries GABO_ENGINE=pi (S16). The exit mapping of a judged call
 // is the one of the Claude Code relay (intent 0028 S10, S12, S15): 0 runs the
@@ -23,7 +30,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext, ToolCallEvent, ToolCallEventResult } from "@earendil-works/pi-coding-agent";
+import type {
+  ExtensionAPI,
+  ExtensionContext,
+  ToolCallEvent,
+  ToolCallEventResult,
+  ToolResultEvent,
+  ToolResultEventResult,
+} from "@earendil-works/pi-coding-agent";
 
 export type GaboEvent = "session_start" | "tool_call";
 
@@ -38,6 +52,7 @@ export interface GaboFacts {
   tools: string[];
   package_version: string;
   target_paths?: string[];
+  operation?: "read";
 }
 
 export interface GaboNotification {
@@ -56,7 +71,7 @@ export interface GaboResult {
 export type GaboRun =
   | { kind: "absent"; problem: string }
   | { kind: "failed"; problem: string }
-  | { kind: "ran"; code: number; out: string };
+  | { kind: "ran"; code: number; out: string; err: string };
 
 const GABO_TIMEOUT_MS = 30_000;
 const GABO_ENGINE = "pi";
@@ -90,9 +105,10 @@ export function sessionFacts(pi: ExtensionAPI, event: GaboEvent): GaboFacts {
 // Runs `gabo check --<mode>` in cwd with stdin, GABO_ENGINE=pi and the rest of
 // the environment (GABO_TASK and GABO_OUTCOME_FILE pass through, S16). Exit 0,
 // 1 or 3 is a run with its stdout; any other outcome is a failed run.
-export function runGabo(cwd: string, mode: GaboMode, stdin: string): Promise<GaboRun> {
+export function runGabo(cwd: string, mode: GaboMode | undefined, stdin: string): Promise<GaboRun> {
   return new Promise((resolve) => {
     let stdout = "";
+    let stderr = "";
     let settled = false;
     const done = (run: GaboRun) => {
       if (!settled) {
@@ -102,10 +118,10 @@ export function runGabo(cwd: string, mode: GaboMode, stdin: string): Promise<Gab
     };
     let child;
     try {
-      child = spawn("gabo", ["check", `--${mode}`], {
+      child = spawn("gabo", mode === undefined ? ["check"] : ["check", `--${mode}`], {
         cwd,
         env: { ...process.env, GABO_ENGINE },
-        stdio: ["pipe", "pipe", "ignore"],
+        stdio: ["pipe", "pipe", "pipe"],
         timeout: GABO_TIMEOUT_MS,
       });
     } catch (err) {
@@ -117,10 +133,14 @@ export function runGabo(cwd: string, mode: GaboMode, stdin: string): Promise<Gab
     child.stdout?.on("data", (chunk: string) => {
       stdout += chunk;
     });
+    child.stderr?.setEncoding("utf8");
+    child.stderr?.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
     child.stdin?.on("error", () => undefined);
     child.on("close", (code, signal) => {
       if (code === 0 || code === 1 || code === 3) {
-        done({ kind: "ran", code, out: stdout });
+        done({ kind: "ran", code, out: stdout, err: stderr });
       } else {
         done({ kind: "failed", problem: code === null ? `killed by ${signal}` : `exit ${code}` });
       }
@@ -177,10 +197,13 @@ const WRITE_TOOLS = new Set(["write", "edit"]);
 // Pi's shell tool, whose command gabo judges (intent 0028 S3).
 const SHELL_TOOL = "bash";
 
-// The verdict on one write or edit: exit 0 runs it, a block is gabo's reason,
-// a failure blocks it and names the failure, a missing gabo runs it with one
-// warning.
-function judgeWrite(ctx: ExtensionContext, run: GaboRun): ToolCallEventResult | undefined {
+// Pi's file-reading tool, relayed for the credentials lock only (intent 0038 S5).
+const READ_TOOL = "read";
+
+// The verdict on one file call (write, edit or read): exit 0 runs it, a block
+// is gabo's reason, a failure blocks it and names the failure, a missing gabo
+// runs it with one warning.
+function judgeFile(ctx: ExtensionContext, run: GaboRun): ToolCallEventResult | undefined {
   if (run.kind === "absent") {
     warnGaboUnavailable(ctx, "pre-write", run.problem);
     return undefined;
@@ -210,8 +233,8 @@ function judgeShell(ctx: ExtensionContext, run: GaboRun): ToolCallEventResult | 
   return { block: true, reason: blockReason("pre-command", run.code, run.out.replace(/\n+$/, "")) };
 }
 
-// Relays one write, edit or bash call to gabo and applies gabo's answer. Which
-// calls block is gabo's decision, not this one; a call this relay allows
+// Relays one read, write, edit or bash call to gabo and applies gabo's answer.
+// Which calls block is gabo's decision, not this one; a call this relay allows
 // returns no result, so Pi's other handlers, gentle-pi's among them, still
 // decide it.
 export async function onToolCall(
@@ -224,9 +247,77 @@ export async function onToolCall(
     const call = JSON.stringify({ tool_name: event.toolName, tool_input: event.input });
     return judgeShell(ctx, await runGabo(ctx.cwd, "pre-command", call));
   }
+  if (event.toolName === READ_TOOL) {
+    const path = event.input.path;
+    if (typeof path !== "string") return undefined;
+    const facts = { ...sessionFacts(pi, "tool_call"), target_paths: [path], operation: "read" as const };
+    return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+  }
   if (!WRITE_TOOLS.has(event.toolName)) return undefined;
   const facts = { ...sessionFacts(pi, "tool_call"), target_paths: [event.input.path as string] };
-  return judgeWrite(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+  return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+}
+
+// tool_result after a write or edit (intent 0038 S1, S3, D3; plan T6): the
+// post-write check of the Claude Code and Codex hooks, on Pi. After a
+// successful write or edit to a gabo path, gabo check runs once in the project
+// root. Exit 1 appends its lines to the tool result; any other exit appends one
+// warning. The write itself is never undone or blocked here.
+
+// The gabo paths the post-write check judges: the rule of gabo-hook-filter.sh.
+// A path is relative to the project root or absolute inside it.
+export function isGaboPath(root: string, path: string): boolean {
+  let rel = path;
+  if (rel.startsWith(`${root}/`)) rel = rel.slice(root.length + 1);
+  else if (rel.startsWith("/")) return false;
+  if (rel.startsWith("./")) rel = rel.slice(2);
+  return (
+    rel === "gabo.yaml" ||
+    rel.startsWith(".gabo/") ||
+    rel.startsWith(".claude/agents/") ||
+    rel.startsWith(".claude/skills/") ||
+    rel.startsWith("docs/product/")
+  );
+}
+
+function appendText(event: ToolResultEvent, text: string): ToolResultEventResult {
+  return { content: [...event.content, { type: "text", text }] };
+}
+
+function postWriteSkipped(problem: string): string {
+  return `gabo extension warning: post-write check skipped: gabo check could not run (${problem}).`;
+}
+
+// The verdict after a write: exit 0 leaves the result unchanged, exit 1 appends
+// gabo's lines, any other exit or a failed run appends one warning. A missing
+// gabo adds nothing (S1).
+function judgePostWrite(event: ToolResultEvent, run: GaboRun): ToolResultEventResult | undefined {
+  if (run.kind === "absent") return undefined;
+  if (run.kind === "failed") return appendText(event, postWriteSkipped(run.problem));
+  if (run.code === 0) return undefined;
+  if (run.code === 1) {
+    const out = [run.out, run.err].filter((s) => s.length > 0).join("\n").replace(/\n+$/, "");
+    return appendText(
+      event,
+      out ? `gabo check (run after this write) reported problems:\n${out}` : "gabo check (run after this write) exited 1 with no message",
+    );
+  }
+  return appendText(event, postWriteSkipped(`exit ${run.code}`));
+}
+
+// Judges one completed write or edit. A failed call, a tool other than write or
+// edit, a path that is not a gabo path, a project without the gabo version marker runs
+// nothing.
+export async function onToolResult(
+  event: ToolResultEvent,
+  ctx: ExtensionContext,
+): Promise<ToolResultEventResult | undefined> {
+  if (event.isError || !WRITE_TOOLS.has(event.toolName)) return undefined;
+  const path = event.input.path;
+  if (typeof path !== "string") return undefined;
+  if (!existsSync(join(ctx.cwd, ".gabo", "VERSION"))) return undefined;
+  if (!isGaboPath(ctx.cwd, path)) return undefined;
+  return judgePostWrite(event, await runGabo(ctx.cwd, undefined, ""));
 }
 
 export default function gabo(pi: ExtensionAPI): void {
@@ -238,4 +329,5 @@ export default function gabo(pi: ExtensionAPI): void {
     else warnGaboUnavailable(ctx, "pre-write", run.kind === "ran" ? "unreadable output" : run.problem);
   });
   pi.on("tool_call", (event, ctx) => onToolCall(pi, event, ctx));
+  pi.on("tool_result", (event, ctx) => onToolResult(event, ctx));
 }

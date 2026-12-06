@@ -20,6 +20,16 @@ const FactsKey = "gabo_facts"
 // FactsSchema is the one session-facts schema version this CLI reads.
 const FactsSchema = 1
 
+// Operations a tool call may name (I0038 D7). Only read changes a verdict: it
+// is judged by the credentials lock alone.
+const (
+	OperationRead  = "read"
+	OperationWrite = "write"
+	OperationEdit  = "edit"
+)
+
+var factsOperations = []string{OperationRead, OperationWrite, OperationEdit}
+
 // Session-facts events.
 const (
 	EventSessionStart = "session_start"
@@ -55,6 +65,9 @@ type Facts struct {
 	Tools          []string `json:"tools"`
 	PackageVersion string   `json:"package_version"`
 	TargetPaths    []string `json:"target_paths"`
+	// Operation is the optional operation the call performs ("" when the
+	// payload names none).
+	Operation string
 }
 
 // Notification is one message the extension shows unchanged.
@@ -89,7 +102,8 @@ func IsFacts(data []byte) bool {
 
 // ParseFacts reads a session-facts object (intent 0003 D9): gabo_facts 1,
 // engine pi, event session_start or tool_call, tools a list of strings,
-// an optional string package_version and, for tool_call, a non-empty list
+// an optional string package_version, an optional operation read, write or
+// edit (I0038 D7), and for tool_call, a non-empty list
 // of non-empty target_paths. Anything else is a usage error
 // (ErrPreWriteUsage) of one line. Unknown keys are ignored.
 func ParseFacts(data []byte) (Facts, error) {
@@ -100,6 +114,7 @@ func ParseFacts(data []byte) (Facts, error) {
 		Tools          *[]string       `json:"tools"`
 		PackageVersion string          `json:"package_version"`
 		TargetPaths    []string        `json:"target_paths"`
+		Operation      json.RawMessage `json:"operation"`
 	}
 	if err := decodeOne(data, &raw); err != nil {
 		return Facts{}, badFacts(err)
@@ -116,7 +131,13 @@ func ParseFacts(data []byte) (Facts, error) {
 	if raw.Tools == nil {
 		return Facts{}, badFacts(errors.New("no tools list"))
 	}
-	f := Facts{Event: raw.Event, Engine: raw.Engine, Tools: *raw.Tools, PackageVersion: raw.PackageVersion}
+	var op string
+	if raw.Operation != nil {
+		if err := json.Unmarshal(raw.Operation, &op); err != nil || !slices.Contains(factsOperations, op) {
+			return Facts{}, badFacts(fmt.Errorf("operation %s is not %s", raw.Operation, strings.Join(factsOperations, ", ")))
+		}
+	}
+	f := Facts{Event: raw.Event, Engine: raw.Engine, Tools: *raw.Tools, PackageVersion: raw.PackageVersion, Operation: op}
 	if raw.Event == EventToolCall {
 		if len(raw.TargetPaths) == 0 || slices.Contains(raw.TargetPaths, "") {
 			return Facts{}, badFacts(errors.New("tool_call needs target_paths, a list of non-empty paths"))
@@ -155,6 +176,12 @@ func (u *UseCase) JudgeFacts(f Facts) FactsResult {
 			r.Notify = append(r.Notify, Notification{Level: LevelInfo, Text: note})
 		}
 	case EventToolCall:
+		if f.Operation == OperationRead {
+			if reasons := u.judgeRead(f); len(reasons) > 0 {
+				r.Block = &Block{Reason: strings.Join(reasons, "\n")}
+			}
+			break
+		}
 		var reasons []string
 		if !subagents && u.writesPiAgent(f.TargetPaths) {
 			reasons = append(reasons, SubagentRefusal)

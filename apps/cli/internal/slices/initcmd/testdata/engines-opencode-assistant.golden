@@ -4,7 +4,7 @@ engine integration:
   opencode:
     wrote .opencode/opencode.json: added default_agent; added permissions deny rules
     no .opencode/plugins/gabo-stage-gate.js yet
+    wrote .opencode/opencode.json: added plugins entry @gabo-ai/opencode@0.2.6
 you still need to:
   - claude: trust this project folder in Claude Code so the gabo-ai marketplace and the gabo plugin apply
-  - opencode: ask your agent to build the agents with gabo-runtime-opencode (it installs .opencode/plugins/gabo-stage-gate.js)
   - opencode: ask your agent to build the agents (the main session needs .opencode/agents/gabo-assistant.md)

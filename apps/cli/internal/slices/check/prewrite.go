@@ -266,6 +266,9 @@ type WriteCall struct {
 	// Gated reports that the stage gate already blocks the call, so no prompt
 	// is shown for it whatever the lock says.
 	Gated bool
+	// Read reports a read call (gabo_facts operation read): only the credentials
+	// lock judges it (I0038 S5).
+	Read bool
 }
 
 // writeSession reports whether a file-tool call belongs to a coder session
@@ -325,7 +328,11 @@ func (u *UseCase) JudgeWrites(paths []string, call WriteCall) WriteVerdict {
 			exit = d.Exit
 		}
 	}
-	return WriteVerdict{Exit: exit, Out: b.String() + u.judgeTestFiles(paths, cfg, call)}
+	credExit, credOut := u.judgeCredentials(paths, cfg, call)
+	if credExit != 0 && (exit == 0 || credExit == ExitFailed) {
+		exit = credExit
+	}
+	return WriteVerdict{Exit: exit, Out: b.String() + credOut + u.judgeTestFiles(paths, cfg, call)}
 }
 
 // decideFor judges one violating write under lock at its state in cfg, with the
