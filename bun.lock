@@ -13,9 +13,19 @@
     "apps/cli": {
       "name": "@gabo-ai/cli",
     },
+    "packages/opencode": {
+      "name": "@gabo-ai/opencode",
+      "version": "0.10.0",
+      "peerDependencies": {
+        "@opencode/plugin": "2.4.5",
+      },
+      "optionalPeers": [
+        "@opencode/plugin",
+      ],
+    },
     "packages/pi": {
       "name": "@gabo-ai/pi",
-      "version": "0.6.0",
+      "version": "0.10.0",
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": "*",
       },
@@ -26,6 +36,8 @@
   },
   "packages": {
     "@gabo-ai/cli": ["@gabo-ai/cli@workspace:apps/cli"],
+
+    "@gabo-ai/opencode": ["@gabo-ai/opencode@workspace:packages/opencode"],
 
     "@gabo-ai/pi": ["@gabo-ai/pi@workspace:packages/pi"],
 
