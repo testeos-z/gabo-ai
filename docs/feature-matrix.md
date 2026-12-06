@@ -14,7 +14,7 @@ Every partial or not covered reason is one line and names its source file or a T
 
 | command | Claude Code | Codex | OpenCode | Pi |
 |---|---|---|---|---|
-| `gabo check` | full | full | partial: no post-write hook; the pre-write check runs in the stage-gate plugin (docs/compatibility.md, OpenCode row) | partial: no post-write hook; the pre-write check runs in the package extension (docs/compatibility.md, Pi row) |
+| `gabo check` | full | full | full | full |
 | `gabo config show` | full | full | full | partial: a Pi role model is not applied and is set in the Pi profile (apps/cli/internal/config/rolerows.go) |
 | `gabo init` | full | full | full | partial: Pi keys are written only when a Pi subagent package is installed, and gabo refuses without one (docs/compatibility.md, Pi row; apps/cli/internal/slices/initcmd/engines.go) |
 | `gabo prompt` | full | full | full | full |
