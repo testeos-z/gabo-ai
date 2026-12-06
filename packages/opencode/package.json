@@ -2,9 +2,7 @@
   "name": "@gabo-ai/opencode",
   "version": "0.10.0",
   "description": "gabo for OpenCode: the stage-gate plugin that runs gabo check before and after the agent's shell calls and file writes.",
-  "keywords": [
-    "opencode-plugin"
-  ],
+  "keywords": ["opencode-plugin","ai-native-sdlc","agentic-sdlc","ai-sdlc","sdlc","spec-driven-development","context-engineering","ai-agents","coding-agent","human-in-the-loop","claude-code","codex","opencode","pi"],
   "license": "MIT",
   "repository": {
     "type": "git",
