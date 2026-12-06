@@ -198,8 +198,9 @@ func TestCredentialDenyOpencodeWritesReadAndEditDenyRules(t *testing.T) {
 func TestCredentialDenyOpencodeKeepsTheProjectsRules(t *testing.T) {
 	src := "{\n  // project\n  \"permissions\": [\n    { \"action\": \"read\", \"resource\": \"*.env.example\", \"effect\": \"allow\" }\n  ]\n}\n"
 	res := opencodeRule(Input{Files: map[string][]byte{"opencode.json": []byte(src)}, Version: "0.2.6"})
-	if len(res.Writes) != 0 {
-		t.Errorf("writes = %q, want none", res.Writes)
+	// Intent 0038 S13: the only write is the plugins entry; the permissions stay.
+	if got, want := opencodeRulesOf(t, res.Writes["opencode.json"]), opencodeRulesOf(t, []byte(src)); !slices.Equal(got, want) {
+		t.Errorf("permissions = %q, want the project's own %q", got, want)
 	}
 	if !slices.Contains(res.Section.Lines, "kept opencode.json permissions (your setting; gabo leaves it)") {
 		t.Errorf("lines = %q, want the kept line", res.Section.Lines)
@@ -309,16 +310,20 @@ func TestPiCredentialNotRun(t *testing.T) {
 	}
 }
 
-// OpenCode as a role engine that is not a listed assistant: gabo creates no
-// config for it (intent 0015 S8), so the list is written only into an
-// existing config, and with none the section says so.
+// OpenCode as a role engine that is not a listed assistant: gabo creates its
+// config for the plugins entry (intent 0038 S13), so the deny list goes into
+// that same new config, and a second run changes nothing (intent 0028 S8).
 func TestCredentialDenyOpencodeNeedsAConfigUnlessAssistant(t *testing.T) {
 	res := opencodeRule(Input{Files: map[string][]byte{}, Version: "0.2.6"})
-	if len(res.Writes) != 0 {
-		t.Errorf("writes = %q, want none", res.Writes)
+	if got := opencodeRulesOf(t, res.Writes[OpencodeNewConfig]); len(got) == 0 {
+		t.Errorf("deny rules = %q, want the base list in the new config", got)
 	}
-	if !slices.Contains(res.Section.Lines, opencodeNoConfigNotRun) {
-		t.Errorf("lines = %q, want the not run line", res.Section.Lines)
+	if !slices.ContainsFunc(res.Section.Lines, func(l string) bool { return strings.HasSuffix(l, "added permissions deny rules") }) {
+		t.Errorf("lines = %q, want the deny line", res.Section.Lines)
+	}
+	again := opencodeRule(Input{Files: map[string][]byte{OpencodeNewConfig: res.Writes[OpencodeNewConfig]}, Version: "0.2.6"})
+	if got := again.Writes[OpencodeNewConfig]; got != nil && string(got) != string(res.Writes[OpencodeNewConfig]) {
+		t.Errorf("second run changed the config:\n%s", got)
 	}
 	existing := opencodeRule(Input{Files: map[string][]byte{"opencode.json": []byte("{}\n")}, Version: "0.2.6"})
 	if len(opencodeRulesOf(t, existing.Writes["opencode.json"])) == 0 {

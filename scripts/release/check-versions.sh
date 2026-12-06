@@ -49,6 +49,8 @@ check_cli() {
 }
 check_cli
 
+check_manifest "opencode package" "$root/packages/opencode/package.json"
+
 pi_version="$(version_of "$root/packages/pi/package.json")"
 pi_notes="$root/docs/releases/v0.10.0.md"
 if [ "$pi_version" = "$EXPECTED" ]; then

@@ -81,7 +81,7 @@ func TestEngineStepAllFourEnginesGolden(t *testing.T) {
 		t.Fatalf("failed:\n%s", r.Render())
 	}
 	golden(t, "engines-all.golden", r.Render())
-	if want := slices.Sorted(slices.Values([]string{claudeFile, codexFile, piFile})); !slices.Equal(slices.Sorted(slices.Values(s.Writes)), want) {
+	if want := slices.Sorted(slices.Values([]string{claudeFile, codexFile, piFile, opencodeNew})); !slices.Equal(slices.Sorted(slices.Values(s.Writes)), want) {
 		t.Fatalf("writes = %v, want %v", s.Writes, want)
 	}
 	if _, ok := s.Files[stageGate]; ok {
@@ -142,7 +142,7 @@ func TestEngineStepLoadsOpencodeStageGate(t *testing.T) {
 	t.Parallel()
 	s := newStore(map[string]string{stageGate: "export default {}\n", opencodeRootCfg: depthOK})
 	r := engineStep(s, "opencode")
-	want := []string{"wrote opencode.json: added permissions deny rules", "stage-gate plugin in place (built by gabo-runtime-opencode)"}
+	want := []string{"wrote opencode.json: added permissions deny rules", "stage-gate plugin in place (built by gabo-runtime-opencode)", "no @gabo-ai/opencode plugins entry: .opencode/plugins/gabo-stage-gate.js is in place and both would load the stage gate"}
 	if got := sectionOf(t, r, "opencode").Lines; !slices.Equal(got, want) {
 		t.Fatalf("opencode lines = %q", got)
 	}
@@ -440,10 +440,10 @@ func TestEngineStepOpencodeDefaultAgent(t *testing.T) {
 	}{
 		{"jsonc with comments", map[string]string{opencodeJSONC: jsonc, opencodeNew: "{}\n"}, nil, opencodeJSONC,
 			"{\n  // mine\n  \"model\": \"x\", /* pinned */\n  \"default_agent\": \"gabo-assistant\"\n}\n",
-			[]string{"wrote opencode.jsonc: added default_agent; added permissions deny rules", "no .opencode/plugins/gabo-stage-gate.js yet"}, false},
+			[]string{"wrote opencode.jsonc: added default_agent; added permissions deny rules", "no .opencode/plugins/gabo-stage-gate.js yet", "wrote opencode.jsonc: added plugins entry @gabo-ai/opencode@0.2.6"}, false},
 		{"user's value", map[string]string{opencodeRootCfg: `{"default_agent": "gentle-orchestrator", "experimental": {"subagent_depth": 3}}`}, nil, opencodeRootCfg,
 			`{"default_agent": "gentle-orchestrator", "experimental": {"subagent_depth": 3}}`,
-			[]string{"wrote opencode.json: added permissions deny rules", `kept opencode.json default_agent: "gentle-orchestrator" (your setting; gabo leaves it)`, "no .opencode/plugins/gabo-stage-gate.js yet"}, false},
+			[]string{"wrote opencode.json: added permissions deny rules", `kept opencode.json default_agent: "gentle-orchestrator" (your setting; gabo leaves it)`, "no .opencode/plugins/gabo-stage-gate.js yet", "wrote opencode.json: added plugins entry @gabo-ai/opencode@0.2.6"}, false},
 		{"symlinked target", map[string]string{opencodeRootCfg: "{}"}, map[string]fs.FileMode{opencodeRootCfg: fs.ModeSymlink}, opencodeRootCfg, "{}",
 			[]string{"✗ opencode.json: it is a symlink; gabo init writes only inside the project, so replace it with a real file and run gabo init again"}, true},
 		{"symlinked .opencode", nil, map[string]fs.FileMode{root + "/.opencode": fs.ModeSymlink | fs.ModeDir}, opencodeNew, "",
@@ -523,7 +523,7 @@ func TestEngineStepRemovesTheGaboDefaultAgent(t *testing.T) {
 		s := newStore(all())
 		r := engineStepAs(s, "claude", engineconfig.Set("claude", "opencode")...)
 		lines := sectionOf(t, r, "opencode").Lines
-		if len(lines) != 6 || lines[0] != "wrote opencode.json: added permissions deny rules" || lines[1] != `removed opencode.json default_agent: "gabo-assistant" (runtimes.assistant is claude)` || len(failures(lines)) != 0 {
+		if len(lines) != 7 || lines[0] != "wrote opencode.json: added permissions deny rules" || lines[1] != `removed opencode.json default_agent: "gabo-assistant" (runtimes.assistant is claude)` || lines[6] != "wrote opencode.json: added plugins entry @gabo-ai/opencode@0.2.6" || len(failures(lines)) != 0 {
 			t.Fatalf("lines = %q", lines)
 		}
 		for _, p := range engineconfig.OpencodeConfigs {
@@ -561,7 +561,7 @@ func TestEngineStepOpencodeLeavesSubagentDepthAlone(t *testing.T) {
 	}{
 		{"new file holds only default_agent", map[string]string{}, []string{"opencode"}, opencodeNew,
 			"{\n  \"default_agent\": \"gabo-assistant\"\n}\n", true},
-		{"OpenCode not listed creates no file", map[string]string{}, []string{"claude"}, opencodeNew, "", false},
+		{"OpenCode not listed writes the plugins entry and the deny list", map[string]string{}, []string{"claude"}, opencodeNew, "", true},
 		{"3 is byte-identical", map[string]string{opencodeRootCfg: `{"default_agent": "gabo-assistant", "experimental": {"subagent_depth": 3}}`}, []string{"opencode"}, opencodeRootCfg,
 			`{"default_agent": "gabo-assistant", "experimental": {"subagent_depth": 3}}`, true},
 		{"1 is byte-identical", map[string]string{opencodeRootCfg: `{"experimental": {"subagent_depth": 1}}`}, []string{"claude"}, opencodeRootCfg,
@@ -583,7 +583,7 @@ func TestEngineStepOpencodeLeavesSubagentDepthAlone(t *testing.T) {
 			// The depth member keeps its bytes; the credential rules (intent 0028
 			// S8) may be added around it.
 			keep := depthMember.FindString(tt.want)
-			if tt.want == "" && exists || tt.want != "" && !strings.Contains(got, keep) {
+			if tt.want == "" && exists && strings.Contains(got, "default_agent") || tt.want != "" && !strings.Contains(got, keep) {
 				t.Fatalf("%s = %q (exists %v), want %q", tt.target, got, exists, tt.want)
 			}
 			if wrote := slices.Contains(s.Writes, tt.target); wrote != tt.writes {
@@ -703,9 +703,10 @@ func TestInitIntegratesEveryListedAssistant(t *testing.T) {
 	if !slices.Contains(s.Writes, claudeFile) || !slices.Contains(s.Writes, piFile) {
 		t.Fatalf("writes = %v", s.Writes)
 	}
-	// OpenCode is a role engine but not listed: no config is created for it (intent 0015 S8).
-	if _, ok := s.Files[opencodeNew]; ok || slices.Contains(s.Writes, opencodeNew) {
-		t.Fatalf("%s created, writes = %v", opencodeNew, s.Writes)
+	// OpenCode is a role engine but not listed: its new config holds the
+	// plugins entry alone, no default_agent (intent 0038 S13, intent 0015 S8).
+	if !slices.Contains(s.Writes, opencodeNew) || !strings.Contains(s.Files[opencodeNew], "@gabo-ai/opencode@1.2.3") || strings.Contains(s.Files[opencodeNew], "default_agent") {
+		t.Fatalf("%s = %q, writes = %v", opencodeNew, s.Files[opencodeNew], s.Writes)
 	}
 	// claude is listed, so its main-session key is written (intent 0013 S3).
 	if !strings.Contains(s.Files[claudeFile], `"agent": "gabo-assistant"`) {
