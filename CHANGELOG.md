@@ -2,6 +2,12 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.10.0 - 2026-12-06
+
+Intent 0038: harness parity for the Full-tier engines. The credentials lock judges coder shell calls and Pi reads, post-write `gabo check` runs on Pi and OpenCode, and the compatibility document and the roadmap state what works now and what is pending. Release 0.9.0 is skipped.
+
+[Release notes](docs/releases/v0.10.0.md)
+
 ## v0.8.0 - 2026-12-02
 
 Intents 0033 to 0037: per-user configuration layers (0034), per-engine role models (0035), learned work conventions (0036), coder worktree cleanup after merge (0033), and the discoverability and install changes (0037).

@@ -130,7 +130,7 @@ var (
 
 func TestIntentsIndexHasRowsForPinnedIntents(t *testing.T) {
 	body := read(t, "docs/product/intents/README.md")
-	for _, id := range []string{"0033", "0034", "0035", "0037"} {
+	for _, id := range []string{"0033", "0034", "0035", "0037", "0038"} {
 		row := rowFor(body, id)
 		if row == "" {
 			t.Errorf("intents index has no row for %s", id)
@@ -153,8 +153,13 @@ func TestIntentsIndexHasRowsForPinnedIntents(t *testing.T) {
 		if !specRe.MatchString(spec) {
 			t.Errorf("row %s spec cell %q has no spec link with its acceptance", id, spec)
 		}
-		if release != "0.8.0" {
-			t.Errorf("row %s release cell = %q, want 0.8.0", id, release)
+		// Rows 0033 to 0037 shipped in release 0.8.0; intent 0038 ships in 0.10.0 (T13, S12).
+		want := "0.8.0"
+		if id == "0038" {
+			want = "0.10.0"
+		}
+		if release != want {
+			t.Errorf("row %s release cell = %q, want %s", id, release, want)
 		}
 	}
 }
