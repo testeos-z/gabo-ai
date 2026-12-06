@@ -138,3 +138,66 @@ Task T10, issue #1090. Decided 2026-12-06 (auto mode, recorded by gabo-coder fro
 - `codex`: five of five steps passed (T9). It is not opened alone, because D4 needs both engines to pass.
 - Test: `TestDirectSessionsOrcaSendAndReadWorkForAnyEngine` still pins the refusal line for `codex` and `opencode`; `go -C apps/cli test ./internal/skills/... -run DirectSessionsOrca` passes.
 - Owner decision, not taken here: a new probe of `opencode` after its API key is renewed. A passing probe of both engines would reopen T10 under S9.
+
+
+## Track 2 findings
+
+Task T11, issue #1091. Probed 2026-12-06. Records only: no Track 2 code, hook or skill changes (S11, D6). Each item gives the engine version, the event or field observed, the result and one verdict: feasible, not feasible or not verified.
+
+Engine versions: Claude Code 2.1.337, codex-cli 0.174.0, OpenCode v2.4.5, Pi 1.8.0 (`@earendil-works/pi-coding-agent`). Scratch: `/tmp/tmp.Cs4pRjqhDc` (a `mktemp -d` directory outside the worktree; its probe projects and logs stay there).
+
+### 1. OpenCode main-session and subagent identity (OpenCode v2.4.5)
+
+Method: an isolated project in the scratch directory, with a probe plugin `.opencode/plugins/probe-identity.js` that uses the same `ctx.tool.hook("execute.after", ...)` shape as `gabo-stage-gate.js` and logs each event. A local OpenAI-compatible stub (the T7 method) scripts the model: the main session calls `write main.txt`, then the `subagent` tool (arguments `description`, `prompt`, `agent`), then the subagent calls `write sub.txt`. Command: `opencode run --standalone --auto --agent build --format json --model stub/m`. The model's choices are scripted; the tool pipeline, the hook and the identity fields are the engine's own.
+
+| call | `agent` | `sessionID` | `agent_id` |
+| --- | --- | --- | --- |
+| main session, `write` main.txt | `build` | `ses_db453e714ffeJN2dGZIh0b20o6` | absent (null) |
+| main session, `subagent` call | `build` | same as above | absent (null) |
+| subagent, `write` sub.txt | `general` | `ses_db453d875ffebGY2TdOpD1BGwk` | absent (null) |
+
+Event keys: `tool, info, codemode, sessionID, agent, messageID, id, input, status, result` (or `error`). `info` holds `name, options, description, input, output, execute, id`; it has no parent link.
+
+Result: the `agent` field tells the coder from the main session only when the two agents have different names, and this probe did not test a coder that runs under the main session's own agent name. `sessionID` differs for the subagent, but the event does not say which session is the parent, and `agent_id` is absent on every call. Also observed: with the default `gentle-orchestrator` agent, the `subagent` call was refused with `Permission denied: subagent`, with and without a `permission` allow in the project config; with `--agent build` it ran.
+
+Verdict: not feasible. No single field on `execute.after` tells the main session from a coder for both kinds of call; the existing gate's rule of judging every OpenCode session with the coder rules stays the only option until a parent-session signal is designed.
+
+### 2. Codex per-role tool restrictions and turn limits (codex-cli 0.174.0)
+
+Evidence, no role run: `codex features list` shows `multi_agent_v2` stable and `hooks` stable, and `multi_agent` deprecated. The `spawn_agent` tool takes an `agent_type` argument (strings in the native binary). The role configuration key `config_file` exists (its error text is in the binary). The native binary holds no `max_turns`, `agent_max_turns`, `allowed_tools`, `tools.allow` or turn-limit key. `codex app-server generate-json-schema` wrote 39 schema files, and none of them has a turn-limit or per-role tool field.
+
+Verdict: not verified. The keys are absent from the binary strings and the protocol schema, but no role-restricted run was made, so the runtime behavior is not proven either way.
+
+### 3. Pi `--print` detection and subagent attribution (Pi 1.8.0)
+
+Detection, observed: a probe extension (loaded with `pi -e`) logged `ctx.mode` and `ctx.hasUI` on `session_start`.
+- `pi -p "..." --no-session`: `mode: "print"`, `hasUI: false`; argv contains `-p`.
+- `pi` in an interactive tmux session: `mode: "tui"`, `hasUI: true`.
+The type `ExtensionMode = "tui" | "rpc" | "json" | "print"` is in `dist/core/extensions/types.d.ts`. The `rpc` and `json` modes were not run.
+
+Attribution, observed: the session header holds `type, version, id, timestamp, cwd, parentSession`. Both main sessions had `parentSession: null`. No subagent was launched in this probe, so whether a subagent sets `parentSession` is not shown.
+
+Verdict: feasible for detection (`ctx.mode === "print"`, no argv parsing), and not verified for subagent attribution (the `parentSession` field is the candidate, untested).
+
+### 4. Native `ask` (exit 3) confirmation (Claude Code 2.1.337, Codex 0.174.0)
+
+Claude Code, manual mode: `claude --permission-mode default`. The first runs used the user's default settings and showed `bypass permissions on` in the status bar, so they were repeated in default mode.
+- Control, no hook, `echo PROBE-EC`: no prompt; the command ran and printed its output.
+- Hook exit 0 with `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask",...}}`, `echo PROBE-EB`: a real prompt, `Do you want to proceed?`, appeared. Declining (Escape) stopped the call: `Interrupted · What should Claude do instead?`, and no output was printed.
+- Hook exit 3 (the gabo ask exit), `touch` a file: the pane showed `PreToolUse:Bash hook failed` and the native prompt `Do you want to proceed?`. A no-op hook (exit 0, no output) shows the same prompt for the same command, so the prompt is the native permission prompt, not the hook's. Declining (Escape) stopped the call: the file was not created. A run in bypass mode showed the same hook failure followed by the call running.
+
+Codex 0.174.0, `codex -a on-request -s workspace-write` (`--ask-for-approval` accepts `on-request` and `never`; `untrusted` is refused):
+- Control, no hook, `touch` of a file outside the workspace: no prompt; the file was created.
+- Hook `permissionDecision: "ask"`: not reached. Codex reported `1 hook needs review before it can run` and the hook did not execute. The review screen could not be opened in this probe (the `/hooks` command and the `F2` warnings view did not show it), so no prompt and no decline were observed.
+- Hook exit 3: not reached for the same review reason.
+
+Verdict: feasible for `permissionDecision: "ask"` on Claude Code (a real prompt in manual mode; declining stops the call), not feasible for exit 3 on Claude Code (a non-blocking hook error; the prompt comes from the native permission flow), and not verified for Codex (the hook needs review before it runs; a real prompt and decline were not reached).
+
+Observation for the owner: a project hook under `.codex/hooks.json` waits for a review in Codex 0.174.0 before it runs. A gabo Codex hook in a fresh project may therefore not run until it is reviewed. This probe did not test the gabo hook itself.
+
+### Cleanup
+
+- Every tmux session the probes opened (Claude Code, Codex and Pi) is closed; `tmux ls` shows no server. The OpenCode stub was stopped through its shutdown route.
+- Scratch: `/tmp/tmp.Cs4pRjqhDc` (mktemp directory outside the worktree; probe projects, stub, logs). Nothing was added to the worktree beyond `findings.md`.
+- User state touched by the probes: Claude Code trust entries for the scratch project directories, and Codex trust for its scratch project directories.
+
