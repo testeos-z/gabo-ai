@@ -303,7 +303,7 @@ func TestRuntimeOpenCodeBuildsSixAgentsAndDropsTheDepthKey(t *testing.T) {
 	)
 	pre := openCodeSection(t, doc, "Prerequisites")
 	mustContainIn(t, "## Prerequisites", pre,
-		"`gabo init` writes `default_agent`, the only key it writes for OpenCode, into `<file>` (intent 0010 S4) and leaves an existing `experimental.subagent_depth` value alone (intent 0015 S8)",
+		"`gabo init` writes `default_agent` into `<file>` (intent 0010 S4) and the `plugins` entry `@gabo-ai/opencode@<version>` (intent 0038 S13), and leaves an existing `experimental.subagent_depth` value alone (intent 0015 S8)",
 	)
 	for _, name := range []string{"Prerequisites", "Sources", "Output Contract"} {
 		sec := openCodeSection(t, doc, name)
@@ -438,7 +438,7 @@ func TestRuntimeOpenCodeReadsTheEngineConfigKeys(t *testing.T) {
 	mustContainIn(t, "## Prerequisites", pre,
 		"the first existing of `opencode.json`, `opencode.jsonc`, `.opencode/opencode.json`, `.opencode/opencode.jsonc` (OpenCode's own lookup order, the same one `gabo check` reads)",
 		"Call it `<file>`",
-		"`gabo init` writes `default_agent`, the only key it writes for OpenCode, into `<file>` (intent 0010 S4) and leaves an existing `experimental.subagent_depth` value alone (intent 0015 S8); this skill only reads `default_agent` and writes no key",
+		"`gabo init` writes `default_agent` into `<file>` (intent 0010 S4) and the `plugins` entry `@gabo-ai/opencode@<version>` (intent 0038 S13), and leaves an existing `experimental.subagent_depth` value alone (intent 0015 S8); this skill only reads `default_agent` and writes no key",
 		"report `run gabo init`",
 		"Never write `~/.config/opencode/` or `.opencode/package.json`",
 	)
@@ -726,7 +726,7 @@ func TestRuntimeOpenCodeLeavesEngineConfigKeysToGaboInit(t *testing.T) {
 	doc := runtimeOpenCodeDoc(t)
 	assertEngineConfigRule(t, runtimeOpenCode, doc)
 	mustContainIn(t, "## Hard Rules", openCodeSection(t, doc, "Hard Rules"),
-		"`gabo init` writes every engine config key (intent 0010 S5), `default_agent` included, and never writes or edits `experimental.subagent_depth` (intent 0015 S8); this skill writes none",
+		"`gabo init` writes every engine config key (intent 0010 S5), `default_agent` and the `plugins` entry `@gabo-ai/opencode@<version>` (intent 0038 S13) included, and never writes or edits `experimental.subagent_depth` (intent 0015 S8); this skill writes none",
 		"the stage-gate plugin",
 	)
 	assertKeyLinesNameGaboInit(t, runtimeOpenCode, skillBody(t, doc))
