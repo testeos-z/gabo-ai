@@ -35,8 +35,8 @@ func TestEngineModelDocsMigrationsAndReleaseNote(t *testing.T) {
 		"`limits.allowed_models`",
 		"deprecated shorthand",
 	})
-	note := readDoc(t, "docs/releases/v0.7.0.md")
-	requireAll(t, "docs/releases/v0.7.0.md", note, []string{
+	note := readDoc(t, "docs/releases/v0.8.0.md")
+	requireAll(t, "docs/releases/v0.8.0.md", note, []string{
 		"intent 0035",
 		"`models.<engine>.<role>`",
 		"`limits.allowed_models`",

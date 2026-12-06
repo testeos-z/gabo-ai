@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# publish-0.7.0.test.sh: offline tests of scripts/release/publish-0.7.0.sh (I0037 T14, S17, S18, S20).
+# publish-0.8.0.test.sh: offline tests of scripts/release/publish-0.8.0.sh (I0037 T14, S17, S18, S20).
 # The script must only print. Stub gh and npm and a git wrapper log every call to CALL_LOG;
 # the Pi change detection runs over fixture repositories with an apps/cli/v0.6.0 tag.
-# usage: bash scripts/release/tests/publish-0.7.0.test.sh
+# usage: bash scripts/release/tests/publish-0.8.0.test.sh
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-script="$root/scripts/release/publish-0.7.0.sh"
+script="$root/scripts/release/publish-0.8.0.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -101,7 +101,7 @@ if grep -q 'gabo-protect-0034-per-user-configuration-layers' "$out_c" && grep -q
 else
   fail "changed: both stale rulesets named with a read-back" "missing ruleset names or read-back"
 fi
-if grep -q -- '--base main --head dev' "$out_c" && grep -q 'git tag -a apps/cli/v0.7.0' "$out_c"; then
+if grep -q -- '--base main --head dev' "$out_c" && grep -q 'git tag -a apps/cli/v0.8.0' "$out_c"; then
   pass "changed: PR dev to main and tag printed"
 else
   fail "changed: PR dev to main and tag printed" "missing PR or tag command"

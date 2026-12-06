@@ -300,7 +300,7 @@ func TestPluginPreWriteHookScript(t *testing.T) {
 // S14; intent 0037 S16). piVersion is the Pi package version: it stays at the
 // previous release while packages/pi is unchanged since its tag (intent 0037 S17).
 const (
-	releaseVersion = "0.7.0"
+	releaseVersion = "0.8.0"
 	piVersion      = "0.6.0"
 )
 
