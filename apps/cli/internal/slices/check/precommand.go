@@ -17,10 +17,11 @@ type ShellVerdict struct {
 	Out string
 }
 
-// JudgeShell judges one shell call under three locks (intent 0028 S2, S4, S6,
-// S7, S10 to S13, S16): shell_guard and release_gate for the shell rules, and
-// human_only_paths for a coder's write to a human-only path
-// (humanOnlyShellWrites). Each lock's violations are judged in its state
+// JudgeShell judges one shell call under four locks (intent 0028 S2, S4, S6,
+// S7, S10 to S13, S16; intent 0038 S4): shell_guard and release_gate for the shell
+// rules, human_only_paths for a coder's write to a human-only path
+// (humanOnlyShellWrites), and credentials for a coder's read or write of a
+// credential path (shellCredentialTargets). Each lock's violations are judged in its state
 // (judgeLock), and the verdicts are joined (joinVerdicts). A call that breaks no
 // rule exits 0 with no output. A config that cannot be read is an error: the
 // mode fails closed.
@@ -40,7 +41,8 @@ func (u *UseCase) JudgeShell(call ShellCall) (ShellVerdict, error) {
 	shell := u.judgeLock(cfg, config.LockShellGuard, ShellViolations(call.Command, coder))
 	release := u.judgeReleaseGate(cfg, call.Command, coder)
 	human := u.judgeLock(cfg, config.LockHumanOnlyPaths, humanOnlyViolations(u.humanOnlyShellWrites(call.Command, coder, cfg.Review.HumanOnlyPaths)))
-	return joinVerdicts(joinVerdicts(shell, release), human), nil
+	credentials := u.judgeLock(cfg, config.LockCredentials, credentialViolations(u.shellCredentialTargets(call.Command, coder)))
+	return joinVerdicts(joinVerdicts(joinVerdicts(shell, release), human), credentials), nil
 }
 
 // humanOnlyViolations turns the human-only paths a call writes into one
