@@ -13,9 +13,11 @@ import (
 // Factory builds the init run lazily, so help never touches the filesystem.
 type Factory func(ctx context.Context) (*Init, error)
 
-// NewCommand builds the `init` driving adapter. It has no flags (TRD 9.4).
+// NewCommand builds the `init` driving adapter. Its only flag is --yes, which
+// counts as no answer to the star and badge question (intent 0037 S11).
 func NewCommand(factory Factory) *cobra.Command {
-	return &cobra.Command{
+	var yes bool
+	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Install the reviewer skill and copy the gabo skill catalog into this project",
 		Long: "Install the embedded gabo-reviewer skill and its scripts at user level, in\n" +
@@ -52,6 +54,10 @@ func NewCommand(factory Factory) *cobra.Command {
 			"With opencode not listed it removes that exact \"default_agent\" value from each of those\n" +
 			"files, also when opencode is no longer in runtimes.\n" +
 			"init never writes experimental.subagent_depth and leaves an existing value as it is.\n" +
+			"It also adds a gabo.local.yaml line to .gitignore when the file has none (the per-user project\n" +
+			"layer is never committed); the rest of .gitignore is kept and a second run adds nothing.\n" +
+			"At a terminal, init then asks one question about starring the repository and adding the badge\n" +
+			"(yes by Enter, asked once); --yes, CI or piped input counts as no answer and records nothing.\n" +
 			"init never creates or edits " + ConfigFile + " or the user config.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -60,12 +66,27 @@ func NewCommand(factory Factory) *cobra.Command {
 				return err
 			}
 			out, err := uc.Run(cmd.Context())
+			w := cmd.OutOrStdout()
 			if len(out.Lines) > 0 {
-				if _, werr := fmt.Fprintln(cmd.OutOrStdout(), strings.Join(out.Lines, "\n")); werr != nil && err == nil {
+				if _, werr := fmt.Fprintln(w, strings.Join(out.Lines, "\n")); werr != nil && err == nil {
 					err = werr
 				}
 			}
-			return err
+			if err != nil || out.Replaced || uc.Discovery == nil {
+				return err
+			}
+			// --yes counts as no answer (intent 0037 S11).
+			uc.Discovery.Interactive = uc.Discovery.Interactive && !yes
+			uc.Discovery.Out = w
+			lines, derr := uc.Discovery.Run(cmd.Context())
+			if len(lines) > 0 {
+				if _, werr := fmt.Fprintln(w, strings.Join(lines, "\n")); werr != nil && derr == nil {
+					derr = werr
+				}
+			}
+			return derr
 		},
 	}
+	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star and badge question")
+	return cmd
 }

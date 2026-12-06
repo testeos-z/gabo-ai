@@ -8,22 +8,54 @@
 - **The agents** write the intent, spec and plan, open the tasks, implement them in parallel, review every PR and merge into your integration branch.
 - **gabo** is the CLI that installs and checks that team in your repository. It works with your tracker, your methodology and your coding engine: Claude Code, Codex, Pi or OpenCode.
 
-## Install and set up
+## Install
 
-You need Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and one coding engine: Claude Code, Codex, Pi or OpenCode.
+gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and one coding engine: Claude Code, Codex, Pi or OpenCode. Install the `gabo` CLI in either of two ways:
 
-1. **Install the CLI:**
+**With Go**, the newest release:
 
-   ```sh
-   go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
-   ```
+```sh
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
+```
 
-2. **Run `gabo init`** in your project root. It copies the skill catalog to `.gabo/` and prints a setup prompt.
-3. **Paste the prompt into your coding agent** and answer its questions, one at a time. It writes `gabo.yaml` and builds the agents for your engine.
-4. **Run `gabo init` again.** Now that `gabo.yaml` exists, it configures your engine's integration (plugin or package) at project level and tells you what is left, such as trusting the project folder.
-5. **Run `gabo check`**, then commit the changed files.
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.7.0`:
 
-From then on, open your agent and talk to the assistant: describe a change, accept its spec, and ask it to run the wave. See [Running a wave](#running-a-wave).
+```sh
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.7.0
+```
+
+**With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
+```
+
+Pin a version with `--version` (or `GABO_VERSION=0.7.0`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.7.0
+```
+
+The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
+
+## Quickstart
+
+1. **Run `gabo init`** in your project root. It copies the skill catalog to `.gabo/` and prints a setup prompt.
+2. **Paste the prompt into your coding agent** and answer its questions, one at a time. It writes `gabo.yaml` and builds the agents for your engine.
+3. **Run `gabo init` again.** Now that `gabo.yaml` exists, it configures your engine's integration (plugin or package) at project level and tells you what is left, such as trusting the project folder.
+4. **Run `gabo check`**, then commit the changed files.
+
+From then on, open your agent and talk to the assistant: describe a change, accept its spec, and ask it to run the wave. See [Running a wave](#running-a-wave). The full setup, with the other entry and the engine details, is in [docs/setup-prompt.md](docs/setup-prompt.md).
+
+## Demo
+
+A scripted recording of one wave (intent, plan, tasks, coders, review and merge), written by [`scripts/demo/record-wave.sh`](scripts/demo/record-wave.sh) with no manual steps:
+
+```sh
+asciinema play docs/assets/gabo-wave.cast
+```
+
+The recording is [`docs/assets/gabo-wave.cast`](docs/assets/gabo-wave.cast) (asciicast v2).
 
 ## The flow
 
@@ -69,6 +101,8 @@ You don't need to plan everything from zero before you start. Start with an idea
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
 
+Feature matrix, every command and skill against each engine: [docs/feature-matrix.md](docs/feature-matrix.md).
+
 Details per engine, manual install commands and checked versions: [docs/compatibility.md](docs/compatibility.md).
 
 ## Running a wave
@@ -85,6 +119,29 @@ Coder questions travel straight to the assistant, which runs the cycle in the ma
 
 **Several engines at once.** With `runtimes.assistant: [claude, pi]` you can open a main session on each listed engine and run one wave per intent in each, at the same time. A wave claims its intent before any task, and the assistant starts waves only on unclaimed intents. A second session asked for a claimed intent claims nothing and returns `intent <I####> is claimed by session <session id> (engine <engine>) since <UTC time>; it is released when that wave closes`. A claim has no timeout: it holds until that wave closes, or until you tell any assistant to release that session. Each wave keeps its own ledger and its worktrees under `<repo-parent>/<repo-name>-worktrees/<wave>/<task>`, and cleans only its own resources. Task ids repeat across waves, so to keep a worktree, list its absolute path in `worktree.keep`.
 
+## Learned conventions and the status table (intent 0036)
+
+gabo watches repeated work patterns and proposes them to you. It never applies one without your approval.
+
+- **One observation flow.** Each observation has a kind: `preference`, `convention` or `mistake`. Equal observations share one repeat counter. Preferences and mistakes keep their destinations.
+- **Thresholds.** For one person's pattern, a person convention is proposed after 3 repeats. For a company pattern, a company convention is proposed after 3 repeats across at least 2 distinct intents or people; 3 repeats inside one intent by one person make no company proposal. Fewer than 3 repeats make no proposal.
+- **Watched actions (v1).** Only branch naming, manual cleanups by the owner, merge order and repeated answers to the same question are counted; tone and style stay `preference`s.
+- **Person conventions** go in the `conventions` list of `~/.config/gabo/config.yaml` plus memory, and only after you approve it. An unapproved one stays pending and writes nothing; no repository file changes, and no secret or sensitive personal data is stored.
+- **Company conventions** are proposed as a documents PR that touches only `docs/product` and changes `docs/product/CONVENTIONS.md`. They always need your approval: the plan reviewer does not run for them, and a pending one waits while you are absent. Repeated mistakes still reach the instruction file, by proposal only.
+- **Report-only by default.** A new convention is `report-only` until you set it `mandatory` in `docs/product/CONVENTIONS.md`. A deviation of a report-only convention is reported and nothing is enforced.
+- **Retiring.** Three observations of the opposite pattern send you a retire-or-change proposal. A convention is retired only with your approval.
+- **Leftovers at intent close.** The compliance check lists leftover worktrees and branches. Merged ones are removed under the intent 0033 rule; unmerged or unsaved ones are only reported.
+
+## Intent status table and `gabo-status`
+
+`docs/product/intents/STATUS.md` holds one row per intent: Code, Name, Status, Product card, Agent, Session and Machine, with a legend and a per-status footer. The assistant updates it at each status change, and the claim comment records the machine (`local` or `cloud`); a claim written before that shows `unknown`, never a guess.
+
+Run `/gabo-status` in a Claude Code session, or `/skill:gabo-status` in Pi, to refresh the table from the tracker and the claim comments, write it and show it to you. It is a skill, not a `gabo` command. A row that cannot be refreshed keeps its last value and is marked as not refreshed with the reason.
+
+`gabo-status` is shipped and probed for Claude Code and Pi only. On Codex and OpenCode the shared link mechanism also creates a gabo-status link, but that path is not covered or probed in v1.
+
+Upgrading: after `gabo init`, ask your agent to rebuild the agents, so the new skill and its links appear.
+
 ## Concepts
 
 | concept | what it means |
@@ -100,23 +157,63 @@ Deeper reading: [architecture](docs/architecture.md), the [PRD](docs/product/PRD
 
 ## Commands
 
-The CLI has four commands. Everything else is done by your agent through the skills.
+The CLI has five commands. Everything else is done by your agent through the skills.
 
 | command | what it does |
 |---|---|
 | `gabo init` | Copies the skill catalog to `.gabo/skills/`, writes `.gabo/VERSION` and `.gabo/CATALOG_HASH` (a content hash, so a changed catalog at the same version is refreshed too), installs the reviewer skill at user level, replacing a copy whose `VERSION` differs or whose content differs at the same version (`REVIEWER_HASH`), and, with a `gabo.yaml`, configures each declared engine at project level, including the main-session key (for OpenCode only `default_agent`; it never writes or edits `experimental.subagent_depth`). Never touches an existing config or your global engine config. |
 | `gabo check` | Validates, read-only, the config, the agents, slot coverage and the catalog version, and `docs/product/DESIGN.md` when present. Exits non-zero on any failure. |
+| `gabo config show [key]` | Read-only. Prints one line per user-overridable or personal key, `<key>`, `<value>` and `<source>` separated by tabs, where the source is `local`, `user`, `project` or `default`. Values are the effective ones after the team limits; it never prints a secret and writes nothing. |
 | `gabo version` | Prints the gabo version. |
 | `gabo prompt` | Prints the setup prompt again. |
 
 ## Configuration
 
-| file | scope | holds |
-|---|---|---|
-| `gabo.yaml` (project root) | team, committed | `repo`, `runtimes`, `slots`, `review`, `mode`, `plan_change`, `parallelism`, `developers`, `worktree` |
-| `~/.config/gabo/config.yaml` | personal | `alias`, `language`, `tone`, `interaction_level` |
+Three layers, lowest to highest:
 
-The project file overrides the user file key by key; unknown keys fail. Secrets never go in either file, only the names of the environment variables that hold them. See the annotated [`gabo.example.yaml`](apps/cli/gabo.example.yaml) and the [JSON Schemas](schemas/).
+| layer | file | scope | holds |
+|---|---|---|---|
+| project | `gabo.yaml` (project root) | team, committed | every key; the team's locked settings and its defaults for the user-overridable keys |
+| global user | `~/.config/gabo/config.yaml` | one person, every project | personal keys and that person's own choices for the user-overridable keys |
+| project-local user | `gabo.local.yaml` (project root) | one person, this project only, gitignored | the same keys as the global user file |
+
+Each key belongs to one class, and the class decides who wins:
+
+| class | keys | rule |
+|---|---|---|
+| team-locked | `repo.*`, `mode`, `plan_change.*`, `review.*`, `reviewer.*`, every reviewer-role key (`runtimes.reviewer`, `models.<engine>.reviewer`, `models.<engine>.plan-reviewer` and the same for `effort` and `provider`), the slots `tasks`, `repository_host`, `memory`, `methodology` and `reviewer_placement`, `eval.*`, `locks`, `wave.after`, `developers`, `coder.login`, `limits.*` (including `limits.allowed_models.<engine>`, a list of exact model names) | `gabo.yaml` only. A value in a user layer is ignored with a warning naming the key, the file and "team-locked". |
+| team default, user-overridable | `runtimes.assistant`, `runtimes.coder`, `models.<engine>.<role>`, `effort.<engine>.<role>`, `provider.<engine>.<role>` (engines `claude`, `codex`, `opencode`, `pi`; roles `assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend` and `default`; the 0034 scalar `models.<role>` form is deprecated shorthand), `parallelism`, `slots.agent_host`, `slots.direct_sessions`, the names of credential environment variables | Resolved key by key: `gabo.local.yaml`, else the global user file, else `gabo.yaml`. The `models`, `effort` and `provider` maps resolve per role, not as a whole map. |
+| personal | `alias`, `language`, `tone`, `interaction_level` | `gabo.local.yaml`, else the global user file; `gabo.yaml` is never read for them, and a value there is ignored with a warning. |
+
+The team can bound the user-overridable keys with `limits.allowed_engines`, `limits.allowed_providers` and `limits.max_parallelism` in `gabo.yaml`. A user value beyond a limit is ignored with a warning naming the key, the value and the limit, and the next layer that complies applies; `parallelism` above `limits.max_parallelism` is clamped to it. With no limits there is no restriction.
+
+`gabo.local.yaml` is gitignored: `gabo init` adds it to `.gitignore`, and `gabo check` fails when the file is tracked by git. `gabo check` also fails on an unknown key or an invalid value in it, and reports a user-layer limit violation as a warning, but fails when `gabo.yaml` itself sets a user-overridable key beyond its own limits. To see what is in effect and where it comes from, run `gabo config show`. `--config <file>` still loads exactly that file, with no layering. Unknown keys fail. Secrets never go in any of the files, only the names of the environment variables that hold them. See the annotated [`gabo.example.yaml`](apps/cli/gabo.example.yaml) and the [JSON Schemas](schemas/).
+
+### Per-engine role models
+
+A model name belongs to one engine, so `models`, `effort` and `provider` are keyed by engine and then by role: `models.<engine>.<role>`, `effort.<engine>.<role>` and `provider.<engine>.<role>`. Engines are `claude`, `codex`, `opencode` and `pi`; roles are `assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend`, `plan-reviewer`, `reviewer` and `default`. Values are free text. An unknown engine or role fails `gabo check` naming the file and key. The reviewer roles (`reviewer`, `plan-reviewer`) are team-locked; the others are user-overridable.
+
+```yaml
+models:
+  claude:
+    default: sonnet      # every Claude role without its own value
+    coder: opus
+  codex:
+    coder: gpt-5
+limits:
+  allowed_models:
+    claude: [sonnet, opus]
+```
+
+- **Resolution.** For each engine and role, the value resolves independently inside each layer, trying `models.<engine>.<role>` and then `models.<engine>.default` before the next layer. With `models.claude.default` in `gabo.yaml` and `models.claude.coder` in `gabo.local.yaml`, the coder gets the local value and every other Claude role gets the project value. Nothing set means unset: the engine keeps its own default.
+- **Team limit.** `limits.allowed_models.<engine>` is a list of exact model names. A user-layer model outside the list is ignored with a warning naming the key, the value and the limit, and the next compliant layer applies. `gabo check` fails when `gabo.yaml` itself sets a model outside its own list, and warns for a violation in a user layer. With no list there is no restriction.
+- **How a value is applied.** A team value from `gabo.yaml` is written by the runtime into the engine's native model setting of the agent file (Claude `model` in `.claude/agents/<id>.md`, Codex `model` and `model_reasoning_effort` in `.codex/agents/<id>.toml`, OpenCode `model` in `.opencode/agents/<id>.md`); no key is written when it is unset. A user-layer value never changes a committed agent file: gabo applies it at launch through the engine's per-launch model channel (the Agent tool `model` parameter on Claude, `codex exec -m` on Codex, `--model` on OpenCode). `gabo check` reports an agent file whose model differs from the team value and never compares user-layer values.
+- **Channel limits.** The Claude channel takes aliases only; a user value that is a full model ID is not applied at launch, gabo launches with the team value and warns. OpenCode's `--model` works only for primary or all-mode agents; for a subagent-mode agent gabo launches with the team value and warns. An engine with no per-launch channel gets the team value and one warning naming the key, the engine and "no per-launch model channel".
+- **Pi.** gabo writes no model for Pi, neither `subagents.json` nor any Pi or subagent-package file, and Pi has no per-launch model channel. A value under `models.pi` is recorded, bounded by the limits and shown by `gabo config show` as `not applied: set it in your Pi profile`; set the model in your Pi profile.
+- **Effort and provider.** `effort.<engine>.<role>` applies only where the engine has a verified key (Codex `model_reasoning_effort`, the Claude subagent `effort` key through the launch path, an OpenCode `#variant` appended to the model); elsewhere it shows as not applied. For OpenCode the model carries its provider as `provider/model`, joined from `provider.opencode.<role>` when the model has none.
+- **`gabo config show`.** Each (engine, role) with a value prints a fourth column, how it is applied: `agent file` (the team value written by the runtime), `launch` (a user-layer value carried by the per-launch channel) or `not applied: <reason>`. The first three columns stay key, value and source (`local`, `user` or `project`). Name a key, for example `gabo config show models.claude.coder`, to see its row even when unset.
+- **The 0034 scalar form is deprecated shorthand.** `models.<role>`, `effort.<role>` and `provider.<role>` still load, read as the role's configured engine (`runtimes.<role>`), with one warning `deprecated: use models.<engine>.<role>`. When both forms are set, the engine form wins. Nothing is rewritten; move the values when you are ready.
+- **Record.** The wave ledger and the task PR body record the engine, the model applied and the provider, with `default` for an unset value or one not applied.
 
 ## Upgrading
 
@@ -128,13 +225,14 @@ The project file overrides the user file key by key; unknown keys fail. Secrets 
 ## Known limitations
 
 - **Install from a tag.** `gabo init` refuses a pseudo-version, such as the one Go installs from a branch. Release tags are named `apps/cli/vX.Y.Z` because the module lives in `apps/cli`. To build from source, pass the version yourself: `go -C apps/cli install -ldflags "-X main.buildVersion=<x.y.z>" ./cmd/gabo`.
-- **No self-update and no curl installer yet.** Without signed releases, `gabo init` prints the upgrade command instead of updating itself.
 - **Pi needs a subagent package.** Pi has no subagents of its own; gabo refuses to build agents without one. The recommended setup is the [Gentle AI framework](https://github.com/Gentleman-Programming/gentle-ai) (`gentle-ai install --agent pi`).
 - **Flexible tier.** `gabo-runtime-builder` adds an engine outside the four full ones without a Go change or a release. `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once its runtime skill exists; `runtimes.reviewer` accepts only the four.
 
 ## Documentation
 
-- [Engine compatibility and integrations](docs/compatibility.md)
+- [Changelog](CHANGELOG.md) and [release notes](docs/releases/)
+- [Feature matrix](docs/feature-matrix.md) and [engine compatibility and integrations](docs/compatibility.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 - [Setup prompt and install details](docs/setup-prompt.md)
 - [Intents](docs/product/intents/README.md)
 - [Architecture](docs/architecture.md)

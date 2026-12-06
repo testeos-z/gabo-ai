@@ -20,8 +20,11 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/basecommit"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/gitindex"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/outcomefile"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/prbase"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/configshow"
+	discoveryadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/discoverability/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters"
@@ -78,8 +81,17 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 					Args:        upd.args,
 				})
 		}
+		discovery := &initcmd.Discovery{
+			Store: osfs.FS{}, ProjectDir: project,
+			UserConfig:  config.UserPath(os.Getenv),
+			Interactive: initcmd.AnswerAllowed(upd.interactive, os.Getenv("CI"), false),
+			In:          bufio.NewReader(upd.in),
+			GH:          discoveryadapters.GH{Runner: runner, Dir: project},
+			Host:        discoveryadapters.GH{Runner: runner, Dir: project},
+		}
 		return &initcmd.Init{
-			Updater: updater,
+			Updater:   updater,
+			Discovery: discovery,
 			Reviewer: initcmd.NewReviewer(osfs.FS{}, toFiles(reviewer, "gabo-reviewer/"), initcmd.ReviewerSettings{
 				Dir: dir, ProjectDir: project, Version: version,
 			}),
@@ -121,9 +133,22 @@ func checkFactory(runner kernel.Runner, version string, getenv func(string) stri
 			Outcomes:     outcomefile.File{},
 			PullRequests: prbase.GH{Runner: runner, Dir: project},
 			Base:         basecommit.Git{Runner: runner, Dir: project},
+			Index:        gitindex.Git{Runner: runner, Dir: project},
 			Task:         getenv(check.EnvTask),
 			Engine:       getenv(check.EnvEngine),
 		}), nil
+	}
+}
+
+// configLoader reads the three layers of the project at the working directory
+// for `gabo config show`. It reads files only.
+func configLoader(runner kernel.Runner, getenv func(string) string, getwd func() (string, error)) configshow.Loader {
+	return func(ctx context.Context) (config.Resolution, error) {
+		wd, err := getwd()
+		if err != nil {
+			return config.Resolution{}, err
+		}
+		return config.LoadLayers(osfs.FS{}, config.LayerPaths(getenv, config.ProjectRoot(ctx, runner, wd)))
 	}
 }
 

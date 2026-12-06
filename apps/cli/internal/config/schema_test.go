@@ -146,6 +146,18 @@ func TestSchemaAndGoValidationAgree(t *testing.T) {
 		"locks enabled false":     with("locks: {enabled: false}"),
 		"null locks":              with("locks:\n"),
 		"empty lock state":        with(`locks: {shell_guard: ""}`),
+		"models per role":         with("models: {assistant: m1, coder: m2, reviewer: m3}"),
+		"effort and provider":     with("effort: {coder: high}\nprovider: {assistant: anthropic, reviewer: x}"),
+		"null role values":        with("models: {coder: null}\neffort:\nprovider: {coder: null}"),
+		"limits":                  with("limits: {allowed_engines: [claude, pi], allowed_providers: [anthropic], max_parallelism: 3}"),
+		"null limits":             with("limits:\n"),
+		"engine-keyed models":     with("models:\n  claude: {coder: m1, plan-reviewer: m2, default: m3}\n  codex: {coder: m4, pm: m5}\n  opencode: {dev-lead: a/b}\n  pi: {db-master: m, frontend: m, assistant: m, reviewer: m}"),
+		"engine-keyed effort":     with("effort: {codex: {coder: high}, claude: {default: low}}"),
+		"engine-keyed provider":   with("provider: {opencode: {coder: anthropic}, pi: {default: x}}"),
+		"null engine values":      with("models: {claude: null, codex: {coder: null}}"),
+		"allowed models":          with("limits: {allowed_models: {claude: [a, b], codex: [c], opencode: [], pi: null}}"),
+		"scalar next to engines":  with("models: {coder: m, claude: {coder: n}}"),
+		"null limit values":       with("limits: {allowed_engines: null, allowed_providers: null, max_parallelism: null}"),
 	}
 	reject := map[string]string{
 		"missing runtimes.coder":      string(without(t, "runtimes.coder")),
@@ -241,6 +253,30 @@ func TestSchemaAndGoValidationAgree(t *testing.T) {
 		"test files ask":              with("locks: {test_files: ask}"),
 		"test files block":            with("locks: {test_files: block}"),
 		"string lock enabled":         with("locks: {enabled: nope}"),
+		"unknown model role":          with("models: {planner: m}"),
+		"unknown effort role":         with("effort: {planner: low}"),
+		"unknown provider role":       with("provider: {planner: p}"),
+		"provider list":               with("provider: {coder: [a, b]}"),
+		"unknown limit":               with("limits: {allowed_models: [m]}"),
+		"unknown model engine":        with("models: {gemini: {coder: x}}"),
+		"unknown effort engine":       with("effort: {gemini: {coder: x}}"),
+		"unknown provider engine":     with("provider: {gemini: {coder: x}}"),
+		"unknown engine role":         with("models: {claude: {planner: x}}"),
+		"engine value scalar":         with("models: {claude: m}"),
+		"engine role list":            with("models: {claude: {coder: [a, b]}}"),
+		"credential model":            with("models: {claude: {coder: sk-abc123}}"),
+		"credential effort":           with("effort: {codex: {default: ghp_abcdef}}"),
+		"credential provider":         with("provider: {pi: {pm: AKIAABCDEFGH}}"),
+		"credential scalar model":     with("models: {coder: github_pat_abc}"),
+		"unknown allowed engine":      with("limits: {allowed_models: {gemini: [m]}}"),
+		"blank allowed model":         with("limits: {allowed_models: {claude: [\" \"]}}"),
+		"allowed models scalar":       with("limits: {allowed_models: {claude: a}}"),
+		"zero max parallelism":        with("limits: {max_parallelism: 0}"),
+		"string max parallelism":      with("limits: {max_parallelism: many}"),
+		"session allowed engine":      with("limits: {allowed_engines: [session]}"),
+		"malformed allowed engine":    with(`limits: {allowed_engines: ["Foo Bar"]}`),
+		"blank allowed provider":      with(`limits: {allowed_providers: [" "]}`),
+		"engines not a list":          with("limits: {allowed_engines: claude}"),
 		"not a mapping":               "- a\n- b\n",
 	}
 	run := func(name, doc string, want bool) {
@@ -359,6 +395,7 @@ func TestUserSchema(t *testing.T) {
 	t.Parallel()
 	for _, doc := range []string{
 		"version: 1\nalias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\n",
+		"conventions: [direct answers, short commits]\n",
 		"runtimes: {coder: pi}\nparallelism: 2\n",
 		"{}",
 	} {
@@ -371,6 +408,7 @@ func TestUserSchema(t *testing.T) {
 		"interaction_level: max\n":         "interaction_level",
 		"runtimes: {coder: \"Foo Bar\"}\n": "runtimes.coder",
 		"users: {orca: {uid: 1}}\n":        "users",
+		"conventions: [\"sk-abc123\"]\n":   "conventions",
 	} {
 		err := ValidateSchema(SchemaUser, []byte(doc))
 		if err == nil || !strings.Contains(err.Error(), key) {

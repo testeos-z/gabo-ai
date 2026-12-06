@@ -68,7 +68,6 @@ func TestLoadLayersAcceptsPiReviewer(t *testing.T) {
 	t.Parallel()
 	for name, fs := range map[string]files{
 		"project file": {"/src/p/gabo.yaml": strings.Replace(minimal, "reviewer: claude", "reviewer: pi", 1)},
-		"user file":    {"/home/o/.config/gabo/config.yaml": "runtimes:\n  reviewer: pi\n", "/src/p/gabo.yaml": strings.Replace(minimal, "  reviewer: claude\n", "", 1)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

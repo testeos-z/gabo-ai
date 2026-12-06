@@ -24,7 +24,7 @@ Load when any of `runtimes.coder`, `runtimes.reviewer` or `runtimes.assistant` i
 
 - Build every agent of `.gabo/skills/gabo-agent-templates/agents.yaml`, each as `.codex/agents/<id>.toml`, whatever runtime each agent plays: `gabo check` requires all of them in `.codex/agents` (D2).
 - Read the spec, the templates and `.gabo/VERSION` from the project; never build from memory. A missing or empty `.gabo/VERSION` or catalog: stop and tell the user to run `gabo init`.
-- Fill only the template slots, as below, and invent nothing: no TOML key, skill, model or rule the spec and template do not give. No `model`, `sandbox_mode` or `features` key is written, also not for the read-only agent `gabo-plan-reviewer`: its limits stay in their instructions (D6).
+- Fill only the template slots, as below, and invent nothing: no TOML key, skill or rule the spec and template do not give, and no model key except the two team keys of build step 7 (intent 0035 S4, D3; this amends the former rule that no model key is written). Read them from the project `gabo.yaml` only, never `gabo.local.yaml` or the user file: a personal value reaches no committed file (intent 0035 S5, D3). No `sandbox_mode` or `features` key is written, also not for the read-only agent `gabo-plan-reviewer`: its limits stay in their instructions (D6).
 - No built agent's instructions tell it to launch an agent (intent 0015 S6, D7): the main session launches each spec agent and no agent launches another; fill the templates and add no launch sentence.
 - Never place `gabo-reviewer` in the project: no `.agents/skills/gabo-reviewer`, no copy of its scripts, and never in an agent's skill line. Only link the user-level copy that `gabo init` installs (D20).
 - Engine config (intent 0004 S8, D7): gabo writes only the engine keys it needs to operate, at project level only, merged with the existing project config (every unrelated key kept), reports what it wrote, and has the value verified by `gabo check`; never the user's global engine config. `gabo init` writes every engine config key (intent 0010 S5); this skill writes none and only builds agent files, links and the scoped block of the Main-Session Entry.
@@ -45,6 +45,16 @@ Checked on 2026-11-03 against codex-cli 0.163.0 (`codex --version`) and these pa
 | Skills are discovered in `.agents/skills/` of every directory from the working directory up to the repository root and in `$HOME/.agents/skills`; symlinked skill folders are followed. | catalog skills, fixed-name links, reviewer link | https://learn.chatgpt.com/docs/build-skills |
 | Codex reads, per directory from the project root (typically the Git root) down to the working directory, `AGENTS.override.md`, else `AGENTS.md`, at most one file per directory, into every run; the combined size is capped by `project_doc_max_bytes` (32 KiB by default). | main-session block file | https://learn.chatgpt.com/docs/agent-configuration/agents-md |
 | A TOML comment starts with `#`; a multi-line basic string `"""…"""` trims the newline right after its opening quotes and treats `\` as an escape. | `gabo-version` and `gabo-engine` comments, escaping | https://toml.io/en/v1.0.0 |
+
+Intent 0035 probe (T2, `docs/product/intents/0035-per-engine-role-models/probes.md`, section Codex), run 2026-12-04 on codex-cli 0.173.0; the same rows are the Codex row of the native-key table in `apps/cli/internal/config/nativekeys.go`:
+
+| fact | used for | source |
+|---|---|---|
+| The agent TOML keys `model` and `model_reasoning_effort` are read and applied to the spawned agent, and win over the parent's model. | team model and effort of build step 7 | https://learn.chatgpt.com/docs/agent-configuration/subagents, probes.md Codex row a |
+| A project agent file loads only when the project is trusted; in an untrusted project the agent is `unknown agent_type`. | where the file takes effect | probes.md Codex row a |
+| The effort values are free text, validated per model at run time (an out-of-list value is an error at the first request), so gabo checks no vocabulary. | effort value | probes.md Codex row a |
+| A launch can set the model per session with `codex exec -m <model>` and `-c model_reasoning_effort=<value>`, and per spawned agent with the `spawn_agent` parameters `model` and `reasoning_effort`. Codex needs no fallback for intent 0035 S5. | per-launch channel | probes.md Codex row b |
+| An unknown model name is an error at the first request or at spawn, never a fallback. | free-text model value | probes.md Codex row c |
 
 Recheck before you build: run `codex --version`. When it is not 0.163.0, read the Codex pages again and confirm each row. A row that no longer holds: stop, build nothing and report the row with what you found.
 
@@ -85,7 +95,7 @@ Codex has no project setting that selects the main-session agent, so the owner's
    | `{{turn_limit_line}}` | with `wave.max_coder_turns` set: `Turn limit: <n> turns; stop at it and report STOPPED at turn limit.`; unset: remove the whole line; filled in `gabo-coder`, the only template that carries the slot |
 
    A slot whose link does not exist (its slot has no skill adapter) cannot be filled: skip that agent and report it.
-7. Write `.codex/agents/<id>.toml` in exactly this shape, these keys in this order and no others:
+7. Write `.codex/agents/<id>.toml` in exactly this shape, these keys in this order and no others, except the two optional model lines below:
 
    ```toml
    # gabo-version: <x.y.z>
@@ -102,11 +112,23 @@ Codex has no project setting that selects the main-session agent, so the owner's
    - `# gabo-version: <x.y.z>` is the template's version line moved into a TOML comment, with the value of `.gabo/VERSION`; `gabo check` compares it with the stamp.
    - `# gabo-engine: codex` is the template's engine line moved into a TOML comment; `gabo check` fails an agent file whose filled engine is not `codex` (intent 0013 S6).
    - `<filled body>` is the filled template without its first two lines `gabo-version: …` and `gabo-engine: …` and the blank line after them.
+   - Model lines (intent 0035 S4, D3): right after `description` and before `developer_instructions`, write `model = "<value>"` and then `model_reasoning_effort = "<value>"`, each only when set, from `gabo.yaml` only. `model` takes the first key set in this order: `models.codex.<role>`, then `models.codex.default`, then, when `runtimes.<role>` is `codex`, the deprecated scalar `models.<role>`; `model_reasoning_effort` takes `effort.codex.<role>`, then `effort.codex.default`, then, when `runtimes.<role>` is `codex`, the deprecated scalar `effort.<role>` (the same fallback as `model`; only `assistant` and `coder` have a scalar form). `<role>` is the agent id without the `gabo-` prefix (`assistant`, `coder`, `pm`, `dev-lead`, `db-master`, `frontend`, `plan-reviewer`). Write each value as a TOML basic string with `\`, `"` and control characters escaped as in `description`. Unset: write no line, so the file is byte-identical to a build without models. A value under `models.claude`, `models.opencode` or `models.pi` is never written, and no `sandbox_mode` or `features` key is. The values are free text: gabo checks neither against Codex's model list nor the effort vocabulary, and the engine refuses an unknown one at the first request (probes.md, Codex row c). A project agent file loads only in a trusted project (probes.md, Codex row a): say so in the build report. A changed team value needs a rebuild of the agents; a value in `gabo.local.yaml` or the user file needs none, since it reaches Codex at launch through `codex exec -m <model>` and `-c model_reasoning_effort=<value>` (intent 0035 D4).
    - The TOML has no turn-limit key: the coder gets no engine key for the turn limit; it travels in the launch input as `turn limit: <n>` and is advisory.
    - `<skills>` are the spec `skills` in spec order, then each fixed-name link the body names (`gabo-methodology`, `gabo-tasks`, `gabo-repository-host`, `gabo-memory`, in this order), comma-separated. Codex has no skill preload key, so this line is how the agent gets them. Omit the line and the blank line before it when the list is empty.
    - Escaping: in `description` write each `\` as `\\` and each `"` as `\"`; in `developer_instructions` write each `\` as `\\` and each `"""` as `""\"`. Copy every other byte unchanged.
 8. Verify: each file must parse as TOML (with `python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' <file>` when Python 3.11 or newer is present) with `name` equal to its id; then run `gabo check`, which also checks every link of steps 2 to 4. Fix every failure this skill caused and rerun until `gabo check` passes, except the `✗ agent <id> missing` lines of agents you skipped and reported in step 6; report any other failure.
 9. Probe, on every build. When this session is not Codex (for example Claude Code or Pi builds the Codex agents during setup), its subagents prove nothing about Codex: skip the probe, change nothing, and report `probe not run: run gabo-runtime-codex inside Codex`. When `.codex/agents` or `.agents/skills` did not exist when this Codex session started (you created it in this build), the session may not see the new agent or links: skip the probe, change nothing, and report `probe not run: restart Codex and rebuild`. Otherwise write `.codex/agents/gabo-probe.toml` in the same shape, with the skill line listing every fixed-name link made in step 3, and the instructions: run `git rev-parse --show-toplevel` once and reply with its output, then one line per skill of the skill line with the name it was listed under and its first Markdown heading. launch it once from the main session, the way spec agents are launched, and expect that no agent launches another; then delete the file whatever the result. It passes when it ran the command and every link shows its adapter's heading. A link that does not load by its link name: in the skill line and in its slot fill, use the adapter's frontmatter `name` instead of the link name, rebuild the affected agents, repeat step 8 and probe once more; still failing, stop and report the link. A `gabo-probe.toml` that this skill did not write: leave it and report it, and report the probe as not run.
+
+## Waiting for Subagents
+
+On Codex a subagent's outcome does not wake an idle main session: every subagent message arrives with `trigger_turn` false, so a session that ends its turn stays parked until the owner types again (issue #935). The `never poll, end your turn` wording of `gabo-cycle` and `gabo-assistant` therefore holds on Claude Code and Pi only. On Codex the main session keeps its turn open while a subagent it launched or followed up has an authorized next step pending:
+
+- It calls `collaboration.wait_agent` with timeout_ms 3600000 (the tool's maximum) and must repeat it on a timeout; a short timeout is never used to end the turn.
+- When an outcome arrives it runs the next authorized step in the same turn: the launch of the next task, the follow-up of a handed coder, the verifier or the wave close.
+- It calls list_agents before it ends a turn, and ends the turn only while no launched or followed-up agent is still running with an authorized step pending.
+- It ends the turn only at a real owner decision, a cap or usage limit, a blocker with no permitted route, or the wave report.
+
+This rule changes neither the per-wave round caps (`wave.max_fix_rounds`) nor any Claude Code or Pi skill: Claude Code and Pi behavior is unchanged.
 
 ## Output Contract
 

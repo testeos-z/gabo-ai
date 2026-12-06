@@ -121,11 +121,21 @@ type Config struct {
 	Eval Eval `yaml:"eval,omitempty"`
 	// Locks are the deterministic hook locks (intent 0028, see locks.go).
 	Locks Locks `yaml:"locks,omitempty"`
+	// Models, Effort and Provider hold one value per engine and role (intent
+	// 0035 S1, D1; the 0034 scalar per-role form is kept, see rolekeys.go); Limits are the team limits (see rolekeys.go).
+	Models   EngineRoleValues `yaml:"models,omitempty"`
+	Effort   EngineRoleValues `yaml:"effort,omitempty"`
+	Provider EngineRoleValues `yaml:"provider,omitempty"`
+	Limits   Limits           `yaml:"limits,omitempty"`
+	// Discoverability holds the star and badge answers (intent 0037 D2): star
+	// is personal (user layer), badge is team-locked (gabo.yaml).
+	Discoverability Discoverability `yaml:"discoverability,omitempty"`
 	// Personal keys (see PersonalKeys): read from the global layers only.
-	Alias            string `yaml:"alias,omitempty"`
-	InteractionLevel string `yaml:"interaction_level,omitempty"`
-	Tone             string `yaml:"tone,omitempty"`
-	Language         string `yaml:"language,omitempty"`
+	Alias            string   `yaml:"alias,omitempty"`
+	InteractionLevel string   `yaml:"interaction_level,omitempty"`
+	Tone             string   `yaml:"tone,omitempty"`
+	Language         string   `yaml:"language,omitempty"`
+	Conventions      []string `yaml:"conventions,omitempty"`
 }
 
 // Worktree configures the cycle's wave cleanup.
@@ -382,5 +392,13 @@ func (c Config) validate(parallelismSet bool) error {
 	errs = append(errs, c.validateProjectKeys()...)
 	errs = append(errs, c.validateEvalKeys()...)
 	errs = append(errs, c.validateLockKeys()...)
+	errs = append(errs, c.validateRoleKeys()...)
 	return withNextSetup(errors.Join(errs...), missing)
+}
+
+// Discoverability holds the answers to the star and badge question (intent
+// 0037 D2). An empty value means not asked yet.
+type Discoverability struct {
+	Star  string `yaml:"star,omitempty"`
+	Badge string `yaml:"badge,omitempty"`
 }

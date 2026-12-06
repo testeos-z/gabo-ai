@@ -15,8 +15,8 @@ func TestFileWithoutVersionReadsAsVersionZero(t *testing.T) {
 		t.Fatalf("version = %d, want 0", cfg.Version)
 	}
 	res, err := LoadLayers(files{
-		"/home/o/.config/gabo/config.yaml": minimal + "version: 1\nalias: Leo\n",
-		"/src/p/gabo.yaml":                 "parallelism: 3\n",
+		"/home/o/.config/gabo/config.yaml": "version: 1\nalias: Leo\n",
+		"/src/p/gabo.yaml":                 minimal,
 	}, twoLayers())
 	if err != nil {
 		t.Fatalf("LoadLayers() error = %v", err)
@@ -41,8 +41,8 @@ func TestVersionMustBeSupported(t *testing.T) {
 func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 	t.Parallel()
 	r := files{
-		"/home/o/.config/gabo/config.yaml": minimal + "alias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\n",
-		"/src/p/gabo.yaml":                 "alias: Other\ninteraction_level: high\ntone: chatty\nlanguage: en\nparallelism: 5\n",
+		"/home/o/.config/gabo/config.yaml": "alias: Leo\ninteraction_level: balanced\ntone: direct, brief\nlanguage: es\nconventions: [direct answers]\n",
+		"/src/p/gabo.yaml":                 with("alias: Other\ninteraction_level: high\ntone: chatty\nlanguage: en\nconventions: [from the project]\nparallelism: 5\ndiscoverability:\n  star: yes\n"),
 	}
 	res, err := LoadLayers(r, twoLayers())
 	if err != nil {
@@ -53,9 +53,9 @@ func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 		t.Errorf("personal keys = %q %q %q %q, want the global values", c.Alias, c.InteractionLevel, c.Tone, c.Language)
 	}
 	if c.Parallelism != 5 {
-		t.Errorf("parallelism = %d, want project 5: project keys keep user -> project merge", c.Parallelism)
+		t.Errorf("parallelism = %d, want project 5: no user layer sets it", c.Parallelism)
 	}
-	if len(res.Warnings) != 4 {
+	if len(res.Warnings) != 6 {
 		t.Fatalf("warnings = %q, want one per ignored personal key", res.Warnings)
 	}
 	for i, key := range PersonalKeys {
@@ -82,7 +82,8 @@ func TestProjectPersonalKeyIsIgnoredEvenWithoutAGlobalValue(t *testing.T) {
 func TestNoWarningsWithoutProjectPersonalKeys(t *testing.T) {
 	t.Parallel()
 	res, err := LoadLayers(files{
-		"/home/o/.config/gabo/config.yaml": minimal + "alias: Leo\n",
+		"/home/o/.config/gabo/config.yaml": "alias: Leo\n",
+		"/src/p/gabo.yaml":                 minimal,
 	}, twoLayers())
 	if err != nil {
 		t.Fatalf("LoadLayers() error = %v", err)
@@ -106,5 +107,21 @@ func TestPersonalKeyValidation(t *testing.T) {
 		if _, err := Parse([]byte(minimal + doc + "\n")); err == nil || !strings.Contains(err.Error(), field) {
 			t.Errorf("%s: error = %v, want it to name %s", doc, err, field)
 		}
+	}
+}
+
+// Intent 0037 D2: discoverability.star is a personal key nested one level
+// down; a project file value is dropped with a warning, and the team badge
+// answer stays in the project file.
+func TestNestedPersonalKeyIsDroppedFromTheProjectFile(t *testing.T) {
+	t.Parallel()
+	res, err := LoadLayers(files{
+		"/src/p/gabo.yaml": minimal + "discoverability:\n  star: yes\n  badge: yes\n",
+	}, twoLayers())
+	if err != nil {
+		t.Fatalf("LoadLayers() error = %v", err)
+	}
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "discoverability.star") || !strings.Contains(res.Warnings[0], "/src/p/gabo.yaml") {
+		t.Fatalf("warnings = %q, want one warning naming discoverability.star and the project file", res.Warnings)
 	}
 }

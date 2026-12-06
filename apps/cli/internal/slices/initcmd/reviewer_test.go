@@ -98,7 +98,7 @@ func TestFreshProjectInstallsReviewerAtUserLevel(t *testing.T) {
 // user copy, so it is installed while the catalog stays untouched.
 func TestMatchingStampWithoutUserCopyInstallsReviewer(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{config: cfgYAML, stamp: "1.2.3\n", hashFile: catalogHash(), setup: "edited", claudeFile: claudeIntegrated()}
+	files := map[string]string{config: cfgYAML, stamp: "1.2.3\n", hashFile: catalogHash(), setup: "edited", claudeFile: claudeIntegrated(), gitignorePath: "gabo.local.yaml\n"}
 	block := strings.Join(claudeBlock(files), "\n")
 	s := newStore(files)
 	out, err := runInit(t, s, "1.2.3")
@@ -155,7 +155,7 @@ func TestDifferingUserCopyIsReplaced(t *testing.T) {
 // in it was edited by hand: only the stamped hash decides a same-version copy.
 func TestCurrentUserCopyIsUntouched(t *testing.T) {
 	t.Parallel()
-	s := newStore(map[string]string{stamp: "1.2.3\n", hashFile: catalogHash(), userStamp: "1.2.3\n", userHash: reviewerHash(), userSkill: "edited by hand"})
+	s := newStore(map[string]string{stamp: "1.2.3\n", hashFile: catalogHash(), userStamp: "1.2.3\n", userHash: reviewerHash(), userSkill: "edited by hand", gitignorePath: "gabo.local.yaml\n"})
 	before := maps.Clone(s.Files)
 	out, err := runInit(t, s, "v1.2.3")
 	if err != nil {
@@ -175,7 +175,7 @@ func TestCurrentUserCopyIsUntouched(t *testing.T) {
 func TestSameVersionChangedReviewerIsRefreshed(t *testing.T) {
 	t.Parallel()
 	s := newStore(map[string]string{
-		stamp: "1.2.3\n", hashFile: catalogHash(),
+		stamp: "1.2.3\n", hashFile: catalogHash(), gitignorePath: "gabo.local.yaml\n",
 		userStamp: "1.2.3\n", userHash: "stale-hash\n", userScript: "old script",
 	})
 	out, err := runInit(t, s, "1.2.3")

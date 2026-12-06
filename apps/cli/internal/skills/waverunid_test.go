@@ -14,7 +14,7 @@ func TestWaveRunIDAssistant(t *testing.T) {
 	doc := readCatalog(t, "gabo-assistant/SKILL.md")
 	requireIn(t, "gabo-assistant", doc, []string{
 		"note the wave start time once (UTC ISO 8601) and build the run id from it as `<I####>-<YYYYMMDDTHHMMSSZ>`",
-		"the comment `intent claimed by session <session id> (engine <engine>) run <run id>` claims it",
+		"the comment `intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>` claims it",
 		"the run id is the one at the end of the claim comment of the session being resumed",
 		"run `read wave trace` with `mem_search` for `gabo/trace/<I####>-`, asking for 20 hits, the tool's maximum",
 		"take the one that sorts last, the latest run",
@@ -63,7 +63,7 @@ func TestWaveRunIDCycleAndReport(t *testing.T) {
 	cycle := readCatalog(t, "gabo-cycle/SKILL.md")
 	requireIn(t, "gabo-cycle", cycle, []string{
 		"`gabo/trace/<run id>`", "`gabo/ledger/<run id>`", "--wave <run id>",
-		"`intent claimed by session <session id> (engine <engine>) run <run id>`",
+		"`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`",
 		"`gabo/trace/<I####>/planning`",
 		"the worktree namespace",
 		"extended with `save wave trace` (search the key, then `mem_update`, else `mem_save`)",

@@ -1,26 +1,36 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/testeos-z/gabo-ai/main/schemas/gabo.user.schema.json",
-  "title": "gabo global user config (~/.config/gabo/config.yaml)",
-  "description": "Personal keys of one person for all repositories (DB_SCHEMA 3.1, D11). Project keys are accepted as a fallback the project file overrides; none is required here. Secrets never appear here, only environment variable names (R21). A null or empty optional value means unset, as the Go loader reads it.",
+  "title": "gabo user config: global (~/.config/gabo/config.yaml) and project-local (gabo.local.yaml)",
+  "description": "One schema for the two user layers: the global file (personal keys of one person for all repositories, DB_SCHEMA 3.1, D11) and gabo.local.yaml at the project root (one person in one project, intent 0034 D1). Project keys are accepted as a fallback; none is required here. Secrets never appear here, only environment variable names (R21). A null or empty optional value means unset, as the Go loader reads it.",
   "$ref": "gabo.project.schema.json#/$defs/layer",
   "$defs": {
     "personalKeys": {
       "description": "Keys that resolve from this file only; in the project file they are ignored with a warning.",
       "properties": {
         "alias": {
+          "x-gabo-class": "C",
           "description": "How the assistant addresses this person (R16).",
           "type": ["string", "null"]
         },
         "interaction_level": {
+          "x-gabo-class": "C",
           "description": "Preferred number of interactions (R17).",
           "enum": ["low", "balanced", "high", "", null]
         },
         "tone": {
+          "x-gabo-class": "C",
           "description": "Tone and speaking style, free text (R17).",
           "type": ["string", "null"]
         },
+        "conventions": {
+          "x-gabo-class": "C",
+          "description": "Person conventions the owner approved (intent 0036 S4). Short text, never a secret (R21).",
+          "type": ["array", "null"],
+          "items": {"type": "string", "not": {"pattern": "^(sk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[abprs]-|AKIA|AIza|Bearer )"}}
+        },
         "language": {
+          "x-gabo-class": "C",
           "description": "Conversation language as a BCP 47 tag; generated artifacts stay English.",
           "type": ["string", "null"],
           "pattern": "^([A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)?$"

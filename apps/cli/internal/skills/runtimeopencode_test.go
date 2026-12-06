@@ -156,7 +156,7 @@ func TestRuntimeOpenCodeWritesTheAgentShape(t *testing.T) {
 			keys = append(keys, k)
 		}
 	}
-	if want := []string{"description", "mode", "permissions"}; !slices.Equal(keys, want) {
+	if want := []string{"description", "mode", "model", "permissions"}; !slices.Equal(keys, want) {
 		t.Errorf("frontmatter keys = %v, want %v", keys, want)
 	}
 	for _, want := range []string{
@@ -190,7 +190,7 @@ func TestRuntimeOpenCodeWritesTheAgentShape(t *testing.T) {
 	if len(bl) < 3 || !strings.HasPrefix(bl[2], "Skills: ") {
 		t.Errorf("body third line does not start with Skills: :\n%s", body)
 	}
-	for _, want := range []string{"`.opencode/agents/<id>.md`", "no other key", "double quotes", "`mode: subagent`", "frontmatter holds `description`, `mode` and `permissions` and no other key, except `steps` for `gabo-coder`"} {
+	for _, want := range []string{"`.opencode/agents/<id>.md`", "no other key", "double quotes", "`mode: subagent`", "frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-coder`"} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("%s: missing %q", runtimeOpenCode, want)
 		}

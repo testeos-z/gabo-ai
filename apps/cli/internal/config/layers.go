@@ -21,11 +21,18 @@ import (
 const (
 	LayerUser    = "user"
 	LayerProject = "project"
-	LayerFlag    = "flag"
+	// LayerLocal is gabo.local.yaml at the project root, the project-local
+	// user layer and the top one (intent 0034 D1).
+	LayerLocal = "local"
+	LayerFlag  = "flag"
 )
 
 // ProjectFile is the project layer's file name at the project root.
 const ProjectFile = "gabo.yaml"
+
+// LocalFile is the project-local user layer's file name at the project root;
+// it is gitignored and never committed (intent 0034 D1).
+const LocalFile = "gabo.local.yaml"
 
 // Names from before the gabo-ai rename (TRD D26): never read, only reported.
 const (
@@ -80,6 +87,13 @@ type Resolution struct {
 	// Warnings are non-fatal problems, such as a personal key set in the
 	// project file and ignored.
 	Warnings []string
+	// Settings is the effective value and source layer of every class B and
+	// C key (intent 0034 S11), set whenever layers were read.
+	Settings []Setting
+
+	// docs are the layer documents after the class, personal and limit rules,
+	// indexed like Layers; the role resolver reads them (see roleresolve.go).
+	docs []map[string]any
 }
 
 // FileError is a config problem in one file: File is its path, or "merged
@@ -101,15 +115,18 @@ type Reader interface {
 	ReadFile(name string) ([]byte, error)
 }
 
-// LayerPaths returns the user and project layers in precedence order.
+// LayerPaths returns the user, project and project-local layers in precedence
+// order.
 func LayerPaths(getenv func(string) string, projectRoot string) []Layer {
-	project := ""
+	project, local := "", ""
 	if projectRoot != "" {
 		project = path.Join(projectRoot, ProjectFile)
+		local = path.Join(projectRoot, LocalFile)
 	}
 	return []Layer{
 		{Name: LayerUser, Path: UserPath(getenv)},
 		{Name: LayerProject, Path: project},
+		{Name: LayerLocal, Path: local},
 	}
 }
 
@@ -168,6 +185,12 @@ func LoadFile(r Reader, name string) (Resolution, error) {
 	}
 	res.Layers[0].Version = cfg.Version
 	res.Config = cfg
+	// One file is one layer: the role resolver and the scalar-form warnings read it.
+	var doc map[string]any
+	if err := yaml.Unmarshal(b, &doc); err == nil {
+		res.docs = []map[string]any{doc}
+		res.Warnings = append(res.Warnings, scalarWarnings(res, doc, name)...)
+	}
 	return res, nil
 }
 
@@ -184,7 +207,7 @@ var ErrNoConfig = errors.New("no config file found")
 // against its JSON Schema before the merge. Layers are returned with Found set, even on error.
 func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 	res := Resolution{Layers: append([]Layer(nil), layers...)}
-	var merged map[string]any
+	docs := make([]map[string]any, len(res.Layers))
 	var used []string
 	for i, l := range res.Layers {
 		if l.Path == "" {
@@ -211,7 +234,7 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		}
 		// The switches live in gabo.yaml only (intent 0028 decision 9): a user
 		// config that sets locks is refused, not merged into every project.
-		if _, ok := doc["locks"]; ok && l.Name == LayerUser {
+		if _, ok := doc["locks"]; ok && (l.Name == LayerUser || l.Name == LayerLocal) {
 			return res, &FileError{File: l.Path, Err: errors.New("locks: only gabo.yaml may set it; remove the block from the user config")}
 		}
 		// Engine names get their own lines first, as in Parse (intent 0017
@@ -227,9 +250,44 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		}
 		// version describes one file, not the merged document.
 		delete(doc, "version")
-		merged = Merge(merged, doc)
+		if l.Name == LayerUser || l.Name == LayerLocal {
+			// Class A belongs to the team: ignored here with a warning, and an
+			// unset value never overrides a lower layer (intent 0034 S2, S5).
+			res.Warnings = append(res.Warnings, dropTeamLockedKeys(doc, l.Path)...)
+			pruneUnset(doc)
+		}
+		docs[i] = doc
 		used = append(used, l.Path)
 	}
+	// Team limits come from the project layer and bind the two user layers.
+	var limits Limits
+	for i, l := range res.Layers {
+		if l.Name == LayerProject && l.Found {
+			limits = projectLimits(docs[i])
+		}
+	}
+	for _, i := range mergeOrder(res.Layers) {
+		if l := res.Layers[i]; l.Found && (l.Name == LayerUser || l.Name == LayerLocal) {
+			res.Warnings = append(res.Warnings, applyLimits(docs[i], limits, l.Path)...)
+		}
+	}
+	// The model limit reads the engine each role runs on, so it runs after the
+	// engine limit above has dropped what it forbids (intent 0035 S7).
+	roleEngines := scalarRoleEngines(res.Layers, docs)
+	for _, i := range mergeOrder(res.Layers) {
+		if l := res.Layers[i]; l.Found && (l.Name == LayerUser || l.Name == LayerLocal) {
+			res.Warnings = append(res.Warnings, applyModelLimits(docs[i], limits, roleEngines, l.Path)...)
+		}
+	}
+	// Merge lowest first: project, global user file, project-local file.
+	var merged map[string]any
+	for _, i := range mergeOrder(res.Layers) {
+		if res.Layers[i].Found {
+			merged = Merge(merged, docs[i])
+		}
+	}
+	res.Settings = effectiveSettings(res.Layers, docs)
+	res.docs = docs
 	if len(used) == 0 {
 		var looked []string
 		for _, l := range res.Layers {
@@ -253,6 +311,12 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 		return res, &FileError{File: "merged from " + strings.Join(used, ", "), Err: err}
 	}
 	res.Config = cfg
+	// The 0034 scalar role keys are shorthand for the role's engine (intent 0035 S14).
+	for _, i := range mergeOrder(res.Layers) {
+		if res.Layers[i].Found {
+			res.Warnings = append(res.Warnings, scalarWarnings(res, docs[i], res.Layers[i].Path)...)
+		}
+	}
 	return res, nil
 }
 
@@ -280,14 +344,15 @@ func layerRuntimeNames(doc map[string]any) error {
 	return errors.Join(errs...)
 }
 
-// validateLayer validates one decoded layer: the user file against the user
-// schema, any other layer against the layer schema. Required keys are left to
+// validateLayer validates one decoded layer: the two user files (global and
+// project-local) against the user schema, any other layer against the layer
+// schema. Required keys are left to
 // the merged result.
 func validateLayer(name string, doc map[string]any) error {
 	if doc == nil {
 		return nil
 	}
-	if name == LayerUser {
+	if name == LayerUser || name == LayerLocal {
 		return validateValue(SchemaUser, doc)
 	}
 	return validateValue(SchemaLayer, doc)
