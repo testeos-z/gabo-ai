@@ -50,6 +50,9 @@ type Settings struct {
 // Output is the human-readable report.
 type Output struct {
 	Lines []string
+	// Replaced is true when the binary was replaced by a self-update; the
+	// rest of init then belongs to the new process.
+	Replaced bool
 }
 
 // UseCase copies or refreshes the catalog.

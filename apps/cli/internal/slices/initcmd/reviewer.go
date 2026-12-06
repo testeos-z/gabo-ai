@@ -149,6 +149,9 @@ func (r *Reviewer) write(dir string, v version) error {
 type Init struct {
 	Reviewer *Reviewer
 	Catalog  *UseCase
+	// Discovery is the star and badge question, asked after the lines above;
+	// nil skips it.
+	Discovery *Discovery
 	// Updater is optional; without it a newer stamp only prints the upgrade
 	// command.
 	Updater Updater
@@ -163,7 +166,7 @@ func (i *Init) Run(ctx context.Context) (Output, error) {
 	if want, have, ok := i.Catalog.newerStamp(); ok && i.Updater != nil {
 		lines, updated, err := i.Updater.Update(ctx, want, have)
 		if updated {
-			return Output{Lines: lines}, err
+			return Output{Lines: lines, Replaced: true}, err
 		}
 		pre = lines
 	}
