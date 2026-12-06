@@ -53,6 +53,9 @@ else
   echo "   $PI_PATH did not change since $PI_PREVIOUS_TAG; @gabo-ai/pi stays 0.6.0 and no npm command runs."
 fi
 
+echo "5b. @gabo-ai/opencode (S13): new package at the release version. After the owner confirms the publish, run:"
+echo "   cd packages/opencode && npm publish --access public"
+
 cat <<OUT
 6. Repository metadata (S6), with the owner's gh login. Idempotent:
    scripts/release/repo-metadata.sh
