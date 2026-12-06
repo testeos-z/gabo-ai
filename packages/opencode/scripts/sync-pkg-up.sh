@@ -24,6 +24,13 @@ main() {
   git checkout -B opencode/pkg-up origin/opencode/pkg-up
   base=$(git rev-parse HEAD)
 
+  # main already merged (a manual dispatch with no new commit): nothing to merge.
+  # Without this exit, the workflow-divergent branch below would commit nothing.
+  if git merge-base --is-ancestor origin/main HEAD; then
+    echo "opencode/pkg-up already contains main; nothing to merge."
+    exit 0
+  fi
+
   if git diff --quiet "$base" origin/main -- "$WF"; then
     if ! git merge --no-edit origin/main; then
       echo "::error::Merging main into opencode/pkg-up conflicts; resolve it by hand."

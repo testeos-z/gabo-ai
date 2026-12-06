@@ -117,6 +117,19 @@ describe("sync opencode/pkg-up", () => {
     expect(changed(f.dev, before, "origin/opencode/pkg-up")).toEqual(["packages/opencode/a.txt"]);
   });
 
+  test("a re-run with main already merged is a no-op, as a manual dispatch is", () => {
+    const f = fixture();
+    commit(f.dev, { ".github/workflows/publish-opencode.yml": "v2\n" }, "workflow v2");
+    git(f.dev, "push", "-q", "origin", "main");
+    expect(sync(f).code).toBe(0);
+    git(f.dev, "fetch", "-q", "origin");
+    const after = git(f.dev, "rev-parse", "origin/opencode/pkg-up");
+    const r = sync(f);
+    expect(r.code).toBe(0);
+    git(f.dev, "fetch", "-q", "origin");
+    expect(git(f.dev, "rev-parse", "origin/opencode/pkg-up")).toBe(after);
+  });
+
   test("a conflict outside the workflows fails and pushes nothing", () => {
     const f = fixture();
     git(f.dev, "checkout", "-q", "-b", "pkg", "origin/opencode/pkg-up");
