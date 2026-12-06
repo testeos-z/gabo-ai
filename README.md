@@ -101,6 +101,24 @@ You don't need to plan everything from zero before you start. Start with an idea
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
 
+### Harness parity matrix
+
+What each Full-tier engine does today, for gabo 0.10.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
+
+| Capability | Claude Code | Codex | Pi | OpenCode |
+|---|---|---|---|---|
+| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a subagent package | 🟡 npm package `@gabo-ai/opencode@0.10.0` (pending publish); file copy as fallback |
+| Subagents | 🟢 native | 🟢 native | 🟡 needs gentle-pi or equivalent | 🟢 native |
+| Pre-write hook | 🟢 `Write`, `Edit` | 🟢 `apply_patch` | 🟢 `write`, `edit`, `read` | 🟢 `write`, `edit`, `patch` |
+| Pre-command hook | 🟢 `Bash` | 🟢 `Bash` | 🟢 `bash` | 🟢 shell |
+| Post-write hook | 🟢 `PostToolUse` | 🟢 `PostToolUse` | 🟢 `tool_result` | 🟢 `execute.after` |
+| Credentials protection | 🟢 hooks and `permissions.deny` | 🟡 hooks and the `gabo-credentials` profile, when it applies | 🟡 hooks only, no native deny list | 🟢 hooks and V2 deny rules |
+| Turn cap | 🟢 native | 🟡 advisory | 🟡 advisory | 🟢 native |
+| Reviewer role | 🟢 | 🟡 after a one-time isolation test | 🟢 | 🟡 after a one-time isolation test |
+| Direct sessions (Orca) | 🟢 | 🔴 refused until the owner decides | 🟢 | 🔴 refused until the owner decides |
+
+The hooks are not process isolation: a process the agent starts can still read files the hooks do not see. The full capability list, with the reason for every 🟡 and 🔴 cell, is in [docs/harness-parity-roadmap.md](docs/harness-parity-roadmap.md); the integration details and checked versions are in [docs/compatibility.md](docs/compatibility.md).
+
 Feature matrix, every command and skill against each engine: [docs/feature-matrix.md](docs/feature-matrix.md).
 
 Details per engine, manual install commands and checked versions: [docs/compatibility.md](docs/compatibility.md).
