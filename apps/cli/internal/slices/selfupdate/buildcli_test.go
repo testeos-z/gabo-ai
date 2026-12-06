@@ -42,7 +42,7 @@ func TestBuildCLILayout(t *testing.T) {
 		dir := t.TempDir()
 		pub = filepath.Join(dir, "minisign.pub")
 		sec := filepath.Join(dir, "minisign.key")
-		if b, err := exec.Command("minisign", "-G", "-W", "-p", pub, "-s", sec).CombinedOutput(); err != nil {
+		if b, err := exec.Command("minisign", "-G", "-E", "-W", "-p", pub, "-s", sec).CombinedOutput(); err != nil {
 			t.Fatalf("minisign -G: %v\n%s", err, b)
 		}
 		env = []string{"MINISIGN_SECRET_KEY=" + sec, "MINISIGN_PASSWORD="}
