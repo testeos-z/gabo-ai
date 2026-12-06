@@ -15,6 +15,11 @@
 //                          item (d) is no);
 //   other, or a signal  -> the call is blocked and the message names the failure;
 //   gabo not on PATH    -> the call runs with one warning (gabo could not decide).
+// After a successful write, edit or patch (execute.after) that touches a gabo
+// path, it runs `gabo check` once in the project directory and appends the
+// result to the tool result as a text item: gabo's lines on exit 1, one skipped
+// warning on any other exit or a signal (intent 0038 S2, S3, D3). A failed call
+// and a foreign path run nothing; a write is never undone or blocked there.
 // Which calls block is gabo's decision; this file holds no rule.
 
 // The OpenCode tools that write files.
@@ -107,6 +112,46 @@ function refusal(kind, result) {
   return blockError([`gabo check --pre-${kind} failed (exit ${result.status}); the call is blocked`, out]);
 }
 
+// The gabo paths the post-write check judges: the rule of gabo-hook-filter.sh,
+// the same as the Pi extension's isGaboPath. A path is relative to the project
+// root or absolute inside it.
+function isGaboPath(root, path) {
+  let rel = path;
+  if (rel.startsWith(`${root}/`)) rel = rel.slice(root.length + 1);
+  else if (rel.startsWith("/")) return false;
+  if (rel.startsWith("./")) rel = rel.slice(2);
+  return (
+    rel === "gabo.yaml" ||
+    rel.startsWith(".gabo/") ||
+    rel.startsWith(".claude/agents/") ||
+    rel.startsWith(".claude/skills/") ||
+    rel.startsWith("docs/product/")
+  );
+}
+
+const POST_WRITE_CHECK = "gabo check (run after this write)";
+
+function skippedNote(problem) {
+  return `gabo stage-gate warning: post-write check skipped: gabo check could not run (${problem}). The write already happened.`;
+}
+
+// The note the post-write check adds to a write's result: none for exit 0 or
+// when gabo is not on PATH; gabo's lines for exit 1; one skipped warning for
+// any other exit or a signal. The write already happened and is never undone.
+function postWriteNote(run) {
+  if (run.error) {
+    if (run.error.code === "ENOENT") return null;
+    return skippedNote(`could not start: ${run.error.message ?? run.error}`);
+  }
+  if (run.status === 0) return null;
+  if (run.status === 1) {
+    const out = run.out.trim();
+    return out ? `${POST_WRITE_CHECK} reported problems:\n${out}` : `${POST_WRITE_CHECK} exited 1 with no message`;
+  }
+  if (run.status === null) return skippedNote(`killed by signal ${run.signal ?? "unknown"}`);
+  return skippedNote(`exit ${run.status}`);
+}
+
 export default {
   id: "gabo-stage-gate",
   async setup(ctx) {
@@ -127,6 +172,18 @@ export default {
       }
       if (result.status === 0) return;
       throw refusal(call.kind, result);
+    });
+    const { existsSync } = process.getBuiltinModule("node:fs");
+    ctx.tool.hook("execute.after", async (event) => {
+      if (event?.status !== "completed" || !event.result) return;
+      if (!WRITE_TOOLS.has(event.tool)) return;
+      const root = cwd.replace(/\/+$/, "");
+      if (!targetPaths(event.tool, event.input).some((p) => isGaboPath(root, p))) return;
+      if (!existsSync(`${root}/.gabo/VERSION`)) return;
+      const note = postWriteNote(await runGabo(spawn, ["check"], "", cwd));
+      if (note === null) return;
+      const content = Array.isArray(event.result.content) ? event.result.content : [];
+      event.result.content = [...content, { type: "text", text: note }];
     });
   },
 };

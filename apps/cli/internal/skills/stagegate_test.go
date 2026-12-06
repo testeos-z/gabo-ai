@@ -231,8 +231,8 @@ func runStageGate(t *testing.T, node string, call map[string]any, withGabo bool,
 	if r.ID != "gabo-stage-gate" || r.Setup != "function" {
 		t.Fatalf("%s default export has id %q and setup %q, want a V2 definition (id gabo-stage-gate, setup function)", stageGatePlugin, r.ID, r.Setup)
 	}
-	if !slices.Equal(r.Hooks, []string{"execute.before"}) {
-		t.Fatalf("%s registers hooks %q, want [execute.before]", stageGatePlugin, r.Hooks)
+	if !slices.Equal(r.Hooks, []string{"execute.before", "execute.after"}) {
+		t.Fatalf("%s registers hooks %q, want [execute.before execute.after]", stageGatePlugin, r.Hooks)
 	}
 	if b, err := os.ReadFile(log); err == nil {
 		var cur []string
