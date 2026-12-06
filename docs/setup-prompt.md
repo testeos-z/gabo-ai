@@ -23,10 +23,18 @@ You answer every question; the agent applies no value you did not accept and ask
 
 ## Install the CLI
 
-The CLI needs Go (the version named in `apps/cli/go.mod`). Install the newest release:
+Both ways install the same `gabo` binary. The CLI needs Go (the version named in `apps/cli/go.mod`) for the first, or `curl`, `tar`, `minisign` and `sha256sum` or `shasum` for the second.
+
+**With Go**, the newest release:
 
 ```sh
 go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
+```
+
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.7.0`:
+
+```sh
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.7.0
 ```
 
 `gabo init` accepts only a release version (`x.y.z`). `@latest` resolves to the newest release tag; while the repository has no release tag, Go installs a pseudo-version and `gabo init` refuses it. In that case build from a clone and name the version yourself, using the project's `.gabo/VERSION` when it already has one:
@@ -36,6 +44,20 @@ git clone https://github.com/testeos-z/gabo-ai.git
 cd gabo-ai
 go -C apps/cli install -ldflags "-X main.buildVersion=<x.y.z>" ./cmd/gabo
 ```
+
+**With the signed release script**, the same release archives without Go:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
+```
+
+Pin a version with `--version` (or `GABO_VERSION=0.7.0`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.7.0
+```
+
+The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch, or an unsupported platform, exits non-zero and installs nothing.
 
 Check the install with `gabo version`.
 
