@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0038-harness-parity-for-the-full-tier-engines |
-| status | Draft |
+| status | Spec accepted by the owner on 2026-12-06 (S1 to S12); planning is next |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#1077](https://github.com/testeos-z/gabo-ai/issues/1077) |
