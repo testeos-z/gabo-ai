@@ -1,6 +1,6 @@
 # Engine compatibility and integrations
 
-Status for gabo 0.8.0 (tag `apps/cli/v0.8.0`), checked against the code. **Yes** means it ships in 0.8.0; **planned** means it is designed or tracked but does not work yet. The [README](../README.md#compatibility) has the short version. The parity status and the roadmap are in the [harness parity status](#harness-parity-status) section and [harness-parity-roadmap.md](harness-parity-roadmap.md).
+Status for gabo 0.10.0 (tag `apps/cli/v0.10.0`), checked against the code. **Yes** means it ships in 0.10.0; **planned** means it is designed or tracked but does not work yet. The [README](../README.md#compatibility) has the short version. The parity status and the roadmap are in the [harness parity status](#harness-parity-status) section and [harness-parity-roadmap.md](harness-parity-roadmap.md).
 
 ## Tiers
 
@@ -127,7 +127,7 @@ OpenCode needs no plugin install. The `gabo-runtime-opencode` skill copies the s
 
 ## Harness parity status
 
-The Full-tier parity work of intent 0038, as merged on `dev` for 0.8.0. Each item says whether it works now or is pending; the [roadmap](harness-parity-roadmap.md) has the owner's matrix and track text.
+The Full-tier parity work of intent 0038, as merged on `dev` for 0.10.0. Each item says whether it works now or is pending; the [roadmap](harness-parity-roadmap.md) has the owner's matrix and track text.
 
 Covered tools per engine, for the credentials protection (the hooks and the native deny lists it uses):
 

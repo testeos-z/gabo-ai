@@ -1,6 +1,6 @@
 # Harness Parity Matrix & Improvement Roadmap
 
-Status verified against the repository at release `0.8.0` (`apps/cli/v0.8.0`, the release current on `dev`). The repository's own catalog marker `.gabo/VERSION` reads `0.6.0`. `docs/compatibility.md` now reflects `0.8.0`: it covers `--pre-command`, the hook locks, and the Pi and OpenCode parity merged in intent 0038.
+Status verified against the repository at release `0.10.0` (`apps/cli/v0.10.0`, the release current on `dev`). The repository's own catalog marker `.gabo/VERSION` reads `0.6.0`. `docs/compatibility.md` now reflects `0.10.0`: it covers `--pre-command`, the hook locks, and the Pi and OpenCode parity merged in intent 0038.
 
 ## Legend
 
