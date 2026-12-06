@@ -1,0 +1,34 @@
+{
+  "name": "@gabo-ai/opencode",
+  "version": "0.10.0",
+  "description": "gabo for OpenCode: the stage-gate plugin that runs gabo check before and after the agent's shell calls and file writes.",
+  "keywords": [
+    "opencode-plugin"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/testeos-z/gabo-ai.git",
+    "directory": "packages/opencode"
+  },
+  "type": "module",
+  "main": "./gabo-stage-gate.js",
+  "files": [
+    "gabo-stage-gate.js",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "2.4.5"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}

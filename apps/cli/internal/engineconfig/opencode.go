@@ -47,7 +47,7 @@ const opencodeMainSessionStep = "ask your agent to build the agents (the main se
 // experimental.subagent_depth (intent 0015 S8, D6). Anything it cannot merge
 // without loss writes nothing and gets one ✗ line. Then it reports whether
 // the stage-gate plugin is in the project.
-func opencodeRule(in Input) Result { return opencodeSettingsRule(in, true) }
+func opencodeRule(in Input) Result { return opencodePlugins(in, opencodeSettingsRule(in, true)) }
 
 // opencodeSettingsRule is the OpenCode rule. With deny, it also merges the
 // base credential deny rules (intent 0028 S8); without, only the main-session
@@ -60,7 +60,7 @@ func opencodeSettingsRule(in Input, deny bool) Result {
 	} else {
 		line := "no " + OpencodeStageGate + " yet"
 		if len(res.Writes) == 0 && !failed {
-			line += "; nothing written"
+			line = noPluginCopyNothing
 		}
 		res.Section.Lines = append(res.Section.Lines, line)
 		res.Section.Steps = append(res.Section.Steps, opencodeStep)
@@ -120,13 +120,8 @@ func opencodeKeys(in Input, deny bool) (Result, bool) {
 		}
 		src = out
 	}
-	var notRun string
 	switch {
 	case !deny:
-	case !exists && !in.lists(Opencode):
-		// Intent 0015 S8: gabo creates no OpenCode config for a role engine
-		// that is not a listed assistant, so there is no file to hold the list.
-		notRun = opencodeNoConfigNotRun
 	default:
 		var denied, keptList bool
 		var reason string
@@ -149,9 +144,6 @@ func opencodeKeys(in Input, deny bool) (Result, bool) {
 	}
 	res.Section.Lines = append(res.Section.Lines, removed...)
 	res.Section.Lines = append(res.Section.Lines, kept...)
-	if notRun != "" {
-		res.Section.Lines = append(res.Section.Lines, notRun)
-	}
 	if len(res.Section.Lines) == 0 && in.lists(Opencode) {
 		res.Section.Lines = []string{"unchanged " + file}
 	}

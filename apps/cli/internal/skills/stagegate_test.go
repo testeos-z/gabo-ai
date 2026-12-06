@@ -231,8 +231,8 @@ func runStageGate(t *testing.T, node string, call map[string]any, withGabo bool,
 	if r.ID != "gabo-stage-gate" || r.Setup != "function" {
 		t.Fatalf("%s default export has id %q and setup %q, want a V2 definition (id gabo-stage-gate, setup function)", stageGatePlugin, r.ID, r.Setup)
 	}
-	if !slices.Equal(r.Hooks, []string{"execute.before"}) {
-		t.Fatalf("%s registers hooks %q, want [execute.before]", stageGatePlugin, r.Hooks)
+	if !slices.Equal(r.Hooks, []string{"execute.before", "execute.after"}) {
+		t.Fatalf("%s registers hooks %q, want [execute.before execute.after]", stageGatePlugin, r.Hooks)
 	}
 	if b, err := os.ReadFile(log); err == nil {
 		var cur []string
@@ -392,5 +392,30 @@ func TestStageGatePluginGatesShellCalls(t *testing.T) {
 	}
 	if !strings.Contains(src, "gabo check --pre-command") {
 		t.Errorf("%s does not name gabo check --pre-command", stageGatePlugin)
+	}
+}
+
+// The OpenCode runtime skill and its stage-gate plugin exist in five copies:
+// the catalog (embedded), the project mirror .gabo/skills, the Codex plugin
+// mirror and the npm package. Every copy stays byte-identical to the catalog
+// (intent 0038 S13).
+func TestOpenCodeRuntimeCopiesAreByteIdentical(t *testing.T) {
+	t.Parallel()
+	skill := runtimeOpenCodeDoc(t)
+	plugin := string(stageGateSource(t))
+	for _, c := range []struct{ path, want string }{
+		{".gabo/skills/gabo-runtime-opencode/SKILL.md", skill},
+		{".gabo/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js", plugin},
+		{"plugins/codex/skills/gabo-runtime-opencode/SKILL.md", skill},
+		{"plugins/codex/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js", plugin},
+		{"packages/opencode/gabo-stage-gate.js", plugin},
+	} {
+		got, err := os.ReadFile(filepath.Join(repoRoot, c.path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != c.want {
+			t.Errorf("%s differs from the catalog copy: copy the catalog file over it", c.path)
+		}
 	}
 }

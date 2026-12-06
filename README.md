@@ -18,10 +18,10 @@ gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and on
 go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
 ```
 
-Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.8.0`:
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.10.0`:
 
 ```sh
-go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.8.0
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.10.0
 ```
 
 **With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
@@ -30,10 +30,10 @@ go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.8.0
 curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
 ```
 
-Pin a version with `--version` (or `GABO_VERSION=0.8.0`):
+Pin a version with `--version` (or `GABO_VERSION=0.10.0`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.8.0
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.10.0
 ```
 
 The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
@@ -96,10 +96,28 @@ You don't need to plan everything from zero before you start. Start with an idea
 | Claude Code | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.claude/settings.json` | trust the project folder |
 | Codex | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.codex/config.toml` | trust the project and its two hooks |
 | Pi | full | package `@gabo-ai/pi`, added by `gabo init` to `.pi/settings.json` | needs a subagent package, such as [gentle-pi](https://www.npmjs.com/package/gentle-pi) |
-| OpenCode | full | stage-gate plugin copied into the project by its runtime skill | no install step |
+| OpenCode | full | npm package @gabo-ai/opencode@0.10.0, added by `gabo init` to the `plugins` list of the project config (pending until the owner publishes it; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback) | no install step |
 | any other engine | flexible | gabo skills and configuration only: no plugin, no hooks | `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once `gabo-runtime-builder` has written its runtime skill; `runtimes.reviewer` takes only the four |
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
+
+### Harness parity matrix
+
+What each Full-tier engine does today, for gabo 0.10.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
+
+| Capability | Claude Code | Codex | Pi | OpenCode |
+|---|---|---|---|---|
+| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a subagent package | 🟡 npm package `@gabo-ai/opencode@0.10.0` (pending publish); file copy as fallback |
+| Subagents | 🟢 native | 🟢 native | 🟡 needs gentle-pi or equivalent | 🟢 native |
+| Pre-write hook | 🟢 `Write`, `Edit` | 🟢 `apply_patch` | 🟢 `write`, `edit`, `read` | 🟢 `write`, `edit`, `patch` |
+| Pre-command hook | 🟢 `Bash` | 🟢 `Bash` | 🟢 `bash` | 🟢 shell |
+| Post-write hook | 🟢 `PostToolUse` | 🟢 `PostToolUse` | 🟢 `tool_result` | 🟢 `execute.after` |
+| Credentials protection | 🟢 hooks and `permissions.deny` | 🟡 hooks and the `gabo-credentials` profile, when it applies | 🟡 hooks only, no native deny list | 🟢 hooks and V2 deny rules |
+| Turn cap | 🟢 native | 🟡 advisory | 🟡 advisory | 🟢 native |
+| Reviewer role | 🟢 | 🟡 after a one-time isolation test | 🟢 | 🟡 after a one-time isolation test |
+| Direct sessions (Orca) | 🟢 | 🔴 refused until the owner decides | 🟢 | 🔴 refused until the owner decides |
+
+The hooks are not process isolation: a process the agent starts can still read files the hooks do not see. The full capability list, with the reason for every 🟡 and 🔴 cell, is in [docs/harness-parity-roadmap.md](docs/harness-parity-roadmap.md); the integration details and checked versions are in [docs/compatibility.md](docs/compatibility.md).
 
 Feature matrix, every command and skill against each engine: [docs/feature-matrix.md](docs/feature-matrix.md).
 

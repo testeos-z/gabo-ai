@@ -59,7 +59,7 @@ func TestOpencodeIsInTheRuleTable(t *testing.T) {
 		withStep bool
 	}{
 		{"present", map[string][]byte{OpencodeStageGate: []byte("x"), "opencode.json": []byte(depthOK)}, "  opencode:\n    wrote opencode.json: added permissions deny rules\n    " + opencodeInPlace + "\n", false},
-		{"missing", map[string][]byte{"opencode.json": []byte(depthOK)}, "  opencode:\n    wrote opencode.json: added permissions deny rules\n    " + opencodeMissingNow + "\n", true},
+		{"missing", map[string][]byte{"opencode.json": []byte(depthOK)}, "  opencode:\n    wrote opencode.json: added permissions deny rules\n    " + opencodeMissingNow + "\n", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			report, writes := Integrate(Set("opencode"), Input{Files: c.files, Version: "0.2.6"})
