@@ -227,6 +227,19 @@ func TestStageGatePostWriteCheck(t *testing.T) {
 			wantText: []string{"post-write check skipped", "killed"},
 		},
 		{
+			name:     "patch deleting a gabo path runs gabo check once",
+			event:    postWriteEvent("patch", map[string]any{"patchText": "*** Begin Patch\n*** Delete File: docs/product/intents/0001-x/old.md\n*** Delete File: src/gone.go\n*** End Patch"}, "completed"),
+			opts:     postOpts{version: true, withGabo: true, exit: "1", out: "deleted-problem"},
+			calls:    1,
+			wantText: []string{"deleted-problem"},
+		},
+		{
+			name:  "patch deleting only foreign paths runs nothing",
+			event: postWriteEvent("patch", map[string]any{"patchText": "*** Begin Patch\n*** Delete File: src/gone.go\n*** End Patch"}, "completed"),
+			opts:  postOpts{version: true, withGabo: true, exit: "1", out: "should not run"},
+			calls: 0,
+		},
+		{
 			name:  "a failed call runs nothing",
 			event: postWriteEvent("edit", map[string]any{"path": "gabo.yaml", "oldString": "a", "newString": "b"}, "error"),
 			opts:  postOpts{version: true, withGabo: true, exit: "1", out: "should not run"},

@@ -37,14 +37,18 @@ const NO_PROMPT = "OpenCode shows no prompt for an ask, so the call is blocked (
 // hook mode reads from a Codex apply_patch.
 const PATCH_HEADERS = ["*** Add File: ", "*** Update File: ", "*** Move to: "];
 
+// The post-write check also reads deletions, as the Codex post-write hook does;
+// the pre-write check keeps PATCH_HEADERS (intent 0038 T8 fix round 1).
+const POST_WRITE_HEADERS = [...PATCH_HEADERS, "*** Delete File: "];
+
 // The target paths of one call: `path` (OpenCode v2) or `filePath` (v1)
 // for edit and write, the file headers of `patchText` for patch.
-function targetPaths(tool, input) {
+function targetPaths(tool, input, headers = PATCH_HEADERS) {
   if (!input) return [];
   if (tool === "patch") {
     const paths = [];
     for (const line of String(input.patchText ?? "").split("\n")) {
-      for (const header of PATCH_HEADERS) {
+      for (const header of headers) {
         if (line.startsWith(header)) {
           const p = line.slice(header.length).trim();
           if (p) paths.push(p);
@@ -178,7 +182,7 @@ export default {
       if (event?.status !== "completed" || !event.result) return;
       if (!WRITE_TOOLS.has(event.tool)) return;
       const root = cwd.replace(/\/+$/, "");
-      if (!targetPaths(event.tool, event.input).some((p) => isGaboPath(root, p))) return;
+      if (!targetPaths(event.tool, event.input, POST_WRITE_HEADERS).some((p) => isGaboPath(root, p))) return;
       if (!existsSync(`${root}/.gabo/VERSION`)) return;
       const note = postWriteNote(await runGabo(spawn, ["check"], "", cwd));
       if (note === null) return;
