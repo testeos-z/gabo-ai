@@ -325,7 +325,11 @@ func (u *UseCase) JudgeWrites(paths []string, call WriteCall) WriteVerdict {
 			exit = d.Exit
 		}
 	}
-	return WriteVerdict{Exit: exit, Out: b.String() + u.judgeTestFiles(paths, cfg, call)}
+	credExit, credOut := u.judgeCredentials(paths, cfg, call)
+	if credExit != 0 && (exit == 0 || credExit == ExitFailed) {
+		exit = credExit
+	}
+	return WriteVerdict{Exit: exit, Out: b.String() + credOut + u.judgeTestFiles(paths, cfg, call)}
 }
 
 // decideFor judges one violating write under lock at its state in cfg, with the
