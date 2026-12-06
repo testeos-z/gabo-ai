@@ -296,21 +296,25 @@ func TestPluginPreWriteHookScript(t *testing.T) {
 	}
 }
 
-// releaseVersion is the gabo release the plugin manifests and the Pi package
-// carry (intent 0006 S14).
-const releaseVersion = "0.6.0"
+// releaseVersion is the gabo release the plugin manifests carry (intent 0006
+// S14; intent 0037 S16). piVersion is the Pi package version: it stays at the
+// previous release while packages/pi is unchanged since its tag (intent 0037 S17).
+const (
+	releaseVersion = "0.7.0"
+	piVersion      = "0.6.0"
+)
 
-// The Claude Code and Codex plugin manifests and the @gabo-ai/pi package all
-// read the current release version (intent 0006 S14).
+// The Claude Code and Codex plugin manifests read the current release version
+// and the @gabo-ai/pi package reads its own version (intent 0006 S14, 0037 S16, S17).
 func TestManifestsCarryReleaseVersion(t *testing.T) {
 	t.Parallel()
-	for _, rel := range []string{
-		"plugins/claude-code/.claude-plugin/plugin.json",
-		"plugins/codex/.codex-plugin/plugin.json",
-		"packages/pi/package.json",
+	for rel, want := range map[string]string{
+		"plugins/claude-code/.claude-plugin/plugin.json": releaseVersion,
+		"plugins/codex/.codex-plugin/plugin.json":        releaseVersion,
+		"packages/pi/package.json":                       piVersion,
 	} {
-		if v := readJSON(t, rel)["version"]; v != releaseVersion {
-			t.Errorf("%s version %v, want %s", rel, v, releaseVersion)
+		if v := readJSON(t, rel)["version"]; v != want {
+			t.Errorf("%s version %v, want %s", rel, v, want)
 		}
 	}
 	if n := readJSON(t, "packages/pi/package.json")["name"]; n != "@gabo-ai/pi" {

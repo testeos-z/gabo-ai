@@ -127,6 +127,9 @@ type Config struct {
 	Effort   EngineRoleValues `yaml:"effort,omitempty"`
 	Provider EngineRoleValues `yaml:"provider,omitempty"`
 	Limits   Limits           `yaml:"limits,omitempty"`
+	// Discoverability holds the star and badge answers (intent 0037 D2): star
+	// is personal (user layer), badge is team-locked (gabo.yaml).
+	Discoverability Discoverability `yaml:"discoverability,omitempty"`
 	// Personal keys (see PersonalKeys): read from the global layers only.
 	Alias            string   `yaml:"alias,omitempty"`
 	InteractionLevel string   `yaml:"interaction_level,omitempty"`
@@ -391,4 +394,11 @@ func (c Config) validate(parallelismSet bool) error {
 	errs = append(errs, c.validateLockKeys()...)
 	errs = append(errs, c.validateRoleKeys()...)
 	return withNextSetup(errors.Join(errs...), missing)
+}
+
+// Discoverability holds the answers to the star and badge question (intent
+// 0037 D2). An empty value means not asked yet.
+type Discoverability struct {
+	Star  string `yaml:"star,omitempty"`
+	Badge string `yaml:"badge,omitempty"`
 }

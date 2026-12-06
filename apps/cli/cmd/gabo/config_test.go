@@ -92,8 +92,8 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 		}
 		got[f[0]] = f[1] + "\t" + f[2]
 	}
-	if len(lines) != 17 {
-		t.Errorf("%d lines, want 17 (11 class B and 5 class C keys, one engine-keyed row):\n%s", len(lines), stdout)
+	if len(lines) != 18 {
+		t.Errorf("%d lines, want 18 (11 class B and 6 class C keys, one engine-keyed row):\n%s", len(lines), stdout)
 	}
 	for key, want := range map[string]string{
 		"models.coder":       "local-model\tlocal",

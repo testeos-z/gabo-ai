@@ -8,22 +8,54 @@
 - **The agents** write the intent, spec and plan, open the tasks, implement them in parallel, review every PR and merge into your integration branch.
 - **gabo** is the CLI that installs and checks that team in your repository. It works with your tracker, your methodology and your coding engine: Claude Code, Codex, Pi or OpenCode.
 
-## Install and set up
+## Install
 
-You need Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and one coding engine: Claude Code, Codex, Pi or OpenCode.
+gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and one coding engine: Claude Code, Codex, Pi or OpenCode. Install the `gabo` CLI in either of two ways:
 
-1. **Install the CLI:**
+**With Go**, the newest release:
 
-   ```sh
-   go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
-   ```
+```sh
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
+```
 
-2. **Run `gabo init`** in your project root. It copies the skill catalog to `.gabo/` and prints a setup prompt.
-3. **Paste the prompt into your coding agent** and answer its questions, one at a time. It writes `gabo.yaml` and builds the agents for your engine.
-4. **Run `gabo init` again.** Now that `gabo.yaml` exists, it configures your engine's integration (plugin or package) at project level and tells you what is left, such as trusting the project folder.
-5. **Run `gabo check`**, then commit the changed files.
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.7.0`:
 
-From then on, open your agent and talk to the assistant: describe a change, accept its spec, and ask it to run the wave. See [Running a wave](#running-a-wave).
+```sh
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.7.0
+```
+
+**With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
+```
+
+Pin a version with `--version` (or `GABO_VERSION=0.7.0`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.7.0
+```
+
+The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
+
+## Quickstart
+
+1. **Run `gabo init`** in your project root. It copies the skill catalog to `.gabo/` and prints a setup prompt.
+2. **Paste the prompt into your coding agent** and answer its questions, one at a time. It writes `gabo.yaml` and builds the agents for your engine.
+3. **Run `gabo init` again.** Now that `gabo.yaml` exists, it configures your engine's integration (plugin or package) at project level and tells you what is left, such as trusting the project folder.
+4. **Run `gabo check`**, then commit the changed files.
+
+From then on, open your agent and talk to the assistant: describe a change, accept its spec, and ask it to run the wave. See [Running a wave](#running-a-wave). The full setup, with the other entry and the engine details, is in [docs/setup-prompt.md](docs/setup-prompt.md).
+
+## Demo
+
+A scripted recording of one wave (intent, plan, tasks, coders, review and merge), written by [`scripts/demo/record-wave.sh`](scripts/demo/record-wave.sh) with no manual steps:
+
+```sh
+asciinema play docs/assets/gabo-wave.cast
+```
+
+The recording is [`docs/assets/gabo-wave.cast`](docs/assets/gabo-wave.cast) (asciicast v2).
 
 ## The flow
 
@@ -68,6 +100,8 @@ You don't need to plan everything from zero before you start. Start with an idea
 | any other engine | flexible | gabo skills and configuration only: no plugin, no hooks | `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once `gabo-runtime-builder` has written its runtime skill; `runtimes.reviewer` takes only the four |
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
+
+Feature matrix, every command and skill against each engine: [docs/feature-matrix.md](docs/feature-matrix.md).
 
 Details per engine, manual install commands and checked versions: [docs/compatibility.md](docs/compatibility.md).
 
@@ -191,13 +225,14 @@ limits:
 ## Known limitations
 
 - **Install from a tag.** `gabo init` refuses a pseudo-version, such as the one Go installs from a branch. Release tags are named `apps/cli/vX.Y.Z` because the module lives in `apps/cli`. To build from source, pass the version yourself: `go -C apps/cli install -ldflags "-X main.buildVersion=<x.y.z>" ./cmd/gabo`.
-- **No self-update and no curl installer yet.** Without signed releases, `gabo init` prints the upgrade command instead of updating itself.
 - **Pi needs a subagent package.** Pi has no subagents of its own; gabo refuses to build agents without one. The recommended setup is the [Gentle AI framework](https://github.com/Gentleman-Programming/gentle-ai) (`gentle-ai install --agent pi`).
 - **Flexible tier.** `gabo-runtime-builder` adds an engine outside the four full ones without a Go change or a release. `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once its runtime skill exists; `runtimes.reviewer` accepts only the four.
 
 ## Documentation
 
-- [Engine compatibility and integrations](docs/compatibility.md)
+- [Changelog](CHANGELOG.md) and [release notes](docs/releases/)
+- [Feature matrix](docs/feature-matrix.md) and [engine compatibility and integrations](docs/compatibility.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 - [Setup prompt and install details](docs/setup-prompt.md)
 - [Intents](docs/product/intents/README.md)
 - [Architecture](docs/architecture.md)

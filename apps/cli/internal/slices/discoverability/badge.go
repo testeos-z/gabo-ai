@@ -1,0 +1,178 @@
+package discoverability
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// badgeImageURL is the badge image of the gabo-ai repository (intent 0037 S10).
+const badgeImageURL = "https://raw.githubusercontent.com/testeos-z/gabo-ai/main/docs/assets/made-with-gabo-ai.png"
+
+// badgeProjectURL is the link target of the badge.
+const badgeProjectURL = "https://github.com/testeos-z/gabo-ai"
+
+// BadgeLine is the one README line the badge pull request adds (S10, D4).
+const BadgeLine = "[![Made with gabo-ai](" + badgeImageURL + ")](" + badgeProjectURL + ")"
+
+// badgeMarker recognises a README that already carries the badge.
+const badgeMarker = "made-with-gabo-ai.png"
+
+// badgeBranch is the branch the badge pull request is opened from.
+const badgeBranch = "gabo/made-with-gabo-ai-badge"
+
+const badgeTitle = "docs: add the Made with gabo-ai badge"
+
+const badgeBody = "Adds the Made with gabo-ai badge to the README. Opened by gabo setup after a yes answer; only the README badge line changes."
+
+// BadgeOutcome says what ProposeBadge did.
+type BadgeOutcome string
+
+// Badge outcomes.
+const (
+	BadgeSkipped         BadgeOutcome = "skipped"          // no yes: nothing written (S11)
+	BadgeAlreadyProposed BadgeOutcome = "already-proposed" // a PR on the badge branch is open or merged (S10)
+	BadgeAlreadyInReadme BadgeOutcome = "already-in-readme"
+	BadgeOpened          BadgeOutcome = "opened"
+	BadgeFailed          BadgeOutcome = "failed" // gh unusable or a call failed; the badge text is printed
+)
+
+// BadgeRequest names the project repository and the branch the PR targets.
+type BadgeRequest struct {
+	Repo string // owner/name of the project
+	Base string // the integration branch the PR targets
+}
+
+// BadgeResult is what the setup prints for the badge question.
+type BadgeResult struct {
+	Outcome BadgeOutcome
+	PRURL   string
+	Text    string // the badge text, always set
+	Err     error
+}
+
+// BadgeText is the badge the person can paste when no pull request is opened.
+func BadgeText() string {
+	return BadgeLine
+}
+
+// InsertBadge adds BadgeLine on the line after the first Markdown heading, or
+// at the top when there is none. It reports false and returns readme unchanged
+// when the badge is already present.
+func InsertBadge(readme string) (string, bool) {
+	if strings.Contains(readme, badgeMarker) {
+		return readme, false
+	}
+	lines := strings.SplitAfter(readme, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "# ") {
+			head := strings.Join(lines[:i+1], "")
+			if !strings.HasSuffix(head, "\n") {
+				head += "\n"
+			}
+			return head + BadgeLine + "\n" + strings.Join(lines[i+1:], ""), true
+		}
+	}
+	return BadgeLine + "\n" + readme, true
+}
+
+// ProposeBadge opens one pull request that adds the badge to the project README
+// when answer is yes (S10). Any other answer, and any unusable host, writes
+// nothing (S11). A rerun opens nothing while a pull request on the badge branch
+// is open or merged.
+func ProposeBadge(ctx context.Context, answer Answer, req BadgeRequest, host HostRunner) BadgeResult {
+	res := BadgeResult{Text: BadgeText()}
+	if answer != Yes {
+		res.Outcome = BadgeSkipped
+		return res
+	}
+	fail := func(err error) BadgeResult {
+		res.Outcome = BadgeFailed
+		res.Err = err
+		return res
+	}
+
+	listed, err := host.Run(ctx, "pr", "list", "-R", req.Repo, "--head", badgeBranch, "--state", "all", "--json", "number,state")
+	if err != nil {
+		return fail(err)
+	}
+	var prs []struct {
+		Number int    `json:"number"`
+		State  string `json:"state"`
+	}
+	if err := json.Unmarshal([]byte(listed), &prs); err != nil {
+		return fail(fmt.Errorf("read pull requests: %w", err))
+	}
+	if len(prs) > 0 {
+		res.Outcome = BadgeAlreadyProposed
+		return res
+	}
+
+	sha, err := host.Run(ctx, "api", "repos/"+req.Repo+"/git/ref/heads/"+req.Base, "--jq", ".object.sha")
+	if err != nil {
+		return fail(err)
+	}
+	baseSHA := strings.TrimSpace(sha)
+
+	raw, err := host.Run(ctx, "api", "repos/"+req.Repo+"/contents/README.md?ref="+req.Base)
+	if err != nil {
+		return fail(err)
+	}
+	var file struct {
+		SHA      string `json:"sha"`
+		Content  string `json:"content"`
+		Encoding string `json:"encoding"`
+	}
+	if err := json.Unmarshal([]byte(raw), &file); err != nil {
+		return fail(fmt.Errorf("read README: %w", err))
+	}
+	if file.Encoding != "base64" {
+		return fail(fmt.Errorf("README encoding %q is not supported", file.Encoding))
+	}
+	body, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(file.Content, "\n", ""))
+	if err != nil {
+		return fail(fmt.Errorf("decode README: %w", err))
+	}
+	next, changed := InsertBadge(string(body))
+	if !changed {
+		res.Outcome = BadgeAlreadyInReadme
+		return res
+	}
+
+	if _, err := host.Run(ctx, "api", "-X", "POST", "repos/"+req.Repo+"/git/refs",
+		"-f", "ref=refs/heads/"+badgeBranch, "-f", "sha="+baseSHA); err != nil {
+		return fail(err)
+	}
+	if _, err := host.Run(ctx, "api", "-X", "PUT", "repos/"+req.Repo+"/contents/README.md",
+		"-f", "message="+badgeTitle,
+		"-f", "content="+base64.StdEncoding.EncodeToString([]byte(next)),
+		"-f", "sha="+file.SHA,
+		"-f", "branch="+badgeBranch); err != nil {
+		return fail(err)
+	}
+	prURL, err := host.Run(ctx, "pr", "create", "-R", req.Repo,
+		"--base", req.Base, "--head", badgeBranch, "--title", badgeTitle, "--body", badgeBody)
+	if err != nil {
+		return fail(err)
+	}
+	res.PRURL = strings.TrimSpace(prURL)
+
+	view, err := host.Run(ctx, "pr", "view", badgeBranch, "-R", req.Repo, "--json", "state,baseRefName")
+	if err != nil {
+		return fail(err)
+	}
+	var seen struct {
+		State       string `json:"state"`
+		BaseRefName string `json:"baseRefName"`
+	}
+	if err := json.Unmarshal([]byte(view), &seen); err != nil {
+		return fail(fmt.Errorf("read back pull request: %w", err))
+	}
+	if seen.State != "OPEN" || seen.BaseRefName != req.Base {
+		return fail(fmt.Errorf("pull request reads back as %s into %s", seen.State, seen.BaseRefName))
+	}
+	res.Outcome = BadgeOpened
+	return res
+}
