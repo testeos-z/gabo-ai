@@ -5,6 +5,11 @@ import (
 	"strings"
 )
 
+// printOnlyCommands print their operands and read no file, so a credential name
+// among them is not a path the command touches (I0038 S4). A redirection of
+// the command is still judged.
+var printOnlyCommands = map[string]bool{"echo": true, "printf": true}
+
 // homeVarPrefix are the spellings of the home directory a shell expands before
 // it runs a command: a credential under it is judged as a home path (I0038 S4).
 var homeVarPrefix = []string{"$HOME/", "${HOME}/"}
@@ -86,6 +91,7 @@ func shellWords(cmds []simpleCommand, unwrap bool, st cdState) ([]writeWord, cdS
 			st = st.enter(args)
 		case name == "popd":
 			st = cdState{unresolved: true}
+		case printOnlyCommands[name]:
 		default:
 			for _, o := range args {
 				if o != "" && !strings.HasPrefix(o, "-") {

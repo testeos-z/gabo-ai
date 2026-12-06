@@ -146,3 +146,25 @@ func TestJudgeShellUnrelatedCommandsMatchBase(t *testing.T) {
 		}
 	}
 }
+
+// I0038 S4, T3 (verifier finding): an echo or printf operand is printed, not read,
+// so a coder shell command that prints a credential name runs silently. A
+// redirection of the same command still writes the path and is refused.
+func TestJudgeShellPrintedCredentialNameIsNotRead(t *testing.T) {
+	t.Parallel()
+	for _, command := range []string{"echo .env", "printf '%s\\n' secrets/y"} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			out := &fakeOutcomes{}
+			v, err := judgeShell(t, configFiles{projectFile: validConfig}, "claude", "a1", command, out)
+			if err != nil || v.Exit != 0 || v.Out != "" || len(out.lines) != 0 {
+				t.Fatalf("verdict = %+v, err = %v, records = %q; want the print to run silently", v, err, out.lines)
+			}
+		})
+	}
+	out := &fakeOutcomes{}
+	v, err := judgeShell(t, configFiles{projectFile: validConfig}, "claude", "a1", "echo k > .env", out)
+	if err != nil || v.Exit != ExitFailed || !strings.HasPrefix(v.Out, "✗ credentials: ") {
+		t.Fatalf("verdict = %+v, err = %v; want the redirection to .env refused", v, err)
+	}
+}
