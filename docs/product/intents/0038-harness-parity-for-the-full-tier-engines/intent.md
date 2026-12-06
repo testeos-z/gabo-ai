@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0038-harness-parity-for-the-full-tier-engines |
-| status | Spec accepted by the owner on 2026-12-06 (S1 to S12); planning is next |
+| status | Spec accepted by the owner on 2026-12-06 (S1 to S12); plan written (T1 to T12) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | intent issue | [#1077](https://github.com/testeos-z/gabo-ai/issues/1077) |
@@ -94,5 +94,5 @@ The owner's Pi session produced a plan and a read-only audit of this request (no
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) |
 | PRD | [PRD](../../PRD.md) |
 | spec | [spec](spec.md) |
-| plan | [plan](plan.md) (not written yet) |
+| plan | [plan](plan.md) |
 | related intent | 0001-claude-code-plugin, 0002-codex-plugin, 0003-pi-package, 0004-opencode-runtime, 0019-talk-to-cloud-agent-sessions, 0028-deterministic-hooks-as-locks, 0030-agent-evals-when-skills-change |
