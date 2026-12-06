@@ -93,33 +93,33 @@ run() {
 nothing_in() { [ -z "$(ls -A "$1" 2>/dev/null)" ]; }
 
 rel="$work/release"
-make_release "$rel/apps/cli/v0.7.0" 0.7.0 linux/amd64 darwin/arm64
+make_release "$rel/apps/cli/v0.8.0" 0.8.0 linux/amd64 darwin/arm64
 
 # S14: install for the platform, version pin by flag, gabo version reports it.
 dest="$work/dest-ok"
-out=$(run "$rel" Linux x86_64 "$dest" --version 0.7.0); rc=$?
-if [ $rc -eq 0 ] && [ -x "$dest/gabo" ] && [ "$("$dest/gabo" version)" = "gabo 0.7.0" ]; then
-  pass "installs linux/amd64 and gabo version prints 0.7.0"
+out=$(run "$rel" Linux x86_64 "$dest" --version 0.8.0); rc=$?
+if [ $rc -eq 0 ] && [ -x "$dest/gabo" ] && [ "$("$dest/gabo" version)" = "gabo 0.8.0" ]; then
+  pass "installs linux/amd64 and gabo version prints 0.8.0"
 else
   fail "installs linux/amd64" "rc=$rc out=$out"
 fi
 
 # S14: version pin by environment variable.
 dest="$work/dest-env"
-out=$(GABO_VERSION=0.7.0 FAKE_OS=Linux FAKE_ARCH=x86_64 FAKE_PUBKEY=$pinned GABO_RELEASE_URL="file://$rel" \
+out=$(GABO_VERSION=0.8.0 FAKE_OS=Linux FAKE_ARCH=x86_64 FAKE_PUBKEY=$pinned GABO_RELEASE_URL="file://$rel" \
   GABO_INSTALL_DIR=$dest PATH="$bin:$PATH" HOME="$work/home" sh "$inst" 2>&1); rc=$?
 if [ $rc -eq 0 ] && [ -x "$dest/gabo" ]; then pass "GABO_VERSION pins the release"; else fail "GABO_VERSION pins" "rc=$rc out=$out"; fi
 
 # S14: darwin/arm64 maps to its own archive name.
 dest="$work/dest-darwin"
-out=$(run "$rel" Darwin arm64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$rel" Darwin arm64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -eq 0 ] && [ -x "$dest/gabo" ]; then pass "darwin/arm64 installs"; else fail "darwin/arm64 installs" "rc=$rc out=$out"; fi
 
 # S14: an archive that does not match its checksum installs nothing.
 bad="$work/rel-corrupt"; cp -R "$rel" "$bad"
-printf 'x' >> "$bad/apps/cli/v0.7.0/gabo_0.7.0_linux_amd64.tar.gz"
+printf 'x' >> "$bad/apps/cli/v0.8.0/gabo_0.8.0_linux_amd64.tar.gz"
 dest="$work/dest-corrupt"
-out=$(run "$bad" Linux x86_64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$bad" Linux x86_64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then
   case "$out" in *"does not match"*) pass "corrupted archive refused, nothing installed" ;; *) fail "corrupted archive" "message: $out" ;; esac
 else
@@ -128,19 +128,19 @@ fi
 
 # S14: a checksum changed under a valid signature: refused by the checksum.
 bad="$work/rel-sum"; cp -R "$rel" "$bad"
-sed 's/^[0-9a-f]\{64\}  gabo_0.7.0_linux_amd64/0000000000000000000000000000000000000000000000000000000000000000  gabo_0.7.0_linux_amd64/' \
-  "$rel/apps/cli/v0.7.0/checksums.txt" > "$bad/apps/cli/v0.7.0/checksums.txt"
-resign "$bad/apps/cli/v0.7.0"
+sed 's/^[0-9a-f]\{64\}  gabo_0.8.0_linux_amd64/0000000000000000000000000000000000000000000000000000000000000000  gabo_0.8.0_linux_amd64/' \
+  "$rel/apps/cli/v0.8.0/checksums.txt" > "$bad/apps/cli/v0.8.0/checksums.txt"
+resign "$bad/apps/cli/v0.8.0"
 dest="$work/dest-sum"
-out=$(run "$bad" Linux x86_64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$bad" Linux x86_64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then pass "checksum mismatch refused"; else fail "checksum mismatch" "rc=$rc out=$out"; fi
 
 # S14: a checksums file that changed without a new signature is refused by the signature.
 bad="$work/rel-sig"; cp -R "$rel" "$bad"
-sed 's/^[0-9a-f]\{64\}  gabo_0.7.0_linux_amd64/0000000000000000000000000000000000000000000000000000000000000000  gabo_0.7.0_linux_amd64/' \
-  "$rel/apps/cli/v0.7.0/checksums.txt" > "$bad/apps/cli/v0.7.0/checksums.txt"
+sed 's/^[0-9a-f]\{64\}  gabo_0.8.0_linux_amd64/0000000000000000000000000000000000000000000000000000000000000000  gabo_0.8.0_linux_amd64/' \
+  "$rel/apps/cli/v0.8.0/checksums.txt" > "$bad/apps/cli/v0.8.0/checksums.txt"
 dest="$work/dest-sig"
-out=$(run "$bad" Linux x86_64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$bad" Linux x86_64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then
   case "$out" in *ignature*) pass "signature mismatch refused" ;; *) fail "signature mismatch" "message: $out" ;; esac
 else
@@ -148,30 +148,30 @@ else
 fi
 
 # S14: a binary that does not report the pinned version installs nothing.
-wrong="$work/rel-wrong"; mkdir -p "$wrong/apps/cli/v0.7.0"
+wrong="$work/rel-wrong"; mkdir -p "$wrong/apps/cli/v0.8.0"
 stage="$work/stage-wrong"; mkdir -p "$stage"
 printf '#!/bin/sh\necho "gabo 0.6.0"\n' > "$stage/gabo"; chmod 755 "$stage/gabo"
-tar -C "$stage" -czf "$wrong/apps/cli/v0.7.0/gabo_0.7.0_linux_amd64.tar.gz" gabo
-(cd "$wrong/apps/cli/v0.7.0" && sha256sum gabo_0.7.0_linux_amd64.tar.gz > checksums.txt)
-resign "$wrong/apps/cli/v0.7.0"
+tar -C "$stage" -czf "$wrong/apps/cli/v0.8.0/gabo_0.8.0_linux_amd64.tar.gz" gabo
+(cd "$wrong/apps/cli/v0.8.0" && sha256sum gabo_0.8.0_linux_amd64.tar.gz > checksums.txt)
+resign "$wrong/apps/cli/v0.8.0"
 dest="$work/dest-wrong"
-out=$(run "$wrong" Linux x86_64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$wrong" Linux x86_64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then pass "wrong reported version refused"; else fail "wrong reported version" "rc=$rc out=$out"; fi
 
 # S14: a binary reporting a longer version that contains the pin is still refused.
-wrong2="$work/rel-wrong2"; mkdir -p "$wrong2/apps/cli/v0.7.0"
+wrong2="$work/rel-wrong2"; mkdir -p "$wrong2/apps/cli/v0.8.0"
 stage="$work/stage-wrong2"; mkdir -p "$stage"
-printf '#!/bin/sh\necho "gabo 10.7.0"\n' > "$stage/gabo"; chmod 755 "$stage/gabo"
-tar -C "$stage" -czf "$wrong2/apps/cli/v0.7.0/gabo_0.7.0_linux_amd64.tar.gz" gabo
-(cd "$wrong2/apps/cli/v0.7.0" && sha256sum gabo_0.7.0_linux_amd64.tar.gz > checksums.txt)
-resign "$wrong2/apps/cli/v0.7.0"
+printf '#!/bin/sh\necho "gabo 10.8.0"\n' > "$stage/gabo"; chmod 755 "$stage/gabo"
+tar -C "$stage" -czf "$wrong2/apps/cli/v0.8.0/gabo_0.8.0_linux_amd64.tar.gz" gabo
+(cd "$wrong2/apps/cli/v0.8.0" && sha256sum gabo_0.8.0_linux_amd64.tar.gz > checksums.txt)
+resign "$wrong2/apps/cli/v0.8.0"
 dest="$work/dest-wrong2"
-out=$(run "$wrong2" Linux x86_64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$wrong2" Linux x86_64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then pass "substring version refused"; else fail "substring version" "rc=$rc out=$out"; fi
 
 # S14: unsupported platform is named and nothing installs.
 dest="$work/dest-bsd"
-out=$(run "$rel" FreeBSD amd64 "$dest" --version 0.7.0); rc=$?
+out=$(run "$rel" FreeBSD amd64 "$dest" --version 0.8.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then
   case "$out" in *FreeBSD*) pass "unsupported platform named" ;; *) fail "unsupported platform" "message: $out" ;; esac
 else
@@ -180,13 +180,13 @@ fi
 
 # S14: a version with no release is refused and nothing installs.
 dest="$work/dest-missing"
-out=$(run "$rel" Linux x86_64 "$dest" --version 0.8.0); rc=$?
+out=$(run "$rel" Linux x86_64 "$dest" --version 0.9.0); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then pass "missing release refused"; else fail "missing release" "rc=$rc out=$out"; fi
 
 # S14: no pinned key means no install (the shipped script pins none yet).
 dest="$work/dest-nokey"
 out=$(FAKE_OS=Linux FAKE_ARCH=x86_64 GABO_RELEASE_URL="file://$rel" GABO_INSTALL_DIR=$dest PATH="$bin:$PATH" \
-  HOME="$work/home" sh "$root/install.sh" --version 0.7.0 2>&1); rc=$?
+  HOME="$work/home" sh "$root/install.sh" --version 0.8.0 2>&1); rc=$?
 if [ $rc -ne 0 ] && [ ! -e "$dest/gabo" ]; then pass "no pinned key refused"; else fail "no pinned key" "rc=$rc out=$out"; fi
 
 if [ "$fails" -eq 0 ]; then echo "all install tests passed"; exit 0; fi

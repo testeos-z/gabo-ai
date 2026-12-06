@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-// Intent 0037 S19 (plan T16): docs/releases/v0.7.0.md has a section for each
+// Intent 0037 S19 (plan T16): docs/releases/v0.8.0.md has a section for each
 // of intents 0033 to 0037 and a "How to install" section with both ways.
 func TestReleaseNotesCoverIntents0033To0037AndHowToInstall(t *testing.T) {
 	t.Parallel()
-	const note = "docs/releases/v0.7.0.md"
+	const note = "docs/releases/v0.8.0.md"
 	body := read(t, note)
 	for _, id := range []string{"0033", "0034", "0035", "0036", "0037"} {
 		found := false
@@ -28,7 +28,7 @@ func TestReleaseNotesCoverIntents0033To0037AndHowToInstall(t *testing.T) {
 		t.Fatalf("%s has no %q section", note, "## How to install")
 	}
 	for _, want := range []string{
-		"go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.7.0",
+		"go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.8.0",
 		"curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh",
 	} {
 		if !strings.Contains(how, want) {
