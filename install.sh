@@ -16,9 +16,9 @@
 set -eu
 
 # The minisign public key (the base64 line of minisign.pub) of the gabo release
-# signing key, held by the owner. Empty until it is pinned at release: this
-# script then refuses to install anything.
-PINNED_PUBKEY=''
+# signing key (Ed25519, key id 98492F1F9C85DDA3), held by the owner. Empty, this script
+# refuses to install anything.
+PINNED_PUBKEY='RWSj3YWcHy9JmMLUk2+BIQFxB8DALdoqWSTmMROKDyFYhroXdl2pDbAw'
 
 RELEASE_BASE_DEFAULT="https://github.com/testeos-z/gabo-ai/releases/download"
 LATEST_URL="https://github.com/testeos-z/gabo-ai/releases/latest"
