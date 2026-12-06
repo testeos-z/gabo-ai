@@ -74,3 +74,57 @@ So a hook that adds a diagnostic for the agent must append a text item to `resul
 - Act only when `status === "completed"`.
 - Return the S3 diagnostic by appending a text item to `result.content`, not `result.output`.
 - Do not rely on `result.output` being a string.
+
+## Direct sessions probe
+
+Task T9, issue #1089. Probed 2026-12-06. Orca version: 1.4.291 (`orca --version`).
+
+Engine version: codex-cli 0.174.0 (`codex --version`, `/home/snor/.bun/bin/codex`). Engine version: opencode v2.4.5 (`opencode --version`, managed launcher `/home/snor/.gentle-ai/bin/opencode`).
+
+### Method
+
+- Isolated Orca environment: a temporary git repository (`mktemp -d`) registered with `orca repo add --path <tmp>/project`, and one Orca worktree created in it with `orca worktree create --repo path:<tmp>/project --name probe-codex`. Every terminal ran in that worktree; none ran in the owner's worktrees.
+- Steps, in order: `orca terminal create --worktree path:<probe worktree> --title <name> --command <engine> --json`; `orca terminal wait --terminal <handle> --for tui-idle --timeout-ms 60000 --json`; `orca terminal send --terminal <handle> --text "Reply with the single word PONG and nothing else." --enter --json`; `orca terminal read --terminal <handle> --limit 80` after about 20 s (30 s for opencode); `orca terminal close --terminal <handle> --tab --json`.
+- The reply is taken only from the terminal screen. No reply is recorded as a pass unless it is on screen.
+- The send step prints a warning when the engine cannot confirm delivery. That warning is recorded, not treated as a failure.
+
+### codex (codex-cli 0.174.0), Orca 1.4.291
+
+| step | command | observed result |
+| --- | --- | --- |
+| create | `orca terminal create --command codex` | pass. Orca launched `codex --dangerously-bypass-approvals-and-sandbox` (its `launchConfig`); handle `term_a0d5a057…`. |
+| tui-idle | `orca terminal wait --for tui-idle` | pass. `satisfied: true`, `status: running`. |
+| send | `orca terminal send --text "Reply with the single word PONG…" --enter` | pass. `accepted: true`, provider `codex`, observation `supported`, stage `input_accepted`. A warning says no turn start was observed yet, because `--wait-submit` was not passed. |
+| reply | `orca terminal read` | pass. The screen shows the prompt, then `• PONG` and `Worked for 3s`. |
+| close | `orca terminal close --tab` | pass. `closeMode: tab`. |
+
+Result: five of five steps pass.
+
+### opencode (opencode v2.4.5), Orca 1.4.291
+
+Two runs. The first reached the reply step with the What's-new splash still on screen. The second dismissed the splash with Escape first.
+
+| step | command | run 1 | run 2 |
+| --- | --- | --- | --- |
+| create | `orca terminal create --command opencode` | pass. Launch `opencode --auto`. | pass. Launch `opencode --auto`. |
+| tui-idle | `orca terminal wait --for tui-idle` | pass. | pass. |
+| dismiss splash | `orca terminal send --text "$(printf '\033')"` | not run. | pass. `Sent 1 byte`. |
+| send | `orca terminal send --text "Reply with the single word PONG…" --enter` | accepted. Provider `unsupported`, observation `unsupported`. Warning: "this provider cannot report delivery. Inspect the terminal before retrying." | same as run 1. |
+| reply | `orca terminal read --limit 80` | **fail**: no prompt or reply on screen; the What's-new splash was still shown. | **fail**: the prompt is on screen, then the engine's error: `Error: This API key has expired. Create a new API key in OpenCode Console and replace it in your client or secret store. Signing in again will not renew this key. Manage your API keys at https://opencode.ai/console/account#api-keys.` The status line shows the model `Gentle-Orchestrator · Hy4 flash Free`. |
+| close | `orca terminal close --tab` | pass. | pass. |
+
+Result: steps create, tui-idle, send (accepted), and close pass. The reply step fails at the model provider. Its exact error is the expired API key above, the same provider failure recorded in the T7 section. No reply was observed, so no reply is claimed.
+
+Notes:
+- Run 1 was interrupted by a script timeout before its close step. The two terminals it left in the probe worktree were closed with `orca terminal close --terminal <handle>`; `orca terminal list --json` then showed no probe terminal, and no codex or opencode process from the probe worktree was left.
+- Orca's `send` cannot confirm delivery for opencode (`observation: unsupported`), so for opencode the reply step is the only evidence of delivery.
+
+### Verdict for T10 (D4)
+
+Codex passes all five steps. OpenCode does not: its reply step fails at the provider (expired API key). Under D4, `apps/cli/internal/skills/gabo-direct-sessions-orca/SKILL.md` and `apps/cli/internal/skills/directsessionsorca_test.go` stay unchanged for both engines. A T10 that opens codex alone is a decision for the owner, not for this probe.
+
+### Cleanup
+
+- Every Orca terminal the probe opened is closed; the listing is empty.
+- The temporary Orca repo is hidden (`orca repo hide`).
+- Leftover: the Orca worktree `/var/home/snor/orca/workspaces/project/probe-codex` (branch `leomerida15/probe-codex`, in the temporary repo). `orca worktree rm` without `--force` refused it because Orca had copied untracked `.atl/` files into it. Removal, with the owner's decision: `orca worktree rm --worktree path:/var/home/snor/orca/workspaces/project/probe-codex --force --delete-branch`.
