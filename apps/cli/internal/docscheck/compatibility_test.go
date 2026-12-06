@@ -128,3 +128,44 @@ func TestHarnessParityRoadmapStatesReleaseAndStatusOfEachItem(t *testing.T) {
 		t.Errorf("docs/harness-parity-roadmap.md: %d Status lines, want 8 (Track 1 items 1 to 4 and Track 2 items 1 to 4)", n)
 	}
 }
+
+// Intent 0038 S13 (plan T19): the OpenCode cells name the npm package
+// @gabo-ai/opencode at the installed version, gabo init writes its plugins
+// entry, the file copy stays only as a fallback, and the package path is pending
+// until the owner publishes it.
+func TestCompatibilityOpenCodeNamesThePackage(t *testing.T) {
+	t.Parallel()
+	body := read(t, "docs/compatibility.md")
+	for _, s := range []string{"@gabo-ai/opencode@0.10.0", "`plugins`", "`gabo init`", "`gabo-stage-gate.js`", "fallback", "never both", "pending"} {
+		if !strings.Contains(body, s) {
+			t.Errorf("docs/compatibility.md: missing %q", s)
+		}
+	}
+	for _, s := range []string{"OpenCode needs no plugin install", "no plugin to install"} {
+		if strings.Contains(body, s) {
+			t.Errorf("docs/compatibility.md still says %q", s)
+		}
+	}
+}
+
+func TestHarnessParityRoadmapNamesTheOpenCodePackage(t *testing.T) {
+	t.Parallel()
+	body := read(t, "docs/harness-parity-roadmap.md")
+	if !strings.Contains(body, "@gabo-ai/opencode@0.10.0") {
+		t.Error("docs/harness-parity-roadmap.md: the OpenCode plugin cell does not name @gabo-ai/opencode@0.10.0")
+	}
+	if !strings.Contains(body, "pending") {
+		t.Error("docs/harness-parity-roadmap.md: the package path is not marked pending")
+	}
+}
+
+func TestREADMENamesTheOpenCodePackage(t *testing.T) {
+	t.Parallel()
+	body := read(t, "README.md")
+	if strings.Contains(body, "stage-gate plugin copied into the project by its runtime skill") {
+		t.Error("README.md: the OpenCode row still says the plugin is copied by its runtime skill")
+	}
+	if !strings.Contains(body, "@gabo-ai/opencode@0.10.0") {
+		t.Error("README.md: the OpenCode row does not name @gabo-ai/opencode@0.10.0")
+	}
+}

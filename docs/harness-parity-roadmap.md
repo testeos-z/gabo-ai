@@ -14,18 +14,20 @@ Status verified against the repository at release `0.10.0` (`apps/cli/v0.10.0`, 
 ┌───────────────────┬───────────────────────────┬───────────────────────────┬───────────────────────────┬───────────────────────────┬─────────────────────┐
 │ Capability        │ Claude Code               │ Codex                     │ Pi                        │ OpenCode                  │ Flexible            │
 ╞═══════════════════╪═══════════════════════════╪═══════════════════════════╪═══════════════════════════╪═══════════════════════════╪═════════════════════╡
-│ Plugin / Package  │ 🟢 Yes: gabo@gabo-ai      │ 🟢 Yes: gabo@gabo-ai      │ 🟡 Yes: @gabo-ai/pi, but  │ 🟡 Local in               │ 🔴 No plugin or     │
-│                   │ (plugins/claude-code)     │ (plugins/codex)           │ Pi core lacks subagents:  │ .opencode/plugins/gabo-st │ package             │
-│                   │                           │                           │ requires external pkg     │ age-gate.js: OpenCode v2  │                     │
-│                   │                           │                           │ (gentle-pi)               │ loads local JS/TS plugins │                     │
-│                   │                           │                           │                           │ without marketplace       │                     │
+│ Plugin / Package  │ 🟢 Yes: gabo@gabo-ai      │ 🟢 Yes: gabo@gabo-ai      │ 🟡 Yes: @gabo-ai/pi, but  │ 🟡 npm:                   │ 🔴 No plugin or     │
+│                   │ (plugins/claude-code)     │ (plugins/codex)           │ Pi core lacks subagents:  │ @gabo-ai/opencode@0.10.0, │ package             │
+│                   │                           │                           │ requires external pkg     │ pending until the owner   │                     │
+│                   │                           │                           │ (gentle-pi)               │ publishes it. Fallback:   │                     │
+│                   │                           │                           │                           │ file copy                 │                     │
+│                   │                           │                           │                           │ .opencode/plugins/gabo-st │                     │
+│                   │                           │                           │                           │ age-gate.js               │                     │
 ├───────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼─────────────────────┤
 │ What gabo init    │ 🟢 .claude/settings.json: │ 🟢 .codex/config.toml:    │ 🟡 .pi/settings.json      │ 🟡 opencode.json(c) or    │ 🔴 Nothing: init    │
 │ writes            │ marketplace, plugin,      │ marketplaces, plugins,    │ (npm:@gabo-ai/pi@<ver>    │ .opencode/opencode.json(c │ does not know       │
-│                   │ agent (if assistant),     │ gabo-credentials profile  │ releases only) +          │ ): default_agent and V2   │ engine-specific     │
-│                   │ permissions.deny          │                           │ runtime-guardrails.json   │ permissions (runtime      │ files               │
-│                   │                           │                           │ (auto): no main-agent key │ skill copies plugin)      │                     │
-│                   │                           │                           │ or native deny            │                           │                     │
+│                   │ agent (if assistant),     │ gabo-credentials profile  │ releases only) +          │ ): default_agent, the     │ engine-specific     │
+│                   │ permissions.deny          │                           │ runtime-guardrails.json   │ plugins entry (pending    │ files               │
+│                   │                           │                           │ (auto): no main-agent key │ publish) and V2           │                     │
+│                   │                           │                           │ or native deny            │ permissions               │                     │
 ├───────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼───────────────────────────┼─────────────────────┤
 │ Main-session      │ 🟡                        │ 🟡 GABO_ASSISTANT block   │ 🟡 GABO_ASSISTANT block   │ 🟢                        │ 🟡 Per              │
 │ entry             │ .claude/agents/gabo-assis │ in AGENTS.override.md /   │ in AGENTS.override.md /   │ .opencode/agents/gabo-ass │ metadata.main_sessi │
