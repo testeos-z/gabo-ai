@@ -201,3 +201,83 @@ Observation for the owner: a project hook under `.codex/hooks.json` waits for a 
 - Scratch: `/tmp/tmp.Cs4pRjqhDc` (mktemp directory outside the worktree; probe projects, stub, logs). Nothing was added to the worktree beyond `findings.md`.
 - User state touched by the probes: Claude Code trust entries for the scratch project directories, and Codex trust for its scratch project directories.
 
+## OpenCode package plugin contract
+
+Task T14, issue #1112 (S13). Probed 2026-12-06 on OpenCode v2.4.5 (`opencode --version` prints `opencode v2.4.5`).
+
+### Method
+
+- Every run is in a project under a `mktemp -d` scratch directory outside the worktree (`/tmp/tmp.5GiV0yOPI1`: `proj/` the projects, `logs/` the plugin and stub logs, `pkg/` the probe packages, `tgz/` the packed tarball, `stub/` the stub). Each run sets `HOME` and the `XDG_*` directories to scratch, so no owner config or cache is read or written. Command: `opencode run --standalone --auto --format json --model stub/m "Run the planned steps."` in the project, exit 0 in every run that loads a plugin.
+- Model: a local OpenAI-compatible stub on 127.0.0.1 with a fixed script (a `write`, then a `shell` call, then a text answer). The hosted providers are expired (T7 method), so the model's choices are scripted; the tool pipeline, the hooks and the event payload are OpenCode's own.
+- Probe package `@gabo-probe/opencode-stage-gate` 0.0.1: a default export `{ id, async setup(ctx) }` that calls `ctx.tool.hook("execute.before", ...)` and `ctx.tool.hook("execute.after", ...)` and appends each event to `PROBE_LOG`. Same shape as `gabo-stage-gate.js`. Built locally with `npm pack`; never published, no registry or account write.
+- Also seen in every run: `WARN failed to load OpenCode provider config (OpencodeConsole.SignedOut)`, which does not affect the stub model.
+
+### (a) Package load
+
+| Run | `plugins` value | Exit | Plugin events | Observed |
+| --- | --- | --- | --- | --- |
+| local package directory | `file:///<scratch>/pkg/probe-stage-gate` | 0 | 4, src package | loaded; `loading plugin` logged |
+| npm-style spec with a local file | `@gabo-probe/opencode-stage-gate@file:/<scratch>/pkg/probe-stage-gate` | 0 | 4, src package | loaded |
+| packed tarball, plain path | `/<scratch>/tgz/gabo-probe-opencode-stage-gate-0.0.1.tgz` | 0 | 0 | not loaded: `WARN configured plugin path must be a directory` |
+| packed tarball, file URL | `file:///<scratch>/tgz/...tgz` | 0 | 0 | not loaded, same WARN |
+| `opencode plugin add file:///<scratch>/pkg/probe-stage-gate` | (global config) | error | none | `Plugin target must be an npm registry package or Git package specifier` |
+
+Result: a local package directory, in the `plugins` key as a `file://` URL or as an `name@file:` spec, loads. A tarball is not a plugin path in this release: OpenCode treats it as a directory and skips it with a warning, and the run continues (silent for the user, so gabo init must not write one). `opencode plugin add` takes only registry or Git specifiers, so a local package cannot be added through it.
+Not verified: an install from the npm registry under a real name. That needs a published package, which this probe does not publish (npm publish is out of scope); the spec's registry check runs after the publish. `npm view` in (f) returns E404 for the planned name today.
+
+### (b) Hooks and identity
+
+Each tool call fired both hooks, with the stable id from the package:
+
+```
+{"src":"package","hook":"execute.before","tool":"write","status":null,"keys":"agent,codemode,id,info,input,messageID,sessionID,tool"}
+{"src":"package","hook":"execute.after","tool":"write","status":"completed","keys":"agent,codemode,id,info,input,messageID,result,sessionID,status,tool"}
+{"src":"package","hook":"execute.before","tool":"shell","status":null,"keys":"agent,codemode,id,info,input,messageID,sessionID,tool"}
+{"src":"package","hook":"execute.after","tool":"shell","status":"completed","keys":"agent,codemode,id,info,input,messageID,result,sessionID,status,tool"}
+```
+
+The same probe with the v2 shape `export default Plugin.define({ id, async setup(ctx) { ctx.tool.hook(...) } })`, importing `Plugin` from `@opencode/plugin` (2.4.5 installed as a dependency in scratch with `npm install --ignore-scripts --omit=peer --omit=optional`): loaded, and both hooks fired for `write` and `shell` (4 events, src define). The v2 migration page (https://opencode.ai/docs/build/plugins/migrate-v1) shows the same `Plugin.define` shape with `execute.before` and `execute.after` through `ctx.tool.hook`.
+Result: both hooks fire for a package plugin in v2.4.5, with the id and setup of either shape.
+
+### (c) Config file read for `plugins` (decides Q9)
+
+Each variant held the package entry alone, in a fresh project:
+
+| File | JSONC comments | Exit | Plugin events |
+| --- | --- | --- | --- |
+| `opencode.json` | none | 0 | 4 |
+| `opencode.jsonc` | `//` before `$schema` and after `"plugins": [` | 0 | 4 |
+| `.opencode/opencode.json` | none | 0 | 4 |
+| `.opencode/opencode.jsonc` | yes | 0 | 4 |
+
+Result: OpenCode v2.4.5 reads all four names for `plugins`, and accepts JSONC comments in the `.jsonc` files. `opencode --standalone debug config` lists the project file as a document source. Not tested: which file wins when two of them exist (both have a `plugins` key).
+Decision for Q9 (this probe, not yet the owner's): gabo init writes the entry to the project's existing `opencode.jsonc` or `opencode.json` (the spec's recommendation), and a write into a `.jsonc` file must keep its comments (an edit that keeps the text, not a re-marshal of the JSON). `.opencode/` also loads but is not a write target here.
+
+### (d) Package and project-local copy together (decides Q6)
+
+| Variant | Entry | Local copy | Plugin events for 2 tool calls |
+| --- | --- | --- | --- |
+| same id | package `probe.stage-gate` | `.opencode/plugins/gabo-stage-gate.js`, id `probe.stage-gate` | 4, src local only |
+| different id | package `probe.stage-gate` | same file, id `probe.local-copy` | 8, both sources (hooks fire twice per call) |
+
+With the same id the loader logged both `loading plugin` lines, but only the local copy's hooks fired: the id does not decide which copy is active, and the package is silently shadowed. With different ids both fire.
+Decision for Q6: never both. When the package entry is written, the file copy must not be active (gabo init or the skill removes it or does not create it); the id match is not a safeguard. This agrees with the spec's recommendation to keep the copy only as a fallback when no entry can be written.
+
+### (e) `@opencode/plugin` range
+
+- The plugins docs (https://opencode.ai/docs/plugins, read 2026-12-06) list npm names, versioned and scoped packages, local plugin directories, `file://` URLs, relative and absolute paths, and `{ package, options }` objects. They state no peer range for a plugin package.
+- `npm view @opencode/plugin version peerDependencies`: version 2.4.5; its own peers are vite, electron, solid-js, @opentui/core, @opentui/solid (>= 0.8.0), @opencode/theme 2.4.5 and vite-plugin-solid.
+- The package in (b) ran with `@opencode/plugin` 2.4.5 as a dependency (peer not tested).
+Recommendation for T15: pin `@opencode/plugin` to the engine version it is tested with (2.4.5), since the docs give no range; recheck after each OpenCode release.
+
+### (f) Registry read (Q7)
+
+`npm view @gabo-ai/opencode name version` (public read, no credential): `npm error code E404 ... '@gabo-ai/opencode@*' could not be found`. A 404 shows the name is not published; it does not prove the owner can publish under the scope. Q7 stays open until the owner checks the scope in the browser session, as the spec says.
+
+### Limits
+
+- Scripted model: the tool calls are the stub's, not a real model's.
+- `opencode debug config` without `--standalone` attached to the owner's running managed service (port 49374) and failed; the probe did not touch that service.
+- No file in the repository was changed beyond this section; no package was published and no registry, account or secret was touched.
+
+
