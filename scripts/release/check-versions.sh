@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Checks that release 0.7.0 is carried by the CLI build, the Claude Code and
+# Checks that release 0.8.0 is carried by the CLI build, the Claude Code and
 # Codex plugin manifests and the Pi package (I0037 T13, S16, S17).
 # The Pi package keeps 0.6.0 only when packages/pi did not change since the
-# apps/cli/v0.6.0 tag, and docs/releases/v0.7.0.md records that reason.
+# apps/cli/v0.6.0 tag, and docs/releases/v0.8.0.md records that reason.
 # REPO_ROOT overrides the repository root; the test uses a fixture with it.
 set -uo pipefail
 
-EXPECTED=0.7.0
+EXPECTED=0.8.0
 PI_PREVIOUS=0.6.0
 PI_TAG=apps/cli/v0.6.0
 root="${REPO_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
@@ -50,14 +50,14 @@ check_cli() {
 check_cli
 
 pi_version="$(version_of "$root/packages/pi/package.json")"
-pi_notes="$root/docs/releases/v0.7.0.md"
+pi_notes="$root/docs/releases/v0.8.0.md"
 if [ "$pi_version" = "$EXPECTED" ]; then
   echo "ok: pi package $EXPECTED"
 elif [ "$pi_version" = "$PI_PREVIOUS" ] && git -C "$root" diff --quiet "$PI_TAG" HEAD -- packages/pi; then
   if [ -f "$pi_notes" ] && grep -q 'packages/pi' "$pi_notes" && grep -q "$PI_PREVIOUS" "$pi_notes"; then
-    echo "ok: pi package stays $PI_PREVIOUS, unchanged since $PI_TAG, reason in v0.7.0.md"
+    echo "ok: pi package stays $PI_PREVIOUS, unchanged since $PI_TAG, reason in v0.8.0.md"
   else
-    echo "FAIL: pi package stays $PI_PREVIOUS but docs/releases/v0.7.0.md does not record why" >&2
+    echo "FAIL: pi package stays $PI_PREVIOUS but docs/releases/v0.8.0.md does not record why" >&2
     status=1
   fi
 else

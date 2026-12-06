@@ -153,8 +153,8 @@ func TestIntentsIndexHasRowsForPinnedIntents(t *testing.T) {
 		if !specRe.MatchString(spec) {
 			t.Errorf("row %s spec cell %q has no spec link with its acceptance", id, spec)
 		}
-		if release != "0.7.0" {
-			t.Errorf("row %s release cell = %q, want 0.7.0", id, release)
+		if release != "0.8.0" {
+			t.Errorf("row %s release cell = %q, want 0.8.0", id, release)
 		}
 	}
 }
