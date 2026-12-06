@@ -11,6 +11,9 @@
 //   tool_call write and edit (T7): run `gabo check --pre-write` once with the
 //   session facts plus the call's input.path, unchanged, as the one target
 //   path; gabo's block becomes { block: true, reason } with gabo's reason.
+//   tool_call read (intent 0038 S5, D7): run `gabo check --pre-write` once
+//   with the session facts, the call's input.path as the one target and
+//   operation "read", unchanged; only the credentials lock judges a read.
 //   tool_call bash (T12, intent 0028 S3): run `gabo check --pre-command` once
 //   with the tool-call JSON, unchanged; gabo's text becomes the block reason.
 //   tool_result write and edit (intent 0038 T6): after a successful write to a
@@ -49,6 +52,7 @@ export interface GaboFacts {
   tools: string[];
   package_version: string;
   target_paths?: string[];
+  operation?: "read";
 }
 
 export interface GaboNotification {
@@ -193,10 +197,13 @@ const WRITE_TOOLS = new Set(["write", "edit"]);
 // Pi's shell tool, whose command gabo judges (intent 0028 S3).
 const SHELL_TOOL = "bash";
 
-// The verdict on one write or edit: exit 0 runs it, a block is gabo's reason,
-// a failure blocks it and names the failure, a missing gabo runs it with one
-// warning.
-function judgeWrite(ctx: ExtensionContext, run: GaboRun): ToolCallEventResult | undefined {
+// Pi's file-reading tool, relayed for the credentials lock only (intent 0038 S5).
+const READ_TOOL = "read";
+
+// The verdict on one file call (write, edit or read): exit 0 runs it, a block
+// is gabo's reason, a failure blocks it and names the failure, a missing gabo
+// runs it with one warning.
+function judgeFile(ctx: ExtensionContext, run: GaboRun): ToolCallEventResult | undefined {
   if (run.kind === "absent") {
     warnGaboUnavailable(ctx, "pre-write", run.problem);
     return undefined;
@@ -226,8 +233,8 @@ function judgeShell(ctx: ExtensionContext, run: GaboRun): ToolCallEventResult | 
   return { block: true, reason: blockReason("pre-command", run.code, run.out.replace(/\n+$/, "")) };
 }
 
-// Relays one write, edit or bash call to gabo and applies gabo's answer. Which
-// calls block is gabo's decision, not this one; a call this relay allows
+// Relays one read, write, edit or bash call to gabo and applies gabo's answer.
+// Which calls block is gabo's decision, not this one; a call this relay allows
 // returns no result, so Pi's other handlers, gentle-pi's among them, still
 // decide it.
 export async function onToolCall(
@@ -240,9 +247,15 @@ export async function onToolCall(
     const call = JSON.stringify({ tool_name: event.toolName, tool_input: event.input });
     return judgeShell(ctx, await runGabo(ctx.cwd, "pre-command", call));
   }
+  if (event.toolName === READ_TOOL) {
+    const path = event.input.path;
+    if (typeof path !== "string") return undefined;
+    const facts = { ...sessionFacts(pi, "tool_call"), target_paths: [path], operation: "read" as const };
+    return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+  }
   if (!WRITE_TOOLS.has(event.toolName)) return undefined;
   const facts = { ...sessionFacts(pi, "tool_call"), target_paths: [event.input.path as string] };
-  return judgeWrite(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+  return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
 }
 
 // tool_result after a write or edit (intent 0038 S1, S3, D3; plan T6): the
