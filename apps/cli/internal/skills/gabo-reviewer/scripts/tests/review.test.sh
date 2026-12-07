@@ -378,6 +378,36 @@ review="$(grep -nE '^codex exec ' "$cx/calls.log" | head -n 1 | cut -d: -f1)"
 check "the deterministic gates run before the agent review" test "${gates:-999999}" -lt "${review:-0}"
 expect_eq 3 "$(grep -c '^go-argc=' "$cx/calls.log")" "the Codex review still runs the three checks"
 expect_eq 1 "$(grep -c 'gbai-reviewer-bot sha=' "$cx/all_posted_7.md")" "one Codex verdict comment per head"
+# The Codex log directory reached through a symlinked state dir: Codex gets the
+# physical path of the directory (#920), and the verdict is written there.
+echo "# codex log directory through a symlink (#920)"
+origin codexlink O_REVIEWER=codex O_AUTO_MERGE=true
+mkdir -p "$work/codexlink-real-state"
+ln -s "$work/codexlink-real-state" "$work/codexlink-state"
+v="$(scenario codex_symlink GABO_REVIEWER_STATE_DIR=$work/codexlink-state)"
+lk="$work/codex_symlink"
+lk_phys="$(cd "$work/codexlink-real-state" && pwd -P)/state/logs/7-${HEAD_SHA:0:12}"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=clean merge=merged" "$v" "the symlinked-home Codex review ends clean"
+check "codex gets the physical log path of codex-last-message.md" grep -qF -- "--output-last-message $lk_phys/codex-last-message.md " "$lk/calls.log"
+check "codex never gets the symlinked log path" bash -c "! grep -qF -- '--output-last-message $work/codexlink-state/' '$lk/calls.log'"
+check "the Codex verdict file is written in the physical log directory" test -s "$lk_phys/codex-last-message.md"
+
+# A log directory that cannot be entered: the Codex branch reports retry and
+# never calls Codex. The Codex branch links the owner's login with ln just before
+# it enters the log directory; a PATH wrapper for ln makes that directory
+# unenterable at that point, after the prompt is written, so only the branch's
+# own cd fails.
+echo "# codex log directory that cannot be entered (#920)"
+origin codexnoenter O_REVIEWER=codex O_AUTO_MERGE=true
+nx_logs="$work/codex_noenter/state/state/logs/7-${HEAD_SHA:0:12}"
+printf '#!/usr/bin/env bash\n[[ " $* " != *auth.json* ]] || chmod 000 %q\nexec %s "$@"\n' "$nx_logs" "/sbin/ln" >"$work/bin/ln"
+chmod 755 "$work/bin/ln"
+v="$(scenario codex_noenter)"
+chmod 755 "$nx_logs" 2>/dev/null || true
+rm -f "$work/bin/ln"
+nx="$work/codex_noenter"
+check "a log directory that cannot be entered never launches Codex" bash -c "! grep -q '^codex exec' '$nx/calls.log'"
+check "a log directory that cannot be entered reports retry" grep -qE "RETRY #7 $HEAD_SHA cannot enter " "$nx/state/state/reviewer.log"
 check "without REVIEWER_CODEX_MODEL the owner's default Codex model is used" bash -c "! grep -qE '^codex exec .* -m ' '$cx/calls.log'"
 scenario codex_model REVIEWER_CODEX_MODEL=gpt-5.3-codex >/dev/null
 check "REVIEWER_CODEX_MODEL picks the Codex model" grep -qE '^codex exec .* -m gpt-5.3-codex - cwd=' "$work/codex_model/calls.log"
