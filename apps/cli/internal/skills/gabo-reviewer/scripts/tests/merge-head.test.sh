@@ -151,9 +151,10 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # current engine CLIs emit (without it every review errors with no verdict line,
 # seen on PR 913), and for the write-the-verdict-once line (the engine drafted
 # one verdict then corrected it, failing the strict parser with both verdict
-# lines on PRs 913 and 914).
+# lines on PRs 913 and 914), and for the physical log directory of the Codex
+# branch (#920: pwd -P before the Codex last-message path).
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '0165d9443c9d60041074f716174c90e384ffc30c753cece6a2226f80f8d8a1ec  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo 'f1551e378bcc509c62e449c4c4b80775461f29155f0316b2b369700d2606906b  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the
