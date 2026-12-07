@@ -130,8 +130,10 @@ You launch no agent: you run
 ```
 
 ```codex-coder-verifier
-- Before you open the PR, you launch no verifier and run no fresh-context check yourself: return in your outcome the task, its worktree, the exact candidate SHA, the acceptance criteria and your check evidence. Your verifier: line reads verifier: not run: verifier is started by the assistant.
+- Before you open the PR, you launch no verifier and run no fresh-context check yourself: the assistant alone starts the read-only fresh-context verifier as a direct child of the assistant and relays its result to you. Return in your outcome the task, its worktree, the exact candidate SHA, the acceptance criteria and your check evidence. Your verifier: line reads verifier: not run: verifier is started by the assistant.
 ```
+
+The assistant's side of the verifier rule (intent 0039 S6, S8): when a Codex coder returns a candidate SHA, the assistant alone launches the read-only fresh-context verifier as a direct child of the assistant and relays its result to the coder. When the verifier completes, the assistant closes its thread when the runtime supports closing; when it does not, the wave report names the limitation with the sentence `runtime limitation: verifier thread not closable` and the Codex version.
 
 ## Waiting for Subagents
 
