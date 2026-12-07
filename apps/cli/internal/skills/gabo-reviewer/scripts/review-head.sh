@@ -880,6 +880,12 @@ elif [[ "$ENGINE" == codex ]]; then
   else
     rm -f -- "$CODEX_REVIEW_HOME/auth.json"
   fi
+  # Codex writes its last message through this path. Resolve the existing log
+  # directory to its physical path, so a symlinked home still gives Codex an
+  # absolute path it can open (#920). A directory that cannot be entered is a
+  # retry, and Codex is not called.
+  codex_logs="$(cd -- "$logs" && pwd -P)" || { log_event "RETRY" "#$pr $sha cannot enter $logs"; exit 1; }
+  codex_last="$codex_logs/codex-last-message.md"
   rm -f -- "$codex_last"
   engine_cmd=("$CODEX" exec --ignore-user-config --ignore-rules -s read-only --ephemeral -C "$wt"
     --output-last-message "$codex_last")
