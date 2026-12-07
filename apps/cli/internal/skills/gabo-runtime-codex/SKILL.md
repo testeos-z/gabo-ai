@@ -95,6 +95,8 @@ Codex has no project setting that selects the main-session agent, so the owner's
    | `{{turn_limit_line}}` | with `wave.max_coder_turns` set: `Turn limit: <n> turns; stop at it and report STOPPED at turn limit.`; unset: remove the whole line; filled in `gabo-coder`, the only template that carries the slot |
 
    A slot whose link does not exist (its slot has no skill adapter) cannot be filled: skip that agent and report it.
+
+   For `gabo-coder` on Codex only (intent 0039 S5, D5), before the slots are filled, replace the exact text `You launch no agent except the fresh-context verifier below: you run` with the text of the fenced block `codex-coder-launch`, and the whole line that starts `- Before you open the PR, run the fresh-context verifier` with the text of the fenced block `codex-coder-verifier`. Change no other byte: the shared template keeps the original two lines for Claude and Pi, and the coder runs the reviewer script itself.
 7. Write `.codex/agents/<id>.toml` in exactly this shape, these keys in this order and no others, except the two optional model lines below:
 
    ```toml
@@ -118,6 +120,18 @@ Codex has no project setting that selects the main-session agent, so the owner's
    - Escaping: in `description` write each `\` as `\\` and each `"` as `\"`; in `developer_instructions` write each `\` as `\\` and each `"""` as `""\"`. Copy every other byte unchanged.
 8. Verify: each file must parse as TOML (with `python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' <file>` when Python 3.11 or newer is present) with `name` equal to its id; then run `gabo check`, which also checks every link of steps 2 to 4. Fix every failure this skill caused and rerun until `gabo check` passes, except the `✗ agent <id> missing` lines of agents you skipped and reported in step 6; report any other failure.
 9. Probe, on every build. When this session is not Codex (for example Claude Code or Pi builds the Codex agents during setup), its subagents prove nothing about Codex: skip the probe, change nothing, and report `probe not run: run gabo-runtime-codex inside Codex`. When `.codex/agents` or `.agents/skills` did not exist when this Codex session started (you created it in this build), the session may not see the new agent or links: skip the probe, change nothing, and report `probe not run: restart Codex and rebuild`. Otherwise write `.codex/agents/gabo-probe.toml` in the same shape, with the skill line listing every fixed-name link made in step 3, and the instructions: run `git rev-parse --show-toplevel` once and reply with its output, then one line per skill of the skill line with the name it was listed under and its first Markdown heading. launch it once from the main session, the way spec agents are launched, and expect that no agent launches another; then delete the file whatever the result. It passes when it ran the command and every link shows its adapter's heading. A link that does not load by its link name: in the skill line and in its slot fill, use the adapter's frontmatter `name` instead of the link name, rebuild the affected agents, repeat step 8 and probe once more; still failing, stop and report the link. A `gabo-probe.toml` that this skill did not write: leave it and report it, and report the probe as not run.
+
+## Codex Coder Verifier Texts
+
+The two texts of build step 6 for `gabo-coder` (intent 0039 S5, D5). Each block holds exactly the replacement line or phrase; its fence info string names it.
+
+```codex-coder-launch
+You launch no agent: you run
+```
+
+```codex-coder-verifier
+- Before you open the PR, you launch no verifier and run no fresh-context check yourself: return in your outcome the task, its worktree, the exact candidate SHA, the acceptance criteria and your check evidence. Your verifier: line reads verifier: not run: verifier is started by the assistant.
+```
 
 ## Waiting for Subagents
 
