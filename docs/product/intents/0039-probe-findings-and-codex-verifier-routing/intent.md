@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0039-probe-findings-and-codex-verifier-routing |
-| status | Draft |
+| status | Done on 2026-12-07. Intent issue [#1136](https://github.com/testeos-z/gabo-ai/issues/1136) is closed as completed; all 9 task issues (#1137-#1145) are closed: T1 and T8 without a PR, T2-T7 and T9 through PRs #1151-#1157, merged into dev by intent PR #1158. Issues #976 and #920 are closed. T9 (disposable Codex wave for S5-S8) did not run (`wave: not run`, see t9-wave-evidence.md); the owner accepted that gap on 2026-12-07, so S5-S8 rest on the text tests of T5, T6 and T7. |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change) |
 | intent issue | [#1136](https://github.com/testeos-z/gabo-ai/issues/1136) |
