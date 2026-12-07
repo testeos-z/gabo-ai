@@ -85,4 +85,4 @@ Filled by a human only.
 
 | accepted by | date | notes |
 |---|---|---|
-| — | — | — |
+| Dimas (owner) | 2026-12-06 | S1 to S9 accepted as written, with the two Proposed (auto) items confirmed by the owner: open question 7 / D5 (Codex only for the verifier change) and open question 6 (card #171 Runtime integrations). Owner-confirmed: Codex only; #171. Owner's literal reply (Spanish): "si". Recorded by gabo-pm at the owner's instruction. |
