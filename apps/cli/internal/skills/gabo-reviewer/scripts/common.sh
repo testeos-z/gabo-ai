@@ -13,17 +13,19 @@
 
 reviewer_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-# load_kv_file <file>: reads KEY=value lines (never executed as shell) and
-# exports each REVIEWER_*/token key that is not already set in the
-# environment, so the environment always wins.
+# load_kv_file <file> [secret]: reads KEY=value lines (never executed as
+# shell) and exports each REVIEWER_*/token key that is not already set in the
+# environment, so the environment always wins. With `secret` (the private env
+# file only) it also reads OPENCODE_API_KEY, the OpenCode reviewer's key.
 load_kv_file() {
-  local line key value
+  local line key value keys='REVIEWER_[A-Z0-9_]+|CLAUDE_CODE_OAUTH_TOKEN'
+  [[ "${2:-}" != secret ]] || keys+='|OPENCODE_API_KEY'
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
     [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]] || continue
     key="${BASH_REMATCH[1]}"
     value="${BASH_REMATCH[2]}"
-    [[ "$key" =~ ^(REVIEWER_[A-Z0-9_]+|CLAUDE_CODE_OAUTH_TOKEN)$ ]] || continue
+    [[ "$key" =~ ^($keys)$ ]] || continue
     [[ -n "${!key+set}" ]] && continue
     printf -v "$key" '%s' "$value"
     export "${key?}"
@@ -97,15 +99,18 @@ caller_yaml() {
   yaml_get "$top/gabo.yaml" "$1"
 }
 
-# Secrets (CLAUDE_CODE_OAUTH_TOKEN, REVIEWER_GH_TOKEN) live only in a private
-# env file outside the skill; refused unless it is mode 600 and ours.
+# Secrets (CLAUDE_CODE_OAUTH_TOKEN, REVIEWER_GH_TOKEN, OPENCODE_API_KEY) live
+# only in a private env file outside the skill; refused unless it is mode 600
+# and ours. An empty OPENCODE_API_KEY in the environment counts as unset, so
+# the env file still provides it.
 REVIEWER_ENV_FILE="${REVIEWER_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer.env}"
+[[ -n "${OPENCODE_API_KEY:-}" ]] || unset OPENCODE_API_KEY
 if [[ -f "$REVIEWER_ENV_FILE" ]]; then
   if [[ "$(stat -c '%a %u' "$REVIEWER_ENV_FILE")" != "600 $(id -u)" ]]; then
     echo "PREFLIGHT-FAILED $REVIEWER_ENV_FILE must be mode 600 and owned by $(id -un)" >&2
     exit 2
   fi
-  load_kv_file "$REVIEWER_ENV_FILE"
+  load_kv_file "$REVIEWER_ENV_FILE" secret
 fi
 # Non-secret defaults shipped with the skill.
 [[ -f "$reviewer_dir/config.env" ]] && load_kv_file "$reviewer_dir/config.env"
@@ -203,6 +208,11 @@ BUILTIN_REVIEWER="skills/gabo-reviewer/"
 # only the review step gets it, inside its scrubbed `env -i`.
 CLAUDE_TOKEN="${CLAUDE_CODE_OAUTH_TOKEN:-}"
 unset CLAUDE_CODE_OAUTH_TOKEN
+# The OpenCode key likewise: OpenCode v2 keeps logins in its database and
+# never writes auth.json, so OPENCODE_API_KEY is the OpenCode reviewer's only
+# credential; only the OpenCode review step gets it, inside its `env -i`.
+OPENCODE_KEY="${OPENCODE_API_KEY:-}"
+unset OPENCODE_API_KEY
 # Prefer the reviewer-specific token so a generic GH_TOKEN of another account
 # is never used by accident.
 [[ -z "${REVIEWER_GH_TOKEN:-}" ]] || export GH_TOKEN="$REVIEWER_GH_TOKEN"
@@ -608,8 +618,9 @@ CODEX_REVIEW_HOME="$WORKDIR/codex-home"
 OPENCODE_RUN_DIR="$WORKDIR/opencode-run"
 
 # engine_env: the scrubbed `env -i` prefix of a codex or opencode run: PATH,
-# the reviewer-owned HOME, XDG dirs and CODEX_HOME, and nothing else, so no
-# GitHub token and none of the owner's config reach the engine.
+# the reviewer-owned HOME, XDG dirs and CODEX_HOME, and for opencode
+# OPENCODE_API_KEY, and nothing else, so no GitHub token and none of the
+# owner's config reach the engine.
 engine_env() {
   mkdir -p "$REVIEW_HOME/.config" "$REVIEW_HOME/.local/share" "$REVIEW_HOME/.local/state" "$REVIEW_HOME/.cache" \
     "$CODEX_REVIEW_HOME" || return 1
@@ -618,13 +629,15 @@ engine_env() {
     ENGINE_ENV+=("CODEX_HOME=$CODEX_REVIEW_HOME")
   else
     ENGINE_ENV+=("XDG_CONFIG_HOME=$REVIEW_HOME/.config" "XDG_DATA_HOME=$REVIEW_HOME/.local/share"
-      "XDG_STATE_HOME=$REVIEW_HOME/.local/state" "XDG_CACHE_HOME=$REVIEW_HOME/.cache")
+      "XDG_STATE_HOME=$REVIEW_HOME/.local/state" "XDG_CACHE_HOME=$REVIEW_HOME/.cache"
+      "OPENCODE_API_KEY=$OPENCODE_KEY")
   fi
 }
 
 # engine_problem: prints why the review engine cannot run, or nothing: its
-# binary is missing, review.pi_credential_env names an empty env var, or a
-# codex or opencode engine has no isolation test pass for its version.
+# binary is missing, review.pi_credential_env names an empty env var, an
+# opencode engine has no OPENCODE_API_KEY, or a codex or opencode engine has
+# no isolation test pass for its version. Names the variable, never its value.
 engine_problem() {
   local bin var
   read -r bin var <<<"$(engine_bin)"
@@ -632,6 +645,8 @@ engine_problem() {
     { echo "no $ENGINE binary ($var=$bin) for $(engine_role)"; return; }
   [[ "$ENGINE" != pi || -z "$PI_CREDENTIAL_ENV" || -n "${!PI_CREDENTIAL_ENV:-}" ]] ||
     { echo "review.pi_credential_env names $PI_CREDENTIAL_ENV, which is empty: set it for the reviewer, or remove the key to reuse the owner's Pi login"; return; }
+  [[ "$ENGINE" != opencode || -n "$OPENCODE_KEY" ]] ||
+    { echo "$(engine_role): OPENCODE_API_KEY is empty: set it in $REVIEWER_ENV_FILE (mode 600)"; return; }
   isolation_problem "$bin"
 }
 

@@ -152,9 +152,11 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # seen on PR 913), and for the write-the-verdict-once line (the engine drafted
 # one verdict then corrected it, failing the strict parser with both verdict
 # lines on PRs 913 and 914), and for the physical log directory of the Codex
-# branch (#920: pwd -P before the Codex last-message path).
+# branch (#920: pwd -P before the Codex last-message path), and for the
+# OpenCode v2 credential (#1160: OPENCODE_API_KEY instead of a linked
+# auth.json, which OpenCode v2 never writes).
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo 'f1551e378bcc509c62e449c4c4b80775461f29155f0316b2b369700d2606906b  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '3f86c85511c233db5c715c46570df142fc78e92fd3a0e7a9fab2c9fd16fa9322  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

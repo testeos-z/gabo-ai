@@ -790,8 +790,11 @@ if [[ "$ENGINE" == opencode ]]; then
   # intent 0001 S10): `opencode run --standalone` with a HOME of the
   # reviewer's own and XDG_* dirs of its own per PR (env -i), so no GitHub
   # token and none of the owner's OpenCode config, agents or plugins reach it,
-  # and parallel reviews of other PRs share no config, data, state or cache;
-  # the data dir holds only a link to the owner's login. OpenCode loads
+  # and parallel reviews of other PRs share no config, data, state or cache.
+  # The only credential is OPENCODE_API_KEY (engine_env): OpenCode v2 keeps
+  # logins in its database (opencode.db) and never writes auth.json, and
+  # neither is linked, so the review sees none of the owner's sessions.
+  # OpenCode loads
   # opencode.json and .opencode/ from its working directory and every
   # directory above it up to the git worktree root, so the run starts in an
   # empty reviewer-owned directory outside the checkout that is a git
@@ -821,7 +824,6 @@ if [[ "$ENGINE" == opencode ]]; then
   done
   review_cwd="$OPENCODE_RUN_DIR/$wt_name"
   review_stdin=/dev/null
-  opencode_auth="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/auth.json"
   if ! rm -rf -- "$review_cwd" "$oc_home" ||
     ! mkdir -p "$review_cwd" "$oc_home/config/opencode" "$oc_home/data/opencode" "$oc_home/state" "$oc_home/cache" ||
     ! env -i "PATH=$PATH" "HOME=$REVIEW_HOME" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
@@ -831,9 +833,6 @@ if [[ "$ENGINE" == opencode ]]; then
       -c core.hooksPath=/dev/null commit -q --allow-empty --no-verify -m "gabo-reviewer run root"; then
     log_event "RETRY" "#$pr $sha cannot create the OpenCode run directory $review_cwd"
     exit 1
-  fi
-  if [[ -f "$opencode_auth" ]]; then
-    ln -sfn -- "$opencode_auth" "$oc_home/data/opencode/auth.json"
   fi
   jq -n --arg wt "$wt" '
     (["git diff", "git log", "git show", "git status"]
