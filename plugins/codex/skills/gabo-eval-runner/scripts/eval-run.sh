@@ -44,10 +44,12 @@
 #
 # Notice (intent 0030 S9, D6, PD4, PD5), only with --pr. A paused run posts nothing,
 # and so does a run with no accepted baseline (S6). A complete run below
-# eval.pass_threshold, or with no threshold set, posts one comment on the PR that
+# eval.pass_threshold, or with no threshold set, or in which a task that passed on
+# the accepted baseline fails now (intent 0040 S2), posts one comment on the PR that
 # opens with `<!-- gabo-eval-notice sha=<head> -->` and names the head, the pass
 # rate, the threshold and each failed task. A second run on the same head posts no
-# duplicate. A complete run at or above the threshold posts no notice; on a PR that
+# duplicate. A complete run at or above the threshold with no such drop posts no
+# notice; on a PR that
 # carries a notice of an earlier head it posts once the cleared marker
 # `<!-- gabo-eval-cleared sha=<head> -->`. Conservative rule (for T8): a cleared
 # marker is never posted on a head that carries its own notice. Only comments by
@@ -422,6 +424,7 @@ report_moved() {
     if grep -qxF -- "$id" <<<"$baseline_passed"; then
       echo "moved from pass to fail: $id: $why"
       moved=1
+      moved_tasks=$((moved_tasks + 1))
     fi
   done <<<"$failures_rec"
   ((moved)) || echo "moved from pass to fail: none"
@@ -432,7 +435,7 @@ report_moved() {
 # mktemp scratch that the parent removes; gh runs from the repository, as the
 # owner's login, and the PR's comments are read before and after each post.
 post_notice() {
-  local pr_head comments what marker body_file dir login below=0
+  local pr_head comments what marker body_file dir login below=0 drop=0
   [[ -n "$pr_number" ]] || return 0
   if [[ -n "$paused" ]]; then
     echo "notice: none (paused run: a notice is posted only for a complete run)"
@@ -469,7 +472,11 @@ post_notice() {
   if [[ -z "$threshold" ]] || awk -v a="$passing_tasks" -v b="$total_tasks" -v t="$threshold" 'BEGIN { exit !(a / b < t) }'; then
     below=1
   fi
-  if ((below)); then
+  # Intent 0040 S2 (T3): a task that passed on the accepted baseline and fails now
+  # (a moved from pass to fail line) is a drop below the baseline; it gets the
+  # same notice, so the merge hold of intent 0030 S10 holds it too.
+  ((moved_tasks == 0)) || drop=1
+  if ((below || drop)); then
     what="notice"
     marker="<!-- gabo-eval-notice sha=$head -->"
     if grep -Fq -- "$marker" <<<"$comments"; then
@@ -504,6 +511,8 @@ post_notice() {
       echo "Eval run with no threshold set on this head (intent 0030 S9, PD4): a person merges this PR; the automatic merge is held."
     elif ((below)); then
       echo "Eval run below the threshold on this head (intent 0030 S9): a person merges this PR; the automatic merge is held."
+    elif ((drop)); then
+      echo "Eval run below the baseline on this head (intent 0040 S2): a task that passed on the accepted baseline fails now; a person merges this PR; the automatic merge is held."
     else
       echo "Eval run at or above the threshold on this head (intent 0030 S9, PD5): the hold of the earlier notice ends for this head."
     fi
@@ -515,7 +524,7 @@ post_notice() {
     echo "runs per task: $runs"
     echo "pass rate: $pass_rate ($passing_tasks of $total_tasks tasks)"
     if [[ -n "$threshold" ]]; then echo "threshold: $threshold"; else echo "threshold: not set"; fi
-    if ((below)); then
+    if ((below || drop)); then
       echo "failed tasks:"
       if [[ -n "$failures_rec" ]]; then
         while IFS=$'\t' read -r id why; do
@@ -572,6 +581,7 @@ report_caps
 failed_tasks=0
 anyfail=0
 notice_failed=0
+moved_tasks=0
 total_tasks=0
 not_run_tasks=0
 task_runs=0
