@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0040-profile-workers-human-like-review-and-measured-skills |
-| status | Specified (spec accepted by the owner 2026-12-11) |
+| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added 2026-12-11 at the owner's request, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200), await acceptance) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change, see open question 12 of the spec) |
 | intent issue | [#1164](https://github.com/testeos-z/gabo-ai/issues/1164) |
@@ -22,6 +22,8 @@ The owner's statements, verbatim (2026-12-11), are the source of this intent:
 | L5 | "los tomo las 7 recomendaciones 1. los worker deben tener su propio nombre como gabo-worker-design o gabo-wk-coder 2. que mantenga dar estrella en gh 3. que debe usar una lsita de tareas o herramienta de ToDo para mostrar todo lo que se debe hacer y su estatus global de la ola 4. agregaremos gabo-status-wave que dara una tabla un un parrafo de como vamo la ola y gabo-status-task que liste las tareas y te permita elejir una para ver su estatus explicado" |
 | L6 | "odemos agregar una tarea o comandos para gestionar los workers o similares ?" |
 | L7 | "debmos usar algo similar a https://raw.githubusercontent.com/CodelyTV/agent-harness/refs/heads/main/.agents/skills/deterministify/SKILL.md para crear los estandares del proyecto que no sean solo de codigo sino general" |
+| L8 | "pero mira tenemos cientos de ramas gabo tiene ese error continuo deja ramas y worktree sueltos debemos asegurar de que gabo-ai deje limpias las rmas y worktree" (added 2026-12-11 by plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
+| L9 | "1. limpialo aqui en este repo.\n2. en este intent agregaremos un aprche para arreglar este error y que gabo no siga dejando ramas y worktree basua.\n3. y subiermos la version a 0.14.0" (line breaks of the original written as `\n`; added 2026-12-11 by plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
 
 What is wrong or missing today, in product terms:
 
@@ -32,6 +34,7 @@ What is wrong or missing today, in product terms:
 5. **Changes to agents are not measurable.** There is no end-to-end task-completion eval measured per engine, skills grew large (`gabo-assistant` 41,506 characters, `gabo-cycle` 47,775 characters on `origin/dev` 2026-12-11), done and report gates parse prose lines, nobody knows which of the 35 catalog skills are used or what they cost, and the wave `Measures` tokens line usually reads `unknown`.
 6. **Standards are not enforced.** Project standards (code, docs, design, data, process, product rules) live as text; few become checks that fail fast, and only for code.
 7. **Planning runs as separate subagents** although the cited article (L1) argues for folding subagents into the main loop when that is cheaper and no worse; gabo has a Role Trial (intent 0022) but has not run it.
+8. **Gabo leaves branches and worktrees behind.** Flows that create a branch or a worktree do not remove it after the merge unless a session is resumed for it; the owner found dozens of merged branches and a stale worktree in this repository (L8; evidence in spec S24).
 
 ## Who is affected
 
@@ -50,6 +53,8 @@ What is wrong or missing today, in product terms:
 - The owner can list, inspect, add and retire worker profiles, with approval for any change to the catalog.
 - The project's mandatory standards, of every artifact kind, fail in seconds as deterministic checks; what no rule can check reaches the human-like review.
 - The GitHub star question of setup stays as it is today.
+- After a gabo flow's PR merges, its branch and worktree are gone; at session start the owner sees any merged or stray branch and worktree gabo found, and nothing unmerged or not owned by gabo is deleted.
+- This intent ships as release 0.14.0 (L9).
 
 ## Constraints
 
@@ -70,6 +75,7 @@ What is wrong or missing today, in product terms:
 | 2 | Which planning-fold stages (R6) belong to this intent? | answered by the owner 2026-12-11 (spec question 11) |
 | 3 | Which product card holds this change, since #171 is closed? | answered by the owner 2026-12-11 (spec question 12) |
 | 4 | Every other open point | answered by the owner 2026-12-11 (spec section 6) |
+| 5 | Open points of S24 and S25 (added by plan change #1200) | open, recommended answers in spec section 6, questions 22 to 29 |
 
 ## Links
 
@@ -79,4 +85,4 @@ What is wrong or missing today, in product terms:
 | PRD | [PRD](../../PRD.md) |
 | spec | [spec](spec.md) |
 | plan | [plan](plan.md) (not written; `gabo-dev-lead` after the owner accepts the spec) |
-| related intent | 0022-measure-roles (Role Trial), 0030 (agent evals), 0037 (discoverability star), 0039 (assistant-only verifier routing) |
+| related intent | 0022-measure-roles (Role Trial), 0030 (agent evals), 0037 (discoverability star), 0039 (assistant-only verifier routing), 0033 (coder worktree cleanup after merge), 0038 (release 0.10.0 policy, `.gabo/VERSION`) |
