@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0040-profile-workers-human-like-review-and-measured-skills |
-| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added 2026-12-11 at the owner's request, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200), await acceptance) |
+| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change, see open question 12 of the spec) |
 | intent issue | [#1164](https://github.com/testeos-z/gabo-ai/issues/1164) |
@@ -75,7 +75,7 @@ What is wrong or missing today, in product terms:
 | 2 | Which planning-fold stages (R6) belong to this intent? | answered by the owner 2026-12-11 (spec question 11) |
 | 3 | Which product card holds this change, since #171 is closed? | answered by the owner 2026-12-11 (spec question 12) |
 | 4 | Every other open point | answered by the owner 2026-12-11 (spec section 6) |
-| 5 | Open points of S24 and S25 (added by plan change #1200) | open, recommended answers in spec section 6, questions 22 to 29 |
+| 5 | Open points of S24 and S25 (added by plan change #1200) | answered by the owner 2026-12-11 (spec section 6, questions 22 to 29) |
 
 ## Links
 
