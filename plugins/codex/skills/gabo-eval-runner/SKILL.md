@@ -95,7 +95,7 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
 Both validation commands print one line per file and exit 0 when the set may run or the proposal may be added, 1 on any refusal, 2 on bad usage. They write nothing.
 
 - `bash <skill dir>/scripts/eval-set.sh check evals --config gabo.yaml`: validates the whole set. The last line is `set: <accepted> accepted of <tasks> tasks, minimum <min>, maximum <max>` when the set may run.
-- `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet.
+- `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet, and its id must not be used by a task or a skill eval.
 - `bash <skill dir>/scripts/eval-set.sh config <min_tasks|max_tasks|runs_per_task|pass_threshold> --config gabo.yaml`: prints one validated count, or the pass threshold (a number from 0 to 1; nothing when unset). The runner reads its runs per task and its threshold this way.
 
 ## Hard Rules

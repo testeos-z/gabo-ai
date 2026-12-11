@@ -462,6 +462,15 @@ skill_case gabo-z >"$e/skills/gabo-z/case-001.json"
 expect "S1 skill evals do not count toward eval.max_tasks of the end-to-end set" 0 \
   "set: 2 accepted of 2 tasks, minimum 1, maximum 2" bash "$script" check "$e" --config "$max2"
 
+e="$(fresh skills-propose-dup)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x >"$e/skills/gabo-x/case-001.json"
+valid_task | jq '.id = "skill-gabo-x-001" | del(.acceptance)' >"$work/dup-skill-candidate.json"
+expect "S1 a proposal whose id a skill eval already uses is refused (ids are unique across the set)" 1 \
+  "refused dup-skill-candidate.json: duplicate id skill-gabo-x-001" \
+  bash "$script" propose "$e" "$work/dup-skill-candidate.json" --config "$min1"
+
 e="$(fresh skills-none)"
 valid_task >"$e/eval-001.json"
 lines_absent "S1 a set with no evals/skills/ folder prints no skill line (output as before)" \

@@ -462,7 +462,8 @@ if [[ -n "$reason" ]]; then
   exit 1
 fi
 cid="$(jq -r '.id' "$candidate")"
-for f in "$dir"/*.json; do
+# Ids are unique across the whole set, the skill evals included (intent 0040 S1).
+for f in "$dir"/*.json "$dir"/skills/*/*.json; do
   [[ "$(basename "$f")" == "$base" ]] && continue
   if [[ "$(jq -r '.id' "$f" 2>/dev/null)" == "$cid" ]]; then
     echo "refused $base: duplicate id $cid"
