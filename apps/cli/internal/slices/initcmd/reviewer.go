@@ -152,6 +152,9 @@ type Init struct {
 	// Discovery is the star and badge question, asked after the lines above;
 	// nil skips it.
 	Discovery *Discovery
+	// MergeDelete is the delete-branch-on-merge offer, asked after the star
+	// and badge question; nil skips it.
+	MergeDelete *MergeDelete
 	// Updater is optional; without it a newer stamp only prints the upgrade
 	// command.
 	Updater Updater
