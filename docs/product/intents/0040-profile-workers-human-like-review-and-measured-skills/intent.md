@@ -79,7 +79,7 @@ What is wrong or missing today, in product terms:
 | 3 | Which product card holds this change, since #171 is closed? | answered by the owner 2026-12-11 (spec question 12) |
 | 4 | Every other open point | answered by the owner 2026-12-11 (spec section 6) |
 | 5 | Open points of S24 and S25 (added by plan change #1200) | answered by the owner 2026-12-11 (spec section 6, questions 22 to 29) |
-| 6 | Open points of S26 (added by plan change #1206) | open (spec section 6, questions 30 to 34) |
+| 6 | Open points of S26 (added by plan change #1206) | answered by the owner 2026-12-11 (spec section 6, questions 30 to 34) |
 
 ## Links
 
