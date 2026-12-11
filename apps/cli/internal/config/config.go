@@ -164,6 +164,10 @@ type Repo struct {
 	// Protection holds the branch protection values the host operation sets
 	// (intent 0029); unset values read as zero.
 	Protection Protection `yaml:"protection,omitempty"`
+	// DeleteBranchOnMerge is the answer to the setup offer of the host's
+	// delete-branch-on-merge setting: yes or no, empty when not asked yet
+	// (intent 0040 S24 (d), question 26).
+	DeleteBranchOnMerge string `yaml:"delete_branch_on_merge,omitempty"`
 }
 
 // Protection is repo.protection: the settings of the branch protection

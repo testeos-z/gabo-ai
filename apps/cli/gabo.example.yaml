@@ -25,6 +25,9 @@ runtimes:
 repo:
   name: cappy-lab/vulcam
   integration_branch: dev
+  # Written by gabo init: the answer to its one-time offer to turn on the
+  # host's delete-branch-on-merge setting (yes or no; absent = not asked yet).
+  # delete_branch_on_merge: "yes"
 
 # Read by the user-level reviewer scripts (gabo-reviewer skill, D20).
 review:

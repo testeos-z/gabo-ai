@@ -81,17 +81,24 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 					Args:        upd.args,
 				})
 		}
+		// One reader for both questions, so the second reads the next line.
+		in := bufio.NewReader(upd.in)
+		interactive := initcmd.AnswerAllowed(upd.interactive, os.Getenv("CI"), false)
 		discovery := &initcmd.Discovery{
 			Store: osfs.FS{}, ProjectDir: project,
 			UserConfig:  config.UserPath(os.Getenv),
-			Interactive: initcmd.AnswerAllowed(upd.interactive, os.Getenv("CI"), false),
-			In:          bufio.NewReader(upd.in),
+			Interactive: interactive,
+			In:          in,
 			GH:          discoveryadapters.GH{Runner: runner, Dir: project},
 			Host:        discoveryadapters.GH{Runner: runner, Dir: project},
 		}
 		return &initcmd.Init{
 			Updater:   updater,
 			Discovery: discovery,
+			MergeDelete: &initcmd.MergeDelete{
+				Store: osfs.FS{}, ProjectDir: project, Interactive: interactive, In: in,
+				GH: discoveryadapters.GH{Runner: runner, Dir: project},
+			},
 			Reviewer: initcmd.NewReviewer(osfs.FS{}, toFiles(reviewer, "gabo-reviewer/"), initcmd.ReviewerSettings{
 				Dir: dir, ProjectDir: project, Version: version,
 			}),
