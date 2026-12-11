@@ -980,6 +980,27 @@ else
   bad "0040 S2 with no drop at or above the threshold nothing is posted (posted $(posted notice-nodrop))"
 fi
 
+# Intent 0040 S2 (multi-engine): a notice measures one engine, so --pr with several
+# engines is refused before any run and posts nothing (each engine is its own eval run).
+e="$work/notice-multi/evals"
+two_tasks "$e"
+mst="$work/notice-multi.gh"
+mkdir -p "$mst"
+echo '[]' >"$mst/comments.json"
+printf '%s\n' "$head" >"$mst/pr-head"
+: >"$mst/gh.log"
+out="$(FAKE_COUNT="$work/notice-multi.count" FAKE_RUNS="$work/notice-multi.runs" FAKE_FAIL_RUN=1 \
+  GABO_EVAL_ENGINE_CMD="$fake" GH_STATE="$mst" PATH="$work/notice-shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_notice_low" --pr 42 --engine all 2>&1)"
+code=$?
+has "0040 S2 --pr with several engines is refused before any run" "$code" 2 \
+  "refused --pr: a notice measures one engine" "$out"
+if [[ "$(posted notice-multi)" == 0 ]]; then
+  ok "0040 S2 the refused multi-engine --pr run posts nothing"
+else
+  bad "0040 S2 the refused multi-engine --pr run posts nothing (posted $(posted notice-multi))"
+fi
+
 # S9 threshold not set: the notice is posted and says so (PD4).
 e="$work/notice-unset/evals"
 mkdir -p "$e"

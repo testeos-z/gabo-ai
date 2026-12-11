@@ -452,7 +452,6 @@ report_caps() {
 # comparison is not made, and the report says so.
 report_moved() {
   local id why moved=0
-  moved_tasks=0
   if [[ -z "$baseline_commit" ]]; then
     echo "moved from pass to fail: not compared (baseline: none)"
     return 0
@@ -721,6 +720,9 @@ else
 fi
 
 notice_failed=0
+# moved_tasks counts the tasks that passed on the baseline and fail now, over every
+# engine that ran: report_moved adds to it per engine and post_notice reads it once
+# after the engine loop, so a drop on any engine reaches the notice (intent 0040 S2).
 moved_tasks=0
 total_fail=0
 any_paused=0
