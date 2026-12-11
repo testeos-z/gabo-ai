@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0040-profile-workers-human-like-review-and-measured-skills |
-| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
+| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200); S26 added at the owner's request 2026-12-11, plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206)) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change, see open question 12 of the spec) |
 | intent issue | [#1164](https://github.com/testeos-z/gabo-ai/issues/1164) |
@@ -24,6 +24,7 @@ The owner's statements, verbatim (2026-12-11), are the source of this intent:
 | L7 | "debmos usar algo similar a https://raw.githubusercontent.com/CodelyTV/agent-harness/refs/heads/main/.agents/skills/deterministify/SKILL.md para crear los estandares del proyecto que no sean solo de codigo sino general" |
 | L8 | "pero mira tenemos cientos de ramas gabo tiene ese error continuo deja ramas y worktree sueltos debemos asegurar de que gabo-ai deje limpias las rmas y worktree" (added 2026-12-11 by plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
 | L9 | "1. limpialo aqui en este repo.\n2. en este intent agregaremos un aprche para arreglar este error y que gabo no siga dejando ramas y worktree basua.\n3. y subiermos la version a 0.14.0" (line breaks of the original written as `\n`; added 2026-12-11 by plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
+| L10 | "tenemos otro cambios las preguntas se precentaran asi en lista tabla y con recomendaciones" ("asi" refers to the assistant's message right before it: every open item at once as a numbered table with the columns "#", "Duda" and "Mi recomendación", then one closing question asking whether to apply the recommendations; added 2026-12-11 by plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206)) |
 
 What is wrong or missing today, in product terms:
 
@@ -35,6 +36,7 @@ What is wrong or missing today, in product terms:
 6. **Standards are not enforced.** Project standards (code, docs, design, data, process, product rules) live as text; few become checks that fail fast, and only for code.
 7. **Planning runs as separate subagents** although the cited article (L1) argues for folding subagents into the main loop when that is cheaper and no worse; gabo has a Role Trial (intent 0022) but has not run it.
 8. **Gabo leaves branches and worktrees behind.** Flows that create a branch or a worktree do not remove it after the merge unless a session is resumed for it; the owner found dozens of merged branches and a stale worktree in this repository (L8; evidence in spec S24).
+9. **Questions reach the owner one at a time.** The assistant asks one question per message in the UX 1.5 shape and asks the next only after the answer, so a wave or a spec with many open points costs the owner many round-trips, and the recommended answer is not shown next to each question (L10; evidence in spec S26).
 
 ## Who is affected
 
@@ -54,6 +56,7 @@ What is wrong or missing today, in product terms:
 - The project's mandatory standards, of every artifact kind, fail in seconds as deterministic checks; what no rule can check reaches the human-like review.
 - The GitHub star question of setup stays as it is today.
 - After a gabo flow's PR merges, its branch and worktree are gone; at session start the owner sees any merged or stray branch and worktree gabo found, and nothing unmerged or not owned by gabo is deleted.
+- Open questions reach the owner together, as one numbered table with a recommended answer per row and one closing question; nothing is applied before the owner answers (L10).
 - This intent ships as release 0.14.0 (L9).
 
 ## Constraints
@@ -76,6 +79,7 @@ What is wrong or missing today, in product terms:
 | 3 | Which product card holds this change, since #171 is closed? | answered by the owner 2026-12-11 (spec question 12) |
 | 4 | Every other open point | answered by the owner 2026-12-11 (spec section 6) |
 | 5 | Open points of S24 and S25 (added by plan change #1200) | answered by the owner 2026-12-11 (spec section 6, questions 22 to 29) |
+| 6 | Open points of S26 (added by plan change #1206) | answered by the owner 2026-12-11 (spec section 6, questions 30 to 34) |
 
 ## Links
 
