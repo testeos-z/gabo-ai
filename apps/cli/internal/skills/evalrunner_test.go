@@ -70,6 +70,9 @@ func TestEvalRunnerSkillStatesTheRules(t *testing.T) {
 		"`source_issue`", "`source_pr`", "`source_wave`", "`starting_commit`", "`spec_refs`", "`outcome_checks`", "`acceptance`",
 		"eval-set.sh check evals", "eval-set.sh propose evals",
 		"Never write a token", "no engine",
+		// Intent 0040 S1: the per-skill eval layout and the outcome check rule.
+		"`evals/skills/<skill>/`", "`skill evals:", "`skill <skill>/<file>: refused: <reason>`",
+		"outside `eval.min_tasks` and `eval.max_tasks`", "no outcome check",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("SKILL.md: missing %q", s)

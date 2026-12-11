@@ -25,6 +25,13 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
   - `acceptance`: the owner's record, `{"accepted_by": "<login>", "accepted_on": "<YYYY-MM-DD>"}`.
 - A task with no `acceptance` (or `acceptance: null`) is never run. The assistant proposes it; only the owner's acceptance adds the record. A proposal is still validated: a malformed one is refused, not skipped.
 
+## Skill Evals
+
+- Next to the end-to-end tasks, each catalog skill may ship one small eval in `evals/skills/<skill>/`, one JSON object per file (intent 0040 S1). A change to a skill adds or updates that skill's eval.
+- A skill eval holds `id` (unique across the whole set, tasks included), `skill` (the folder name), `task_input` and `outcome_checks`; `starting_commit` (40 hex), `spec_refs` and `acceptance` are optional and checked the same way as in a task. Only the owner's acceptance adds the record.
+- `eval-set.sh check` prints one line per skill eval, `skill <skill>/<file>: accepted`, `skill <skill>/<file>: not accepted` or `skill <skill>/<file>: refused: <reason>`, then `skill evals: <accepted> accepted of <evals> in <skills> skills`. A skill folder with no eval, or a file directly in `evals/skills/`, is refused. Skill evals sit outside `eval.min_tasks` and `eval.max_tasks`, and no skill eval line starts with `accepted `, so `eval-run.sh` never runs one as a task.
+- A task or skill eval with no outcome check (no `outcome_checks`, an empty list, or only blank checks) is refused: every case must say how its outcome is checked.
+
 ## Rules
 
 - A run counts only accepted tasks. A task with no acceptance record that is well formed reads `not accepted` and is skipped.
@@ -44,7 +51,8 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
 - Then each outcome check runs as a script (`bash -c`) in `tree`. Exit 0 reads `pass`, any other exit `fail`. A check the runner did not execute reads `not run (<reason>)`, never `pass`.
 - A run passes when the engine exits 0, every check passes and the coder's report holds the method evidence (see Method evidence). A task passes only when all of its runs pass. With two runs and one failing it reads `fail (1 of 2 runs)`, both run lines are kept, and the task line names the reason of the first failing run.
 - The report names the engine and `runs per task: <n>`, lists each run with its scratch path, and lists each check. The runner prints every scratch path and never removes one: the parent removes them after use.
-- Command: `bash <skill dir>/scripts/eval-run.sh run evals --head <pr head> --config gabo.yaml [--repo <dir>] [--config-path <path>]... [--pr <n>]`. Exit 0 when every task passes, 1 on a refusal, a failing task or a notice that was not posted, 2 on bad usage, 3 when a cap paused the run and no task failed.
+- Command: `bash <skill dir>/scripts/eval-run.sh run evals --head <pr head> --config gabo.yaml [--repo <dir>] [--config-path <path>]... [--pr <n>] [--engine <claude|codex|opencode|pi|all>[,...]]...`. Exit 0 when every task passes, 1 on a refusal, a failing task or a notice that was not posted, 2 on bad usage, 3 when a cap paused the run and no task failed.
+- Per engine (intent 0040 S1, D1): `--engine <claude|codex|opencode|pi|all>` (repeatable or a comma list) runs the named engines instead of `runtimes.coder`, which is then not read. Each engine is its own eval run: every case runs `eval.runs_per_task` times on it and its caps count apart. The report opens with `engines: <list>`, then one block per engine (`engine: <e>`, its cap lines, its task lines, `case <id> on <e>: pass rate <rate> (<k> of <n> runs)` for each case, its totals and `moved from pass to fail:` lines), then `pass rate per engine:` with one `engine <e>: pass rate <rate> (<k> of <n> cases)` line each. An engine whose binary is not on `PATH` reads `engine <e>: not run: <e> not found on PATH` and is not counted as a fail; with `GABO_EVAL_ENGINE_CMD` set no binary is looked up. `--pr` takes one engine only (`refused --pr: a notice measures one engine`, exit 2); an engine outside the four is refused with exit 2. Without `--engine` the report is the single-engine report below, unchanged.
 - The per-engine command lines are not yet probed against a real engine; that probe is a later task of the same intent. The fixture tests use `GABO_EVAL_ENGINE_CMD`, a fake command that the report labels as such.
 
 ## Caps (intent 0030 S8, under the rule of intent 0020)
@@ -90,7 +98,7 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
 Both validation commands print one line per file and exit 0 when the set may run or the proposal may be added, 1 on any refusal, 2 on bad usage. They write nothing.
 
 - `bash <skill dir>/scripts/eval-set.sh check evals --config gabo.yaml`: validates the whole set. The last line is `set: <accepted> accepted of <tasks> tasks, minimum <min>, maximum <max>` when the set may run.
-- `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet.
+- `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet, and its id must not be used by a task or a skill eval.
 - `bash <skill dir>/scripts/eval-set.sh config <min_tasks|max_tasks|runs_per_task|pass_threshold> --config gabo.yaml`: prints one validated count, or the pass threshold (a number from 0 to 1; nothing when unset). The runner reads its runs per task and its threshold this way.
 
 ## Hard Rules
