@@ -61,7 +61,19 @@ func TestEvalNoticeScriptNamesTheBaselineDrop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(script), "Eval run below the baseline on this head (intent 0040 S2)") {
+	s := string(script)
+	if !strings.Contains(s, "Eval run below the baseline on this head (intent 0040 S2)") {
 		t.Error("eval-run.sh: the notice for a drop below the baseline is missing")
+	}
+	// The drop counter is set once per run, before the engine loop, and only
+	// report_moved adds to it, so a drop on any engine reaches post_notice.
+	if n := strings.Count(s, "moved_tasks=0"); n != 1 {
+		t.Errorf("eval-run.sh: moved_tasks is reset %d times; it must be reset once, before the engine loop", n)
+	}
+	if !strings.Contains(s, "((moved_tasks == 0)) || drop=1") {
+		t.Error("eval-run.sh: a drop does not set drop from moved_tasks")
+	}
+	if !strings.Contains(s, "((below || drop))") {
+		t.Error("eval-run.sh: the notice is not gated on a drop below the baseline")
 	}
 }
