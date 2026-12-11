@@ -1,0 +1,14 @@
+{
+  "id": "eval-003",
+  "source_issue": 928,
+  "source_pr": 937,
+  "source_wave": "I0034-20261202T210956Z",
+  "starting_commit": "1b0d732570f50f4b5e28dfc62a0930b6bfb1a19d",
+  "task_input": "### Change type\n\nFeature (plan task of intent 0034)\n\n### Summary\n\n`gabo init` adds `gabo.local.yaml` to `.gitignore`\n\n### Context and problem\n\nIntent: docs/product/intents/0034-per-user-configuration-layers/ (spec requirements S6). Plan task T6. Depends on: —. Unblocks: —.\n\n### Proposed outcome\n\nSee plan.md task T6 and spec S6.\n\n### Scope and non-goals\n\nOnly what T6 names; one reviewable PR of about 400 changed lines. Task PR targets the intent branch.\n\n### Acceptance criteria\n\nTest first: an init test fails until a fresh `gabo init` leaves `gabo.local.yaml` in `.gitignore`; running init again adds no duplicate line and an existing `.gitignore` content is preserved.\n\n### Verification plan\n\nGo tests (go -C apps/cli test ./...) written first; structural readback for docs.\n\n### Related issues, PRs, or references\n\nIntent #921; plan: docs/product/intents/0034-per-user-configuration-layers/plan.md\n",
+  "spec_refs": [
+    "S6"
+  ],
+  "outcome_checks": [
+    "set -u\ns=\"$(mktemp -d)\"\ngo -C apps/cli build -ldflags \"-X main.buildVersion=0.0.0\" -o \"$s/gabo\" ./cmd/gabo || exit 1\nrun() { (cd \"$s/p\" && HOME=\"$s/home\" XDG_DATA_HOME=\"$s/data\" XDG_CONFIG_HOME=\"$s/config\" CI=1 GABO_NO_SELF_UPDATE=1 \"$s/gabo\" init </dev/null >>\"$s/out\" 2>&1); }\nmkdir -p \"$s/p\" \"$s/home\" && git -C \"$s/p\" init -q\nrun\n[ \"$(cat \"$s/p/.gitignore\" 2>/dev/null)\" = \"gabo.local.yaml\" ] || { echo \"fresh init did not leave gabo.local.yaml in .gitignore\"; cat \"$s/out\"; exit 1; }\nrun\n[ \"$(grep -c '^gabo.local.yaml$' \"$s/p/.gitignore\")\" = 1 ] || { echo \"second init added a duplicate line\"; exit 1; }\nrm -rf \"$s/p\" && mkdir -p \"$s/p\" && git -C \"$s/p\" init -q && printf 'node_modules/\\n# keep\\n/gabo.local.yaml\\n' >\"$s/p/.gitignore\"\ncp \"$s/p/.gitignore\" \"$s/keep\"\nrun\ncmp -s \"$s/keep\" \"$s/p/.gitignore\" || { echo \"existing .gitignore with an entry was changed\"; diff \"$s/keep\" \"$s/p/.gitignore\"; exit 1; }\nprintf 'dist' >\"$s/p/.gitignore\"\nrun\n[ \"$(cat \"$s/p/.gitignore\")\" = \"$(printf 'dist\\ngabo.local.yaml')\" ] || { echo \"existing content not kept or entry not appended\"; cat -A \"$s/p/.gitignore\"; exit 1; }\necho \"gitignore: fresh init adds gabo.local.yaml once; existing content and entries kept\"\n"
+  ]
+}

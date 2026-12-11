@@ -25,6 +25,13 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
   - `acceptance`: the owner's record, `{"accepted_by": "<login>", "accepted_on": "<YYYY-MM-DD>"}`.
 - A task with no `acceptance` (or `acceptance: null`) is never run. The assistant proposes it; only the owner's acceptance adds the record. A proposal is still validated: a malformed one is refused, not skipped.
 
+## Skill Evals
+
+- Next to the end-to-end tasks, each catalog skill may ship one small eval in `evals/skills/<skill>/`, one JSON object per file (intent 0040 S1). A change to a skill adds or updates that skill's eval.
+- A skill eval holds `id` (unique across the whole set, tasks included), `skill` (the folder name), `task_input` and `outcome_checks`; `starting_commit` (40 hex), `spec_refs` and `acceptance` are optional and checked the same way as in a task. Only the owner's acceptance adds the record.
+- `eval-set.sh check` prints one line per skill eval, `skill <skill>/<file>: accepted`, `skill <skill>/<file>: not accepted` or `skill <skill>/<file>: refused: <reason>`, then `skill evals: <accepted> accepted of <evals> in <skills> skills`. A skill folder with no eval, or a file directly in `evals/skills/`, is refused. Skill evals sit outside `eval.min_tasks` and `eval.max_tasks`, and no skill eval line starts with `accepted `, so `eval-run.sh` never runs one as a task.
+- A task or skill eval with no outcome check (no `outcome_checks`, an empty list, or only blank checks) is refused: every case must say how its outcome is checked.
+
 ## Rules
 
 - A run counts only accepted tasks. A task with no acceptance record that is well formed reads `not accepted` and is skipped.
@@ -88,7 +95,7 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
 Both validation commands print one line per file and exit 0 when the set may run or the proposal may be added, 1 on any refusal, 2 on bad usage. They write nothing.
 
 - `bash <skill dir>/scripts/eval-set.sh check evals --config gabo.yaml`: validates the whole set. The last line is `set: <accepted> accepted of <tasks> tasks, minimum <min>, maximum <max>` when the set may run.
-- `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet.
+- `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet, and its id must not be used by a task or a skill eval.
 - `bash <skill dir>/scripts/eval-set.sh config <min_tasks|max_tasks|runs_per_task|pass_threshold> --config gabo.yaml`: prints one validated count, or the pass threshold (a number from 0 to 1; nothing when unset). The runner reads its runs per task and its threshold this way.
 
 ## Hard Rules
