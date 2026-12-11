@@ -1167,5 +1167,111 @@ else
   bad "rule: no cleared marker is posted for a head that carries its own notice (posted $(posted notice-rule))"
 fi
 
+# --- I0040 S1: per-engine runs (engine selector) ----------------------------
+# Engine stubs stand in for the four engine binaries: claude, codex and pi are
+# on PATH, opencode is not, so it reads `not run`. GABO_EVAL_ENGINE_CMD is not
+# set: the runner calls each stub by its engine name. codex fails its second run.
+stubs="$work/engines"
+mkdir -p "$stubs"
+cat >"$stubs/engine-stub" <<'EOF'
+#!/usr/bin/env bash
+me="$(basename "$0")"
+n=$(( $(cat "$STUB_DIR/$me.count" 2>/dev/null || echo 0) + 1 ))
+echo "$n" >"$STUB_DIR/$me.count"
+cat >/dev/null
+if [[ "$me" == codex && "$n" == 2 ]]; then echo broken >out.txt; else echo done >out.txt; fi
+cat "$STUB_REPORT"
+EOF
+chmod +x "$stubs/engine-stub"
+for b in claude codex pi; do ln -s engine-stub "$stubs/$b"; done
+# Only the stubs and the system tool directories: no real engine binary.
+stub_path="$stubs:$work/shim:/usr/bin:/bin:/usr/sbin:/sbin"
+if PATH="$stub_path" command -v opencode >/dev/null 2>&1; then
+  bad "engines: fixture PATH must not hold an opencode binary ($(PATH="$stub_path" command -v opencode))"
+fi
+cfg_engines="$work/engines.yaml"
+printf 'runtimes:\n  coder: session\neval:\n  min_tasks: 1\n  runs_per_task: 3\n' >"$cfg_engines"
+
+# engine_eval <name> <evals-dir> <config> <args...>: the runner with the engine
+# stubs on PATH and no fake command; prints its output, returns its code.
+engine_eval() {
+  local name="$1" evals="$2" cfg="$3"
+  shift 3
+  mkdir -p "$work/$name.stubs"
+  env -u GABO_EVAL_ENGINE_CMD STUB_DIR="$work/$name.stubs" STUB_REPORT="$work/bin/report-full.txt" \
+    PATH="$stub_path" bash "$script" run "$evals" --repo "$repo" --head "$head" --config "$cfg" "$@" 2>&1
+}
+stub_count() { cat "$work/$1.stubs/$2.count" 2>/dev/null || echo 0; }
+
+e="$work/engines-all/evals"
+two_tasks "$e"
+out="$(engine_eval engines-all "$e" "$cfg_engines" --engine all)"
+code=$?
+has "engines: all runs the four engines and fails on codex's failing run" "$code" 1 \
+  "engines: claude, codex, opencode, pi" "$out"
+has "engines: claude's report block names the engine" "$code" 1 "engine: claude" "$out"
+has "engines: pass rate per case on claude" "$code" 1 "case eval-001 on claude: pass rate 1.00 (3 of 3 runs)" "$out"
+has "engines: pass rate per case on codex, one run of three failed" "$code" 1 \
+  "case eval-001 on codex: pass rate 0.67 (2 of 3 runs)" "$out"
+has "engines: pass rate per case on codex, the second case passed" "$code" 1 \
+  "case eval-002 on codex: pass rate 1.00 (3 of 3 runs)" "$out"
+has "engines: pass rate per engine on claude" "$code" 1 "engine claude: pass rate 1.00 (2 of 2 cases)" "$out"
+has "engines: pass rate per engine on codex" "$code" 1 "engine codex: pass rate 0.50 (1 of 2 cases)" "$out"
+has "engines: pass rate per engine on pi" "$code" 1 "engine pi: pass rate 1.00 (2 of 2 cases)" "$out"
+has "engines: a missing engine binary reads not run with its reason" "$code" 1 \
+  "engine opencode: not run: opencode not found on PATH" "$out"
+if [[ "$(stub_count engines-all claude)/$(stub_count engines-all codex)/$(stub_count engines-all pi)" == 6/6/6 ]]; then
+  ok "engines: each engine runs each case eval.runs_per_task times (3 runs x 2 cases)"
+else
+  bad "engines: each engine runs each case 3 times (claude/codex/pi $(stub_count engines-all claude)/$(stub_count engines-all codex)/$(stub_count engines-all pi))"
+fi
+if grep -q "^engine opencode: pass rate\|^engine opencode: fail\|case [^ ]* on opencode" <<<"$out"; then
+  bad "engines: a missing engine is not counted as a fail or a pass"
+else
+  ok "engines: a missing engine is not counted as a fail or a pass"
+fi
+
+e="$work/engines-missing/evals"
+two_tasks "$e"
+out="$(engine_eval engines-missing "$e" "$cfg_engines" --engine opencode)"
+code=$?
+has "engines: an engine whose binary is missing is not a fail (exit 0)" "$code" 0 \
+  "engine opencode: not run: opencode not found on PATH" "$out"
+
+e="$work/engines-pick/evals"
+two_tasks "$e"
+out="$(engine_eval engines-pick "$e" "$cfg_engines" --engine pi --engine claude)"
+code=$?
+has "engines: a selector of two engines runs only those, in the given order" "$code" 0 \
+  "engines: pi, claude" "$out"
+if [[ "$(stub_count engines-pick codex)" == 0 && "$(stub_count engines-pick pi)" == 6 ]]; then
+  ok "engines: an engine left out of the selector never starts"
+else
+  bad "engines: an engine left out of the selector never starts (codex $(stub_count engines-pick codex), pi $(stub_count engines-pick pi))"
+fi
+
+e="$work/engines-comma/evals"
+two_tasks "$e"
+out="$(engine_eval engines-comma "$e" "$cfg_engines" --engine claude,codex)"
+code=$?
+has "engines: a comma list selects engines too" "$code" 1 "engines: claude, codex" "$out"
+
+e="$work/engines-bad/evals"
+two_tasks "$e"
+out="$(engine_eval engines-bad "$e" "$cfg_engines" --engine gemini)"
+code=$?
+has "engines: an engine outside the four is refused as bad usage" "$code" 2 \
+  "refused --engine: gemini is not claude, codex, opencode, pi or all" "$out"
+
+out="$(engine_eval engines-pr "$e" "$cfg_engines" --engine all --pr 42)"
+code=$?
+has "engines: --pr takes one engine; each engine is its own eval run" "$code" 2 \
+  "refused --pr: a notice measures one engine" "$out"
+if [[ ! -s "$work/gh.log" ]] || ! grep -q . "$work/gh.log"; then
+  ok "engines: a refused --pr calls no gh"
+else
+  bad "engines: a refused --pr calls no gh"
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
