@@ -886,6 +886,7 @@ fi
 body_has "S9 the notice names the head commit" "$body" "head: $head"
 body_has "S9 the notice names the pass rate and the tasks" "$body" "pass rate: 0.50 (1 of 2 tasks)"
 body_has "S9 the notice names the threshold" "$body" "threshold: 0.9"
+body_has "0040 S2 a run below the threshold keeps the threshold wording, not the baseline one" "$body" "Eval run below the threshold on this head (intent 0030 S9)"
 body_has "S9 the notice names each failed task and its reason" "$body" \
   "- eval-002: check grep -qx done out.txt failed (exit 1)"
 body_has "S9 the notice names the run id and its memory topic" "$body" "memory topic: gabo/eval/$head/"
@@ -928,6 +929,55 @@ if [[ "$(posted notice-above)" == 0 ]]; then
   ok "S9 a run at or above the threshold posts no comment"
 else
   bad "S9 a run at or above the threshold posts no comment (posted $(posted notice-above))"
+fi
+
+# Intent 0040 S2 (T3): a complete run at or above the threshold in which a task
+# that passed on the accepted baseline fails now posts the same notice, so the
+# merge hold of intent 0030 S10 holds a drop below the baseline too.
+cfg_notice_low="$work/notice-low.yaml"
+printf 'runtimes:\n  coder: claude\neval:\n  min_tasks: 1\n  pass_threshold: 0.4\n' >"$cfg_notice_low"
+e="$work/notice-drop/evals"
+two_tasks "$e"
+out="$(notice_run notice-drop "$e" "$cfg_notice_low" 1)"
+code=$?
+has "0040 S2 the baseline task that fails now is reported as moved" "$code" 1 \
+  "moved from pass to fail: eval-001:" "$out"
+has "0040 S2 a drop below the baseline at or above the threshold posts the notice" "$code" 1 \
+  "notice: posted notice on PR #42 for head $head" "$out"
+if [[ "$(posted notice-drop)" == 1 ]]; then
+  ok "0040 S2 exactly one comment is posted for a drop below the baseline"
+else
+  bad "0040 S2 exactly one comment is posted for a drop below the baseline (posted $(posted notice-drop))"
+fi
+body="$(last_body notice-drop)"
+if [[ "$(head -n 1 <<<"$body")" == "<!-- gabo-eval-notice sha=$head -->" ]]; then
+  ok "0040 S2 the drop notice opens with the intent 0030 marker line for the head"
+else
+  bad "0040 S2 the drop notice opens with the intent 0030 marker line for the head: $(head -n 1 <<<"$body")"
+fi
+body_has "0040 S2 the drop notice says below the baseline" "$body" \
+  "Eval run below the baseline on this head (intent 0040 S2)"
+body_has "0040 S2 the drop notice names the task that moved" "$body" "- eval-001: "
+if grep -Fq "below the threshold" <<<"$body"; then
+  bad "0040 S2 a drop at or above the threshold never says below the threshold"
+else
+  ok "0040 S2 a drop at or above the threshold never says below the threshold"
+fi
+
+# Unchanged otherwise: at or above the threshold, a failing task that did not pass
+# on the baseline posts no notice.
+e="$work/notice-nodrop/evals"
+two_tasks "$e"
+out="$(notice_run notice-nodrop "$e" "$cfg_notice_low" 2)"
+code=$?
+has "0040 S2 a failing task not on the baseline is no drop" "$code" 1 \
+  "moved from pass to fail: none" "$out"
+has "0040 S2 with no drop at or above the threshold no notice is posted" "$code" 1 \
+  "notice: none (at or above the threshold; no notice on PR #42)" "$out"
+if [[ "$(posted notice-nodrop)" == 0 ]]; then
+  ok "0040 S2 with no drop at or above the threshold nothing is posted"
+else
+  bad "0040 S2 with no drop at or above the threshold nothing is posted (posted $(posted notice-nodrop))"
 fi
 
 # S9 threshold not set: the notice is posted and says so (PD4).
