@@ -7,6 +7,7 @@
 #
 #   eval-run.sh run <evals-dir> --head <ref> --config <gabo.yaml>
 #                   [--repo <dir>] [--config-path <path>]... [--pr <n>]
+#                   [--engine <claude|codex|opencode|pi|all>[,...]]...
 #
 # --head      the PR head whose changed configuration is applied (required).
 # --repo      the repository that holds the starting commits (default: .).
@@ -14,7 +15,14 @@
 #             changed paths are not applied (default: gabo.yaml .gabo .claude
 #             AGENTS.md).
 # --pr        the PR the notice goes on (intent 0030 S9). Without it the run calls
-#             no gh at all.
+#             no gh at all. With --engine it takes one engine only.
+# --engine    the engines to run (intent 0040 S1, D1), repeatable or a comma
+#             list, `all` for the four; runtimes.coder is then not read. Each
+#             engine is its own eval run: it runs every case eval.runs_per_task
+#             times, its caps count apart, and the report gives the pass rate per
+#             case and per engine. An engine whose binary is not on PATH reads
+#             `engine <e>: not run: <e> not found on PATH` and is not a fail.
+#             Without --engine the run is the single-engine run of runtimes.coder.
 #
 # The run writes nothing outside its scratch copies, except the notice: with --pr
 # it posts one comment on that PR (see Notice below), and nothing else: no push,
@@ -67,7 +75,7 @@ here="$(cd "$(dirname "$0")" && pwd -P)"
 set_script="$here/eval-set.sh"
 
 usage() {
-  echo "usage: eval-run.sh run <evals-dir> --head <ref> --config <gabo.yaml> [--repo <dir>] [--config-path <path>]... [--pr <n>]" >&2
+  echo "usage: eval-run.sh run <evals-dir> --head <ref> --config <gabo.yaml> [--repo <dir>] [--config-path <path>]... [--pr <n>] [--engine <claude|codex|opencode|pi|all>[,...]]..." >&2
   exit 2
 }
 
@@ -81,6 +89,7 @@ config=""
 repo="."
 pr_number=""
 paths=()
+engines=()
 while (($#)); do
   case "$1" in
     --head)
@@ -108,11 +117,36 @@ while (($#)); do
       paths+=("$2")
       shift 2
       ;;
+    --engine)
+      [[ -n "${2:-}" ]] || usage
+      IFS=, read -r -a sel <<<"$2"
+      for e in "${sel[@]}"; do
+        case "$e" in
+          all) picked=(claude codex opencode pi) ;;
+          claude | codex | opencode | pi) picked=("$e") ;;
+          *)
+            echo "refused --engine: $e is not claude, codex, opencode, pi or all" >&2
+            exit 2
+            ;;
+        esac
+        for p in "${picked[@]}"; do
+          [[ " ${engines[*]-} " == *" $p "* ]] || engines+=("$p")
+        done
+      done
+      shift 2
+      ;;
     *) usage ;;
   esac
 done
 [[ -n "$head_ref" && -n "$config" ]] || usage
 ((${#paths[@]} > 0)) || paths=(gabo.yaml .gabo .claude AGENTS.md)
+# multi: the engines come from --engine (intent 0040 S1), not runtimes.coder.
+multi=0
+((${#engines[@]} == 0)) || multi=1
+if ((multi)) && [[ -n "$pr_number" ]] && ((${#engines[@]} > 1)); then
+  echo "refused --pr: a notice measures one engine; run each engine as its own eval run" >&2
+  exit 2
+fi
 
 git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || {
   echo "refused --repo: $repo is not a git repository" >&2
@@ -141,12 +175,17 @@ cap_turns="$(bash "$set_script" config turns_per_task_run --config "$config")" |
 cap_runs="$(bash "$set_script" config task_runs_per_eval_run --config "$config")" || exit 1
 threshold="$(bash "$set_script" config pass_threshold --config "$config")" || exit 1
 
-engine="$(cfg_value runtimes coder)"
-case "$engine" in
-  "") echo "refused config: runtimes.coder is not set" >&2; exit 1 ;;
-  claude | codex | pi | opencode) ;;
-  *) echo "refused config: runtimes.coder must be claude, codex, pi or opencode" >&2; exit 1 ;;
-esac
+if ((multi)); then
+  engine="${engines[0]}"
+else
+  engine="$(cfg_value runtimes coder)"
+  case "$engine" in
+    "") echo "refused config: runtimes.coder is not set" >&2; exit 1 ;;
+    claude | codex | pi | opencode) ;;
+    *) echo "refused config: runtimes.coder must be claude, codex, pi or opencode" >&2; exit 1 ;;
+  esac
+  engines=("$engine")
+fi
 
 set_out="$(bash "$set_script" check "$dir" --config "$config" 2>&1)" || {
   printf '%s\n' "$set_out"
@@ -549,13 +588,118 @@ pr_comment_bodies() {
     jq -rs --arg u "$2" 'add // [] | .[] | select(.user.login == $u) | .body'
 }
 
-engine_label="$engine"
-[[ -z "${GABO_EVAL_ENGINE_CMD:-}" ]] || engine_label="$engine (fake command: GABO_EVAL_ENGINE_CMD)"
+# run_set: one eval run of the accepted set on $engine. It prints the task lines
+# and leaves its counts in failed_tasks, anyfail, passing_tasks, total_tasks,
+# not_run_tasks, paused, failures_rec and case_rec (one line per case: id, runs
+# passed, runs per task, or the cap that cut it).
+run_set() {
+  local f id start input passed run_fails first_why stop_cap note n task_runs=0
+  failed_tasks=0
+  anyfail=0
+  passing_tasks=0
+  total_tasks=0
+  not_run_tasks=0
+  paused=""
+  failures_rec=""
+  case_rec=""
+  for f in "${accepted_files[@]}"; do
+    total_tasks=$((total_tasks + 1))
+    id="$(jq -r '.id' "$f")"
+    start="$(jq -r '.starting_commit' "$f")"
+    input="$(jq -r '.task_input' "$f")"
+    if [[ -z "$paused" && -n "$cap_runs" ]] && ((task_runs >= cap_runs)); then
+      paused="eval.cap.task_runs_per_eval_run"
+    fi
+    if [[ -n "$paused" ]]; then
+      echo "task $id: not run: cap $paused"
+      not_run_tasks=$((not_run_tasks + 1))
+      case_rec+="$id"$'\t'"cap $paused"$'\n'
+      continue
+    fi
+    echo "task $id: starting $start"
+    passed=0
+    run_fails=0
+    first_why=""
+    stop_cap=""
+    for ((n = 1; n <= runs; n++)); do
+      if [[ -n "$cap_runs" ]] && ((task_runs >= cap_runs)); then
+        stop_cap="eval.cap.task_runs_per_eval_run"
+        break
+      fi
+      task_runs=$((task_runs + 1))
+      if run_one "$f" "$id" "$start" "$n" "$input"; then
+        passed=$((passed + 1))
+      elif [[ "$run_verdict" == cut ]]; then
+        stop_cap="eval.cap.turns_per_task_run"
+        break
+      else
+        run_fails=$((run_fails + 1))
+        [[ -n "$first_why" ]] || first_why="$run_why"
+      fi
+    done
+    anyfail=$((anyfail + run_fails))
+    if [[ -n "$stop_cap" ]]; then
+      paused="$stop_cap"
+      note=""
+      ((run_fails == 0)) || note=" (a run before the cap failed)"
+      echo "task $id: not run: cap $stop_cap$note"
+      not_run_tasks=$((not_run_tasks + 1))
+      case_rec+="$id"$'\t'"cap $stop_cap"$'\n'
+    elif ((passed == runs)); then
+      passing_tasks=$((passing_tasks + 1))
+      echo "task $id: pass ($passed of $runs runs)"
+      case_rec+="$id"$'\t'"$passed"$'\n'
+    else
+      echo "task $id: fail ($passed of $runs runs): $first_why"
+      failed_tasks=$((failed_tasks + 1))
+      failures_rec+="$id"$'\t'"$first_why"$'\n'
+      case_rec+="$id"$'\t'"$passed"$'\n'
+    fi
+  done
+}
+
+# report_totals: the count and pass rate lines of one eval run (none when paused).
+report_totals() {
+  if [[ -n "$paused" ]]; then
+    echo "tasks: $total_tasks, failing: $failed_tasks, not run: $not_run_tasks"
+  else
+    pass_rate="$(awk -v a="$passing_tasks" -v b="$total_tasks" 'BEGIN { printf "%.2f", a / b }')"
+    echo "tasks: $total_tasks, failing: $failed_tasks"
+    echo "pass rate: $pass_rate ($passing_tasks of $total_tasks tasks)"
+  fi
+}
+
+# report_cases: the pass rate of each case on $engine (intent 0040 S1): the runs
+# that passed out of eval.runs_per_task, or the cap that cut the case.
+report_cases() {
+  local id got
+  while IFS=$'\t' read -r id got; do
+    [[ -n "$id" ]] || continue
+    if [[ "$got" == cap* ]]; then
+      echo "case $id on $engine: not run: $got"
+    else
+      echo "case $id on $engine: pass rate $(awk -v a="$got" -v b="$runs" 'BEGIN { printf "%.2f", a / b }') ($got of $runs runs)"
+    fi
+  done <<<"$case_rec"
+}
+
+engine_label() {
+  if [[ -n "${GABO_EVAL_ENGINE_CMD:-}" ]]; then
+    echo "$engine (fake command: GABO_EVAL_ENGINE_CMD)"
+  else
+    echo "$engine"
+  fi
+}
+
 echo "eval-run: head $head"
 echo "run id: $run_id"
 echo "memory topic: gabo/eval/$head/$run_id"
 echo "changed configuration: $changed_cfg"
-echo "engine: $engine_label"
+if ((multi)); then
+  echo "engines: $(printf '%s\n' "${engines[@]}" | paste -sd, - | sed 's/,/, /g')"
+else
+  echo "engine: $(engine_label)"
+fi
 echo "runs per task: $runs"
 if [[ -n "$threshold" ]]; then
   echo "threshold: $threshold"
@@ -567,83 +711,62 @@ if [[ -n "$baseline_commit" ]]; then
 else
   echo "baseline: none"
 fi
-report_caps
 
-failed_tasks=0
-anyfail=0
 notice_failed=0
-total_tasks=0
-not_run_tasks=0
-task_runs=0
-paused=""
-for f in "${accepted_files[@]}"; do
-  total_tasks=$((total_tasks + 1))
-  id="$(jq -r '.id' "$f")"
-  start="$(jq -r '.starting_commit' "$f")"
-  input="$(jq -r '.task_input' "$f")"
-  if [[ -z "$paused" && -n "$cap_runs" ]] && ((task_runs >= cap_runs)); then
-    paused="eval.cap.task_runs_per_eval_run"
-  fi
-  if [[ -n "$paused" ]]; then
-    echo "task $id: not run: cap $paused"
-    not_run_tasks=$((not_run_tasks + 1))
-    continue
-  fi
-  echo "task $id: starting $start"
-  passed=0
-  run_fails=0
-  first_why=""
-  stop_cap=""
-  for ((n = 1; n <= runs; n++)); do
-    if [[ -n "$cap_runs" ]] && ((task_runs >= cap_runs)); then
-      stop_cap="eval.cap.task_runs_per_eval_run"
-      break
+total_fail=0
+any_paused=0
+if ((multi)); then
+  # Each engine is its own eval run (intent 0040 S1, D1). An engine whose binary
+  # is missing is not run and not counted; the fake command replaces every binary.
+  summary=""
+  ran=0
+  for engine in "${engines[@]}"; do
+    if [[ -z "${GABO_EVAL_ENGINE_CMD:-}" ]] && ! command -v "$engine" >/dev/null 2>&1; then
+      echo "engine $engine: not run: $engine not found on PATH"
+      summary+="engine $engine: not run: $engine not found on PATH"$'\n'
+      continue
     fi
-    task_runs=$((task_runs + 1))
-    if run_one "$f" "$id" "$start" "$n" "$input"; then
-      passed=$((passed + 1))
-    elif [[ "$run_verdict" == cut ]]; then
-      stop_cap="eval.cap.turns_per_task_run"
-      break
+    ran=1
+    echo "engine: $(engine_label)"
+    report_caps
+    run_set
+    report_totals
+    report_cases
+    report_moved
+    total_fail=$((total_fail + failed_tasks + anyfail))
+    if [[ -n "$paused" ]]; then
+      any_paused=1
+      echo "status: engine $engine paused by cap $paused; the tasks marked not run were cut or not started"
+      summary+="engine $engine: paused by cap $paused"$'\n'
     else
-      run_fails=$((run_fails + 1))
-      [[ -n "$first_why" ]] || first_why="$run_why"
+      summary+="engine $engine: pass rate $pass_rate ($passing_tasks of $total_tasks cases)"$'\n'
     fi
   done
-  anyfail=$((anyfail + run_fails))
-  if [[ -n "$stop_cap" ]]; then
-    paused="$stop_cap"
-    note=""
-    ((run_fails == 0)) || note=" (a run before the cap failed)"
-    echo "task $id: not run: cap $stop_cap$note"
-    not_run_tasks=$((not_run_tasks + 1))
-  elif ((passed == runs)); then
-    passing_tasks=$((passing_tasks + 1))
-    echo "task $id: pass ($passed of $runs runs)"
+  echo "pass rate per engine:"
+  printf '%s' "$summary"
+  if [[ -n "$pr_number" ]] && ((ran == 0)); then
+    echo "notice: none (engine $engine not run: a notice is posted only for a run)"
   else
-    echo "task $id: fail ($passed of $runs runs): $first_why"
-    failed_tasks=$((failed_tasks + 1))
-    failures_rec+="$id"$'\t'"$first_why"$'\n'
+    post_notice
   fi
-done
-
-if [[ -n "$paused" ]]; then
-  echo "tasks: $total_tasks, failing: $failed_tasks, not run: $not_run_tasks"
+  ((any_paused == 0)) || echo "continue or stop?"
 else
-  pass_rate="$(awk -v a="$passing_tasks" -v b="$total_tasks" 'BEGIN { printf "%.2f", a / b }')"
-  echo "tasks: $total_tasks, failing: $failed_tasks"
-  echo "pass rate: $pass_rate ($passing_tasks of $total_tasks tasks)"
-fi
-report_moved
-post_notice
-if [[ -n "$paused" ]]; then
-  echo "status: paused by cap $paused; the tasks marked not run were cut or not started"
-  echo "continue or stop?"
+  report_caps
+  run_set
+  report_totals
+  report_moved
+  post_notice
+  total_fail=$((failed_tasks + anyfail))
+  if [[ -n "$paused" ]]; then
+    any_paused=1
+    echo "status: paused by cap $paused; the tasks marked not run were cut or not started"
+    echo "continue or stop?"
+  fi
 fi
 echo "scratch copies, kept for the parent to remove:"
 for s in "${scratches[@]}"; do
   echo "  $s"
 done
-if ((failed_tasks > 0 || anyfail > 0 || notice_failed > 0)); then exit 1; fi
-if [[ -n "$paused" ]]; then exit 3; fi
+if ((total_fail > 0 || notice_failed > 0)); then exit 1; fi
+if ((any_paused)); then exit 3; fi
 exit 0
