@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0040-profile-workers-human-like-review-and-measured-skills |
-| status | Draft |
+| status | Specified (spec accepted by the owner 2026-12-11) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change, see open question 12 of the spec) |
 | intent issue | [#1164](https://github.com/testeos-z/gabo-ai/issues/1164) |
@@ -66,10 +66,10 @@ What is wrong or missing today, in product terms:
 
 | # | question | status |
 |---|---|---|
-| 1 | Worker naming: `gabo-worker-<profile>` or `gabo-wk-<profile>` (L5 gives both)? | carried to spec (question 1) |
-| 2 | Which planning-fold stages (R6) belong to this intent? | carried to spec (question 11) |
-| 3 | Which product card holds this change, since #171 is closed? | carried to spec (question 12) |
-| 4 | Every other open point | carried to spec section 6 |
+| 1 | Worker naming: `gabo-worker-<profile>` or `gabo-wk-<profile>` (L5 gives both)? | answered by the owner 2026-12-11 (spec question 1) |
+| 2 | Which planning-fold stages (R6) belong to this intent? | answered by the owner 2026-12-11 (spec question 11) |
+| 3 | Which product card holds this change, since #171 is closed? | answered by the owner 2026-12-11 (spec question 12) |
+| 4 | Every other open point | answered by the owner 2026-12-11 (spec section 6) |
 
 ## Links
 

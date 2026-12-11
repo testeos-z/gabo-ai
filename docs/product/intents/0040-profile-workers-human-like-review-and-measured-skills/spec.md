@@ -3,12 +3,12 @@
 | field | value |
 |---|---|
 | intent | [0040-profile-workers-human-like-review-and-measured-skills](intent.md) |
-| status | Draft |
+| status | Accepted |
 | owner | gabo-pm |
 | contributors | — (no product screen and no stored data: sections 3 and 4 are not applicable) |
 | date | 2026-12-11 |
 
-`gabo.yaml` mode is `auto`, but the owner is present and asked that nothing be applied automatically. So no item here is **Proposed (auto)**: every choice the owner has not stated is marked **Recommended** and listed in section 6 for the owner's decision. Owner statements are quoted verbatim from the intent (L1 to L7). Section 7 is the owner's.
+`gabo.yaml` mode is `auto`, but the owner was present and asked that nothing be applied automatically. Every open question was decided by the owner on 2026-12-11 (section 6, resolver: owner, mode: manual); no item is **Proposed (auto)**. Owner statements are quoted verbatim from the intent (L1 to L7).
 
 Evidence labels: **owner statement** (L1 to L7), **repository evidence** (`origin/dev`, 2026-12-11), **public evidence** (the article cited in L1), **recommendation** (assistant or gabo-pm, not decided).
 
@@ -81,8 +81,8 @@ The change touches the catalog skills, the agent templates and `agents.yaml`, th
 | id | decision | options considered | choice | consequences |
 |---|---|---|---|---|
 | D1 | Order of work | all at once / measure first, then one change at a time | Measure first, one change at a time (owner accepted the assistant's guidance, L5) | Part A blocks every other part; the intent spans several waves |
-| D2 | Shape of profile workers | one prompt per profile / thin agents from one shared template plus a profile skill | **Recommended**: thin agents generated from `agents.yaml` with one shared template plus the profile skill | No per-profile prompt sprawl; a new profile is a skill plus one `agents.yaml` row |
-| D3 | Worker name pattern | `gabo-worker-<profile>` / `gabo-wk-<profile>` | **Recommended**: `gabo-worker-<profile>` (readable, matches "worker"); owner decides (question 1) | One pattern for all profiles |
+| D2 | Shape of profile workers | one prompt per profile / thin agents from one shared template plus a profile skill | Owner-confirmed 2026-12-11: thin agents generated from `agents.yaml` with one shared template plus the profile skill | No per-profile prompt sprawl; a new profile is a skill plus one `agents.yaml` row |
+| D3 | Worker name pattern | `gabo-worker-<profile>` / `gabo-wk-<profile>` | Owner-confirmed 2026-12-11: `gabo-worker-<profile>` (readable, matches "worker"); question 1 | One pattern for all profiles |
 | D4 | Rename delivery | in-place rename / rename with migration and own commit | Rename with migration in its own commit, high-risk item 3 | Independent verifier and native review apply to that commit |
 | D5 | Reviewer | replace the gate / keep the gate and add a human-like layer as skills | Keep the deterministic gate, add the layer per task type (assistant guidance) | Merge gate contract unchanged |
 | D6 | Outcome format | prose lines / fixed JSON schema validated by a script | Fixed JSON schema (R2) | Gates stop parsing prose; contract change, high-risk item 3 |
@@ -90,8 +90,8 @@ The change touches the catalog skills, the agent templates and `agents.yaml`, th
 | D8 | Wave todo list | gabo-owned list / engine native tool with fallback | Engine native tool, engine-neutral, stated fallback | A per-engine probe is needed (question 13) |
 | D9 | Status skills | extend `gabo-status` / two new skills | Two new skills, `gabo-status-wave` and `gabo-status-task` (owner statement L5.4) | `gabo-status` keeps intents only |
 | D10 | Planning fold | merge roles now / staged Role Trial | Staged Role Trial; the structural planner is a later intent | No contract change in this intent from R6 |
-| D11 | Managing worker profiles | in-session skill only / CLI only / both | **Recommended** (assistant): both; an in-session skill `gabo-workers` for list, show, propose and retire (no `gabo` binary during the work, TRD D18), and `gabo worker list`, `gabo worker add <profile>` and `gabo worker remove <profile>` at setup time, consistent with `gabo init` and `gabo check` | Two surfaces share one source, `agents.yaml`; owner decides (questions 18 to 20) |
-| D12 | Project standards as deterministic checks | one skill for all kinds / the skill plus references per kind / one skill per kind | **Recommended** (assistant): one skill with references per kind, inspired by Codely's `deterministify` skill (agent-harness, MIT per its metadata; credited here, no text copied) | Ties to S7 (rules in tools) and S1/S2 (rule tests run in CI); its input is the conventions flow of intent 0036; owner decides (question 21) |
+| D11 | Managing worker profiles | in-session skill only / CLI only / both | Owner-confirmed 2026-12-11: both; an in-session skill `gabo-workers` for list, show, propose and retire (no `gabo` binary during the work, TRD D18), and `gabo worker list`, `gabo worker add <profile>` and `gabo worker remove <profile>` at setup time, consistent with `gabo init` and `gabo check` | Two surfaces share one source, `agents.yaml`; questions 18 to 20 |
+| D12 | Project standards as deterministic checks | one skill for all kinds / the skill plus references per kind / one skill per kind | Owner-confirmed 2026-12-11: one skill with references per kind, inspired by Codely's `deterministify` skill (agent-harness, MIT per its metadata; credited here, no text copied) | Ties to S7 (rules in tools) and S1/S2 (rule tests run in CI); its input is the conventions flow of intent 0036; question 21 |
 
 ## 3. UX and app flow (optional)
 
@@ -115,31 +115,31 @@ Not applicable: no stored data changes. Memory records (usage, eval runs) use th
 
 ## 6. Open questions
 
-Every item is open for the owner. Each carries gabo-pm's or the assistant's **Recommended** answer; none is applied.
+The owner accepted every recommended answer on 2026-12-11 ("asi acepto"); question 15 was already answered by L4.
 
 | # | question | status |
 |---|---|---|
-| 1 | Worker name pattern: `gabo-worker-<profile>` or `gabo-wk-<profile>`? | open, owner. Recommended: `gabo-worker-<profile>` |
-| 2 | Initial worker profiles? | open, owner. Recommended: `coder`, `design`, `math`, `docs`; more only through S11 with the owner's approval |
-| 3 | How long does `gabo-coder` keep working after the rename? | open, owner. Recommended: one minor release as an alias of the code worker with a `gabo check` warning, then a former agent |
-| 4 | Does a human-like review finding block the merge? | open, owner. Recommended: block only when the finding fails an acceptance criterion of the spec (counts as a fix round); other findings are advisory on the PR |
-| 5 | Which browser driver runs the E2E review? | open, owner. Recommended: decided in the plan by one probe; Orca browser and zen are options; it must run without the owner's logged-in sessions |
-| 6 | How many runs per eval case, and which engines are required? | open, owner. Recommended: 3 runs per case; all four engines where installed, otherwise `not run: <reason>` |
-| 7 | Size target for trimmed skills? | open, owner. Recommended: no fixed number; the gate is no eval drop, with before and after sizes reported |
-| 8 | Cost source per engine? | open, owner. Recommended: only engine-reported figures; otherwise `unknown (<engine>: <reason>)`, never estimates |
-| 9 | When is a skill a removal candidate? | open, owner. Recommended: not loaded in 5 consecutive waves; the owner decides each removal |
-| 10 | Who is the default DRI of each skill? | open, owner. Recommended: the owner's alias until reassigned |
-| 11 | Which R6 stages belong to this intent? | open, owner. Recommended: stages 1 and 2 here; the structural `gabo-planner` agent is a separate intent after 3 to 5 waves and the owner's decision |
-| 12 | Which product card holds this change, since #171 is closed? | open, owner. Recommended: keep #171 as intents 0038 and 0039 did, unless the owner names another card |
-| 13 | Pi's native todo tool and the fallback | open, carried to plan. Recommended: probe each engine in the plan; fallback is a checklist printed by the assistant at each state change |
-| 14 | Which engines get the web tool for workers? | open, owner. Recommended: every engine that has one; elsewhere `web research: not available (<engine>)` |
+| 1 | Worker name pattern: `gabo-worker-<profile>` or `gabo-wk-<profile>`? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): `gabo-worker-<profile>` |
+| 2 | Initial worker profiles? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): `coder`, `design`, `math`, `docs`; more only through S11 with the owner's approval |
+| 3 | How long does `gabo-coder` keep working after the rename? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): one minor release as an alias of the code worker with a `gabo check` warning, then a former agent |
+| 4 | Does a human-like review finding block the merge? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): block only when the finding fails an acceptance criterion of the spec (counts as a fix round); other findings are advisory on the PR |
+| 5 | Which browser driver runs the E2E review? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): decided in the plan by one probe; Orca browser and zen are options; it must run without the owner's logged-in sessions |
+| 6 | How many runs per eval case, and which engines are required? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): 3 runs per case; all four engines where installed, otherwise `not run: <reason>` |
+| 7 | Size target for trimmed skills? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): no fixed number; the gate is no eval drop, with before and after sizes reported |
+| 8 | Cost source per engine? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): only engine-reported figures; otherwise `unknown (<engine>: <reason>)`, never estimates |
+| 9 | When is a skill a removal candidate? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): not loaded in 5 consecutive waves; the owner decides each removal |
+| 10 | Who is the default DRI of each skill? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): the owner's alias until reassigned |
+| 11 | Which R6 stages belong to this intent? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): stages 1 and 2 here; the structural `gabo-planner` agent is a separate intent after 3 to 5 waves and the owner's decision |
+| 12 | Which product card holds this change, since #171 is closed? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): keep #171 as intents 0038 and 0039 did, unless the owner names another card |
+| 13 | Pi's native todo tool and the fallback | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): probe each engine in the plan; fallback is a checklist printed by the assistant at each state change |
+| 14 | Which engines get the web tool for workers? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): every engine that has one; elsewhere `web research: not available (<engine>)` |
 | 15 | One intent or several? | answered by the owner: "sera un intent completo" (L4). The plan orders the parts and may run them as several waves |
-| 16 | Can a wave of a client project become a shared eval case? | open, owner. Recommended: no; replay cases come only from gabo-ai's own waves, client waves stay in their repository |
-| 17 | Transition from prose outcomes to JSON | open, owner. Recommended: JSON only, introduced in the same release as the worker rename, with no prose fallback |
-| 18 | In-session skill for managing worker profiles? | open, owner. Recommended (assistant): `gabo-workers`, run in the main session: list (name, skills, review type, done contract, usage count), show one, propose a new profile, retire one; create and retire need the owner's approval |
-| 19 | Setup-time CLI for worker profiles? | open, owner. Recommended (assistant): `gabo worker list`, `gabo worker add <profile>` and `gabo worker remove <profile>`, editing `agents.yaml` and rebuilding the agent files of every runtime, validated by `gabo check`; adding commands is a new CLI surface, not a change of an existing one |
-| 20 | Should the same management cover reviewer types (review skills per task type)? | open, owner. Not in scope until decided. Recommended: same pattern later, after S12 lands |
-| 21 | One skill for every artifact kind, or the skill plus per-kind references? | open, owner. Recommended (assistant): one skill with references per kind (code, docs and prose, design, data and config, process, product rules), loaded on demand |
+| 16 | Can a wave of a client project become a shared eval case? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): no; replay cases come only from gabo-ai's own waves, client waves stay in their repository |
+| 17 | Transition from prose outcomes to JSON | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): JSON only, introduced in the same release as the worker rename, with no prose fallback |
+| 18 | In-session skill for managing worker profiles? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): `gabo-workers`, run in the main session: list (name, skills, review type, done contract, usage count), show one, propose a new profile, retire one; create and retire need the owner's approval |
+| 19 | Setup-time CLI for worker profiles? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): `gabo worker list`, `gabo worker add <profile>` and `gabo worker remove <profile>`, editing `agents.yaml` and rebuilding the agent files of every runtime, validated by `gabo check`; adding commands is a new CLI surface, not a change of an existing one |
+| 20 | Should the same management cover reviewer types (review skills per task type)? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): same pattern later, after S12 lands; not in scope of this intent |
+| 21 | One skill for every artifact kind, or the skill plus per-kind references? | answered 2026-12-11 (resolver: owner, mode: manual, recommended answer accepted with "asi acepto"): one skill with references per kind (code, docs and prose, design, data and config, process, product rules), loaded on demand |
 
 ## 7. Acceptance
 
@@ -147,4 +147,4 @@ Filled by a human only.
 
 | accepted by | date | notes |
 |---|---|---|
-| | | |
+| Dimas (owner) | 2026-12-11 | S1 to S23 accepted with the recommended answers to open questions 1 to 21 (question 15 already answered by L4), recorded in section 6 and in D3, D11 and D12. Asked by the assistant "¿Acepto las respuestas recomendadas a las 21 preguntas, o prefieres revisarlas una a una?" right after "La spec sigue esperando que la aceptes"; owner's literal reply (Spanish): "asi acepto". Resolver: owner, mode: manual. Recorded by gabo-pm at the owner's instruction, relayed by the assistant; memory topics gabo/decision/none/I0040/q01 to q21 and gabo/decision/none/I0040/spec-accepted. |
