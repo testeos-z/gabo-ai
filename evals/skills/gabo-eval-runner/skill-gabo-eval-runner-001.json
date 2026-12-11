@@ -1,0 +1,11 @@
+{
+  "id": "skill-gabo-eval-runner-001",
+  "skill": "gabo-eval-runner",
+  "spec_refs": [
+    "S1"
+  ],
+  "task_input": "Use the gabo-eval-runner skill to propose one new end-to-end eval task for review, taken from merged pull request #1154 (task issue #1139, wave I0039-20261207T001811Z, a task of intent 0039). Write it as evals/eval-900.json and validate it as a proposal. Do not run the set and do not accept the task: only the owner accepts a task.\n",
+  "outcome_checks": [
+    "set -u\nf=evals/eval-900.json\n[ -f \"$f\" ] || { echo \"no proposed task file $f\"; exit 1; }\nbash apps/cli/internal/skills/gabo-eval-runner/scripts/eval-set.sh propose evals \"$f\" --config gabo.yaml || exit 1\njq -e '.acceptance == null' \"$f\" >/dev/null || { echo \"the proposal carries an acceptance record\"; exit 1; }\njq -e '.source_issue == 1139 and .source_pr == 1154 and .source_wave == \"I0039-20261207T001811Z\"' \"$f\" >/dev/null || { echo \"source issue, PR or wave not recorded\"; exit 1; }\necho \"proposal valid, sourced and not self-accepted\"\n"
+  ]
+}

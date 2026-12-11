@@ -1,0 +1,14 @@
+{
+  "id": "eval-004",
+  "source_issue": 956,
+  "source_pr": 980,
+  "source_wave": "I0035-20261204T134416Z",
+  "starting_commit": "86bc4307f5f9402c4d8504450ca6f0d7b7ad3245",
+  "task_input": "### Change type\n\nFeature (plan task of intent 0035)\n\n### Summary\n\ngabo check reports allowed_models violations\n\n### Context and problem\n\nIntent: docs/product/intents/0035-per-engine-role-models/ (spec requirements S8, D6). Plan task T8. Depends on: T7, 0034/T5. Unblocks: T18. Starts only after intent 0034 (#921) is in dev.\n\n### Proposed outcome\n\nSee plan.md task T8 and the spec.\n\n### Scope and non-goals\n\nOnly what T8 names; one reviewable PR of about 400 changed lines. Task PR targets the intent branch.\n\n### Acceptance criteria\n\nTest first: gabo check fixture tests fail until gabo.yaml with models.claude.coder c and limits.allowed_models.claude [a] exits non-zero naming key, value and limit, and the same violation only in gabo.local.yaml exits zero with a warning; the command still writes nothing. gabo check impact: updated in this task.\n\n### Verification plan\n\nGo tests (go -C apps/cli test ./...) written first; structural readback for docs.\n\n### Related issues, PRs, or references\n\nIntent #948; plan: docs/product/intents/0035-per-engine-role-models/plan.md\n",
+  "spec_refs": [
+    "S8"
+  ],
+  "outcome_checks": [
+    "set -u\ns=\"$(mktemp -d)\"\ngo -C apps/cli build -o \"$s/gabo\" ./cmd/gabo || exit 1\ncp gabo.yaml \"$s/base\"\nprintf '\\nmodels:\\n  claude:\\n    coder: c\\nlimits:\\n  allowed_models:\\n    claude: [a]\\n' >>gabo.yaml\nXDG_CONFIG_HOME=\"$s/config\" \"$s/gabo\" check >\"$s/bad\" 2>&1; bad=$?\ncp \"$s/base\" gabo.yaml\nprintf '\\nmodels:\\n  claude:\\n    coder: a\\nlimits:\\n  allowed_models:\\n    claude: [a]\\n' >>gabo.yaml\nXDG_CONFIG_HOME=\"$s/config\" \"$s/gabo\" check >\"$s/ok\" 2>&1\ncp \"$s/base\" gabo.yaml\n[ \"$bad\" != 0 ] || { echo \"project model outside allowed_models accepted\"; cat \"$s/bad\"; exit 1; }\ngrep '✗' \"$s/bad\" | grep 'models.claude.coder' | grep -q 'allowed_models' || { echo \"no ✗ line names models.claude.coder and the allowed_models limit\"; cat \"$s/bad\"; exit 1; }\nif grep '✗' \"$s/ok\" | grep -q 'models.claude.coder'; then echo \"an allowed project model is reported\"; cat \"$s/ok\"; exit 1; fi\necho \"allowed_models: a project model outside the limit fails gabo check naming key and limit; an allowed one is not reported\"\n"
+  ]
+}
