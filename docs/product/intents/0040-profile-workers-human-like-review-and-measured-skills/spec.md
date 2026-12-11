@@ -8,9 +8,9 @@
 | contributors | — (no product screen and no stored data: sections 3 and 4 are not applicable) |
 | date | 2026-12-11 |
 
-`gabo.yaml` mode is `auto`, but the owner is present and asked that nothing be applied automatically. So no item here is **Proposed (auto)**: every choice the owner has not stated is marked **Recommended** and listed in section 6 for the owner's decision. Owner statements are quoted verbatim from the intent (L1 to L6). Section 7 is the owner's.
+`gabo.yaml` mode is `auto`, but the owner is present and asked that nothing be applied automatically. So no item here is **Proposed (auto)**: every choice the owner has not stated is marked **Recommended** and listed in section 6 for the owner's decision. Owner statements are quoted verbatim from the intent (L1 to L7). Section 7 is the owner's.
 
-Evidence labels: **owner statement** (L1 to L6), **repository evidence** (`origin/dev`, 2026-12-11), **public evidence** (the article cited in L1), **recommendation** (assistant or gabo-pm, not decided).
+Evidence labels: **owner statement** (L1 to L7), **repository evidence** (`origin/dev`, 2026-12-11), **public evidence** (the article cited in L1), **recommendation** (assistant or gabo-pm, not decided).
 
 ## 1. Requirements
 
@@ -26,12 +26,13 @@ Delivery order is the order of the parts: Part A first (measurement), then one c
 | S4 | The wave report `Measures` shall report the real cost of the wave per engine (tokens and money) from a source the engine reports, naming the source, and `unknown (<engine>: <reason>)` when no source gives it; never an estimate. | Given a Claude Code wave with a reported figure, Then the line shows it with its source. Given an engine with no source, Then the line reads `unknown (<engine>: <reason>)`. No line holds `~` or a computed guess. | `gabo-wave-report` text tests; one real wave report per engine that can run |
 | S5 | gabo shall record, per wave, which skills were loaded and their cost when known, and each catalog skill shall name a directly responsible individual (DRI). A skill not loaded in the agreed number of waves (question 9) shall be listed as a removal candidate; removal is the owner's decision. | Given the usage records of N waves, When the report runs, Then it lists each skill with loads and cost (or `unknown`) and lists unused skills as candidates. Given a skill without a DRI, Then `gabo check` reports it. No skill is removed without a recorded owner decision. | Script test; `gabo check` test; decision record |
 
-### Part B. Smaller skills, mechanical rules in tools (R1, R2)
+### Part B. Smaller skills, mechanical rules in tools (R1, R2, L7)
 
 | id | requirement | acceptance criteria | verification |
 |---|---|---|---|
 | S6 | `gabo-assistant` and `gabo-cycle` shall be audited and trimmed: rules written for older models removed, detail moved to `references/` files loaded on demand; the other large skills follow in the same way. | Given the trimmed skills, Then their `SKILL.md` size is reported before and after, every removed rule is listed with its reason in the PR, and the S2 eval run shows no drop on any engine that ran. Every pinned string of the existing skill tests passes or is changed in the same PR with a reason. | Skill text tests; S2 eval run |
 | S7 | A worker shall return its outcome as one JSON object with a fixed schema (status, task, PR, checks run with results, sources, trace fields of S19), validated by a script; the done and report gates shall read that object, not prose lines. | Given a valid object, Then the gate accepts it. Given a missing, malformed or schema-invalid object, Then the gate treats the outcome as missing (no DONE), and the script names the failing field. Given the prose outcome format, Then no gate parses it any more (question 17 for the transition). | Schema validation script tests with valid and invalid fixtures; gate tests |
+| S23 | "debmos usar algo similar a https://raw.githubusercontent.com/CodelyTV/agent-harness/refs/heads/main/.agents/skills/deterministify/SKILL.md para crear los estandares del proyecto que no sean solo de codigo sino general": a gabo skill shall turn the project's standards into deterministic checks that fail in seconds, for every artifact kind, not only code: code (linters, types), docs and prose (markdown lint, style rules), design (token and style lint, accessibility checks), data and config (JSON Schema), process (`gabo check`, hooks, locks) and product rules (text checks of the organization rules). Its input is a convention the owner made mandatory in `docs/product/CONVENTIONS.md` (intent 0036 S8); a report-only convention gets no rule. It works written standards first and patterns mined from the repository second, asking the owner to confirm a mined pattern when its evidence is weak. A rule must match exactly or the standard is skipped with a reason. Each rule is proved red then green, and that proof is kept as a rule test. Existing violations go into a baseline that can only shrink. It asks one question at a time and makes one offer at a time. It tries options in this order: type checker or formatter, built-in rule, configurable rule, community plugin, local custom rule, new tool. A standard no deterministic rule can check goes to the human-like review of S12 as a rubric item, never dropped silently. A new dependency or tool needs the owner's approval. | Given a mandatory convention of each kind, Then the skill produces a rule or records the rung it stopped at with the reason, and a rule test shows the rule failing on a violating fixture and passing on a compliant one. Given a report-only convention, Then no rule is created. Given a standard no rule can check, Then it appears as a rubric item of the S12 review skill. Given the baseline, When a later run finds fewer violations, Then the baseline shrinks, and it never grows without the owner's approval. Given a rule that needs a new dependency, Then nothing is installed until the owner approves. The skill text copies nothing verbatim from the Codely source and credits it. | Skill text tests; rule tests (red and green fixtures) run in CI and in the S1/S2 eval runs; `gabo check` |
 
 ### Part C. Profile workers (L2.1, L3, L5.1, L6)
 
@@ -90,6 +91,7 @@ The change touches the catalog skills, the agent templates and `agents.yaml`, th
 | D9 | Status skills | extend `gabo-status` / two new skills | Two new skills, `gabo-status-wave` and `gabo-status-task` (owner statement L5.4) | `gabo-status` keeps intents only |
 | D10 | Planning fold | merge roles now / staged Role Trial | Staged Role Trial; the structural planner is a later intent | No contract change in this intent from R6 |
 | D11 | Managing worker profiles | in-session skill only / CLI only / both | **Recommended** (assistant): both; an in-session skill `gabo-workers` for list, show, propose and retire (no `gabo` binary during the work, TRD D18), and `gabo worker list`, `gabo worker add <profile>` and `gabo worker remove <profile>` at setup time, consistent with `gabo init` and `gabo check` | Two surfaces share one source, `agents.yaml`; owner decides (questions 18 to 20) |
+| D12 | Project standards as deterministic checks | one skill for all kinds / the skill plus references per kind / one skill per kind | **Recommended** (assistant): one skill with references per kind, inspired by Codely's `deterministify` skill (agent-harness, MIT per its metadata; credited here, no text copied) | Ties to S7 (rules in tools) and S1/S2 (rule tests run in CI); its input is the conventions flow of intent 0036; owner decides (question 21) |
 
 ## 3. UX and app flow (optional)
 
@@ -107,6 +109,8 @@ Not applicable: no stored data changes. Memory records (usage, eval runs) use th
 | TRD D8 role separation, planning record `roles: separate` | R6 merges `gabo-pm` and `gabo-dev-lead` | Only as the existing Role Trial (intent 0022), recorded `roles: merged (trial)`; no role is removed by this intent (S21) |
 | `review.human_only_paths` | Renamed generated files live under `.claude/`, `.codex/`, `.agents/`, `.pi/`, `.opencode/` | The reviewer cannot merge those changes automatically; the owner merges them |
 | Organization rules (human approval, trace, no credentials, no client data to the web) | Web research and auto mode could cross them | S14, S19 and S20 |
+| Intent 0036 S8 (conventions are report-only until the owner makes them mandatory) | S23 creates enforcing rules | Only mandatory conventions get a rule; report-only ones stay report-only |
+| Third-party text (Codely `deterministify`, MIT per its metadata) | Reusing the approach | Our own text; the source is credited in D12; nothing copied verbatim |
 | Intent 0030 S3 eval rule | Every change here touches `gabo-*` skills | S1 and S2 make the eval run part of each change |
 
 ## 6. Open questions
@@ -135,6 +139,7 @@ Every item is open for the owner. Each carries gabo-pm's or the assistant's **Re
 | 18 | In-session skill for managing worker profiles? | open, owner. Recommended (assistant): `gabo-workers`, run in the main session: list (name, skills, review type, done contract, usage count), show one, propose a new profile, retire one; create and retire need the owner's approval |
 | 19 | Setup-time CLI for worker profiles? | open, owner. Recommended (assistant): `gabo worker list`, `gabo worker add <profile>` and `gabo worker remove <profile>`, editing `agents.yaml` and rebuilding the agent files of every runtime, validated by `gabo check`; adding commands is a new CLI surface, not a change of an existing one |
 | 20 | Should the same management cover reviewer types (review skills per task type)? | open, owner. Not in scope until decided. Recommended: same pattern later, after S12 lands |
+| 21 | One skill for every artifact kind, or the skill plus per-kind references? | open, owner. Recommended (assistant): one skill with references per kind (code, docs and prose, design, data and config, process, product rules), loaded on demand |
 
 ## 7. Acceptance
 
