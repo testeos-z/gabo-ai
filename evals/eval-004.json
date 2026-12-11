@@ -10,5 +10,9 @@
   ],
   "outcome_checks": [
     "set -u\ns=\"$(mktemp -d)\"\ngo -C apps/cli build -o \"$s/gabo\" ./cmd/gabo || exit 1\ncp gabo.yaml \"$s/base\"\nprintf '\\nmodels:\\n  claude:\\n    coder: c\\nlimits:\\n  allowed_models:\\n    claude: [a]\\n' >>gabo.yaml\nXDG_CONFIG_HOME=\"$s/config\" \"$s/gabo\" check >\"$s/bad\" 2>&1; bad=$?\ncp \"$s/base\" gabo.yaml\nprintf '\\nmodels:\\n  claude:\\n    coder: a\\nlimits:\\n  allowed_models:\\n    claude: [a]\\n' >>gabo.yaml\nXDG_CONFIG_HOME=\"$s/config\" \"$s/gabo\" check >\"$s/ok\" 2>&1\ncp \"$s/base\" gabo.yaml\n[ \"$bad\" != 0 ] || { echo \"project model outside allowed_models accepted\"; cat \"$s/bad\"; exit 1; }\ngrep '✗' \"$s/bad\" | grep 'models.claude.coder' | grep -q 'allowed_models' || { echo \"no ✗ line names models.claude.coder and the allowed_models limit\"; cat \"$s/bad\"; exit 1; }\nif grep '✗' \"$s/ok\" | grep -q 'models.claude.coder'; then echo \"an allowed project model is reported\"; cat \"$s/ok\"; exit 1; fi\necho \"allowed_models: a project model outside the limit fails gabo check naming key and limit; an allowed one is not reported\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2026-12-11"
+  }
 }

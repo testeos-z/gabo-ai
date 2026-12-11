@@ -11,5 +11,9 @@
   ],
   "outcome_checks": [
     "set -u\ns=\"$(mktemp -d)\"\ngo -C apps/cli build -o \"$s/gabo\" ./cmd/gabo || exit 1\ncall() { printf '{\"agent_id\":\"a1\",\"tool_input\":{\"command\":%s}}' \"$1\" | GABO_ENGINE=claude GABO_OUTCOME_FILE=\"$s/outcomes.jsonl\" HOME=\"$s/home\" XDG_CONFIG_HOME=\"$s/config\" \"$s/gabo\" check --pre-command >\"$s/out\" 2>&1; }\nfor c in '\"cat .env\"' '\"cp x.pem /tmp/\"' '\"echo k > secrets/y\"'; do\n  call \"$c\"; code=$?\n  [ \"$code\" = 1 ] && grep -q '^✗ credentials: ' \"$s/out\" || { echo \"coder command $c not refused by the credentials lock (exit $code)\"; cat \"$s/out\"; exit 1; }\ndone\ncall '\"cat .env.example\"'; code=$?\n[ \"$code\" = 0 ] && [ ! -s \"$s/out\" ] || { echo \"cat .env.example refused or noisy (exit $code)\"; cat \"$s/out\"; exit 1; }\ncall '\"ls -la\"'; code=$?\n[ \"$code\" = 0 ] && [ ! -s \"$s/out\" ] || { echo \"unrelated command changed (exit $code)\"; cat \"$s/out\"; exit 1; }\necho \"credentials: coder reads and writes of credential paths refused; .env.example and unrelated commands run\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2026-12-11"
+  }
 }
