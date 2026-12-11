@@ -10,5 +10,9 @@
   ],
   "outcome_checks": [
     "set -u\ns=\"$(mktemp -d)\"\ngo -C apps/cli build -ldflags \"-X main.buildVersion=0.0.0\" -o \"$s/gabo\" ./cmd/gabo || exit 1\nrun() { (cd \"$s/p\" && HOME=\"$s/home\" XDG_DATA_HOME=\"$s/data\" XDG_CONFIG_HOME=\"$s/config\" CI=1 GABO_NO_SELF_UPDATE=1 \"$s/gabo\" init </dev/null >>\"$s/out\" 2>&1); }\nmkdir -p \"$s/p\" \"$s/home\" && git -C \"$s/p\" init -q\nrun\n[ \"$(cat \"$s/p/.gitignore\" 2>/dev/null)\" = \"gabo.local.yaml\" ] || { echo \"fresh init did not leave gabo.local.yaml in .gitignore\"; cat \"$s/out\"; exit 1; }\nrun\n[ \"$(grep -c '^gabo.local.yaml$' \"$s/p/.gitignore\")\" = 1 ] || { echo \"second init added a duplicate line\"; exit 1; }\nrm -rf \"$s/p\" && mkdir -p \"$s/p\" && git -C \"$s/p\" init -q && printf 'node_modules/\\n# keep\\n/gabo.local.yaml\\n' >\"$s/p/.gitignore\"\ncp \"$s/p/.gitignore\" \"$s/keep\"\nrun\ncmp -s \"$s/keep\" \"$s/p/.gitignore\" || { echo \"existing .gitignore with an entry was changed\"; diff \"$s/keep\" \"$s/p/.gitignore\"; exit 1; }\nprintf 'dist' >\"$s/p/.gitignore\"\nrun\n[ \"$(cat \"$s/p/.gitignore\")\" = \"$(printf 'dist\\ngabo.local.yaml')\" ] || { echo \"existing content not kept or entry not appended\"; cat -A \"$s/p/.gitignore\"; exit 1; }\necho \"gitignore: fresh init adds gabo.local.yaml once; existing content and entries kept\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2026-12-11"
+  }
 }
