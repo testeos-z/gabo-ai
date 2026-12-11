@@ -342,5 +342,130 @@ done
 expect "S7 check refuses the same bad pass_threshold before any count" 1 \
   "refused config: eval.pass_threshold must be from 0 to 1" bash "$script" check "$(fresh threshold-check)" --config "$thr_high"
 
+# --- intent 0040 S1: the per-skill eval layout and the outcome check ---------
+
+# skill_case <skill>: one accepted small skill eval with every required field.
+skill_case() {
+  jq -n --arg s "$1" '{
+    id: ("skill-" + $s + "-001"), skill: $s, task_input: "Use the skill on the fixture.",
+    outcome_checks: ["bash checks/skill.sh"],
+    acceptance: {accepted_by: "owner", accepted_on: "2026-12-11"}
+  }'
+}
+
+# lines_absent <label> <pattern> <command...>: no output line matches pattern.
+lines_absent() {
+  local label="$1" pattern="$2" out
+  shift 2
+  out="$("$@" 2>&1)"
+  if grep -Eq -- "$pattern" <<<"$out"; then
+    bad "$label"
+    sed 's/^/      | /' <<<"$out"
+  else
+    ok "$label"
+  fi
+}
+
+e="$(fresh skills-layout)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x >"$e/skills/gabo-x/case-001.json"
+expect "S1 a small skill eval under evals/skills/<skill>/ is accepted next to the end-to-end cases" 0 \
+  "skill gabo-x/case-001.json: accepted" bash "$script" check "$e" --config "$min1"
+expect "S1 the skill evals are summed on their own line" 0 \
+  "skill evals: 1 accepted of 1 in 1 skills" bash "$script" check "$e" --config "$min1"
+expect "S1 the end-to-end summary line is unchanged by skill evals" 0 \
+  "set: 1 accepted of 1 tasks, minimum 1, maximum 10" bash "$script" check "$e" --config "$min1"
+lines_absent "S1 a skill eval never prints an end-to-end 'accepted ' line (the runner reads those)" \
+  '^accepted skills' bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-not-accepted)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x | jq 'del(.acceptance)' >"$e/skills/gabo-x/case-001.json"
+expect "S1 a skill eval with no acceptance record is offered, not accepted" 0 \
+  "skill gabo-x/case-001.json: not accepted" bash "$script" check "$e" --config "$min1"
+
+for field in id skill task_input outcome_checks; do
+  e="$(fresh "skills-missing-$field")"
+  valid_task >"$e/eval-001.json"
+  mkdir -p "$e/skills/gabo-x"
+  skill_case gabo-x | jq --arg f "$field" 'del(.[$f])' >"$e/skills/gabo-x/case-001.json"
+  expect "S1 a skill eval missing $field is refused with the field named" 1 \
+    "skill gabo-x/case-001.json: refused: missing $field" bash "$script" check "$e" --config "$min1"
+done
+
+e="$(fresh skills-blank-check)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x | jq '.outcome_checks = ["   "]' >"$e/skills/gabo-x/case-001.json"
+expect "S1 a skill eval whose only outcome check is blank is refused" 1 \
+  "skill gabo-x/case-001.json: refused: outcome_checks must be a list of check commands" \
+  bash "$script" check "$e" --config "$min1"
+
+e="$(fresh blank-check)"
+valid_task | jq '.outcome_checks = [" \n "]' >"$e/eval-001.json"
+expect "S1 an end-to-end case whose only outcome check is blank is refused" 1 \
+  "refused eval-001.json: outcome_checks must be a list of check commands" \
+  bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-wrong-folder)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-y >"$e/skills/gabo-x/case-001.json"
+expect "S1 a skill eval whose skill is not its folder name is refused" 1 \
+  "skill gabo-x/case-001.json: refused: skill must be the folder name gabo-x" \
+  bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-empty-folder)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+expect "S1 a skill folder with no eval case is refused" 1 \
+  "skill gabo-x: refused: no eval case" bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-loose-file)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills"
+skill_case gabo-x >"$e/skills/case-001.json"
+expect "S1 a skill eval outside a skill folder is refused" 1 \
+  "skill case-001.json: refused: a skill eval lives in evals/skills/<skill>/" \
+  bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-dup-id)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x | jq '.id = "eval-001"' >"$e/skills/gabo-x/case-001.json"
+expect "S1 a skill eval id already used by an end-to-end case is refused" 1 \
+  "skill gabo-x/case-001.json: refused: duplicate id eval-001" bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-bad-commit)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x | jq '.starting_commit = "main"' >"$e/skills/gabo-x/case-001.json"
+expect "S1 a skill eval with a starting_commit that is not 40 hex is refused" 1 \
+  "skill gabo-x/case-001.json: refused: starting_commit is not a 40-hex commit" \
+  bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-token)"
+valid_task >"$e/eval-001.json"
+mkdir -p "$e/skills/gabo-x"
+skill_case gabo-x | jq --arg t "ghp_$(printf 'a%.0s' {1..36})" '.task_input = $t' >"$e/skills/gabo-x/case-001.json"
+expect "S1 a skill eval holding a token pattern is refused like a task" 1 \
+  "skill gabo-x/case-001.json: refused: token or key pattern" bash "$script" check "$e" --config "$min1"
+
+e="$(fresh skills-not-counted)"
+valid_task >"$e/eval-001.json"
+valid_task | jq '.id = "eval-002"' >"$e/eval-002.json"
+mkdir -p "$e/skills/gabo-x" "$e/skills/gabo-z"
+skill_case gabo-x >"$e/skills/gabo-x/case-001.json"
+skill_case gabo-z >"$e/skills/gabo-z/case-001.json"
+expect "S1 skill evals do not count toward eval.max_tasks of the end-to-end set" 0 \
+  "set: 2 accepted of 2 tasks, minimum 1, maximum 2" bash "$script" check "$e" --config "$max2"
+
+e="$(fresh skills-none)"
+valid_task >"$e/eval-001.json"
+lines_absent "S1 a set with no evals/skills/ folder prints no skill line (output as before)" \
+  '^skill' bash "$script" check "$e" --config "$min1"
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]

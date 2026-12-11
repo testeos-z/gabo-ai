@@ -2,6 +2,11 @@
 # eval-set.sh validates the agent eval task set under evals/ (intent 0030 S1,
 # S2, S11). It reads task files and prints one verdict line per file; it runs
 # no task, starts no engine and writes nothing (no push, PR or tracker write).
+# check also validates the small skill evals in evals/skills/<skill>/*.json
+# (intent 0040 S1): one "skill <skill>/<file>: accepted|not accepted|refused:
+# <reason>" line each and one "skill evals:" line. They sit outside the
+# eval.min_tasks and eval.max_tasks count, and a case with no outcome check (no
+# list, or only blank checks) is refused, end-to-end or skill.
 #
 #   eval-set.sh check <evals-dir> [--config <gabo.yaml>]
 #   eval-set.sh propose <evals-dir> <candidate.json> [--config <gabo.yaml>]
@@ -264,10 +269,17 @@ problem() {
     echo "spec_refs must be S<n> ids"
     return
   }
-  jq -e '.outcome_checks | type == "array" and all(.[]; type == "string" and length > 0)' "$f" >/dev/null || {
+  jq -e '.outcome_checks | type == "array" and all(.[]; type == "string" and test("\\S"))' "$f" >/dev/null || {
     echo "outcome_checks must be a list of check commands"
     return
   }
+  acceptance_problem "$f"
+}
+
+# acceptance_problem <file>: prints the first problem with the acceptance
+# record, or nothing when there is none or it is well formed.
+acceptance_problem() {
+  local f="$1" v
   if [[ "$(jq -r '.acceptance != null' "$f")" == true ]]; then
     jq -e '.acceptance | type == "object"' "$f" >/dev/null || {
       echo "acceptance must be an object"
@@ -292,6 +304,50 @@ problem() {
       return
     }
   fi
+}
+
+# skill_problem <file> <skill>: prints the first problem with a small skill eval
+# (intent 0040 S1) under evals/skills/<skill>/, or nothing when it is well
+# formed. It needs id, skill (its folder name), task_input and at least one
+# outcome check; starting_commit and spec_refs are optional and checked when set.
+skill_problem() {
+  local f="$1" skill="$2" k v
+  for k in id skill task_input outcome_checks; do
+    v="$(jq -c --arg k "$k" '.[$k] | select(. != null and . != "" and . != [])' "$f")"
+    [[ -n "$v" ]] || {
+      echo "missing $k"
+      return
+    }
+  done
+  jq -e --arg re "$id_re" '.id | type == "string" and test($re)' "$f" >/dev/null || {
+    echo "id must be lowercase letters, digits and hyphens, for example eval-001"
+    return
+  }
+  jq -e --arg s "$skill" '.skill == $s' "$f" >/dev/null || {
+    echo "skill must be the folder name $skill"
+    return
+  }
+  jq -e '.task_input | type == "string"' "$f" >/dev/null || {
+    echo "task_input must be a string"
+    return
+  }
+  if [[ "$(jq -r '.starting_commit != null' "$f")" == true ]]; then
+    [[ "$(jq -r '.starting_commit' "$f")" =~ $commit_re ]] || {
+      echo "starting_commit is not a 40-hex commit"
+      return
+    }
+  fi
+  if [[ "$(jq -r '.spec_refs != null' "$f")" == true ]]; then
+    jq -e --arg re "$spec_re" '.spec_refs | type == "array" and all(.[]; type == "string" and test($re))' "$f" >/dev/null || {
+      echo "spec_refs must be S<n> ids"
+      return
+    }
+  fi
+  jq -e '.outcome_checks | type == "array" and all(.[]; type == "string" and test("\\S"))' "$f" >/dev/null || {
+    echo "outcome_checks must be a list of check commands"
+    return
+  }
+  acceptance_problem "$f"
 }
 
 if [[ "$mode" == check ]]; then
@@ -323,6 +379,52 @@ if [[ "$mode" == check ]]; then
     echo "accepted $name"
     accepted=$((accepted + 1))
   done
+  # The small skill evals (intent 0040 S1) sit in evals/skills/<skill>/, next to
+  # the end-to-end cases and outside their count: eval.min_tasks and
+  # eval.max_tasks hold for the end-to-end set only. Their lines start with
+  # "skill ", never with "accepted ", which the runner reads as a task to run.
+  skill_accepted=0
+  skill_total=0
+  skill_dirs=0
+  if [[ -d "$dir/skills" ]]; then
+    for f in "$dir"/skills/*.json; do
+      echo "skill $(basename "$f"): refused: a skill eval lives in evals/skills/<skill>/"
+      refused=$((refused + 1))
+    done
+    for d in "$dir"/skills/*/; do
+      skill="$(basename "$d")"
+      skill_dirs=$((skill_dirs + 1))
+      cases=("$d"*.json)
+      if ((${#cases[@]} == 0)); then
+        echo "skill $skill: refused: no eval case"
+        refused=$((refused + 1))
+        continue
+      fi
+      for f in "${cases[@]}"; do
+        skill_total=$((skill_total + 1))
+        name="$skill/$(basename "$f")"
+        reason="$(readable "$f")"
+        [[ -n "$reason" ]] || reason="$(skill_problem "$f" "$skill")"
+        if [[ -z "$reason" ]]; then
+          id="$(jq -r '.id' "$f")"
+          [[ "$seen" != *$'\n'"$id"$'\n'* ]] || reason="duplicate id $id"
+        fi
+        if [[ -n "$reason" ]]; then
+          echo "skill $name: refused: $reason"
+          refused=$((refused + 1))
+          continue
+        fi
+        seen+="$id"$'\n'
+        if [[ "$(jq -r '.acceptance == null' "$f")" == true ]]; then
+          echo "skill $name: not accepted"
+          continue
+        fi
+        echo "skill $name: accepted"
+        skill_accepted=$((skill_accepted + 1))
+      done
+    done
+    echo "skill evals: $skill_accepted accepted of $skill_total in $skill_dirs skills"
+  fi
   status=0
   if ((accepted < min)); then
     echo "set below minimum: $accepted of $min"
