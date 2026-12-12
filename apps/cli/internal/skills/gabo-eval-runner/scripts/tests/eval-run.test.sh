@@ -1344,5 +1344,57 @@ else
   bad "engines: a refused --pr calls no gh"
 fi
 
+# --- T38: each engine starts in non-interactive task mode (intent 0040, issue #1218) ---
+# Fake engines on PATH record their arguments and the prompt on stdin.
+mkdir -p "$work/t38-bin"
+for b in claude codex opencode pi; do
+  cat >"$work/t38-bin/$b" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$work/t38-$b.args"
+cat >"$work/t38-$b.prompt"
+cat "$work/bin/report-full.txt"
+exit 0
+EOF
+  chmod +x "$work/t38-bin/$b"
+done
+e="$work/t38/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+for eng in claude codex opencode pi; do
+  printf 'runtimes:\n  coder: %s\neval:\n  min_tasks: 1\n' "$eng" >"$work/t38-$eng.yaml"
+  env -u GABO_EVAL_ENGINE_CMD PATH="$work/t38-bin:$work/shim:$PATH" \
+    bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/t38-$eng.yaml" >/dev/null 2>&1
+done
+if grep -q -- "--skip-git-repo-check" "$work/t38-codex.args" 2>/dev/null; then
+  ok "T38 codex runs with --skip-git-repo-check (no untrusted-directory exit)"
+else
+  bad "T38 codex runs with --skip-git-repo-check (args: $(cat "$work/t38-codex.args" 2>/dev/null))"
+fi
+if grep -q -- "--auto" "$work/t38-opencode.args" 2>/dev/null; then
+  ok "T38 opencode runs with --auto (permissions do not wait for a human)"
+else
+  bad "T38 opencode runs with --auto (args: $(cat "$work/t38-opencode.args" 2>/dev/null))"
+fi
+for eng in claude codex opencode pi; do
+  if grep -q "^Task mode: " "$work/t38-$eng.prompt" 2>/dev/null; then
+    ok "T38 $eng's prompt tells it to do the task in the working directory"
+  else
+    bad "T38 $eng's prompt tells it to do the task in the working directory"
+  fi
+done
+if head -1 "$work/t38-codex.prompt" 2>/dev/null | grep -qx "Change the rule to new."; then
+  ok "T38 the task input stays the first line of the prompt"
+else
+  bad "T38 the task input stays the first line of the prompt"
+fi
+
+# A run that exits 124 is a timeout; the report names the per-run limit and each check.
+out="$(GABO_EVAL_ENGINE_CMD="exit 124" PATH="$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+code=$?
+has "T38 an engine exit 124 is named as a timeout" "$code" 1 "engine exit 124 (timeout after 600 s)" "$out"
+has "T38 the report states the per-run engine timeout" "$code" 1 "engine timeout: 600 s per run" "$out"
+has "T38 a failed run names each outcome check with its result" "$code" 1 "fail (exit" "$out"
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]

@@ -239,6 +239,9 @@ run_verdict=""
 passing_tasks=0
 failures_rec=""
 limit="${GABO_EVAL_ENGINE_TIMEOUT:-600}"
+# task_mode: the instruction every engine gets after the task input, so a coder performs
+# the task in its working tree instead of answering in chat (intent 0040, #1218).
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Then give your report."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {
@@ -271,9 +274,9 @@ engine_run() {
           extra=()
           [[ -z "$cap_turns" ]] || extra=(--max-turns "$cap_turns")
           run_bounded claude -p --permission-mode bypassPermissions ${extra[@]+"${extra[@]}"} "$text" ;;
-        codex) run_bounded codex exec --ignore-user-config --ignore-rules -s workspace-write --ephemeral -C "$tree" - ;;
+        codex) run_bounded codex exec --ignore-user-config --ignore-rules -s workspace-write --ephemeral --skip-git-repo-check -C "$tree" - ;;
         pi) run_bounded pi --print "$text" ;;
-        opencode) run_bounded opencode run --standalone "$text" ;;
+        opencode) run_bounded opencode run --standalone --auto "$text" ;;
       esac
     fi
   ) <"$prompt" >"$log" 2>&1
@@ -355,6 +358,7 @@ run_one() {
 
   if [[ -z "$reason" ]]; then
     printf '%s\n' "$input" >"$scratch/prompt.txt"
+    printf '\n%s\n' "$task_mode" >>"$scratch/prompt.txt"
     fmt="$(report_format "$tree")"
     if [[ -n "$fmt" ]]; then printf '\n%s\n' "$fmt" >>"$scratch/prompt.txt"; fi
     if [[ -n "$cap_turns" && "$engine" != claude ]]; then
@@ -403,6 +407,7 @@ run_one() {
   elif ((ecode != 0)); then
     verdict=fail
     why="engine exit $ecode"
+    if ((ecode == 124)); then why+=" (timeout after $limit s)"; fi
   elif ((checks_ok == 0)); then
     verdict=fail
     why="$check_why"
@@ -445,6 +450,7 @@ report_caps() {
   fi
   echo "cap rule: intent 0020 (S7, D2): a turn cap is enforced by the engine where the engine documents one, advisory elsewhere"
   echo "spend is not capped by gabo"
+  echo "engine timeout: $limit s per run (GABO_EVAL_ENGINE_TIMEOUT)"
 }
 
 # report_moved: each task that passed on the baseline and fails now, one line with
