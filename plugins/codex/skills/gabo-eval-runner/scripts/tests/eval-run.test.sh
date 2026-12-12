@@ -1564,5 +1564,18 @@ else
   ok "T38 opencode's HOME holds no other owner file"
 fi
 
+
+# --- T38 round 4: the task-mode line warns about the .gitignore entry and the report labels ---
+if grep -q "already counts as present" "$work/mdl-claude.prompt" 2>/dev/null || grep -q "already counts as present" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
+else
+  bad "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
+fi
+if grep -q "start with its label" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks each report line to start with its label"
+else
+  bad "T38 the task-mode line asks each report line to start with its label"
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
