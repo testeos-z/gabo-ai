@@ -254,6 +254,57 @@ run_bounded() {
   fi
 }
 
+# engine_auth_files <engine>: the login and config files of one engine, relative to HOME.
+# Only these are copied into the run's temporary HOME; nothing else of the owner's is read.
+engine_auth_files() {
+  case "$1" in
+    claude) printf '%s\n' .claude.json .claude/.credentials.json .claude/settings.json ;;
+    codex) printf '%s\n' .codex/auth.json .codex/config.toml ;;
+    # opencode keeps its session database (.local/share/opencode/opencode.db, tens of GB) in its
+    # data dir: it is not copied; the run starts a new one in its own HOME.
+    opencode) printf '%s\n' .config/opencode/opencode.json .config/opencode/.env .config/opencode/.env.local .config/opencode/service.json .config/opencode/tui.json .local/share/opencode/kv.json .local/share/opencode/service.json .local/share/opencode/model.json ;;
+    pi) printf '%s\n' .pi/agent/auth.json .pi/agent/settings.json .pi/agent/models.json ;;
+  esac
+}
+
+# prepare_home <engine> <home>: a copy of the engine's files from the owner's HOME, so
+# the run logs in without linking to the owner's files. The copy is removed with the scratch.
+# opencode_login_db <dest>: the login tables of opencode's session database, dumped read-only
+# from the owner's HOME into a new database in the run's HOME. The database itself (tens of
+# GB) is not copied.
+opencode_login_db() {
+  local dest="$1" src="$HOME/.local/share/opencode/opencode.db"
+  [[ -f "$src" ]] && command -v sqlite3 >/dev/null 2>&1 || return 0
+  mkdir -p "$(dirname "$dest")"
+  # the full schema first (opencode expects every table), then the rows of the login tables
+  sqlite3 -readonly "$src" ".schema" 2>/dev/null | sqlite3 "$dest" >/dev/null 2>&1 || { rm -f "$dest"; return 0; }
+  local t
+  for t in credential account account_state env_secret kv __drizzle_migrations; do
+    sqlite3 -readonly "$src" ".dump $t" 2>/dev/null | sqlite3 "$dest" >/dev/null 2>&1
+  done
+}
+
+prepare_home() {
+  local engine="$1" h="$2" rel
+  mkdir -p "$h"
+  while IFS= read -r rel; do
+    [[ -n "$rel" && -f "$HOME/$rel" ]] || continue
+    # a login file is small; anything large is not copied (the disk quota is shared)
+    (( $(stat -c %s "$HOME/$rel") <= 67108864 )) || continue
+    mkdir -p "$h/$(dirname "$rel")"
+    cp -p "$HOME/$rel" "$h/$rel"
+  done < <(engine_auth_files "$engine")
+  if [[ "$engine" == opencode ]]; then opencode_login_db "$h/.local/share/opencode/opencode.db"; fi
+}
+
+# isolate_vars <home>: HOME and the tool directories of one run live under <home>, never
+# under the owner's HOME, XDG or Go directories (intent 0040 S1, issue #1218).
+isolate_vars() {
+  local h="$1"
+  unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME CODEX_HOME CLAUDE_CONFIG_DIR OPENCODE_CONFIG_DIR OPENCODE_CONFIG PI_CODING_AGENT_DIR
+  export HOME="$h" GOPATH="$h/go" GOMODCACHE="$h/go/pkg/mod" GOCACHE="$h/.cache/go-build"
+}
+
 # engine_run <engine> <tree> <prompt> <log> <gh-config>: one coder run in the
 # tree. The GitHub tokens (github.com and enterprise) and the SSH agent socket
 # are removed from the environment and gh reads an empty config directory, so
@@ -267,6 +318,7 @@ engine_run() {
   (
     cd "$tree" || exit 1
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK
+    isolate_vars "$(dirname "$gh_cfg")/home"
     export GH_CONFIG_DIR="$gh_cfg"
     if [[ -n "${GABO_EVAL_ENGINE_CMD:-}" ]]; then
       run_bounded bash -c "$GABO_EVAL_ENGINE_CMD"
@@ -367,6 +419,7 @@ run_one() {
     if [[ -n "$cap_turns" && "$engine" != claude ]]; then
       printf 'Turn limit for this run: %s turns. Stop and report at this limit.\n' "$cap_turns" >>"$scratch/prompt.txt"
     fi
+    prepare_home "$engine" "$scratch/home"
     engine_run "$engine" "$tree" "$scratch/prompt.txt" "$scratch/engine.log" "$scratch/gh-config" || ecode=$?
     if [[ -n "$cap_turns" && "$engine" == claude ]] && grep -Eq '^Error: Reached max turns' "$scratch/engine.log"; then
       turn_cut=1
@@ -374,7 +427,7 @@ run_one() {
     if ((turn_cut == 0)); then
       for c in "${checks[@]}"; do
         rc=0
-        (cd "$tree" && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
+        (cd "$tree" && isolate_vars "$scratch/home" && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
         if ((rc == 0)); then
           detail+="    check: $(one_line "$c"): pass (exit 0)"$'\n'
         else
@@ -391,6 +444,7 @@ run_one() {
     done
   fi
 
+  rm -rf "$scratch/home"
   if ((turn_cut)); then
     run_verdict=cut
     run_why="cap eval.cap.turns_per_task_run"
