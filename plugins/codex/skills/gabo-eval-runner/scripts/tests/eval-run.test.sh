@@ -1392,9 +1392,30 @@ fi
 out="$(GABO_EVAL_ENGINE_CMD="exit 124" PATH="$work/shim:$PATH" \
   bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
 code=$?
-has "T38 an engine exit 124 is named as a timeout" "$code" 1 "engine exit 124 (timeout after 600 s)" "$out"
-has "T38 the report states the per-run engine timeout" "$code" 1 "engine timeout: 600 s per run" "$out"
+has "T38 an engine exit 124 is named as a timeout" "$code" 1 "engine exit 124 (timeout after 1800 s)" "$out"
+has "T38 the report states the per-run engine timeout" "$code" 1 "engine timeout: 1800 s per run" "$out"
 has "T38 a failed run names each outcome check with its result" "$code" 1 "fail (exit" "$out"
+
+
+# --- T38 round 2: the report gate reads a label before the field; the prompt asks for checks ---
+labelled="$work/t38-labelled.txt"
+{ echo 'Test evidence: `odd: RED fixture; GREEN fixture`'; tail -n +2 "$work/bin/report-full.txt"; } >"$labelled"
+out="$(GABO_EVAL_ENGINE_CMD="printf 'rule: new\n' >AGENTS.md; printf 'a\n' >src/app.txt; echo done >out.txt; cat $labelled" PATH="$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+if grep -q "odd line missing" <<<"$out"; then
+  bad "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
+else
+  ok "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
+fi
+if grep -q "Check each acceptance criterion" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks the engine to check each acceptance criterion"
+else
+  bad "T38 the task-mode line asks the engine to check each acceptance criterion"
+fi
+if grep -q "final message is the full report" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks for the full report as the final message"
+else
+  bad "T38 the task-mode line asks for the full report as the final message"
+fi
 
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
