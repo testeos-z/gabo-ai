@@ -1,0 +1,91 @@
+{
+  "status": "offered, not accepted",
+  "note": "Per-engine first baseline proposal (intent 0040 T4). Not read by eval-run.sh; evals/baseline/baseline.json is unchanged until the owner accepts a baseline.",
+  "runs_per_task": 3,
+  "accepted_by": "",
+  "accepted_on": "",
+  "engines": {
+    "claude": {
+      "model": "haiku",
+      "provider": "default",
+      "head": "f1ceb35113530ce83ab6e207e5579a87936b51fb",
+      "cases": {
+        "eval-001": {
+          "result": "fail",
+          "runs_passed": 0,
+          "run_id": "eval-20261212T204904Z-73d522",
+          "note": "check fails: gabo check reports missing reviewer link in the isolated HOME; eval-001 is the corrected case"
+        },
+        "eval-002": {
+          "result": "fail",
+          "runs_passed": 0,
+          "run_id": "eval-20261212T210934Z-e59f22",
+          "note": "corrected case; check fails (same run class)"
+        },
+        "eval-003": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261212T210935Z-10eb03"
+        },
+        "eval-004": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261212T210937Z-868de6"
+        },
+        "eval-005": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261212T210938Z-c75034"
+        }
+      },
+      "pass_rate": "3 of 5 cases"
+    },
+    "codex": {
+      "model": "gpt-6-luna",
+      "provider": "default",
+      "cases": {
+        "eval-001": {
+          "result": "fail",
+          "runs_passed": 0,
+          "head": "f1ceb35113530ce83ab6e207e5579a87936b51fb",
+          "run_id": "eval-20261212T210038Z-94e905",
+          "note": "corrected case; check fails in the isolated HOME (reviewer link missing)"
+        },
+        "eval-002": {
+          "result": "fail",
+          "runs_passed": 0,
+          "head": "f1ceb35113530ce83ab6e207e5579a87936b51fb",
+          "run_id": "eval-20261212T210038Z-94e905",
+          "note": "corrected case; same check failure class"
+        },
+        "eval-003": {
+          "result": "fail",
+          "runs_passed": 2,
+          "head": "15a9236561c7a9f830e74465614d27bf861f4d24",
+          "run_id": "eval-20261212T195313Z-f2576c"
+        },
+        "eval-004": {
+          "result": "pass",
+          "runs_passed": 3,
+          "head": "f1ceb35113530ce83ab6e207e5579a87936b51fb",
+          "run_id": "eval-20261212T210038Z-94e905"
+        },
+        "eval-005": {
+          "result": "pass",
+          "runs_passed": 3,
+          "head": "15a9236561c7a9f830e74465614d27bf861f4d24",
+          "run_id": "eval-20261212T195313Z-f2576c"
+        }
+      },
+      "pass_rate": "2 of 5 cases"
+    },
+    "pi": {
+      "status": "not ready",
+      "cause": "timeouts at 1800 s (1 of 3 runs, as reported by the assistant; no pi report in eval-reports-T4)"
+    },
+    "opencode": {
+      "status": "not ready",
+      "cause": "Model unavailable: the opencode-go login is not in the isolated HOME (0 of 3 runs, as reported by the assistant)"
+    }
+  }
+}
