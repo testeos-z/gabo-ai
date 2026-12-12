@@ -30,7 +30,7 @@
 # GABO_EVAL_ENGINE_CMD replaces the engine with a shell command that
 # reads the task input on stdin. It is for fixture tests only, and the report
 # says so when it is set. The engine is bounded by GABO_EVAL_ENGINE_TIMEOUT
-# seconds (default 600) when timeout(1) exists.
+# seconds (default 1800, the limit of the first baseline) when timeout(1) exists.
 #
 # Caps (intent 0030 S8, under the rule of intent 0020): eval.cap.turns_per_task_run
 # bounds the turns of each task run, and eval.cap.task_runs_per_eval_run bounds the
@@ -238,10 +238,10 @@ scratches=()
 run_verdict=""
 passing_tasks=0
 failures_rec=""
-limit="${GABO_EVAL_ENGINE_TIMEOUT:-600}"
+limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 # task_mode: the instruction every engine gets after the task input, so a coder performs
 # the task in its working tree instead of answering in chat (intent 0040, #1218).
-task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Then give your report."
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {
@@ -293,7 +293,8 @@ gate_fields=("odd:" "spec S" "RDD:" "contract:" "tests:" "integration:" "commits
 # A line counts with or without a list marker and backticks, as a coder writes it.
 report_gap() {
   local file="$1" report="$2" text field s
-  text="$(sed -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' "$report")"
+  # A label before the field (Test evidence: `odd: ...`, Spec lines: spec S6: ...) counts as the field.
+  text="$(sed -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' -e 's/^[A-Za-z][A-Za-z ]*: \(odd:\|spec S\|RDD:\|contract:\|tests:\|integration:\|commits:\|verifier:\)/\1/I' "$report")"
   for field in "${gate_fields[@]}"; do
     if [[ "$field" == "spec S" ]]; then
       while IFS= read -r s; do
