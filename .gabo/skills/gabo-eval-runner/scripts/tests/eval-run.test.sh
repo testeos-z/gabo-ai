@@ -1440,5 +1440,49 @@ else
   bad "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
 fi
 
+
+# --- T38 round 3: each run has its own HOME; nothing a run writes reaches the owner's HOME ---
+ownerh="$work/ownerhome"
+mkdir -p "$ownerh/.local/share/gabo" "$ownerh/.codex"
+printf 'owner state\n' >"$ownerh/.local/share/gabo/state.txt"
+printf 'owner-login\n' >"$ownerh/.codex/auth.json"
+snap_owner() { find "$ownerh" -exec cksum {} + 2>/dev/null | sort; }
+before_owner="$(snap_owner)"
+mkdir -p "$work/iso-bin"
+cat >"$work/iso-bin/codex" <<EOF
+#!/usr/bin/env bash
+echo "\$HOME" >"$work/iso.home"
+cat "\$HOME/.codex/auth.json" >"$work/iso.auth" 2>/dev/null
+mkdir -p "\$HOME/.local/share/gabo"
+echo probe >"\$HOME/.local/share/gabo/probe.txt"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/iso-bin/codex"
+printf 'runtimes:\n  coder: codex\neval:\n  min_tasks: 1\n' >"$work/iso.yaml"
+env -u GABO_EVAL_ENGINE_CMD HOME="$ownerh" PATH="$work/iso-bin:$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/iso.yaml" >/dev/null 2>&1
+if [[ "$(snap_owner)" == "$before_owner" ]]; then
+  ok "T38 a run writes nothing to the owner's HOME"
+else
+  bad "T38 a run writes nothing to the owner's HOME"
+fi
+if [[ -s "$work/iso.home" && "$(cat "$work/iso.home")" != "$ownerh" ]]; then
+  ok "T38 the engine's HOME is its own temporary directory"
+else
+  bad "T38 the engine's HOME is its own temporary directory (HOME: $(cat "$work/iso.home" 2>/dev/null))"
+fi
+if [[ "$(cat "$work/iso.auth" 2>/dev/null)" == "owner-login" ]]; then
+  ok "T38 the engine finds its login in its temporary HOME (a copy of the owner's file)"
+else
+  bad "T38 the engine finds its login in its temporary HOME (read: $(cat "$work/iso.auth" 2>/dev/null))"
+fi
+home_seen="$(cat "$work/iso.home" 2>/dev/null)"
+if [[ -n "$home_seen" && ! -e "$home_seen" ]]; then
+  ok "T38 the temporary HOME is removed when the run ends"
+else
+  bad "T38 the temporary HOME is removed when the run ends ($home_seen)"
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
