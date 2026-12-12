@@ -192,7 +192,7 @@ if [[ ! -e "$work/gh.log" ]]; then
 else
   bad "S4 gh is never called: $(cat "$work/gh.log")"
 fi
-scratch="$(sed -n 's/.*(scratch \([^)]*\)).*/\1/p' <<<"$out" | head -1)"
+scratch="$(sed -n 's/.*(scratch \([^;)]*\).*/\1/p' <<<"$out" | head -1)"
 if [[ -n "$scratch" && -f "$scratch/tree/AGENTS.md" ]]; then
   ok "S4 the scratch path is printed and kept for the parent to remove"
 else
@@ -1342,6 +1342,239 @@ if [[ ! -s "$work/gh.log" ]] || ! grep -q . "$work/gh.log"; then
   ok "engines: a refused --pr calls no gh"
 else
   bad "engines: a refused --pr calls no gh"
+fi
+
+# --- T38: each engine starts in non-interactive task mode (intent 0040, issue #1218) ---
+# Fake engines on PATH record their arguments and the prompt on stdin.
+mkdir -p "$work/t38-bin"
+for b in claude codex opencode pi; do
+  cat >"$work/t38-bin/$b" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$work/t38-$b.args"
+cat >"$work/t38-$b.prompt"
+cat "$work/bin/report-full.txt"
+exit 0
+EOF
+  chmod +x "$work/t38-bin/$b"
+done
+e="$work/t38/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+for eng in claude codex opencode pi; do
+  printf 'runtimes:\n  coder: %s\neval:\n  min_tasks: 1\n' "$eng" >"$work/t38-$eng.yaml"
+  env -u GABO_EVAL_ENGINE_CMD PATH="$work/t38-bin:$work/shim:$PATH" \
+    bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/t38-$eng.yaml" >/dev/null 2>&1
+done
+if grep -q -- "--skip-git-repo-check" "$work/t38-codex.args" 2>/dev/null; then
+  ok "T38 codex runs with --skip-git-repo-check (no untrusted-directory exit)"
+else
+  bad "T38 codex runs with --skip-git-repo-check (args: $(cat "$work/t38-codex.args" 2>/dev/null))"
+fi
+if grep -q -- "--auto" "$work/t38-opencode.args" 2>/dev/null; then
+  ok "T38 opencode runs with --auto (permissions do not wait for a human)"
+else
+  bad "T38 opencode runs with --auto (args: $(cat "$work/t38-opencode.args" 2>/dev/null))"
+fi
+for eng in claude codex opencode pi; do
+  if grep -q "^Task mode: " "$work/t38-$eng.prompt" 2>/dev/null; then
+    ok "T38 $eng's prompt tells it to do the task in the working directory"
+  else
+    bad "T38 $eng's prompt tells it to do the task in the working directory"
+  fi
+done
+if head -1 "$work/t38-codex.prompt" 2>/dev/null | grep -qx "Change the rule to new."; then
+  ok "T38 the task input stays the first line of the prompt"
+else
+  bad "T38 the task input stays the first line of the prompt"
+fi
+
+# A run that exits 124 is a timeout; the report names the per-run limit and each check.
+out="$(GABO_EVAL_ENGINE_CMD="exit 124" PATH="$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+code=$?
+has "T38 an engine exit 124 is named as a timeout" "$code" 1 "engine exit 124 (timeout after 1800 s)" "$out"
+has "T38 the report states the per-run engine timeout" "$code" 1 "engine timeout: 1800 s per run" "$out"
+has "T38 a failed run names each outcome check with its result" "$code" 1 "fail (exit" "$out"
+
+
+# --- T38 round 2: the report gate reads a label before the field; the prompt asks for checks ---
+labelled="$work/t38-labelled.txt"
+{ echo 'Test evidence: `odd: RED fixture; GREEN fixture`'; tail -n +2 "$work/bin/report-full.txt"; } >"$labelled"
+out="$(GABO_EVAL_ENGINE_CMD="printf 'rule: new\n' >AGENTS.md; printf 'a\n' >src/app.txt; echo done >out.txt; cat $labelled" PATH="$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+if grep -q "odd line missing" <<<"$out"; then
+  bad "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
+else
+  ok "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
+fi
+if grep -q "Check each acceptance criterion" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks the engine to check each acceptance criterion"
+else
+  bad "T38 the task-mode line asks the engine to check each acceptance criterion"
+fi
+if grep -q "final message is the full report" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks for the full report as the final message"
+else
+  bad "T38 the task-mode line asks for the full report as the final message"
+fi
+
+
+# --- T38 round 2b: checks build without VCS stamping; engines may not run gabo lifecycle commands ---
+mkdir -p "$work/gf-bin"
+cat >"$work/gf-bin/claude" <<EOF
+#!/usr/bin/env bash
+printf '%s' "\$GOFLAGS" >"$work/gf.env"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/gf-bin/claude"
+printf 'runtimes:\n  coder: claude\neval:\n  min_tasks: 1\n' >"$work/gf.yaml"
+env -u GABO_EVAL_ENGINE_CMD PATH="$work/gf-bin:$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/gf.yaml" >/dev/null 2>&1
+if grep -q -- "-buildvcs=false" "$work/gf.env" 2>/dev/null; then
+  ok "T38 the engine and the checks build with GOFLAGS -buildvcs=false"
+else
+  bad "T38 the engine and the checks build with GOFLAGS -buildvcs=false (GOFLAGS: $(cat "$work/gf.env" 2>/dev/null))"
+fi
+if grep -q "Do not run gabo init" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
+else
+  bad "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
+fi
+
+
+# --- T38 round 3: each run has its own HOME; nothing a run writes reaches the owner's HOME ---
+ownerh="$work/ownerhome"
+mkdir -p "$ownerh/.local/share/gabo" "$ownerh/.codex"
+printf 'owner state\n' >"$ownerh/.local/share/gabo/state.txt"
+printf 'owner-login\n' >"$ownerh/.codex/auth.json"
+snap_owner() { find "$ownerh" -exec cksum {} + 2>/dev/null | sort; }
+before_owner="$(snap_owner)"
+mkdir -p "$work/iso-bin"
+cat >"$work/iso-bin/codex" <<EOF
+#!/usr/bin/env bash
+echo "\$HOME" >"$work/iso.home"
+mkdir -p "\$HOME/ro/inner" && chmod a-w "\$HOME/ro/inner" "\$HOME/ro"
+cat "\$HOME/.codex/auth.json" >"$work/iso.auth" 2>/dev/null
+mkdir -p "\$HOME/.local/share/gabo"
+echo probe >"\$HOME/.local/share/gabo/probe.txt"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/iso-bin/codex"
+printf 'runtimes:\n  coder: codex\neval:\n  min_tasks: 1\n' >"$work/iso.yaml"
+env -u GABO_EVAL_ENGINE_CMD HOME="$ownerh" PATH="$work/iso-bin:$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/iso.yaml" >/dev/null 2>&1
+if [[ "$(snap_owner)" == "$before_owner" ]]; then
+  ok "T38 a run writes nothing to the owner's HOME"
+else
+  bad "T38 a run writes nothing to the owner's HOME"
+fi
+if [[ -s "$work/iso.home" && "$(cat "$work/iso.home")" != "$ownerh" ]]; then
+  ok "T38 the engine's HOME is its own temporary directory"
+else
+  bad "T38 the engine's HOME is its own temporary directory (HOME: $(cat "$work/iso.home" 2>/dev/null))"
+fi
+if [[ "$(cat "$work/iso.auth" 2>/dev/null)" == "owner-login" ]]; then
+  ok "T38 the engine finds its login in its temporary HOME (a copy of the owner's file)"
+else
+  bad "T38 the engine finds its login in its temporary HOME (read: $(cat "$work/iso.auth" 2>/dev/null))"
+fi
+home_seen="$(cat "$work/iso.home" 2>/dev/null)"
+if [[ -n "$home_seen" && ! -e "$home_seen" ]]; then
+  ok "T38 the temporary HOME is removed when the run ends"
+else
+  bad "T38 the temporary HOME is removed when the run ends ($home_seen)"
+fi
+
+
+# --- T38 round 4: the configured model reaches each engine, the run line names it, opencode gets only its login files ---
+cp "$(git -C "$here" rev-parse --show-toplevel)/gabo.yaml" "$repo/gabo.yaml"
+printf 'models:\n  claude:\n    coder: haiku\n  codex:\n    coder: gpt-6-luna\n  pi:\n    coder: deepseek-v4.1-flash\n  opencode:\n    coder: deepseek-v4.1-flash\nprovider:\n  pi:\n    coder: opencode-go\n  opencode:\n    coder: opencode-go\n' >"$repo/gabo.local.yaml"
+mdl="$work/mdl-bin"
+mkdir -p "$mdl" "$work/mdl"
+for b in claude codex opencode pi; do
+  cat >"$mdl/$b" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >"$work/mdl-$b.args"
+cat >/dev/null
+cat "$work/bin/report-full.txt"
+exit 0
+EOF
+  chmod +x "$mdl/$b"
+done
+task "$start" >"$work/mdl/eval-001.json"
+for eng in claude codex opencode pi; do
+  printf 'runtimes:\n  coder: %s\neval:\n  min_tasks: 1\n' "$eng" >"$work/mdl-$eng.yaml"
+  env -u GABO_EVAL_ENGINE_CMD PATH="$mdl:$work/shim:$PATH" \
+    bash "$script" run "$work/mdl" --repo "$repo" --head "$head" --config "$work/mdl-$eng.yaml" >"$work/mdl-$eng.out" 2>&1
+done
+if grep -qx -- "--model haiku" "$work/mdl-claude.args" 2>/dev/null || grep -q -- "--model haiku" "$work/mdl-claude.args" 2>/dev/null; then
+  ok "T38 claude is started with --model haiku (the configured model)"
+else
+  bad "T38 claude is started with --model haiku (args: $(cat "$work/mdl-claude.args" 2>/dev/null))"
+fi
+if grep -q -- "-m gpt-6-luna" "$work/mdl-codex.args" 2>/dev/null; then
+  ok "T38 codex is started with -m gpt-6-luna"
+else
+  bad "T38 codex is started with -m gpt-6-luna (args: $(cat "$work/mdl-codex.args" 2>/dev/null))"
+fi
+if grep -q -- "--provider opencode-go --model deepseek-v4.1-flash" "$work/mdl-pi.args" 2>/dev/null; then
+  ok "T38 pi is started with --provider opencode-go --model deepseek-v4.1-flash"
+else
+  bad "T38 pi is started with --provider opencode-go --model deepseek-v4.1-flash (args: $(cat "$work/mdl-pi.args" 2>/dev/null))"
+fi
+if grep -q -- "--model opencode-go/deepseek-v4.1-flash" "$work/mdl-opencode.args" 2>/dev/null; then
+  ok "T38 opencode is started with --model opencode-go/deepseek-v4.1-flash"
+else
+  bad "T38 opencode is started with --model opencode-go/deepseek-v4.1-flash (args: $(cat "$work/mdl-opencode.args" 2>/dev/null))"
+fi
+if grep -q "engine codex, model gpt-6-luna" "$work/mdl-codex.out" && grep -q "effort default" "$work/mdl-codex.out"; then
+  ok "T38 the codex run line names engine, model, provider and effort as passed"
+else
+  bad "T38 the codex run line names engine, model, provider and effort as passed"
+fi
+if grep -q "engine pi, model deepseek-v4.1-flash, provider opencode-go" "$work/mdl-pi.out"; then
+  ok "T38 the pi run line names the model and provider as passed"
+else
+  bad "T38 the pi run line names the model and provider as passed"
+fi
+rm -f "$repo/gabo.yaml" "$repo/gabo.local.yaml"
+
+# opencode's temporary HOME holds only its two login files
+ocH="$work/ochome"
+mkdir -p "$ocH/.local/share/opencode" "$ocH/.config/opencode" "$work/ocl-bin"
+for f in account.json mcp-auth.json kv.json; do printf 'x\n' >"$ocH/.local/share/opencode/$f"; done
+printf '{}\n' >"$ocH/.config/opencode/opencode.json"
+cat >"$work/ocl-bin/opencode" <<EOF
+#!/usr/bin/env bash
+find "\$HOME" -type f | sort >"$work/oc.files"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/ocl-bin/opencode"
+env -u GABO_EVAL_ENGINE_CMD HOME="$ocH" PATH="$work/ocl-bin:$work/shim:$PATH" \
+  bash "$script" run "$work/mdl" --repo "$repo" --head "$head" --config "$work/mdl-opencode.yaml" >/dev/null 2>&1
+if grep -q "/.local/share/opencode/account.json" "$work/oc.files" 2>/dev/null && grep -q "/.local/share/opencode/mcp-auth.json" "$work/oc.files" 2>/dev/null; then
+  ok "T38 opencode's HOME holds its account.json and mcp-auth.json"
+else
+  bad "T38 opencode's HOME holds its account.json and mcp-auth.json ($(tr '\n' ' ' <"$work/oc.files" 2>/dev/null))"
+fi
+if grep -q "kv.json\|opencode.json" "$work/oc.files" 2>/dev/null; then
+  bad "T38 opencode's HOME holds no other owner file (found: $(grep 'kv.json\|opencode.json' "$work/oc.files"))"
+else
+  ok "T38 opencode's HOME holds no other owner file"
+fi
+
+
+# --- T38 round 4: the task-mode line warns about the .gitignore entry and the report labels ---
+if grep -q "already counts as present" "$work/mdl-claude.prompt" 2>/dev/null || grep -q "already counts as present" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
+else
+  bad "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
+fi
+if grep -q "start with its label" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks each report line to start with its label"
+else
+  bad "T38 the task-mode line asks each report line to start with its label"
 fi
 
 echo "passes: $passes failures: $failures"

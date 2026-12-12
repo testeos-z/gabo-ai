@@ -30,7 +30,7 @@
 # GABO_EVAL_ENGINE_CMD replaces the engine with a shell command that
 # reads the task input on stdin. It is for fixture tests only, and the report
 # says so when it is set. The engine is bounded by GABO_EVAL_ENGINE_TIMEOUT
-# seconds (default 600) when timeout(1) exists.
+# seconds (default 1800, the limit of the first baseline) when timeout(1) exists.
 #
 # Caps (intent 0030 S8, under the rule of intent 0020): eval.cap.turns_per_task_run
 # bounds the turns of each task run, and eval.cap.task_runs_per_eval_run bounds the
@@ -238,7 +238,12 @@ scratches=()
 run_verdict=""
 passing_tasks=0
 failures_rec=""
-limit="${GABO_EVAL_ENGINE_TIMEOUT:-600}"
+limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
+# task_mode: the instruction every engine gets after the task input, so a coder performs
+# the task in its working tree instead of answering in chat (intent 0040, #1218).
+# Go builds in a tree with no git metadata fail VCS stamping; the checks and engines build without it.
+export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Each report line must start with its label, at the start of the line (odd:, spec S<n>:, RDD:, contract:, tests:, integration:, commits:, verifier:). A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {
@@ -247,6 +252,69 @@ run_bounded() {
   else
     "$@"
   fi
+}
+
+# engine_auth_files <engine>: the login and config files of one engine, relative to HOME.
+# Only these are copied into the run's temporary HOME; nothing else of the owner's is read.
+engine_auth_files() {
+  case "$1" in
+    claude) printf '%s\n' .claude.json .claude/.credentials.json .claude/settings.json ;;
+    codex) printf '%s\n' .codex/auth.json .codex/config.toml ;;
+    # only the two login files the owner authorized; the session database is never copied
+    opencode) printf '%s\n' .local/share/opencode/account.json .local/share/opencode/mcp-auth.json ;;
+    pi) printf '%s\n' .pi/agent/auth.json .pi/agent/settings.json .pi/agent/models.json ;;
+  esac
+}
+
+# prepare_home <engine> <home>: a copy of the engine's files from the owner's HOME, so
+# the run logs in without linking to the owner's files. The copy is removed with the scratch.
+
+prepare_home() {
+  local engine="$1" h="$2" rel
+  mkdir -p "$h"
+  while IFS= read -r rel; do
+    [[ -n "$rel" && -f "$HOME/$rel" ]] || continue
+    # a login file is small; anything large is not copied (the disk quota is shared)
+    (( $(stat -c %s "$HOME/$rel") <= 67108864 )) || continue
+    mkdir -p "$h/$(dirname "$rel")"
+    cp -p "$HOME/$rel" "$h/$rel"
+  done < <(engine_auth_files "$engine")
+}
+
+# isolate_vars <home>: HOME and the tool directories of one run live under <home>, never
+# under the owner's HOME, XDG or Go directories (intent 0040 S1, issue #1218).
+isolate_vars() {
+  local h="$1"
+  unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME CODEX_HOME CLAUDE_CONFIG_DIR OPENCODE_CONFIG_DIR OPENCODE_CONFIG PI_CODING_AGENT_DIR
+  export HOME="$h" GOPATH="$h/go" GOMODCACHE="$h/go/pkg/mod" GOCACHE="$h/.cache/go-build"
+}
+
+# model_args <engine>: the model and provider the owner set for this engine's coder role in
+# gabo config, read from the main checkout so its gabo.local.yaml counts. Each value is passed
+# to the engine explicitly; an empty one passes nothing and the engine's own default is used.
+# Sets model_flags (the engine's flags), run_model, run_provider and model_desc (the run line).
+model_args() {
+  local engine="$1" root model provider passed
+  root="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" 2>/dev/null)"
+  model="$(cd "$root" 2>/dev/null && gabo config show "models.$engine.coder" 2>/dev/null | cut -f2)"
+  provider="$(cd "$root" 2>/dev/null && gabo config show "provider.$engine.coder" 2>/dev/null | cut -f2)"
+  model_flags=()
+  case "$engine" in
+    claude) [[ -z "$model" ]] || model_flags=(--model "$model") ;;
+    codex) [[ -z "$model" ]] || model_flags=(-m "$model") ;;
+    pi)
+      if [[ -n "$model" && -n "$provider" ]]; then model_flags=(--provider "$provider" --model "$model")
+      elif [[ -n "$model" ]]; then model_flags=(--model "$model"); fi ;;
+    opencode)
+      if [[ -n "$model" && -n "$provider" && "$model" != */* ]]; then model_flags=(--model "$provider/$model")
+      elif [[ -n "$model" ]]; then model_flags=(--model "$model"); fi ;;
+  esac
+  passed="${model_flags[*]:-}"
+  run_model="$model"
+  run_provider="$provider"
+  model_desc="engine $engine, model ${model:-default}, provider ${provider:-default}, effort default"
+  [[ "$engine" != codex ]] || model_desc+=", tier default"
+  model_desc+="; passed: ${passed:-nothing}"
 }
 
 # engine_run <engine> <tree> <prompt> <log> <gh-config>: one coder run in the
@@ -262,6 +330,7 @@ engine_run() {
   (
     cd "$tree" || exit 1
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK
+    isolate_vars "$(dirname "$gh_cfg")/home"
     export GH_CONFIG_DIR="$gh_cfg"
     if [[ -n "${GABO_EVAL_ENGINE_CMD:-}" ]]; then
       run_bounded bash -c "$GABO_EVAL_ENGINE_CMD"
@@ -270,10 +339,10 @@ engine_run() {
         claude)
           extra=()
           [[ -z "$cap_turns" ]] || extra=(--max-turns "$cap_turns")
-          run_bounded claude -p --permission-mode bypassPermissions ${extra[@]+"${extra[@]}"} "$text" ;;
-        codex) run_bounded codex exec --ignore-user-config --ignore-rules -s workspace-write --ephemeral -C "$tree" - ;;
-        pi) run_bounded pi --print "$text" ;;
-        opencode) run_bounded opencode run --standalone "$text" ;;
+          run_bounded claude -p --permission-mode bypassPermissions ${model_flags[@]+"${model_flags[@]}"} ${extra[@]+"${extra[@]}"} "$text" ;;
+        codex) run_bounded codex exec --ignore-user-config --ignore-rules -s workspace-write --ephemeral --skip-git-repo-check ${model_flags[@]+"${model_flags[@]}"} -C "$tree" - ;;
+        pi) run_bounded pi --print ${model_flags[@]+"${model_flags[@]}"} "$text" ;;
+        opencode) run_bounded opencode run --standalone --auto ${model_flags[@]+"${model_flags[@]}"} "$text" ;;
       esac
     fi
   ) <"$prompt" >"$log" 2>&1
@@ -290,7 +359,8 @@ gate_fields=("odd:" "spec S" "RDD:" "contract:" "tests:" "integration:" "commits
 # A line counts with or without a list marker and backticks, as a coder writes it.
 report_gap() {
   local file="$1" report="$2" text field s
-  text="$(sed -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' "$report")"
+  # A label before the field (Test evidence: `odd: ...`, Spec lines: spec S6: ...) counts as the field.
+  text="$(sed -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' -e 's/^[A-Za-z][A-Za-z ]*: \(odd:\|spec S\|RDD:\|contract:\|tests:\|integration:\|commits:\|verifier:\)/\1/I' "$report")"
   for field in "${gate_fields[@]}"; do
     if [[ "$field" == "spec S" ]]; then
       while IFS= read -r s; do
@@ -331,6 +401,7 @@ report_format() {
 # or cut (a turn cap stopped the engine: the run is not run and no check runs).
 run_one() {
   local file="$1" id="$2" start="$3" n="$4" input="$5"
+  model_args "$engine"
   local scratch tree reason="" ecode=0 checks_ok=1 verdict why="" check_why="" gap="" c rc detail="" nr turn_cut=0 fmt
   local -a checks
   # Each outcome check is one script, possibly several lines: read the
@@ -355,11 +426,13 @@ run_one() {
 
   if [[ -z "$reason" ]]; then
     printf '%s\n' "$input" >"$scratch/prompt.txt"
+    printf '\n%s\n' "$task_mode" >>"$scratch/prompt.txt"
     fmt="$(report_format "$tree")"
     if [[ -n "$fmt" ]]; then printf '\n%s\n' "$fmt" >>"$scratch/prompt.txt"; fi
     if [[ -n "$cap_turns" && "$engine" != claude ]]; then
       printf 'Turn limit for this run: %s turns. Stop and report at this limit.\n' "$cap_turns" >>"$scratch/prompt.txt"
     fi
+    prepare_home "$engine" "$scratch/home"
     engine_run "$engine" "$tree" "$scratch/prompt.txt" "$scratch/engine.log" "$scratch/gh-config" || ecode=$?
     if [[ -n "$cap_turns" && "$engine" == claude ]] && grep -Eq '^Error: Reached max turns' "$scratch/engine.log"; then
       turn_cut=1
@@ -367,7 +440,7 @@ run_one() {
     if ((turn_cut == 0)); then
       for c in "${checks[@]}"; do
         rc=0
-        (cd "$tree" && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
+        (cd "$tree" && isolate_vars "$scratch/home" && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
         if ((rc == 0)); then
           detail+="    check: $(one_line "$c"): pass (exit 0)"$'\n'
         else
@@ -384,6 +457,8 @@ run_one() {
     done
   fi
 
+  chmod -R u+w "$scratch/home" 2>/dev/null
+  rm -rf "$scratch/home"
   if ((turn_cut)); then
     run_verdict=cut
     run_why="cap eval.cap.turns_per_task_run"
@@ -403,6 +478,7 @@ run_one() {
   elif ((ecode != 0)); then
     verdict=fail
     why="engine exit $ecode"
+    if ((ecode == 124)); then why+=" (timeout after $limit s)"; fi
   elif ((checks_ok == 0)); then
     verdict=fail
     why="$check_why"
@@ -417,9 +493,9 @@ run_one() {
   run_verdict="$verdict"
   run_why="$why"
   if [[ "$verdict" == pass ]]; then
-    printf '  run %s: pass (scratch %s)\n' "$n" "$scratch"
+    printf '  run %s: pass (scratch %s; %s)\n' "$n" "$scratch" "$model_desc"
   else
-    printf '  run %s: fail: %s (scratch %s)\n' "$n" "$why" "$scratch"
+    printf '  run %s: fail: %s (scratch %s; %s)\n' "$n" "$why" "$scratch" "$model_desc"
   fi
   printf '%s' "$detail"
   [[ "$verdict" == pass ]]
@@ -445,6 +521,7 @@ report_caps() {
   fi
   echo "cap rule: intent 0020 (S7, D2): a turn cap is enforced by the engine where the engine documents one, advisory elsewhere"
   echo "spend is not capped by gabo"
+  echo "engine timeout: $limit s per run (GABO_EVAL_ENGINE_TIMEOUT)"
 }
 
 # report_moved: each task that passed on the baseline and fails now, one line with
