@@ -241,7 +241,9 @@ failures_rec=""
 limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 # task_mode: the instruction every engine gets after the task input, so a coder performs
 # the task in its working tree instead of answering in chat (intent 0040, #1218).
-task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished."
+# Go builds in a tree with no git metadata fail VCS stamping; the checks and engines build without it.
+export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {

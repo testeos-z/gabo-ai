@@ -1417,5 +1417,28 @@ else
   bad "T38 the task-mode line asks for the full report as the final message"
 fi
 
+
+# --- T38 round 2b: checks build without VCS stamping; engines may not run gabo lifecycle commands ---
+mkdir -p "$work/gf-bin"
+cat >"$work/gf-bin/claude" <<EOF
+#!/usr/bin/env bash
+printf '%s' "\$GOFLAGS" >"$work/gf.env"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/gf-bin/claude"
+printf 'runtimes:\n  coder: claude\neval:\n  min_tasks: 1\n' >"$work/gf.yaml"
+env -u GABO_EVAL_ENGINE_CMD PATH="$work/gf-bin:$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/gf.yaml" >/dev/null 2>&1
+if grep -q -- "-buildvcs=false" "$work/gf.env" 2>/dev/null; then
+  ok "T38 the engine and the checks build with GOFLAGS -buildvcs=false"
+else
+  bad "T38 the engine and the checks build with GOFLAGS -buildvcs=false (GOFLAGS: $(cat "$work/gf.env" 2>/dev/null))"
+fi
+if grep -q "Do not run gabo init" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
+else
+  bad "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
