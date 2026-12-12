@@ -1452,6 +1452,7 @@ mkdir -p "$work/iso-bin"
 cat >"$work/iso-bin/codex" <<EOF
 #!/usr/bin/env bash
 echo "\$HOME" >"$work/iso.home"
+mkdir -p "\$HOME/ro/inner" && chmod a-w "\$HOME/ro/inner" "\$HOME/ro"
 cat "\$HOME/.codex/auth.json" >"$work/iso.auth" 2>/dev/null
 mkdir -p "\$HOME/.local/share/gabo"
 echo probe >"\$HOME/.local/share/gabo/probe.txt"
