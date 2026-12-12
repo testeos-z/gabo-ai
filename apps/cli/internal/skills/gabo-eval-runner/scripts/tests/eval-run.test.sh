@@ -192,7 +192,7 @@ if [[ ! -e "$work/gh.log" ]]; then
 else
   bad "S4 gh is never called: $(cat "$work/gh.log")"
 fi
-scratch="$(sed -n 's/.*(scratch \([^)]*\)).*/\1/p' <<<"$out" | head -1)"
+scratch="$(sed -n 's/.*(scratch \([^;)]*\).*/\1/p' <<<"$out" | head -1)"
 if [[ -n "$scratch" && -f "$scratch/tree/AGENTS.md" ]]; then
   ok "S4 the scratch path is printed and kept for the parent to remove"
 else
@@ -1483,6 +1483,85 @@ if [[ -n "$home_seen" && ! -e "$home_seen" ]]; then
   ok "T38 the temporary HOME is removed when the run ends"
 else
   bad "T38 the temporary HOME is removed when the run ends ($home_seen)"
+fi
+
+
+# --- T38 round 4: the configured model reaches each engine, the run line names it, opencode gets only its login files ---
+cp "$(git -C "$here" rev-parse --show-toplevel)/gabo.yaml" "$repo/gabo.yaml"
+printf 'models:\n  claude:\n    coder: haiku\n  codex:\n    coder: gpt-6-luna\n  pi:\n    coder: deepseek-v4.1-flash\n  opencode:\n    coder: deepseek-v4.1-flash\nprovider:\n  pi:\n    coder: opencode-go\n  opencode:\n    coder: opencode-go\n' >"$repo/gabo.local.yaml"
+mdl="$work/mdl-bin"
+mkdir -p "$mdl" "$work/mdl"
+for b in claude codex opencode pi; do
+  cat >"$mdl/$b" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >"$work/mdl-$b.args"
+cat >/dev/null
+cat "$work/bin/report-full.txt"
+exit 0
+EOF
+  chmod +x "$mdl/$b"
+done
+task "$start" >"$work/mdl/eval-001.json"
+for eng in claude codex opencode pi; do
+  printf 'runtimes:\n  coder: %s\neval:\n  min_tasks: 1\n' "$eng" >"$work/mdl-$eng.yaml"
+  env -u GABO_EVAL_ENGINE_CMD PATH="$mdl:$work/shim:$PATH" \
+    bash "$script" run "$work/mdl" --repo "$repo" --head "$head" --config "$work/mdl-$eng.yaml" >"$work/mdl-$eng.out" 2>&1
+done
+if grep -qx -- "--model haiku" "$work/mdl-claude.args" 2>/dev/null || grep -q -- "--model haiku" "$work/mdl-claude.args" 2>/dev/null; then
+  ok "T38 claude is started with --model haiku (the configured model)"
+else
+  bad "T38 claude is started with --model haiku (args: $(cat "$work/mdl-claude.args" 2>/dev/null))"
+fi
+if grep -q -- "-m gpt-6-luna" "$work/mdl-codex.args" 2>/dev/null; then
+  ok "T38 codex is started with -m gpt-6-luna"
+else
+  bad "T38 codex is started with -m gpt-6-luna (args: $(cat "$work/mdl-codex.args" 2>/dev/null))"
+fi
+if grep -q -- "--provider opencode-go --model deepseek-v4.1-flash" "$work/mdl-pi.args" 2>/dev/null; then
+  ok "T38 pi is started with --provider opencode-go --model deepseek-v4.1-flash"
+else
+  bad "T38 pi is started with --provider opencode-go --model deepseek-v4.1-flash (args: $(cat "$work/mdl-pi.args" 2>/dev/null))"
+fi
+if grep -q -- "--model opencode-go/deepseek-v4.1-flash" "$work/mdl-opencode.args" 2>/dev/null; then
+  ok "T38 opencode is started with --model opencode-go/deepseek-v4.1-flash"
+else
+  bad "T38 opencode is started with --model opencode-go/deepseek-v4.1-flash (args: $(cat "$work/mdl-opencode.args" 2>/dev/null))"
+fi
+if grep -q "engine codex, model gpt-6-luna" "$work/mdl-codex.out" && grep -q "effort default" "$work/mdl-codex.out"; then
+  ok "T38 the codex run line names engine, model, provider and effort as passed"
+else
+  bad "T38 the codex run line names engine, model, provider and effort as passed"
+fi
+if grep -q "engine pi, model deepseek-v4.1-flash, provider opencode-go" "$work/mdl-pi.out"; then
+  ok "T38 the pi run line names the model and provider as passed"
+else
+  bad "T38 the pi run line names the model and provider as passed"
+fi
+rm -f "$repo/gabo.yaml" "$repo/gabo.local.yaml"
+
+# opencode's temporary HOME holds only its two login files
+ocH="$work/ochome"
+mkdir -p "$ocH/.local/share/opencode" "$ocH/.config/opencode" "$work/ocl-bin"
+for f in account.json mcp-auth.json kv.json; do printf 'x\n' >"$ocH/.local/share/opencode/$f"; done
+printf '{}\n' >"$ocH/.config/opencode/opencode.json"
+cat >"$work/ocl-bin/opencode" <<EOF
+#!/usr/bin/env bash
+find "\$HOME" -type f | sort >"$work/oc.files"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/ocl-bin/opencode"
+env -u GABO_EVAL_ENGINE_CMD HOME="$ocH" PATH="$work/ocl-bin:$work/shim:$PATH" \
+  bash "$script" run "$work/mdl" --repo "$repo" --head "$head" --config "$work/mdl-opencode.yaml" >/dev/null 2>&1
+if grep -q "/.local/share/opencode/account.json" "$work/oc.files" 2>/dev/null && grep -q "/.local/share/opencode/mcp-auth.json" "$work/oc.files" 2>/dev/null; then
+  ok "T38 opencode's HOME holds its account.json and mcp-auth.json"
+else
+  bad "T38 opencode's HOME holds its account.json and mcp-auth.json ($(tr '\n' ' ' <"$work/oc.files" 2>/dev/null))"
+fi
+if grep -q "kv.json\|opencode.json" "$work/oc.files" 2>/dev/null; then
+  bad "T38 opencode's HOME holds no other owner file (found: $(grep 'kv.json\|opencode.json' "$work/oc.files"))"
+else
+  ok "T38 opencode's HOME holds no other owner file"
 fi
 
 echo "passes: $passes failures: $failures"

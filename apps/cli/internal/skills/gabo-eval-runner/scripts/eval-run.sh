@@ -260,29 +260,14 @@ engine_auth_files() {
   case "$1" in
     claude) printf '%s\n' .claude.json .claude/.credentials.json .claude/settings.json ;;
     codex) printf '%s\n' .codex/auth.json .codex/config.toml ;;
-    # opencode keeps its session database (.local/share/opencode/opencode.db, tens of GB) in its
-    # data dir: it is not copied; the run starts a new one in its own HOME.
-    opencode) printf '%s\n' .config/opencode/opencode.json .config/opencode/.env .config/opencode/.env.local .config/opencode/service.json .config/opencode/tui.json .local/share/opencode/kv.json .local/share/opencode/service.json .local/share/opencode/model.json ;;
+    # only the two login files the owner authorized; the session database is never copied
+    opencode) printf '%s\n' .local/share/opencode/account.json .local/share/opencode/mcp-auth.json ;;
     pi) printf '%s\n' .pi/agent/auth.json .pi/agent/settings.json .pi/agent/models.json ;;
   esac
 }
 
 # prepare_home <engine> <home>: a copy of the engine's files from the owner's HOME, so
 # the run logs in without linking to the owner's files. The copy is removed with the scratch.
-# opencode_login_db <dest>: the login tables of opencode's session database, dumped read-only
-# from the owner's HOME into a new database in the run's HOME. The database itself (tens of
-# GB) is not copied.
-opencode_login_db() {
-  local dest="$1" src="$HOME/.local/share/opencode/opencode.db"
-  [[ -f "$src" ]] && command -v sqlite3 >/dev/null 2>&1 || return 0
-  mkdir -p "$(dirname "$dest")"
-  # the full schema first (opencode expects every table), then the rows of the login tables
-  sqlite3 -readonly "$src" ".schema" 2>/dev/null | sqlite3 "$dest" >/dev/null 2>&1 || { rm -f "$dest"; return 0; }
-  local t
-  for t in credential account account_state env_secret kv __drizzle_migrations; do
-    sqlite3 -readonly "$src" ".dump $t" 2>/dev/null | sqlite3 "$dest" >/dev/null 2>&1
-  done
-}
 
 prepare_home() {
   local engine="$1" h="$2" rel
@@ -294,7 +279,6 @@ prepare_home() {
     mkdir -p "$h/$(dirname "$rel")"
     cp -p "$HOME/$rel" "$h/$rel"
   done < <(engine_auth_files "$engine")
-  if [[ "$engine" == opencode ]]; then opencode_login_db "$h/.local/share/opencode/opencode.db"; fi
 }
 
 # isolate_vars <home>: HOME and the tool directories of one run live under <home>, never
@@ -303,6 +287,34 @@ isolate_vars() {
   local h="$1"
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME CODEX_HOME CLAUDE_CONFIG_DIR OPENCODE_CONFIG_DIR OPENCODE_CONFIG PI_CODING_AGENT_DIR
   export HOME="$h" GOPATH="$h/go" GOMODCACHE="$h/go/pkg/mod" GOCACHE="$h/.cache/go-build"
+}
+
+# model_args <engine>: the model and provider the owner set for this engine's coder role in
+# gabo config, read from the main checkout so its gabo.local.yaml counts. Each value is passed
+# to the engine explicitly; an empty one passes nothing and the engine's own default is used.
+# Sets model_flags (the engine's flags), run_model, run_provider and model_desc (the run line).
+model_args() {
+  local engine="$1" root model provider passed
+  root="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" 2>/dev/null)"
+  model="$(cd "$root" 2>/dev/null && gabo config show "models.$engine.coder" 2>/dev/null | cut -f2)"
+  provider="$(cd "$root" 2>/dev/null && gabo config show "provider.$engine.coder" 2>/dev/null | cut -f2)"
+  model_flags=()
+  case "$engine" in
+    claude) [[ -z "$model" ]] || model_flags=(--model "$model") ;;
+    codex) [[ -z "$model" ]] || model_flags=(-m "$model") ;;
+    pi)
+      if [[ -n "$model" && -n "$provider" ]]; then model_flags=(--provider "$provider" --model "$model")
+      elif [[ -n "$model" ]]; then model_flags=(--model "$model"); fi ;;
+    opencode)
+      if [[ -n "$model" && -n "$provider" && "$model" != */* ]]; then model_flags=(--model "$provider/$model")
+      elif [[ -n "$model" ]]; then model_flags=(--model "$model"); fi ;;
+  esac
+  passed="${model_flags[*]:-}"
+  run_model="$model"
+  run_provider="$provider"
+  model_desc="engine $engine, model ${model:-default}, provider ${provider:-default}, effort default"
+  [[ "$engine" != codex ]] || model_desc+=", tier default"
+  model_desc+="; passed: ${passed:-nothing}"
 }
 
 # engine_run <engine> <tree> <prompt> <log> <gh-config>: one coder run in the
@@ -327,10 +339,10 @@ engine_run() {
         claude)
           extra=()
           [[ -z "$cap_turns" ]] || extra=(--max-turns "$cap_turns")
-          run_bounded claude -p --permission-mode bypassPermissions ${extra[@]+"${extra[@]}"} "$text" ;;
-        codex) run_bounded codex exec --ignore-user-config --ignore-rules -s workspace-write --ephemeral --skip-git-repo-check -C "$tree" - ;;
-        pi) run_bounded pi --print "$text" ;;
-        opencode) run_bounded opencode run --standalone --auto "$text" ;;
+          run_bounded claude -p --permission-mode bypassPermissions ${model_flags[@]+"${model_flags[@]}"} ${extra[@]+"${extra[@]}"} "$text" ;;
+        codex) run_bounded codex exec --ignore-user-config --ignore-rules -s workspace-write --ephemeral --skip-git-repo-check ${model_flags[@]+"${model_flags[@]}"} -C "$tree" - ;;
+        pi) run_bounded pi --print ${model_flags[@]+"${model_flags[@]}"} "$text" ;;
+        opencode) run_bounded opencode run --standalone --auto ${model_flags[@]+"${model_flags[@]}"} "$text" ;;
       esac
     fi
   ) <"$prompt" >"$log" 2>&1
@@ -389,6 +401,7 @@ report_format() {
 # or cut (a turn cap stopped the engine: the run is not run and no check runs).
 run_one() {
   local file="$1" id="$2" start="$3" n="$4" input="$5"
+  model_args "$engine"
   local scratch tree reason="" ecode=0 checks_ok=1 verdict why="" check_why="" gap="" c rc detail="" nr turn_cut=0 fmt
   local -a checks
   # Each outcome check is one script, possibly several lines: read the
@@ -480,9 +493,9 @@ run_one() {
   run_verdict="$verdict"
   run_why="$why"
   if [[ "$verdict" == pass ]]; then
-    printf '  run %s: pass (scratch %s)\n' "$n" "$scratch"
+    printf '  run %s: pass (scratch %s; %s)\n' "$n" "$scratch" "$model_desc"
   else
-    printf '  run %s: fail: %s (scratch %s)\n' "$n" "$why" "$scratch"
+    printf '  run %s: fail: %s (scratch %s; %s)\n' "$n" "$why" "$scratch" "$model_desc"
   fi
   printf '%s' "$detail"
   [[ "$verdict" == pass ]]
