@@ -444,6 +444,7 @@ run_one() {
     done
   fi
 
+  chmod -R u+w "$scratch/home" 2>/dev/null
   rm -rf "$scratch/home"
   if ((turn_cut)); then
     run_verdict=cut
