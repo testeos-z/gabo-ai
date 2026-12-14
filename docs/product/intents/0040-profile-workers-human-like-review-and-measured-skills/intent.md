@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0040-profile-workers-human-like-review-and-measured-skills |
-| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200); S26 added at the owner's request 2026-12-11, plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206); S11 amended at the owner's request 2026-12-14, plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228)) |
+| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200); S26 added at the owner's request 2026-12-11, plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206); S11, S5 and S22 amended at the owner's request 2026-12-14, plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228)) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change, see open question 12 of the spec) |
 | intent issue | [#1164](https://github.com/testeos-z/gabo-ai/issues/1164) |
@@ -26,6 +26,7 @@ The owner's statements, verbatim (2026-12-11), are the source of this intent:
 | L9 | "1. limpialo aqui en este repo.\n2. en este intent agregaremos un aprche para arreglar este error y que gabo no siga dejando ramas y worktree basua.\n3. y subiermos la version a 0.14.0" (line breaks of the original written as `\n`; added 2026-12-11 by plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200)) |
 | L10 | "tenemos otro cambios las preguntas se precentaran asi en lista tabla y con recomendaciones" ("asi" refers to the assistant's message right before it: every open item at once as a numbered table with the columns "#", "Duda" and "Mi recomendación", then one closing question asking whether to apply the recommendations; added 2026-12-11 by plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206)) |
 | L11 | "Si ábrelo, quieor que el agente levante dos i vegadorss para buenas practicas 1. Que el usuario recomiende donde buscar o que pueda indicar donde buscar 2. Buscar en fuentes reconocidas de esa área de expertos primero busca dichas fuentes y luego busca en las fuentes, para codigo gh y para diseño hojas de estilo." ("Si ábrelo" answers the assistant's offer to open this plan change; "dos i vegadorss" is read as "dos navegadores", two search routes; the request came after the assistant reported that S11 quotes "con las mejores practicas" but no acceptance criterion asks for best-practice research; added 2026-12-14 by plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228)) |
+| L12 | "Ahora sobre los trabajo res temporales el documento de antropic considera que seria Buenos tener esos dos tipos de trabajadores o mejor los guardamos todos por defecto y luego si el usuario no usa uno el mismo lo pueda quitar o el agente le diga que puede quitarlo" and, to the assistant's question "¿añado a este mismo PR la regla de los workers, «se guardan todos y el agente propone retirar los que no se usan en 5 olas»?", "Si añádele" (the assistant had reported that the two Anthropic articles do not discuss temporary versus persistent specialists, but advise starting simple, keeping the specialist's steps in skills, checking how often a skill is used and deleting dead weight; added 2026-12-14 by plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228)) |
 
 What is wrong or missing today, in product terms:
 
@@ -81,7 +82,7 @@ What is wrong or missing today, in product terms:
 | 4 | Every other open point | answered by the owner 2026-12-11 (spec section 6) |
 | 5 | Open points of S24 and S25 (added by plan change #1200) | answered by the owner 2026-12-11 (spec section 6, questions 22 to 29) |
 | 6 | Open points of S26 (added by plan change #1206) | answered by the owner 2026-12-11 (spec section 6, questions 30 to 34) |
-| 7 | Temporary or persistent workers (spec question 35) | open, pending the owner; not decided by plan change #1228 |
+| 7 | Temporary or persistent workers (spec question 35) | answered by the owner 2026-12-14 (spec question 35, L12): no temporary type; profiles persist until retired; unused in 5 consecutive waves, the assistant proposes retiring |
 
 ## Links
 
