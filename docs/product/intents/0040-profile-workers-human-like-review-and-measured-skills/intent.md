@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0040-profile-workers-human-like-review-and-measured-skills |
-| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200); S26 added at the owner's request 2026-12-11, plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206); S11, S5 and S22 amended at the owner's request 2026-12-14, plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228)) |
+| status | Specified (spec accepted by the owner 2026-12-11; S24 and S25 added and accepted by the owner 2026-12-11, plan change [#1200](https://github.com/testeos-z/gabo-ai/issues/1200); S26 added at the owner's request 2026-12-11, plan change [#1206](https://github.com/testeos-z/gabo-ai/issues/1206); S11, S5 and S22 amended at the owner's request 2026-12-14, plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228), accepted by the owner 2026-12-14) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (the card is closed; the owner confirms whether it still holds this change, see open question 12 of the spec) |
 | intent issue | [#1164](https://github.com/testeos-z/gabo-ai/issues/1164) |
