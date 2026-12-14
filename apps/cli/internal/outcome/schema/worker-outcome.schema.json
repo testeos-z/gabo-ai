@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/testeos-z/gabo-ai/main/schemas/worker-outcome.schema.json",
+  "title": "gabo worker outcome",
+  "description": "The one JSON object a worker returns as its outcome (intent 0040 S7, D6). It carries the seven trace fields of S19: trace_id, sources, prompt_version, model, cost (a number or \"unknown\"), author and review_status. A HANDED or DONE outcome names its pull request and head SHA; a BLOCKED one may not. Unknown fields are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "task",
+    "pr",
+    "head_sha",
+    "checks",
+    "trace_id",
+    "sources",
+    "prompt_version",
+    "model",
+    "cost",
+    "author",
+    "review_status"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "HANDED",
+        "BLOCKED",
+        "DONE"
+      ]
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^T[0-9]+$"
+    },
+    "pr": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "number",
+            "url"
+          ],
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https://"
+            }
+          }
+        }
+      ]
+    },
+    "head_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "exit",
+          "output"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit": {
+            "type": "integer"
+          },
+          "output": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "prompt_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cost": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "const": "unknown"
+        }
+      ]
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review_status": {
+      "enum": [
+        "not run",
+        "pending",
+        "clean",
+        "blocking",
+        "error",
+        "skipped"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "HANDED",
+              "DONE"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "pr": {
+            "type": "object"
+          },
+          "head_sha": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}
