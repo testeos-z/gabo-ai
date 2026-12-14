@@ -17,6 +17,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo check` | full | full | full | full |
 | `gabo config show` | full | full | full | partial: a Pi role model is not applied and is set in the Pi profile (apps/cli/internal/config/rolerows.go) |
 | `gabo init` | full | full | full | partial: Pi keys are written only when a Pi subagent package is installed, and gabo refuses without one (docs/compatibility.md, Pi row; apps/cli/internal/slices/initcmd/engines.go) |
+| `gabo outcome validate` | full | full | full | full |
 | `gabo prompt` | full | full | full | full |
 | `gabo version` | full | full | full | full |
 
