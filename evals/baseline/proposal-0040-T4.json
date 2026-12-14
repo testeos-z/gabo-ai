@@ -1,10 +1,11 @@
 {
-  "status": "offered, not accepted",
-  "note": "Per-engine first baseline proposal (intent 0040 T4), measured with the final harness (PR #1231 merge 0d22fea, mirror PR #1232 merge 76f1298) at head 4904893bfdf4444333fde787eb08504450aed8de. Not read by eval-run.sh; evals/baseline/baseline.json is unchanged until the owner accepts a baseline. weighted_note = 10 x mean(runs_passed/3).",
+  "status": "accepted",
+  "note": "Per-engine first baseline proposal (intent 0040 T4), measured with the final harness (PR #1231 merge 0d22fea, mirror PR #1232 merge 76f1298) at head 4904893bfdf4444333fde787eb08504450aed8de. This is the accepted per-engine baseline of intent 0040 (S1); every later change of the intent compares its after-run against it (S2). Not read by eval-run.sh; evals/baseline/baseline.json (intent 0030, claude only) is unchanged. weighted_note = 10 x mean(runs_passed/3).",
   "runs_per_task": 3,
   "threshold": 1,
-  "accepted_by": "",
-  "accepted_on": "",
+  "accepted_by": "owner",
+  "accepted_on": "2026-12-14",
+  "acceptance": "accepted by the owner on 2026-12-14 after the final-harness table, owner's literal reply (Spanish): \"si lo acepto\"; the owner had approved before it a rerun of opencode with a 3600 s engine timeout, whose result replaces the opencode entry when it ends",
   "engines": {
     "claude": {
       "model": "haiku",
