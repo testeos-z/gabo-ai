@@ -243,7 +243,7 @@ limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 # the task in its working tree instead of answering in chat (intent 0040, #1218).
 # Go builds in a tree with no git metadata fail VCS stamping; the checks and engines build without it.
 export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
-task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Each report line must start with its label, at the start of the line (odd:, spec S<n>:, RDD:, contract:, tests:, integration:, commits:, verifier:). A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it."
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Each report line must start with its label, at the start of the line (odd:, spec S<n>:, RDD:, contract:, tests:, integration:, commits:, verifier:). A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it. If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario (the exact files and commands the criterion names) before you report."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {
@@ -360,7 +360,8 @@ gate_fields=("odd:" "spec S" "RDD:" "contract:" "tests:" "integration:" "commits
 report_gap() {
   local file="$1" report="$2" text field s
   # A label before the field (Test evidence: `odd: ...`, Spec lines: spec S6: ...) counts as the field.
-  text="$(sed -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' -e 's/^[A-Za-z][A-Za-z ]*: \(odd:\|spec S\|RDD:\|contract:\|tests:\|integration:\|commits:\|verifier:\)/\1/I' "$report")"
+  # Markdown bold (**odd:** or **odd: RED**) is dropped first: the gate reads the words, not how they are drawn.
+  text="$(sed -e 's/\*\*//g' -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' -e 's/^[A-Za-z][A-Za-z ]*: \(odd:\|spec S\|RDD:\|contract:\|tests:\|integration:\|commits:\|verifier:\)/\1/I' "$report")"
   for field in "${gate_fields[@]}"; do
     if [[ "$field" == "spec S" ]]; then
       while IFS= read -r s; do
