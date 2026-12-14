@@ -175,7 +175,7 @@ Deeper reading: [architecture](docs/architecture.md), the [PRD](docs/product/PRD
 
 ## Commands
 
-The CLI has five commands. Everything else is done by your agent through the skills.
+The CLI has six commands. Everything else is done by your agent through the skills.
 
 | command | what it does |
 |---|---|
