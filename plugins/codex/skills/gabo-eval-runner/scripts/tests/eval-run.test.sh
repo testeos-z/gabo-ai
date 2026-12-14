@@ -1381,6 +1381,11 @@ for eng in claude codex opencode pi; do
   else
     bad "T38 $eng's prompt tells it to do the task in the working directory"
   fi
+  if grep -q "If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario" "$work/t38-$eng.prompt" 2>/dev/null; then
+    ok "T38 $eng's prompt asks to satisfy both requirements that seem to conflict and check each literal scenario"
+  else
+    bad "T38 $eng's prompt asks to satisfy both requirements that seem to conflict and check each literal scenario"
+  fi
 done
 if head -1 "$work/t38-codex.prompt" 2>/dev/null | grep -qx "Change the rule to new."; then
   ok "T38 the task input stays the first line of the prompt"
@@ -1406,6 +1411,21 @@ if grep -q "odd line missing" <<<"$out"; then
 else
   ok "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
 fi
+
+# The gate reads the words, not the Markdown around them: a label in bold
+# (**odd:** or **odd: RED**), with or without a list marker, counts as present.
+bold_all="$work/t38-bold-all.txt"
+sed -E 's/^(odd|spec S[0-9]+|RDD|contract|tests|integration|commits|verifier):/**\1:**/' "$work/bin/report-full.txt" >"$bold_all"
+bold_line="$work/t38-bold-line.txt"
+{ echo '- **odd: RED fixture; GREEN fixture**'; tail -n +2 "$work/bin/report-full.txt"; } >"$bold_line"
+for variant in "$bold_all" "$bold_line"; do
+  out="$(GABO_EVAL_ENGINE_CMD="printf 'rule: new\n' >AGENTS.md; printf 'a\n' >src/app.txt; echo done >out.txt; cat $variant" PATH="$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+  if grep -q "line missing" <<<"$out"; then
+    bad "T38 a report label in Markdown bold counts as present ($(basename "$variant"))"
+  else
+    ok "T38 a report label in Markdown bold counts as present ($(basename "$variant"))"
+  fi
+done
 if grep -q "Check each acceptance criterion" "$work/t38-claude.prompt" 2>/dev/null; then
   ok "T38 the task-mode line asks the engine to check each acceptance criterion"
 else
