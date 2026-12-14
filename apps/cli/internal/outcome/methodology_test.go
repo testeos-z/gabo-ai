@@ -93,3 +93,73 @@ func TestValidateRejectsSpecNotCoveredWithoutReason(t *testing.T) {
 		t.Fatalf("not covered spec without reason: err = %v", err)
 	}
 }
+
+// Blocker fix: a "not run:" value is a reason only when real text follows the
+// prefix; whitespace alone is not a reason (S27 point 1, S7).
+var notRunFields = []string{"odd", "tests", "integration", "commits", "rdd", "contract", "verifier"}
+
+func TestNotRunNeedsARealReason(t *testing.T) {
+	for _, f := range notRunFields {
+		for _, v := range []string{"not run:", "not run: ", "not run:    "} {
+			t.Run(f+"/"+v, func(t *testing.T) {
+				m := loadValid(t)
+				m[f] = v
+				err := Validate(encode(t, m))
+				if err == nil {
+					t.Fatalf("%s = %q accepted", f, v)
+				}
+				expectNamed(t, err, f)
+			})
+		}
+	}
+}
+
+func TestNotApplicableNeedsARealReason(t *testing.T) {
+	for _, f := range []string{"integration", "verifier"} {
+		t.Run(f, func(t *testing.T) {
+			m := loadValid(t)
+			m[f] = map[string]any{"not_applicable": "   "}
+			err := Validate(encode(t, m))
+			if err == nil {
+				t.Fatalf("%s not_applicable with spaces accepted", f)
+			}
+			expectNamed(t, err, f)
+		})
+	}
+}
+
+func TestVerifierForms(t *testing.T) {
+	cases := map[string]any{
+		"not run with reason": "not run: launched by the assistant",
+		"named result":        map[string]any{"name": "go -C apps/cli test ./internal/outcome/", "result": "ok"},
+		"not applicable":      map[string]any{"not_applicable": "no behavior change"},
+	}
+	for name, v := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := loadValid(t)
+			m["verifier"] = v
+			if err := Validate(encode(t, m)); err != nil {
+				t.Fatalf("valid verifier rejected: %v", err)
+			}
+		})
+	}
+	for name, v := range map[string]any{"bare string": "x", "plain result text": "ran the probes, all ok"} {
+		t.Run("rejected "+name, func(t *testing.T) {
+			m := loadValid(t)
+			m["verifier"] = v
+			err := Validate(encode(t, m))
+			if err == nil {
+				t.Fatalf("verifier %q accepted", v)
+			}
+			expectNamed(t, err, "verifier")
+		})
+	}
+}
+
+// expectNamed fails unless the error names field as a failing path line.
+func expectNamed(t *testing.T, err error, field string) {
+	t.Helper()
+	if !regexp.MustCompile(`\n  ` + field + `[:/]`).MatchString(err.Error()) {
+		t.Fatalf("error does not name %s as the failing field: %v", field, err)
+	}
+}

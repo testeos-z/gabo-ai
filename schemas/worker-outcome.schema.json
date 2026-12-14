@@ -176,7 +176,7 @@
           },
           "reason": {
             "type": "string",
-            "minLength": 1
+            "pattern": "\\S"
           }
         },
         "if": {
@@ -198,7 +198,7 @@
     },
     "contract": {
       "type": "string",
-      "pattern": "^(written on the task issue|not run: .+)$"
+      "pattern": "^(written on the task issue|not run: *\\S)"
     },
     "tests": {
       "oneOf": [
@@ -228,7 +228,7 @@
           "properties": {
             "not_applicable": {
               "type": "string",
-              "minLength": 1
+              "pattern": "\\S"
             }
           }
         },
@@ -266,8 +266,27 @@
       ]
     },
     "verifier": {
-      "type": "string",
-      "minLength": 1
+      "oneOf": [
+        {
+          "$ref": "#/$defs/namedResult"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "not_applicable"
+          ],
+          "properties": {
+            "not_applicable": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
     },
     "rdd": {
       "oneOf": [
@@ -325,7 +344,7 @@
   "$defs": {
     "notRun": {
       "type": "string",
-      "pattern": "^not run: .+"
+      "pattern": "^not run: *\\S"
     },
     "namedResult": {
       "type": "object",
@@ -337,11 +356,11 @@
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "result": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         }
       }
     },
@@ -355,11 +374,11 @@
       "properties": {
         "red": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "green": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         }
       }
     },
@@ -373,11 +392,11 @@
       "properties": {
         "exception": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "checks": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         }
       }
     }

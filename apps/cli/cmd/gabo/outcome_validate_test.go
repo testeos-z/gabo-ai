@@ -63,6 +63,29 @@ func TestOutcomeValidate(t *testing.T) {
 		}
 	})
 
+	t.Run("bare not run verifier exits 1 naming verifier", func(t *testing.T) {
+		t.Parallel()
+		bare := strings.Replace(string(valid), `"verifier": "not run: launched by the assistant on the head SHA"`, `"verifier": "not run:"`, 1)
+		if bare == string(valid) {
+			t.Fatal("fixture has no verifier line to replace")
+		}
+		path := filepath.Join(t.TempDir(), "bare.json")
+		if err := os.WriteFile(path, []byte(bare), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&out)
+		root.SetArgs([]string{"outcome", "validate", path})
+		err := root.Execute()
+		if err == nil || exitCode(&bytes.Buffer{}, err) != 1 {
+			t.Fatalf("bare verifier: err = %v, want exit 1", err)
+		}
+		if !strings.Contains(err.Error(), "verifier") {
+			t.Fatalf("error does not name verifier: %v", err)
+		}
+	})
+
 	t.Run("missing file exits 1", func(t *testing.T) {
 		t.Parallel()
 		root := newRootCommand(deps{version: "1.2.3"})
