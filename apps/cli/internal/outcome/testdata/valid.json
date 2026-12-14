@@ -1,0 +1,30 @@
+{
+  "status": "HANDED",
+  "task": "T8",
+  "pr": {
+    "number": 42,
+    "url": "https://github.com/testeos-z/gabo-ai/pull/42"
+  },
+  "head_sha": "0123456789abcdef0123456789abcdef01234567",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "ok"
+    }
+  ],
+  "trace_id": "I0040-T8-claude-1",
+  "sources": [
+    "docs/product/intents/0040-profile-workers-human-like-review-and-measured-skills/spec.md#S7"
+  ],
+  "prompt_version": "gabo-coder@1",
+  "model": "claude-haiku-5-5",
+  "cost": 0.42,
+  "author": "gabo-coder",
+  "review_status": "pending"
+}
