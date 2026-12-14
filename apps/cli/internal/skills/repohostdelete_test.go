@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// hostGitHubDeleteBranch returns the whole "### delete branch" section of the
+// hostGitHubDeleteBranch returns the "### delete branch" section of the
 // host-github example adapter and its bash block (intent 0040 S24, D13).
 func hostGitHubDeleteBranch(t *testing.T) (string, string) {
 	t.Helper()
@@ -27,8 +27,8 @@ func hostGitHubDeleteBranch(t *testing.T) (string, string) {
 }
 
 // Intent 0040 S24 and D13: the local copy is checked against the integration
-// branch from a detached HEAD at origin/<integration branch>, with lower-case
-// -d only, and the adapter still names the accepted base before the delete.
+// branch from a detached worktree at origin/<integration branch>, with
+// lower-case -d only, and the adapter still names the accepted base.
 func TestHostGitHubDeleteBranchChecksTheMergeAgainstTheIntegrationBranch(t *testing.T) {
 	t.Parallel()
 	section, script := hostGitHubDeleteBranch(t)
@@ -52,10 +52,19 @@ func TestHostGitHubDeleteBranchChecksTheMergeAgainstTheIntegrationBranch(t *test
 	}
 }
 
-// delbCase selects the repository state of one delete-branch scenario.
+// delbCase selects how the task branch ended up, and the remote state.
 type delbCase struct {
-	merged      bool // the task PR merged into origin/dev
+	merged      bool // merged with a merge commit into origin/dev
+	squashed    bool // squash-merged into origin/dev
+	rebased     bool // cherry-picked onto a diverged origin/dev
 	remoteMoved bool // a commit was pushed to the remote task branch after the merge
+}
+
+// delbRepo is one disposable repository: a bare remote, a local clone whose
+// dev stays behind origin/dev, and a local task branch with no upstream.
+type delbRepo struct {
+	env                              []string
+	tmp, local, remote, branch, head string
 }
 
 // delbEnv isolates git and the shell from the user's configuration and keeps
@@ -95,46 +104,57 @@ func delbCommit(t *testing.T, env []string, dir, name, msg string) {
 	delbGit(t, env, dir, "commit", "-q", "-m", msg)
 }
 
-// delbSetup builds a bare remote, a seed clone that makes the task branch and
-// the merge, and a local clone whose dev stays behind origin/dev. The local
-// task branch has no upstream, as after a remote auto-delete and a prune.
-func delbSetup(t *testing.T, c delbCase) (env []string, local, branch, head, remote string) {
+func delbSetup(t *testing.T, c delbCase) delbRepo {
 	t.Helper()
 	root := t.TempDir()
-	env = delbEnv(root)
-	remote = filepath.Join(root, "remote.git")
+	r := delbRepo{
+		env:    delbEnv(root),
+		tmp:    filepath.Join(root, "tmp"),
+		remote: filepath.Join(root, "remote.git"),
+		local:  filepath.Join(root, "local"),
+		branch: "task/1238-delete-check",
+	}
 	seed := filepath.Join(root, "seed")
-	local = filepath.Join(root, "local")
-	branch = "task/1238-delete-check"
-	delbGit(t, env, root, "init", "-q", "--bare", "-b", "dev", remote)
-	delbGit(t, env, root, "init", "-q", "-b", "dev", seed)
-	delbGit(t, env, seed, "remote", "add", "origin", remote)
-	delbCommit(t, env, seed, "a.txt", "chore: base")
-	delbGit(t, env, seed, "push", "-q", "origin", "dev")
-	delbGit(t, env, root, "clone", "-q", remote, local)
-	delbGit(t, env, seed, "switch", "-q", "-c", branch)
-	delbCommit(t, env, seed, "b.txt", "feat: task")
-	delbGit(t, env, seed, "push", "-q", "-u", "origin", branch)
-	head = delbGit(t, env, seed, "rev-parse", "HEAD")
-	if c.merged {
-		delbGit(t, env, seed, "switch", "-q", "dev")
-		delbGit(t, env, seed, "merge", "-q", "--no-ff", "-m", "Merge pull request", branch)
-		delbGit(t, env, seed, "push", "-q", "origin", "dev")
+	delbGit(t, r.env, root, "init", "-q", "--bare", "-b", "dev", r.remote)
+	delbGit(t, r.env, root, "init", "-q", "-b", "dev", seed)
+	delbGit(t, r.env, seed, "remote", "add", "origin", r.remote)
+	delbCommit(t, r.env, seed, "a.txt", "chore: base")
+	delbGit(t, r.env, seed, "push", "-q", "origin", "dev")
+	delbGit(t, r.env, root, "clone", "-q", r.remote, r.local)
+	delbGit(t, r.env, seed, "switch", "-q", "-c", r.branch)
+	delbCommit(t, r.env, seed, "b.txt", "feat: task")
+	delbGit(t, r.env, seed, "push", "-q", "-u", "origin", r.branch)
+	r.head = delbGit(t, r.env, seed, "rev-parse", "HEAD")
+	switch {
+	case c.merged:
+		delbGit(t, r.env, seed, "switch", "-q", "dev")
+		delbGit(t, r.env, seed, "merge", "-q", "--no-ff", "-m", "Merge pull request", r.branch)
+		delbGit(t, r.env, seed, "push", "-q", "origin", "dev")
+	case c.squashed:
+		delbGit(t, r.env, seed, "switch", "-q", "dev")
+		delbGit(t, r.env, seed, "merge", "-q", "--squash", r.branch)
+		delbGit(t, r.env, seed, "commit", "-q", "-m", "feat: task (squash)")
+		delbGit(t, r.env, seed, "push", "-q", "origin", "dev")
+	case c.rebased:
+		delbGit(t, r.env, seed, "switch", "-q", "dev")
+		delbCommit(t, r.env, seed, "other.txt", "feat: other work")
+		delbGit(t, r.env, seed, "cherry-pick", r.head)
+		delbGit(t, r.env, seed, "push", "-q", "origin", "dev")
 	}
 	if c.remoteMoved {
-		delbGit(t, env, seed, "switch", "-q", branch)
-		delbCommit(t, env, seed, "c.txt", "fix: after the merge")
-		delbGit(t, env, seed, "push", "-q", "origin", branch)
+		delbGit(t, r.env, seed, "switch", "-q", r.branch)
+		delbCommit(t, r.env, seed, "c.txt", "fix: after the merge")
+		delbGit(t, r.env, seed, "push", "-q", "origin", r.branch)
 	}
-	delbGit(t, env, local, "fetch", "-q", "origin")
-	delbGit(t, env, local, "branch", branch, head)
-	return env, local, branch, head, remote
+	delbGit(t, r.env, r.local, "fetch", "-q", "origin")
+	delbGit(t, r.env, r.local, "branch", r.branch, r.head)
+	return r
 }
 
 // delbScript returns the delete-branch block as the adapter states it, with
 // the placeholders filled. Lines that call gh are the read gate the agent runs
 // itself; this test covers the git steps only.
-func delbScript(t *testing.T, branch, head string) string {
+func delbScript(t *testing.T, r delbRepo, integration string) string {
 	t.Helper()
 	_, block := hostGitHubDeleteBranch(t)
 	var keep []string
@@ -144,81 +164,163 @@ func delbScript(t *testing.T, branch, head string) string {
 		}
 		keep = append(keep, line)
 	}
-	r := strings.NewReplacer("<integration branch>", "dev", "<branch>", branch, "<headRefOid>", head)
-	return r.Replace(strings.Join(keep, "\n"))
+	rep := strings.NewReplacer("<integration branch>", integration, "<branch>", r.branch, "<headRefOid>", r.head)
+	return rep.Replace(strings.Join(keep, "\n"))
 }
 
-// delbRun runs the block with bash -e in the local clone, as an agent would,
-// and reports whether any step refused.
-func delbRun(t *testing.T, env []string, local, script string) error {
+// delbRun runs the block as an agent shell does (no set -e) in the local
+// clone and returns its output and status.
+func delbRun(t *testing.T, r delbRepo, integration string) (string, error) {
 	t.Helper()
-	cmd := exec.Command("bash", "-e", "-c", script)
-	cmd.Dir = local
-	cmd.Env = env
+	cmd := exec.Command("bash", "-c", delbScript(t, r, integration))
+	cmd.Dir = r.local
+	cmd.Env = r.env
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Logf("delete block output:\n%s", out)
+	return string(out), err
+}
+
+func delbLocalBranch(t *testing.T, r delbRepo) string {
+	t.Helper()
+	return delbGit(t, r.env, r.local, "branch", "--list", r.branch)
+}
+
+func delbRemoteBranch(t *testing.T, r delbRepo) string {
+	t.Helper()
+	return delbGit(t, r.env, r.remote, "for-each-ref", "--format=%(objectname)", "refs/heads/"+r.branch)
+}
+
+// requireKept asserts that nothing was deleted: the local branch and the
+// remote branch still at the merged head, and the report names a leftover.
+func requireKept(t *testing.T, r delbRepo, out string) {
+	t.Helper()
+	if got := delbLocalBranch(t, r); got == "" {
+		t.Error("local branch deleted although nothing may be deleted")
 	}
-	return err
+	if got := delbRemoteBranch(t, r); got != r.head {
+		t.Errorf("remote branch deleted or moved (want %s): %q", r.head, got)
+	}
+	if !strings.Contains(out, "leftover") {
+		t.Errorf("the block does not report the leftover:\n%s", out)
+	}
 }
 
-func delbLocalBranch(t *testing.T, env []string, local, branch string) string {
+// requireNoTemp asserts that the temporary directory of the block is gone.
+func requireNoTemp(t *testing.T, r delbRepo) {
 	t.Helper()
-	return delbGit(t, env, local, "branch", "--list", branch)
-}
-
-func delbRemoteBranch(t *testing.T, env []string, remote, branch string) string {
-	t.Helper()
-	return delbGit(t, env, remote, "for-each-ref", "--format=%(objectname)", "refs/heads/"+branch)
+	entries, err := os.ReadDir(r.tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("temporary directory left behind: %d entries in %s", len(entries), r.tmp)
+	}
 }
 
 // Intent 0040 S24: a branch merged into origin/dev while the local dev is
-// behind is deleted, locally and remotely, with the lower-case -d.
+// behind is deleted, locally and remotely.
 func TestHostGitHubDeleteBranchRemovesAMergedBranchBehindTheLocalIntegrationBranch(t *testing.T) {
 	t.Parallel()
-	env, local, branch, head, remote := delbSetup(t, delbCase{merged: true})
-	if err := delbRun(t, env, local, delbScript(t, branch, head)); err != nil {
-		t.Fatalf("delete block refused a branch merged into origin/dev: %v", err)
+	r := delbSetup(t, delbCase{merged: true})
+	out, err := delbRun(t, r, "dev")
+	if err != nil {
+		t.Fatalf("delete block refused a branch merged into origin/dev: %v\n%s", err, out)
 	}
-	if got := delbLocalBranch(t, env, local, branch); got != "" {
-		t.Errorf("local branch %s kept after the merge: %q", branch, got)
+	if strings.Contains(out, "leftover") {
+		t.Errorf("merged branch reported as a leftover:\n%s", out)
 	}
-	if got := delbRemoteBranch(t, env, remote, branch); got != "" {
-		t.Errorf("remote branch %s kept at the merged head: %q", branch, got)
+	if got := delbLocalBranch(t, r); got != "" {
+		t.Errorf("local branch kept after the merge: %q", got)
+	}
+	if got := delbRemoteBranch(t, r); got != "" {
+		t.Errorf("remote branch kept at the merged head: %q", got)
 	}
 }
 
 // Intent 0040 S24: an unmerged branch is never deleted, locally or remotely.
 func TestHostGitHubDeleteBranchKeepsAnUnmergedBranch(t *testing.T) {
 	t.Parallel()
-	env, local, branch, head, remote := delbSetup(t, delbCase{})
-	if err := delbRun(t, env, local, delbScript(t, branch, head)); err == nil {
-		t.Fatal("delete block deleted a branch that is not merged into origin/dev")
+	r := delbSetup(t, delbCase{})
+	out, err := delbRun(t, r, "dev")
+	if err == nil {
+		t.Fatalf("delete block reported success for a branch not merged into origin/dev:\n%s", out)
 	}
-	if got := delbLocalBranch(t, env, local, branch); got == "" {
-		t.Error("local branch of an unmerged task was deleted")
-	}
-	if got := delbRemoteBranch(t, env, remote, branch); got != head {
-		t.Errorf("remote branch of an unmerged task moved or was deleted: %q", got)
-	}
+	requireKept(t, r, out)
 }
 
-// Intent 0040 S24: the remote branch is deleted only while it still points at
-// the merged head; another SHA is kept and reported as a leftover.
+// Intent 0040 S24: a squash-merged branch is not merged into origin/dev, so
+// git branch -d refuses it; the remote is kept too and the leftover is named.
+func TestHostGitHubDeleteBranchKeepsASquashMergedBranch(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{squashed: true})
+	out, err := delbRun(t, r, "dev")
+	if err == nil {
+		t.Fatalf("delete block reported success for a squash-merged branch:\n%s", out)
+	}
+	requireKept(t, r, out)
+}
+
+// Intent 0040 S24: a rebase-merged branch with a diverged integration branch
+// is not an ancestor of origin/dev; both copies are kept and reported.
+func TestHostGitHubDeleteBranchKeepsARebaseMergedBranchWithADivergedIntegrationBranch(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{rebased: true})
+	out, err := delbRun(t, r, "dev")
+	if err == nil {
+		t.Fatalf("delete block reported success for a rebase-merged branch:\n%s", out)
+	}
+	requireKept(t, r, out)
+}
+
+// Intent 0040 S24: the remote branch moved past the merged head; nothing is
+// deleted, locally or remotely, and the other SHA is reported.
 func TestHostGitHubDeleteBranchKeepsARemoteThatMovedPastTheMergedHead(t *testing.T) {
 	t.Parallel()
-	env, local, branch, head, remote := delbSetup(t, delbCase{merged: true, remoteMoved: true})
-	if err := delbRun(t, env, local, delbScript(t, branch, head)); err != nil {
-		t.Fatalf("delete block refused a merged local branch: %v", err)
+	r := delbSetup(t, delbCase{merged: true, remoteMoved: true})
+	out, err := delbRun(t, r, "dev")
+	if err == nil {
+		t.Fatalf("delete block reported success although the remote moved past the merged head:\n%s", out)
 	}
-	if got := delbLocalBranch(t, env, local, branch); got != "" {
-		t.Errorf("local branch %s kept after the merge: %q", branch, got)
+	if got := delbLocalBranch(t, r); got == "" {
+		t.Error("local branch deleted although the remote moved past the merged head")
 	}
-	got := delbRemoteBranch(t, env, remote, branch)
+	got := delbRemoteBranch(t, r)
 	if got == "" {
 		t.Fatal("remote branch deleted although it moved past the merged head")
 	}
-	if got == head {
+	if got == r.head {
 		t.Errorf("remote branch still at the merged head after the move: %q", got)
 	}
+	if !strings.Contains(out, "leftover") {
+		t.Errorf("the block does not report the leftover:\n%s", out)
+	}
+}
+
+// Intent 0040 S24: when fetch fails, the temporary directory is removed and
+// nothing is deleted; the leftover is reported with its reason.
+func TestHostGitHubDeleteBranchDeletesNothingWhenFetchFails(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{merged: true})
+	out, err := delbRun(t, r, "no-such-integration-branch")
+	if err == nil {
+		t.Fatalf("delete block reported success although fetch failed:\n%s", out)
+	}
+	requireKept(t, r, out)
+	requireNoTemp(t, r)
+}
+
+// Intent 0040 S24: when git worktree add fails, the temporary directory is
+// removed and nothing is deleted; the leftover is reported with its reason.
+func TestHostGitHubDeleteBranchDeletesNothingWhenWorktreeAddFails(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{merged: true})
+	// A regular file where git keeps its worktree registry makes worktree add fail after fetch.
+	if err := os.WriteFile(filepath.Join(r.local, ".git", "worktrees"), []byte("blocks worktree add\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := delbRun(t, r, "dev")
+	if err == nil {
+		t.Fatalf("delete block reported success although worktree add failed:\n%s", out)
+	}
+	requireKept(t, r, out)
+	requireNoTemp(t, r)
 }
