@@ -43,14 +43,17 @@ After the merge only, with the task worktree already removed:
 
 ```bash
 gh pr view <pr> -R $R --json state,baseRefName,headRefName,headRefOid
-git branch -d <branch>
-git ls-remote --heads origin <branch>
-git push origin --delete <branch>
+git fetch origin <integration branch>
+t=$(mktemp -d)
+git worktree add --detach "$t" origin/<integration branch>
+(cd "$t" && git branch -d <branch>)
+git worktree remove "$t"
+if [ "$(git ls-remote --heads origin <branch> | cut -f1)" = "<headRefOid>" ]; then git push origin --delete <branch>; fi
 ```
 
 1. The read must show `MERGED`, an accepted base (the intent branch or `$B`) and head `<branch>`; otherwise refuse.
-2. Local first, with lower-case `-d` while the local `origin/<branch>` tracking ref still exists (no `fetch --prune` before it): git checks the branch against that upstream ref; the merge commit keeps the pushed head reachable from `dev`, and unpushed commits still refuse. A refusal is a leftover; never force it.
-3. Remote only if `ls-remote` shows exactly `headRefOid`; no line means nothing to delete; any other SHA is a refusal and a leftover.
+2. Local first, with lower-case `-d` only: the check runs in a throwaway worktree with a detached HEAD at `origin/<integration branch>`, the branch the merge landed on. The local checkout may be behind it, and a check there refuses a merged branch. If the branch has an upstream (its local `origin/<branch>` tracking ref), git checks it against that upstream too; no `fetch --prune` before it. Unpushed commits still refuse. A refusal is a leftover; never force it.
+3. Remote only if `ls-remote` shows exactly `headRefOid`, as the last line of the block does; no line means nothing to delete; any other SHA is a refusal and a leftover.
 
 ### protect branches
 

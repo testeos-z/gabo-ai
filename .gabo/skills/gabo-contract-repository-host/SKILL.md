@@ -38,7 +38,7 @@ Merge a pull request into its accepted base (the intent branch or `repo.integrat
 
 ### delete branch
 
-Delete a merged task branch, without force, only when the PR merged into its accepted base from that branch. Delete the local copy first, while the host copy still exists to check it against, then the host copy only if it still points at the merged head. Any refusal is reported as a leftover, never forced.
+Delete a merged task branch, without force, only when the PR merged into its accepted base from that branch. Delete the local copy first, checked against `origin/<repo.integration_branch>` from a detached HEAD there (the merge lands on the integration branch, which a local copy may not have yet), while the host copy still exists; then the host copy only if it still points at the merged head. Any refusal is reported as a leftover, never forced.
 
 ### protect branches
 
