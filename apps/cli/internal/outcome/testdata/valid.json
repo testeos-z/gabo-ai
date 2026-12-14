@@ -26,5 +26,41 @@
   "model": "claude-haiku-5-5",
   "cost": 0.42,
   "author": "gabo-coder",
-  "review_status": "pending"
+  "review_status": "pending",
+  "odd": {
+    "red": "TestValidateRequiresMethodologyFields: outcome without odd accepted",
+    "green": "TestValidateRequiresMethodologyFields passes"
+  },
+  "spec": [
+    {
+      "id": "S27",
+      "status": "covered"
+    },
+    {
+      "id": "S7",
+      "status": "covered"
+    }
+  ],
+  "contract": "written on the task issue",
+  "tests": [
+    {
+      "name": "TestValidateRequiresMethodologyFields",
+      "result": "ok"
+    }
+  ],
+  "integration": {
+    "name": "TestOutcomeValidate",
+    "result": "ok"
+  },
+  "commits": [
+    {
+      "sha": "0123456789abcdef0123456789abcdef01234567",
+      "message": "feat(outcome): validate methodology fields"
+    }
+  ],
+  "verifier": "not run: launched by the assistant on the head SHA",
+  "rdd": {
+    "outcome": "off",
+    "assessed": []
+  }
 }
