@@ -174,7 +174,8 @@ func TestAssistantSessionStartRunsTheSessionSweep(t *testing.T) {
 	}
 	start, _, _ = strings.Cut(start, "\n## ")
 	requireIn(t, "gabo-assistant Session Start", start, []string{
-		"sh .gabo/skills/gabo-assistant/scripts/session-sweep.sh --repo <main checkout> --integration <repo.integration_branch> --prs <dir>/prs.json",
+		"bash .gabo/skills/gabo-assistant/scripts/session-sweep.sh --repo <main checkout> --integration <repo.integration_branch> --prs <dir>/prs.json",
+		"gh pr list --state all --limit 1000",
 		"before the first wave",
 		"lists every leftover with its reason",
 		"without deleting it",
