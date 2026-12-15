@@ -154,3 +154,88 @@ func operationSection(doc, heading string) string {
 	sec, _, _ := strings.Cut(rest, "\n#")
 	return sec
 }
+
+
+// Intent 0040 S24(b), T42: the assistant Session Start runs the session sweep
+// once before the first wave; its Codex copy matches the catalog (PD10).
+func TestAssistantSessionStartRunsTheSessionSweep(t *testing.T) {
+	t.Parallel()
+	catalog := readCatalog(t, "gabo-assistant/SKILL.md")
+	mirror, err := os.ReadFile(filepath.Join(repoRoot, "plugins/codex/skills/gabo-assistant/SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(mirror) != catalog {
+		t.Error("plugins/codex/skills/gabo-assistant/SKILL.md differs from the catalog source (S24, PD10)")
+	}
+	_, start, ok := strings.Cut(catalog, "## Session Start\n")
+	if !ok {
+		t.Fatal("gabo-assistant/SKILL.md: no ## Session Start section")
+	}
+	start, _, _ = strings.Cut(start, "\n## ")
+	requireIn(t, "gabo-assistant Session Start", start, []string{
+		"sh .gabo/skills/gabo-assistant/scripts/session-sweep.sh --repo <main checkout> --integration <repo.integration_branch> --prs <dir>/prs.json",
+		"before the first wave",
+		"lists every leftover with its reason",
+		"without deleting it",
+	})
+}
+
+// Intent 0040 S24(a), D13, T42: the cycle removes its intent and sync branches
+// and their worktrees after their PRs merged, through repository_host and the
+// ledger, never with --force or -D (PD10: the Codex copy matches).
+func TestCycleRemovesItsIntentAndSyncBranchesAfterTheirMerge(t *testing.T) {
+	t.Parallel()
+	catalog := readCatalog(t, "gabo-cycle/SKILL.md")
+	mirror, err := os.ReadFile(filepath.Join(repoRoot, "plugins/codex/skills/gabo-cycle/SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(mirror) != catalog {
+		t.Error("plugins/codex/skills/gabo-cycle/SKILL.md differs from the catalog source (S24, PD10)")
+	}
+	_, sec, ok := strings.Cut(catalog, "## Branch and Worktree Cleanup")
+	if !ok {
+		t.Fatal("gabo-cycle/SKILL.md: no ## Branch and Worktree Cleanup section")
+	}
+	sec, _, _ = strings.Cut(sec, "\n## ")
+	requireIn(t, "gabo-cycle Branch and Worktree Cleanup", sec, []string{
+		"`<NNNN-slug>-sync`",
+		"base `<NNNN-slug>`",
+		"git worktree remove <path>`, never `--force`",
+		"(delete branch)",
+		"with `-d`",
+		"never `-D`",
+		"Mark each removed ledger entry `removed`",
+		"`pending: merge`",
+	})
+}
+
+// Intent 0040 S24(a), D13, T42: the release, sync and chore PRs the assistant
+// opens remove their worktree and branches after the merge (PD10 copy matches).
+func TestAssistantRemovesReleaseSyncAndChoreBranchesAfterTheirMerge(t *testing.T) {
+	t.Parallel()
+	catalog := readCatalog(t, "gabo-assistant/SKILL.md")
+	mirror, err := os.ReadFile(filepath.Join(repoRoot, "plugins/codex/skills/gabo-assistant/SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(mirror) != catalog {
+		t.Error("plugins/codex/skills/gabo-assistant/SKILL.md differs from the catalog source (S24, PD10)")
+	}
+	_, sec, ok := strings.Cut(catalog, "## Branch and Worktree Cleanup")
+	if !ok {
+		t.Fatal("gabo-assistant/SKILL.md: no ## Branch and Worktree Cleanup section")
+	}
+	sec, _, _ = strings.Cut(sec, "\n## ")
+	requireIn(t, "gabo-assistant Branch and Worktree Cleanup", sec, []string{
+		"release, sync and chore PRs",
+		"`chore/release-*`",
+		"`<NNNN-slug>-sync`",
+		"git worktree remove <path>`, never `--force`",
+		"(delete branch)",
+		"never `-D`",
+		"`removed: <kind> <name>`",
+		"`pending: merge`",
+	})
+}
