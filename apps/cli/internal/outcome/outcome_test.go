@@ -131,3 +131,22 @@ func TestEmbeddedSchemaMatchesSource(t *testing.T) {
 		t.Fatal("embedded copy differs from schemas/worker-outcome.schema.json; run go generate ./internal/outcome")
 	}
 }
+
+// The eval gate passes the task's linked S#: each needs its own spec entry.
+func TestValidateSpecsNamesAMissingSpecEntry(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("testdata/valid.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateSpecs(b, []string{"S7", "S27"}); err != nil {
+		t.Fatalf("ValidateSpecs() with covered ids = %v", err)
+	}
+	err = ValidateSpecs(b, []string{"S7", "S5"})
+	if err == nil || !strings.Contains(err.Error(), "spec: S5 entry missing") {
+		t.Fatalf("ValidateSpecs() = %v, want spec: S5 entry missing", err)
+	}
+	if strings.Contains(err.Error(), "S7 entry missing") {
+		t.Fatalf("ValidateSpecs() names a covered id: %v", err)
+	}
+}

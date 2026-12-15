@@ -39,27 +39,38 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 		},
 	}
 	cmd.AddCommand(newOutcomeNewCommand(runner))
-	cmd.AddCommand(&cobra.Command{
+	var specs []string
+	validate := &cobra.Command{
 		Use:   "validate <file>",
 		Short: "Validate one outcome file: exit 0 when valid, exit 1 naming each failing field",
 		Long: "Validate the outcome JSON object in <file> against the S7 schema.\n\n" +
 			"Exit 0 prints the file as valid. Exit 1 prints one line per failing field,\n" +
-			"for example a missing or malformed odd, spec, contract or rdd field.",
+			"for example a missing or malformed odd, spec, contract or rdd field.\n" +
+			"Each --spec <S#> also requires a spec entry with that id.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
+			for _, id := range specs {
+				if !specFlag.MatchString(id) {
+					return fmt.Errorf("--spec %q: want an id such as S27", id)
+				}
+			}
 			b, err := os.ReadFile(args[0])
 			if err != nil {
 				return fmt.Errorf("read outcome: %w", err)
 			}
-			if err := outcome.Validate(b); err != nil {
+			if err := outcome.ValidateSpecs(b, specs); err != nil {
 				return fmt.Errorf("%s: %w", args[0], err)
 			}
 			fmt.Fprintf(c.OutOrStdout(), "outcome valid: %s\n", args[0])
 			return nil
 		},
-	})
+	}
+	validate.Flags().StringArrayVar(&specs, "spec", nil, "an S# the task links; its spec entry is required (repeatable)")
+	cmd.AddCommand(validate)
 	return cmd
 }
+
+var specFlag = regexp.MustCompile(`^S[1-9][0-9]*$`)
 
 var issueNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
 

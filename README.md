@@ -185,7 +185,7 @@ The CLI has six commands. Everything else is done by your agent through the skil
 | `gabo version` | Prints the gabo version. |
 | `gabo prompt` | Prints the setup prompt again. |
 | `gabo outcome new --task <issue>` | Prints the outcome skeleton of one task: one spec slot per S# the issue links, the commits of `git log <base>..HEAD` and each `review.checks` command with its output and exit code prefilled; `contract` reads `not run: no task issue` when the issue cannot be read. The worker fills the empty slots, then runs `gabo outcome validate`. |
-| `gabo outcome validate <file>` | Checks one worker outcome object against the S7 schema: exit 0 when valid, exit 1 naming each failing field. |
+| `gabo outcome validate [--spec <S#>]... <file>` | Checks one worker outcome object against the S7 schema: exit 0 when valid, exit 1 naming each failing field; each `--spec` also requires a spec entry with that id. |
 
 ## Configuration
 
