@@ -12,8 +12,8 @@ repo:
   integration_branch: dev
 
 runtimes:
-  coder: claude
-  reviewer: claude
+  coder: session
+  reviewer: session
   assistant: claude
 
 # Adapters are the Claude Code skills that fill each slot contract (TRD 9.1).
