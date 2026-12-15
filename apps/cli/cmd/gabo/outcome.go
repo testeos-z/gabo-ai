@@ -11,6 +11,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -199,6 +200,36 @@ func (g gitCommits) Commits(base string) ([]outcome.Commit, error) {
 	return out, nil
 }
 
+// maxCheckLines and maxCheckBytes bound the output one check keeps in the outcome:
+// its last lines, and at most maxCheckBytes bytes. Early output (a printed secret,
+// a long dump) is dropped; this limits what is kept and is not a redaction.
+const (
+	maxCheckLines = 20
+	maxCheckBytes = 2048
+)
+
+// boundCheckOutput keeps the tail of one check's output within the bounds above.
+func boundCheckOutput(b []byte) string {
+	lines := strings.SplitAfter(string(b), "\n")
+	truncated := false
+	if len(lines) > maxCheckLines {
+		lines = lines[len(lines)-maxCheckLines:]
+		truncated = true
+	}
+	s := strings.Join(lines, "")
+	if len(s) > maxCheckBytes {
+		s = s[len(s)-maxCheckBytes:]
+		for s != "" && !utf8.RuneStart(s[0]) {
+			s = s[1:]
+		}
+		truncated = true
+	}
+	if truncated {
+		return "[output truncated: last lines only]\n" + s
+	}
+	return s
+}
+
 // checkRun runs one review.checks command split on whitespace, as the reviewer does.
 type checkRun struct {
 	runner kernel.Runner
@@ -219,5 +250,5 @@ func (g checkRun) Run(command string) (outcome.Check, error) {
 	if len(r.Stderr) > 0 {
 		out = append(bytes.Clone(out), r.Stderr...)
 	}
-	return outcome.Check{Command: command, Exit: r.ExitCode, Output: string(out)}, nil
+	return outcome.Check{Command: command, Exit: r.ExitCode, Output: boundCheckOutput(out)}, nil
 }
