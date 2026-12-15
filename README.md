@@ -175,7 +175,7 @@ Deeper reading: [architecture](docs/architecture.md), the [PRD](docs/product/PRD
 
 ## Commands
 
-The CLI has five commands. Everything else is done by your agent through the skills.
+The CLI has six commands. Everything else is done by your agent through the skills.
 
 | command | what it does |
 |---|---|
@@ -184,6 +184,7 @@ The CLI has five commands. Everything else is done by your agent through the ski
 | `gabo config show [key]` | Read-only. Prints one line per user-overridable or personal key, `<key>`, `<value>` and `<source>` separated by tabs, where the source is `local`, `user`, `project` or `default`. Values are the effective ones after the team limits; it never prints a secret and writes nothing. |
 | `gabo version` | Prints the gabo version. |
 | `gabo prompt` | Prints the setup prompt again. |
+| `gabo outcome validate <file>` | Checks one worker outcome object against the S7 schema: exit 0 when valid, exit 1 naming each failing field. |
 
 ## Configuration
 

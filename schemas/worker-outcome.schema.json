@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/testeos-z/gabo-ai/main/schemas/worker-outcome.schema.json",
   "title": "gabo worker outcome",
-  "description": "The one JSON object a worker returns as its outcome (intent 0040 S7, D6). It carries the seven trace fields of S19: trace_id, sources, prompt_version, model, cost (a number or \"unknown\"), author and review_status. A HANDED or DONE outcome names its pull request and head SHA; a BLOCKED one may not. Unknown fields are rejected.",
+  "description": "The one JSON object a worker returns as its outcome (intent 0040 S7, D6, D16). It carries the seven trace fields of S19 and the methodology fields of the S19 report gate (S27 point 1): odd, spec, contract, tests, integration, checks, commits, verifier and rdd; a field the worker did not produce reads \"not run: <reason>\" where the schema allows it, never as a pass. A HANDED or DONE outcome names its pull request and head SHA; a BLOCKED one may not. Unknown fields are rejected. The script `gabo outcome validate` is the one checker.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,15 @@
     "model",
     "cost",
     "author",
-    "review_status"
+    "review_status",
+    "odd",
+    "spec",
+    "contract",
+    "tests",
+    "integration",
+    "commits",
+    "verifier",
+    "rdd"
   ],
   "properties": {
     "status": {
@@ -131,6 +139,266 @@
         "error",
         "skipped"
       ]
+    },
+    "odd": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/oddRedGreen"
+        },
+        {
+          "$ref": "#/$defs/oddException"
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
+    },
+    "spec": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S[0-9]+$"
+          },
+          "status": {
+            "enum": [
+              "covered",
+              "not covered"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "if": {
+          "properties": {
+            "status": {
+              "const": "not covered"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        },
+        "then": {
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    "contract": {
+      "type": "string",
+      "pattern": "^(written on the task issue|not run: *\\S)"
+    },
+    "tests": {
+      "oneOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/namedResult"
+          }
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
+    },
+    "integration": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/namedResult"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "not_applicable"
+          ],
+          "properties": {
+            "not_applicable": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
+    },
+    "commits": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sha",
+              "message"
+            ],
+            "properties": {
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
+    },
+    "verifier": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/namedResult"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "not_applicable"
+          ],
+          "properties": {
+            "not_applicable": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
+    },
+    "rdd": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "outcome",
+            "assessed"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "granted",
+                "declined",
+                "passive",
+                "off",
+                "unavailable"
+              ]
+            },
+            "assessed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sha",
+                  "risk",
+                  "review_due_reason"
+                ],
+                "properties": {
+                  "sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "risk": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "review_due_reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/notRun"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "notRun": {
+      "type": "string",
+      "pattern": "^not run: *\\S"
+    },
+    "namedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "result"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "result": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "oddRedGreen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "red",
+        "green"
+      ],
+      "properties": {
+        "red": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "green": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "oddException": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exception",
+        "checks"
+      ],
+      "properties": {
+        "exception": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "checks": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
     }
   },
   "allOf": [
