@@ -357,7 +357,7 @@ engine_run() {
 # each S# of the task's spec_refs is passed as --spec, so each needs its entry.
 # A validator that is missing or lacks the outcome command is named, never a pass.
 outcome_gate() {
-  local file="$1" tree="$2" f="$2/gabo-outcome.json" bin="${GABO_EVAL_GABO:-gabo}" out rc s
+  local file="$1" tree="$2" f="$2/gabo-outcome.json" bin="${GABO_EVAL_GABO:-gabo}" out rc s field
   local -a specs=()
   [[ -f "$f" ]] || {
     echo "outcome object missing (gabo-outcome.json)"
@@ -371,8 +371,12 @@ outcome_gate() {
     echo "outcome validator not available ($bin outcome validate)"
     return 0
   fi
-  out="$(sed -n 's/^[[:space:]]\{1,\}//p' <<<"$out" | head -1)"
-  echo "outcome invalid: ${out:-exit $rc}"
+  # The first field under "invalid worker outcome:" (the validator's own list);
+  # a cobra error without that list (decode json) is its Error line, never the
+  # usage text that follows it.
+  field="$(awk '/invalid worker outcome:/ { p = 1; next } p && /^  [^ ]/ { sub(/^  /, ""); print; exit } { p = 0 }' <<<"$out")"
+  [[ -n "$field" ]] || field="$(sed -n 's/^Error: //p' <<<"$out" | head -1)"
+  echo "outcome invalid: ${field:-exit $rc}"
 }
 
 # one_line <script>: an outcome check as one report line, its lines joined by

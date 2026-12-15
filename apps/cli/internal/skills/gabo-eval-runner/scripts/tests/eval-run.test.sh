@@ -428,6 +428,34 @@ code=$?
 has "S5 a gabo without the outcome command reads fail: outcome validator not available" "$code" 1 \
   "run 1: fail: outcome validator not available ($work/bin/old-gabo outcome validate)" "$out"
 
+# A validator whose error is not a field list (cobra prints its usage after the
+# error) reads fail with the error, never with a usage line as the reason.
+cat >"$work/bin/cobra-gabo" <<'COBRA'
+#!/usr/bin/env bash
+# gabo outcome validate on a file that is not a JSON object: cobra prints the error, then its usage.
+f="${@: -1}"
+echo "Error: $f: decode json: invalid character 'x' looking for beginning of value" >&2
+echo "Usage:" >&2
+echo "  gabo outcome validate <file> [flags]" >&2
+echo "" >&2
+echo "Flags:" >&2
+echo "  -h, --help   help for validate" >&2
+exit 1
+COBRA
+chmod +x "$work/bin/cobra-gabo"
+e="$work/decodejson/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+out="$(FAKE_OUTCOME="$work/bin/outcome-full.json" GABO_EVAL_GABO="$work/bin/cobra-gabo" run_eval decodejson "$e" "$cfg_coder")"
+code=$?
+reason="$(grep -F "run 1: fail: outcome invalid:" <<<"$out")"
+if [[ "$code" == 1 ]] && grep -Fq "decode json: invalid character 'x'" <<<"$reason" && ! grep -Fq "[flags]" <<<"$reason"; then
+  ok "S5 a decode-json error reads fail with the error, not the usage line"
+else
+  bad "S5 a decode-json error reads fail with the error, not the usage line (exit $code; reason: $reason)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
 # A failing outcome check with complete evidence reads fail with the observed result.
 e="$work/evidence-check/evals"
 mkdir -p "$e"
