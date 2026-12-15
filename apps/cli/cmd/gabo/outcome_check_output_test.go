@@ -41,6 +41,20 @@ func TestCheckOutputDropsEarlyLinesAndKeepsTheTail(t *testing.T) {
 	}
 }
 
+func TestCheckOutputKeepsExactlyTwentyLines(t *testing.T) {
+	var b strings.Builder
+	for i := range 20 {
+		fmt.Fprintf(&b, "line %d\n", i)
+	}
+	out, err := checkRunWithStdout(b.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != b.String() {
+		t.Errorf("twenty lines came back changed (%d bytes, want %d): %q", len(out), b.Len(), out)
+	}
+}
+
 func TestCheckOutputCapsOneHugeLine(t *testing.T) {
 	out, err := checkRunWithStdout(strings.Repeat("x", 1<<20) + "END\n")
 	if err != nil {

@@ -211,6 +211,9 @@ const (
 // boundCheckOutput keeps the tail of one check's output within the bounds above.
 func boundCheckOutput(b []byte) string {
 	lines := strings.SplitAfter(string(b), "\n")
+	if last := lines[len(lines)-1]; last == "" {
+		lines = lines[:len(lines)-1]
+	}
 	truncated := false
 	if len(lines) > maxCheckLines {
 		lines = lines[len(lines)-maxCheckLines:]
