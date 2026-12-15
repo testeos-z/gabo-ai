@@ -202,7 +202,9 @@ func (g gitCommits) Commits(base string) ([]outcome.Commit, error) {
 
 // maxCheckLines and maxCheckBytes bound the output one check keeps in the outcome:
 // its last lines, and at most maxCheckBytes bytes. Early output (a printed secret,
-// a long dump) is dropped; this limits what is kept and is not a redaction.
+// a long dump) is dropped. The bound limits the size of what is kept; it is not a
+// redaction: a secret in the kept lines is still kept, so review.checks commands
+// must not print secrets.
 const (
 	maxCheckLines = 20
 	maxCheckBytes = 2048
