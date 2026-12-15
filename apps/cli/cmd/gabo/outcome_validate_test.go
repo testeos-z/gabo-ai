@@ -97,3 +97,25 @@ func TestOutcomeValidate(t *testing.T) {
 		}
 	})
 }
+
+// --spec <S#> (repeatable) requires a spec entry for each linked S#.
+func TestOutcomeValidateSpecFlag(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join("..", "..", "internal", "outcome", "testdata", "valid.json")
+	run := func(args ...string) error {
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&bytes.Buffer{})
+		root.SetArgs(append([]string{"outcome", "validate"}, args...))
+		return root.Execute()
+	}
+	if err := run("--spec", "S27", "--spec", "S7", path); err != nil {
+		t.Fatalf("covered specs: %v", err)
+	}
+	err := run("--spec", "S4", path)
+	if err == nil || !strings.Contains(err.Error(), "spec: S4 entry missing") {
+		t.Fatalf("missing spec: err = %v, want spec: S4 entry missing", err)
+	}
+	if err := run("--spec", "4", path); err == nil || !strings.Contains(err.Error(), "--spec") {
+		t.Fatalf("malformed spec id: err = %v, want a --spec refusal", err)
+	}
+}

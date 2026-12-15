@@ -9,6 +9,7 @@ package outcome
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -50,29 +51,71 @@ func compileSchema() (*jsonschema.Schema, error) {
 // "<field path>: <reason>" line per failing value; a missing field is named in
 // its reason. A value that is not JSON is rejected without a field path.
 func Validate(b []byte) error {
-	sch, err := compiled()
+	lines, err := failures(b)
 	if err != nil {
 		return err
+	}
+	return joined(lines)
+}
+
+// ValidateSpecs is Validate plus one spec entry for each id in ids (the S# a
+// task links): a missing one fails as "spec: <id> entry missing".
+func ValidateSpecs(b []byte, ids []string) error {
+	lines, err := failures(b)
+	if err != nil {
+		return err
+	}
+	var doc struct {
+		Spec []specSlot `json:"spec"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		// A spec of the wrong shape is already a schema failure above; no entry is
+		// judged missing from a spec that cannot be read.
+		slices.Sort(lines)
+		return joined(slices.Compact(lines))
+	}
+	for _, id := range ids {
+		if !slices.ContainsFunc(doc.Spec, func(e specSlot) bool { return e.ID == id }) {
+			lines = append(lines, "spec: "+id+" entry missing")
+		}
+	}
+	slices.Sort(lines)
+	return joined(slices.Compact(lines))
+}
+
+func joined(lines []string) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	return errors.New("invalid worker outcome:\n  " + strings.Join(lines, "\n  "))
+}
+
+// failures lists one "<field path>: <reason>" line per failing value; an
+// error means the schema or the JSON could not be read at all.
+func failures(b []byte) ([]string, error) {
+	sch, err := compiled()
+	if err != nil {
+		return nil, err
 	}
 	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
 	if err != nil {
-		return fmt.Errorf("decode json: %w", err)
+		return nil, fmt.Errorf("decode json: %w", err)
 	}
 	err = sch.Validate(inst)
 	if err == nil {
-		return nil
+		return nil, nil
 	}
 	var verr *jsonschema.ValidationError
 	if !errors.As(err, &verr) {
-		return err
+		return nil, err
 	}
-	return leafErrors(verr)
+	return leafErrors(verr), nil
 }
 
 // leafErrors flattens a validation error into one line per failing value,
 // sorted and without duplicates. Combinators only repeat their causes, so
 // the leaves of the error tree are kept.
-func leafErrors(verr *jsonschema.ValidationError) error {
+func leafErrors(verr *jsonschema.ValidationError) []string {
 	var lines []string
 	var walk func(e *jsonschema.ValidationError)
 	walk = func(e *jsonschema.ValidationError) {
@@ -89,6 +132,5 @@ func leafErrors(verr *jsonschema.ValidationError) error {
 	}
 	walk(verr)
 	slices.Sort(lines)
-	lines = slices.Compact(lines)
-	return errors.New("invalid worker outcome:\n  " + strings.Join(lines, "\n  "))
+	return slices.Compact(lines)
 }

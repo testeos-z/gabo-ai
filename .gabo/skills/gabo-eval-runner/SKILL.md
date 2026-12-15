@@ -64,10 +64,11 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
 
 ## Method evidence
 
-- The coder's report is its engine output. A run passes only when that report holds the fields of the report gate of intent 0027 (S19), judged as `gabo-cycle` step 6 judges them: `odd:` (RED and GREEN, or the exception), one `spec S<n>:` line for each of the task's `spec_refs` (covered or not covered), `RDD:`, `contract:`, `tests:`, `integration:`, `commits:` and `verifier:`.
-- A missing field reads `fail: <field> line missing`, for example `fail: RDD line missing` or `fail: spec S5 line missing`. A field present as `not run: <reason>` or `not applicable: <reason>` counts as present: the rule asks for the line, not for a pass.
-- A failing outcome check with complete evidence reads `fail: check <cmd> failed (exit <n>)` with the observed exit code. The checks are judged before the report, so a failing check gives its own reason.
-- A line counts with or without a list marker and backticks, as a coder writes it. The field list is pinned to the gate text by a Go test (`evalreport_test.go`), so the runner and the gate cannot drift.
+- The coder's outcome is one JSON object (intent 0040 S7, S27): the task-mode line asks the engine to write it to `gabo-outcome.json` at the root of its working directory and to run `gabo outcome validate` on it. A run passes only when that file passes `gabo outcome validate`, with `--spec` for each of the task's `spec_refs`, so each linked S# needs its own spec entry (covered or not covered). `gabo outcome validate` is the only reader of the outcome here, the same validator the cycle gates and the reviewer use; the engine's prose report is not parsed.
+- A missing file reads `fail: outcome object missing (gabo-outcome.json)`. An object the validator rejects reads `fail: outcome invalid: <first failing field>`, for example `fail: outcome invalid: spec: S5 entry missing`. A field present as `not run: <reason>` or a not-applicable object, where the schema allows it, is the validator's to accept: the rule asks for the field, not for a pass.
+- The validator is the command in the environment variable `GABO_EVAL_GABO`, else `gabo` on `PATH`. A gabo that is missing or has no `outcome` command reads `fail: outcome validator not available (<gabo> outcome validate)`, never a pass.
+- A failing outcome check with complete evidence reads `fail: check <cmd> failed (exit <n>)` with the observed exit code. The checks are judged before the outcome object, so a failing check gives its own reason.
+- `evalreport_test.go` pins that the script calls `gabo outcome validate` and holds no other parser of the outcome.
 
 ## Run report (intent 0030 S6, S7, D3)
 
