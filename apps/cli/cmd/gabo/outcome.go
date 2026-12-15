@@ -1,21 +1,33 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path"
+	"regexp"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
 )
 
-// newOutcomeCommand is `gabo outcome`, the checks of the worker outcome object
-// (intent 0040 S27 point 3, D16). validate runs the same validator the gates and
-// the reviewer use: the schema under schemas/, embedded in internal/outcome.
-func newOutcomeCommand() *cobra.Command {
+// newOutcomeCommand is `gabo outcome`, the worker outcome object (intent 0040
+// S27 points 2 and 3, D16). new prints the skeleton a worker fills; validate runs
+// the same validator the gates and the reviewer use: the schema under schemas/,
+// embedded in internal/outcome.
+func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "outcome",
-		Short: "Check a worker outcome object against the S7 schema",
+		Short: "Scaffold and check a worker outcome object (S7 schema)",
 		Long: "Check the one JSON object a worker returns as its outcome.\n\n" +
 			"The object carries the trace fields (trace_id, sources, prompt_version, model,\n" +
 			"cost, author, review_status) and the methodology fields (odd, spec, contract,\n" +
@@ -26,6 +38,7 @@ func newOutcomeCommand() *cobra.Command {
 			return c.Help()
 		},
 	}
+	cmd.AddCommand(newOutcomeNewCommand(runner))
 	cmd.AddCommand(&cobra.Command{
 		Use:   "validate <file>",
 		Short: "Validate one outcome file: exit 0 when valid, exit 1 naming each failing field",
@@ -46,4 +59,154 @@ func newOutcomeCommand() *cobra.Command {
 		},
 	})
 	return cmd
+}
+
+var issueNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
+
+// newOutcomeNewCommand is `gabo outcome new --task <issue>`: it prints the
+// outcome skeleton with every required field, the slots the model writes empty
+// and what a script knows prefilled (S27 point 2).
+func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
+	var task, base string
+	cmd := &cobra.Command{
+		Use:   "new --task <issue>",
+		Short: "Print the outcome skeleton of one task: fill the empty slots, then run validate",
+		Long: "Print the outcome JSON object of one task with every required field.\n\n" +
+			"Prefilled: task (the T# of the issue title), one spec slot per S# the task\n" +
+			"issue links (its \"Spec refs:\" line when it has one), commits (git log\n" +
+			"<base>..HEAD) and checks (each review.checks command of gabo.yaml, run at the\n" +
+			"project root, with its output and exit code). When the task issue cannot be\n" +
+			"read, contract reads \"not run: no task issue\". Every other slot is empty:\n" +
+			"the worker fills it, then runs `gabo outcome validate <file>`; an unfilled\n" +
+			"skeleton fails validation.",
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			if !issueNumber.MatchString(task) {
+				return fmt.Errorf("--task %q: want an issue number such as 1247", task)
+			}
+			ctx := c.Context()
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			wd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			root := config.ProjectRoot(ctx, runner, wd)
+			res, err := config.LoadLayers(osfs.FS{}, []config.Layer{
+				{Name: config.LayerProject, Path: path.Join(root, config.ProjectFile)},
+				{Name: config.LayerLocal, Path: path.Join(root, config.LocalFile)},
+			})
+			if err != nil {
+				return err
+			}
+			cfg := res.Config
+			if base == "" {
+				base = "origin/" + cfg.Repo.IntegrationBranch
+			}
+			b, err := outcome.Gather(task, outcome.Ports{
+				Issues:  ghIssue{runner: runner, ctx: ctx, dir: root, repo: cfg.Repo.Name, warn: c.ErrOrStderr()},
+				Commits: gitCommits{runner: runner, ctx: ctx, dir: root},
+				Checks:  checkRun{runner: runner, ctx: ctx, dir: root},
+			}, base, cfg.Review.Checks)
+			if err != nil {
+				return err
+			}
+			_, err = c.OutOrStdout().Write(b)
+			return err
+		},
+	}
+	cmd.Flags().StringVar(&task, "task", "", "task issue number (required)")
+	cmd.Flags().StringVar(&base, "base", "", "base of the commit range (default origin/<repo.integration_branch>)")
+	_ = cmd.MarkFlagRequired("task")
+	return cmd
+}
+
+// ghIssue reads the task issue through gh.
+// A read that fails is named on warn, so the worker sees why contract reads
+// "not run: no task issue".
+type ghIssue struct {
+	runner    kernel.Runner
+	ctx       context.Context
+	dir, repo string
+	warn      io.Writer
+}
+
+func (g ghIssue) Issue(number string) (string, string, error) {
+	title, body, err := g.read(number)
+	if err != nil && g.warn != nil {
+		fmt.Fprintf(g.warn, "gabo outcome new: task issue #%s not read: %v\n", number, err)
+	}
+	return title, body, err
+}
+
+func (g ghIssue) read(number string) (string, string, error) {
+	args := []string{"issue", "view", number, "--json", "title,body"}
+	if g.repo != "" {
+		args = append(args, "-R", g.repo)
+	}
+	r, err := g.runner.Run(g.ctx, kernel.Command{Name: "gh", Args: args, Dir: g.dir})
+	if err != nil {
+		return "", "", err
+	}
+	if r.ExitCode != 0 {
+		return "", "", fmt.Errorf("gh issue view exited %d: %s", r.ExitCode, strings.TrimSpace(string(r.Stderr)))
+	}
+	var v struct{ Title, Body string }
+	if err := json.Unmarshal(r.Stdout, &v); err != nil {
+		return "", "", fmt.Errorf("gh issue view: %w", err)
+	}
+	return v.Title, v.Body, nil
+}
+
+// gitCommits lists base..HEAD oldest first, one "<sha> US <subject>" line each.
+type gitCommits struct {
+	runner kernel.Runner
+	ctx    context.Context
+	dir    string
+}
+
+func (g gitCommits) Commits(base string) ([]outcome.Commit, error) {
+	if strings.HasPrefix(base, "-") {
+		return nil, fmt.Errorf("base %q looks like an option", base)
+	}
+	r, err := g.runner.Run(g.ctx, kernel.Command{Name: "git", Args: []string{"log", "--reverse", "--format=%H%x1f%s", base + "..HEAD", "--"}, Dir: g.dir})
+	if err != nil {
+		return nil, err
+	}
+	if r.ExitCode != 0 {
+		return nil, fmt.Errorf("exited %d: %s", r.ExitCode, strings.TrimSpace(string(r.Stderr)))
+	}
+	var out []outcome.Commit
+	for _, line := range strings.Split(strings.TrimRight(string(r.Stdout), "\n"), "\n") {
+		sha, msg, ok := strings.Cut(line, "\x1f")
+		if !ok {
+			continue
+		}
+		out = append(out, outcome.Commit{SHA: sha, Message: msg})
+	}
+	return out, nil
+}
+
+// checkRun runs one review.checks command split on whitespace, as the reviewer does.
+type checkRun struct {
+	runner kernel.Runner
+	ctx    context.Context
+	dir    string
+}
+
+func (g checkRun) Run(command string) (outcome.Check, error) {
+	f := strings.Fields(command)
+	if len(f) == 0 {
+		return outcome.Check{}, errors.New("empty check command")
+	}
+	r, err := g.runner.Run(g.ctx, kernel.Command{Name: f[0], Args: f[1:], Dir: g.dir})
+	if err != nil {
+		return outcome.Check{}, err
+	}
+	out := r.Stdout
+	if len(r.Stderr) > 0 {
+		out = append(bytes.Clone(out), r.Stderr...)
+	}
+	return outcome.Check{Command: command, Exit: r.ExitCode, Output: string(out)}, nil
 }
