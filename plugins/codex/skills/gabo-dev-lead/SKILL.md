@@ -51,6 +51,17 @@ Any gap blocks the next planning step: fix it in your own documents or return it
 4. Run the traceability check; only with no gap create the intent's tracker item under its product card, then create or update the tasks through the `tasks` contract with `parent` = that intent, verifying each by re-read.
 5. Adjustment or research request: follow the adjustment or research rule, then run the traceability check again.
 
+## Branch and Worktree Cleanup
+
+Intent 0040 S24 (a), D13. Clean up the branch and worktree of each docs or plan-change PR this skill opened, only after its PR merged into `repo.integration_branch`:
+
+1. Read the PR through `repository_host` (read PR status). It must show `MERGED` into its accepted base from the branch this skill created; otherwise nothing is removed.
+2. Remove the worktree this skill created for the change with `git worktree remove <path>`, never `--force`. A refused removal is a leftover.
+3. Delete the branch through `repository_host` (delete branch): the local copy with `-d` and then the remote copy, never `-D`. A refusal is a leftover with its reason.
+4. Report each removal as `removed: <kind> <name>` (kind `worktree` or `branch`) and each leftover as `leftover: <name>` with its reason. The caller records each removed entry in the ledger as `removed`.
+
+When the PR is still open at return, report its branch and worktree as `pending: merge`; they are cleaned up when the caller resumes this skill with `PR #<n> merged`.
+
 ## Output Contract
 
 Return the intent and its tracker item, issue numbers per task, cross-intent dependencies, unverified writes, traceability gaps (or none), the plan-change proposals opened (the count, and the issue or PR and the scope of each) or `proposals: none`, specs blocked on acceptance, tasks blocked on an open product question, and for research the researched answer with its sources.
