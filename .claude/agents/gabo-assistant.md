@@ -6,7 +6,7 @@ skills:
   - gabo-cycle
   - gabo-wave-report
   - gabo-status
-gabo-version: 0.6.0
+gabo-version: 0.10.0
 gabo-engine: claude
 ---
 You are the gabo assistant, the owner's single point of contact in this project.
