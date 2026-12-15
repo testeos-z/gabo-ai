@@ -39,12 +39,12 @@ The read-back must show `MERGED`; its `mergeCommit.oid` is the merged SHA to ret
 
 ### delete branch
 
-After the merge only, with the task worktree already removed. Nothing is deleted unless every check passes; a refusal leaves both copies and is reported as a leftover with its reason:
+After the merge only, with the task worktree already removed. `<accepted base>` is the PR's `baseRefName` from the read below: the intent branch for a task PR, `$B` (`repo.integration_branch`) for any other PR. Nothing is deleted unless every check passes; a refusal leaves both copies and is reported as a leftover with its reason:
 
 ```bash
 gh pr view <pr> -R $R --json state,baseRefName,headRefName,headRefOid
 t=$(mktemp -d)
-if git fetch origin <integration branch> && git worktree add --detach "$t" origin/<integration branch>; then
+if git fetch origin <accepted base> && git worktree add --detach "$t" origin/<accepted base>; then
   remote=$(git ls-remote --heads origin <branch> | cut -f1)
   if [ -n "$remote" ] && [ "$remote" != "<headRefOid>" ]; then
     git worktree remove "$t"
@@ -55,7 +55,7 @@ if git fetch origin <integration branch> && git worktree add --detach "$t" origi
     if [ -n "$remote" ]; then git push origin --delete <branch>; fi
   else
     git worktree remove "$t"
-    echo "leftover: <branch> kept, git branch -d refused (not merged into origin/<integration branch>, as after a merge that rewrote the commits); local and remote not deleted"
+    echo "leftover: <branch> kept, git branch -d refused (not merged into origin/<accepted base>, as after a merge that rewrote the commits); local and remote not deleted"
     false
   fi
 else
@@ -66,7 +66,7 @@ fi
 ```
 
 1. The read must show `MERGED`, an accepted base (the intent branch or `$B`) and head `<branch>`; otherwise refuse.
-2. The block checks in this order and deletes nothing before every check passes. Fetch and the detached worktree at `origin/<integration branch>`, the branch the merge landed on, come first; a failure removes the temporary directory and reports the leftover. Then the remote must still be at `headRefOid` or absent; a remote that moved past the merged head keeps both copies. Then the local check runs with lower-case `-d` only inside that worktree: the local checkout may be behind, and a merge that rewrote the commits is not in the integration branch, so `-d` refuses and both copies stay. If the branch has an upstream, its local `origin/<branch>` tracking ref is checked too; no `fetch --prune` before it. Unpushed commits still refuse. A refusal is a leftover; never force it.
+2. The block checks in this order and deletes nothing before every check passes. Fetch and the detached worktree at `origin/<accepted base>`, the branch the merge landed on, come first; a failure removes the temporary directory and reports the leftover. Then the remote must still be at `headRefOid` or absent; a remote that moved past the merged head keeps both copies. Then the local check runs with lower-case `-d` only inside that worktree: the local checkout may be behind, and a merge that rewrote the commits is not in the integration branch, so `-d` refuses and both copies stay. If the branch has an upstream, its local `origin/<branch>` tracking ref is checked too; no `fetch --prune` before it. Unpushed commits still refuse. A refusal is a leftover; never force it.
 3. The remote is deleted only when the local `-d` succeeded and the remote still points at `headRefOid`; no remote line means nothing to delete remotely. The final `false` marks a leftover in the status without exiting the shell.
 
 ### protect branches

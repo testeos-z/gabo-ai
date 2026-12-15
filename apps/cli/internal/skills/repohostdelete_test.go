@@ -29,20 +29,21 @@ func hostGitHubDeleteBranch(t *testing.T) (string, string) {
 // Intent 0040 S24 and D13: the local copy is checked against the integration
 // branch from a detached worktree at origin/<integration branch>, with
 // lower-case -d only, and the adapter still names the accepted base.
-func TestHostGitHubDeleteBranchChecksTheMergeAgainstTheIntegrationBranch(t *testing.T) {
+func TestHostGitHubDeleteBranchChecksTheMergeAgainstTheAcceptedBase(t *testing.T) {
 	t.Parallel()
 	section, script := hostGitHubDeleteBranch(t)
 	requireIn(t, "host-github.md ### delete branch", section, []string{
 		"an accepted base (the intent branch or `$B`)",
-		"origin/<integration branch>",
+		"origin/<accepted base>",
+		"`<accepted base>` is the PR's `baseRefName`",
 		"local `origin/<branch>` tracking ref",
 		"--prune",
 		"leftover",
 	})
 	requireIn(t, "host-github.md delete branch script", script, []string{
-		"git fetch origin <integration branch>",
+		"git fetch origin <accepted base>",
 		"git worktree add --detach",
-		"origin/<integration branch>",
+		"origin/<accepted base>",
 		"git branch -d <branch>",
 		"git ls-remote --heads origin <branch>",
 		"<headRefOid>",
@@ -52,12 +53,35 @@ func TestHostGitHubDeleteBranchChecksTheMergeAgainstTheIntegrationBranch(t *test
 	}
 }
 
+// Intent 0040 S24 and D13: the delete-branch block checks a task PR against the
+// accepted base the PR names. A task merged into its intent branch is deleted
+// when the check runs against that intent branch; origin/dev does not hold it.
+func TestHostGitHubDeleteBranchChecksTheTaskPRAgainstItsIntentBranch(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{merged: true, into: "0040-intent"})
+	out, err := delbRun(t, r, "0040-intent")
+	if err != nil {
+		t.Fatalf("delete-branch block refused a task merged into its intent branch: %v\n%s", err, out)
+	}
+	if strings.Contains(out, "leftover") {
+		t.Errorf("delete-branch block reported a leftover:\n%s", out)
+	}
+	if got := delbLocalBranch(t, r); got != "" {
+		t.Errorf("local task branch left behind: %q", got)
+	}
+	if got := delbRemoteBranch(t, r); got != "" {
+		t.Errorf("remote task branch left behind: %q", got)
+	}
+	requireNoTemp(t, r)
+}
+
 // delbCase selects how the task branch ended up, and the remote state.
 type delbCase struct {
-	merged      bool // merged with a merge commit into origin/dev
-	squashed    bool // squash-merged into origin/dev
-	rebased     bool // cherry-picked onto a diverged origin/dev
-	remoteMoved bool // a commit was pushed to the remote task branch after the merge
+	merged      bool   // merged with a merge commit into origin/dev
+	squashed    bool   // squash-merged into origin/dev
+	rebased     bool   // cherry-picked onto a diverged origin/dev
+	remoteMoved bool   // a commit was pushed to the remote task branch after the merge
+	into        string // a non-dev accepted base (an intent branch) the task PR merged into
 }
 
 // delbRepo is one disposable repository: a bare remote, a local clone whose
@@ -121,15 +145,23 @@ func delbSetup(t *testing.T, c delbCase) delbRepo {
 	delbCommit(t, r.env, seed, "a.txt", "chore: base")
 	delbGit(t, r.env, seed, "push", "-q", "origin", "dev")
 	delbGit(t, r.env, root, "clone", "-q", r.remote, r.local)
+	if c.into != "" {
+		delbGit(t, r.env, seed, "switch", "-q", "-c", c.into)
+		delbGit(t, r.env, seed, "push", "-q", "-u", "origin", c.into)
+	}
 	delbGit(t, r.env, seed, "switch", "-q", "-c", r.branch)
 	delbCommit(t, r.env, seed, "b.txt", "feat: task")
 	delbGit(t, r.env, seed, "push", "-q", "-u", "origin", r.branch)
 	r.head = delbGit(t, r.env, seed, "rev-parse", "HEAD")
 	switch {
 	case c.merged:
-		delbGit(t, r.env, seed, "switch", "-q", "dev")
+		target := "dev"
+		if c.into != "" {
+			target = c.into
+		}
+		delbGit(t, r.env, seed, "switch", "-q", target)
 		delbGit(t, r.env, seed, "merge", "-q", "--no-ff", "-m", "Merge pull request", r.branch)
-		delbGit(t, r.env, seed, "push", "-q", "origin", "dev")
+		delbGit(t, r.env, seed, "push", "-q", "origin", target)
 	case c.squashed:
 		delbGit(t, r.env, seed, "switch", "-q", "dev")
 		delbGit(t, r.env, seed, "merge", "-q", "--squash", r.branch)
@@ -164,7 +196,7 @@ func delbScript(t *testing.T, r delbRepo, integration string) string {
 		}
 		keep = append(keep, line)
 	}
-	rep := strings.NewReplacer("<integration branch>", integration, "<branch>", r.branch, "<headRefOid>", r.head)
+	rep := strings.NewReplacer("<accepted base>", integration, "<branch>", r.branch, "<headRefOid>", r.head)
 	return rep.Replace(strings.Join(keep, "\n"))
 }
 
