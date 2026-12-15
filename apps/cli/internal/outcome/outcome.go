@@ -68,8 +68,12 @@ func ValidateSpecs(b []byte, ids []string) error {
 	var doc struct {
 		Spec []specSlot `json:"spec"`
 	}
-	// A spec of the wrong shape is already a schema failure above.
-	_ = json.Unmarshal(b, &doc)
+	if err := json.Unmarshal(b, &doc); err != nil {
+		// A spec of the wrong shape is already a schema failure above; no entry is
+		// judged missing from a spec that cannot be read.
+		slices.Sort(lines)
+		return joined(slices.Compact(lines))
+	}
 	for _, id := range ids {
 		if !slices.ContainsFunc(doc.Spec, func(e specSlot) bool { return e.ID == id }) {
 			lines = append(lines, "spec: "+id+" entry missing")
