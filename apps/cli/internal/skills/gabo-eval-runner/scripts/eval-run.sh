@@ -65,9 +65,12 @@
 #
 # Exit 0 when every task passes, 1 on a refusal, a failing task or a notice that
 # was not posted, 2 on bad usage, 3 when a cap paused the run and no task failed.
-# A run also passes only when the coder's report (its engine output) holds every
-# field of the 0027 report gate (intent 0030 S5); a missing field reads
-# `fail: <field> line missing`, a failing check reads `fail: check <cmd> failed`.
+# A run also passes only when the coder's outcome object, written to
+# gabo-outcome.json in the tree, passes `gabo outcome validate` with each linked
+# S# (intent 0040 S27, D16); a missing file reads `fail: outcome object missing
+# (gabo-outcome.json)`, an invalid one `fail: outcome invalid: <first failing
+# field>`, a failing check `fail: check <cmd> failed`. The validator is
+# $GABO_EVAL_GABO, else gabo on PATH.
 set -uo pipefail
 shopt -s nullglob
 
@@ -243,7 +246,7 @@ limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 # the task in its working tree instead of answering in chat (intent 0040, #1218).
 # Go builds in a tree with no git metadata fail VCS stamping; the checks and engines build without it.
 export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
-task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Each report line must start with its label, at the start of the line (odd:, spec S<n>:, RDD:, contract:, tests:, integration:, commits:, verifier:). A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it. If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario (the exact files and commands the criterion names) before you report."
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Write your outcome object (the methodology report block below) to the file gabo-outcome.json at the root of this directory, with one spec entry for each S# of the task, and run gabo outcome validate gabo-outcome.json until it exits 0; the run is judged on that file. A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it. If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario (the exact files and commands the criterion names) before you report."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {
@@ -348,35 +351,28 @@ engine_run() {
   ) <"$prompt" >"$log" 2>&1
 }
 
-# The fields of the 0027 report gate (S19), in the gate's order. The coder's
-# report is its engine output; report_gap reads each field from it.
-gate_fields=("odd:" "spec S" "RDD:" "contract:" "tests:" "integration:" "commits:" "verifier:")
-
-# report_gap <task-file> <report>: the first gate field the report lacks, named
-# as the reason `<field> line missing`; nothing when every field is present. A
-# field counts as present with any value, so `not run: <reason>` and `not
-# applicable: <reason>` pass. Each linked S# of the task needs its own spec line.
-# A line counts with or without a list marker and backticks, as a coder writes it.
-report_gap() {
-  local file="$1" report="$2" text field s
-  # A label before the field (Test evidence: `odd: ...`, Spec lines: spec S6: ...) counts as the field.
-  # Markdown bold (**odd:** or **odd: RED**) is dropped first: the gate reads the words, not how they are drawn.
-  text="$(sed -e 's/\*\*//g' -e 's/^[[:space:]]*//' -e 's/^[-*][[:space:]]*//' -e 's/`//g' -e 's/^[A-Za-z][A-Za-z ]*: \(odd:\|spec S\|RDD:\|contract:\|tests:\|integration:\|commits:\|verifier:\)/\1/I' "$report")"
-  for field in "${gate_fields[@]}"; do
-    if [[ "$field" == "spec S" ]]; then
-      while IFS= read -r s; do
-        grep -q "^spec $s:" <<<"$text" || {
-          echo "spec $s"
-          return 0
-        }
-      done < <(jq -r '.spec_refs[]' "$file")
-    else
-      grep -q "^$field" <<<"$text" || {
-        echo "${field%:}"
-        return 0
-      }
-    fi
-  done
+# outcome_gate <task-file> <tree>: the reason the coder's outcome object fails
+# the report gate, nothing when it passes. The object is gabo-outcome.json at the
+# tree root; gabo outcome validate is its only reader (intent 0040 S27 point 3):
+# each S# of the task's spec_refs is passed as --spec, so each needs its entry.
+# A validator that is missing or lacks the outcome command is named, never a pass.
+outcome_gate() {
+  local file="$1" tree="$2" f="$2/gabo-outcome.json" bin="${GABO_EVAL_GABO:-gabo}" out rc s
+  local -a specs=()
+  [[ -f "$f" ]] || {
+    echo "outcome object missing (gabo-outcome.json)"
+    return 0
+  }
+  while IFS= read -r s; do specs+=(--spec "$s"); done < <(jq -r '.spec_refs[]' "$file")
+  rc=0
+  out="$("$bin" outcome validate ${specs[@]+"${specs[@]}"} "$f" 2>&1)" || rc=$?
+  ((rc == 0)) && return 0
+  if ((rc == 126 || rc == 127)) || grep -q 'unknown command "outcome"' <<<"$out"; then
+    echo "outcome validator not available ($bin outcome validate)"
+    return 0
+  fi
+  out="$(sed -n 's/^[[:space:]]\{1,\}//p' <<<"$out" | head -1)"
+  echo "outcome invalid: ${out:-exit $rc}"
 }
 
 # one_line <script>: an outcome check as one report line, its lines joined by
@@ -484,10 +480,10 @@ run_one() {
     verdict=fail
     why="$check_why"
   else
-    gap="$(report_gap "$file" "$scratch/engine.log")"
+    gap="$(outcome_gate "$file" "$tree")"
     if [[ -n "$gap" ]]; then
       verdict=fail
-      why="$gap line missing"
+      why="$gap"
     fi
   fi
   printf '%s\n' "$verdict" >"$scratch/result"

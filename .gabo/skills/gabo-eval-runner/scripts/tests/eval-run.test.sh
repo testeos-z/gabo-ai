@@ -52,15 +52,17 @@ cat >"${FAKE_STDIN:-/dev/null}"
 echo "run $n pwd=$(pwd) enterprise=${GH_ENTERPRISE_TOKEN:-unset}/${GITHUB_ENTERPRISE_TOKEN:-unset} ssh=${SSH_AUTH_SOCK:-unset} token=${GH_TOKEN:-unset}/${GITHUB_TOKEN:-unset}" >>"$FAKE_RUNS"
 if [[ "$n" == "${FAKE_CAP_RUN:-0}" ]]; then echo "Error: Reached max turns (2)"; exit 1; fi
 if [[ "$n" == "${FAKE_FAIL_RUN:-0}" ]]; then echo broken >out.txt; else echo done >out.txt; fi
-# The coder's final answer is its report, which the runner judges (intent 0030 S5).
+# The coder writes its outcome object to gabo-outcome.json (intent 0040 S27);
+# FAKE_OUTCOME=none writes none. Its final answer stays the prose report.
+o="${FAKE_OUTCOME:-$(dirname "$0")/outcome-full.json}"
+[[ "$o" == none ]] || cp "$o" gabo-outcome.json
 cat "${FAKE_REPORT:-$(dirname "$0")/report-full.txt}"
 exit 0
 EOF
 chmod +x "$work/bin/fake-engine"
 fake="$work/bin/fake-engine"
-
-# Coder report fixtures: the 0027 report gate fields (S19) in their order, with
-# the not-run and not-applicable forms, which count as present.
+# Coder prose report fixture: the labeled lines a coder still writes beside its
+# outcome object until T9; the runner no longer parses them.
 cat >"$work/bin/report-full.txt" <<'EOF'
 odd: RED fixture report judged before the runner read it; GREEN the same fixture passes
 spec S4: covered (the runner reads the report and the checks pass)
@@ -71,13 +73,25 @@ integration: not applicable: no CLI command changed
 commits: 1234567 feat(eval): judge coder method evidence
 verifier: not applicable: no behavior change
 EOF
-# The same report as bullets with backticks, the form a coder writes in its outcome.
-sed -e 's/^/- `/' -e 's/$/`/' "$work/bin/report-full.txt" >"$work/bin/report-bullets.txt"
-# Two linked S#: the second one covered by its own line.
-{
-  cat "$work/bin/report-full.txt"
-  echo "spec S5: not covered: fixture for the second linked S# only"
-} >"$work/bin/report-two.txt"
+
+# Outcome object fixtures (intent 0040 S27): the methodology fields of the
+# report gate; outcome-two covers a second linked S#.
+jq -n '{
+  status: "HANDED", task: "T1", pr: {number: 1, url: "https://example.invalid/pull/1"},
+  head_sha: "1234567890123456789012345678901234567890",
+  checks: [{command: "grep -qx done out.txt", exit: 0, output: ""}],
+  trace_id: "eval-fixture", sources: ["evals/eval-001.json"], prompt_version: "gabo-coder@fixture",
+  model: "fixture", cost: "unknown", author: "gabo-coder", review_status: "not run",
+  odd: {red: "fixture red", green: "fixture green"},
+  spec: [{id: "S4", status: "covered"}],
+  contract: "not run: no task issue",
+  tests: [{name: "runner judges the outcome", result: "pass"}],
+  integration: {not_applicable: "no CLI command changed"},
+  commits: "not run: no git metadata in the eval tree",
+  verifier: {not_applicable: "no behavior change"},
+  rdd: "not run: consent pending"
+}' >"$work/bin/outcome-full.json"
+jq '.spec += [{id: "S5", status: "not covered", reason: "fixture"}]' "$work/bin/outcome-full.json" >"$work/bin/outcome-two.json"
 
 # A gh shim that logs and fails: the runner must never call gh.
 mkdir -p "$work/shim"
@@ -87,6 +101,44 @@ echo "gh \$*" >>"$work/gh.log"
 exit 99
 EOF
 chmod +x "$work/shim/gh"
+
+# A gabo stub standing in for `gabo outcome validate [--spec <S#>]... <file>`
+# (the real validator is tested in Go): it logs each call and fails, naming
+# the field, when a required field or a --spec entry is missing. Other gabo
+# commands run the next gabo on PATH.
+cat >"$work/shim/gabo" <<'GABO'
+#!/usr/bin/env bash
+echo "gabo $*" >>"${GABO_STUB_LOG:-/dev/null}"
+# Any other gabo command goes to the next gabo on PATH (eval-run.sh reads gabo config show).
+if [[ "$1 $2" != "outcome validate" ]]; then
+  self="$(cd "$(dirname "$0")" && pwd -P)"
+  IFS=: read -ra dirs <<<"$PATH"
+  for d in "${dirs[@]}"; do
+    [[ -x "$d/gabo" && "$(cd "$d" 2>/dev/null && pwd -P)" != "$self" ]] && exec "$d/gabo" "$@"
+  done
+  echo "gabo: not found" >&2
+  exit 127
+fi
+shift 2
+specs=()
+while [[ "$1" == --spec ]]; do specs+=("$2"); shift 2; done
+f="$1"
+jq -e 'type == "object"' "$f" >/dev/null 2>&1 || { echo "gabo: $f: decode json" >&2; exit 1; }
+lines=()
+for k in status task pr head_sha checks trace_id sources prompt_version model cost author review_status odd spec contract tests integration commits verifier rdd; do
+  jq -e --arg k "$k" 'has($k)' "$f" >/dev/null || lines+=("$k: missing property")
+done
+for s in "${specs[@]}"; do
+  jq -e --arg s "$s" '[.spec[]?.id] | index($s)' "$f" >/dev/null || lines+=("spec: $s entry missing")
+done
+((${#lines[@]} == 0)) && { echo "outcome valid: $f"; exit 0; }
+{ echo "gabo: $f: invalid worker outcome:"; printf '  %s\n' "${lines[@]}"; } >&2
+exit 1
+GABO
+chmod +x "$work/shim/gabo"
+export GABO_STUB_LOG="$work/gabo.log"
+# Every run validates with the stub, whatever PATH a test sets.
+export GABO_EVAL_GABO="$work/shim/gabo"
 
 # task <starting-commit>: one accepted task with three outcome checks.
 task() {
@@ -303,56 +355,78 @@ else
 fi
 has "S4 the not-run checks are reported as not run" "$code" 1 "not run" "$out"
 
-# --- S5: method evidence judged like the 0027 report gate (S19) ---------------
+# --- S5: method evidence judged by gabo outcome validate (intent 0040 S27) ----
 
-# A report missing one field reads fail and names the field: one fixture per
-# field, in the gate's order (odd, spec, RDD, contract, tests, integration,
-# commits, verifier). The field's line is removed from the complete report.
-for pair in "odd:|odd" "spec S4:|spec S4" "RDD:|RDD" "contract:|contract" "tests:|tests" \
-  "integration:|integration" "commits:|commits" "verifier:|verifier"; do
-  IFS='|' read -r prefix label <<<"$pair"
-  slug="${label// /-}"
-  e="$work/missing-$slug/evals"
+# An outcome object missing one methodology field reads fail and names the
+# field, as gabo outcome validate names it: one fixture per field, in the
+# gate's order (odd, spec, rdd, contract, tests, integration, commits, verifier).
+for key in odd spec rdd contract tests integration commits verifier; do
+  e="$work/missing-$key/evals"
   mkdir -p "$e"
   task "$start" >"$e/eval-001.json"
-  grep -v -F "$prefix" "$work/bin/report-full.txt" >"$work/report-missing-$slug.txt"
-  out="$(REPORT_FILE="$work/report-missing-$slug.txt" run_eval "missing-$slug" "$e" "$cfg_coder")"
+  jq --arg k "$key" 'del(.[$k])' "$work/bin/outcome-full.json" >"$work/outcome-missing-$key.json"
+  out="$(FAKE_OUTCOME="$work/outcome-missing-$key.json" run_eval "missing-$key" "$e" "$cfg_coder")"
   code=$?
-  has "S5 a report with no $label line reads fail and names the field" "$code" 1 \
-    "task eval-001: fail (0 of 1 runs): $label line missing" "$out"
-  has "S5 the run line carries the same reason as fail: $label line missing" "$code" 1 \
-    "run 1: fail: $label line missing" "$out"
+  has "S5 an outcome with no $key field reads fail and names the field" "$code" 1 \
+    "task eval-001: fail (0 of 1 runs): outcome invalid: $key: missing property" "$out"
+  has "S5 the run line carries the same reason for $key" "$code" 1 \
+    "run 1: fail: outcome invalid: $key: missing property" "$out"
 done
 
-# A complete report passes; not run and not applicable forms count as present.
+# A complete object passes; not run and not applicable forms are the validator's to judge.
+: >"$work/gabo.log"
 e="$work/evidence-full/evals"
 mkdir -p "$e"
 task "$start" >"$e/eval-001.json"
 out="$(run_eval evidence-full "$e" "$cfg_coder")"
 code=$?
-has "S5 a report with every field passes (not run and not applicable count as present)" "$code" 0 \
-  "task eval-001: pass (1 of 1 runs)" "$out"
+has "S5 a valid outcome object passes" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+if grep -Eq '^gabo outcome validate --spec S4 .*/tree/gabo-outcome\.json$' "$work/gabo.log" 2>/dev/null; then
+  ok "S5 the gate calls gabo outcome validate with the linked S# on the tree's outcome file"
+else
+  bad "S5 the gate calls gabo outcome validate with the linked S# on the tree's outcome file ($(cat "$work/gabo.log" 2>/dev/null))"
+fi
 
-# The gate reads the same fields when the coder writes them as bullets with
-# backticks, the form of its outcome.
-e="$work/evidence-bullets/evals"
+# Without GABO_EVAL_GABO the validator is gabo on PATH (here the stub in the shim).
+out="$(GABO_EVAL_GABO= run_eval evidence-path "$e" "$cfg_coder")"
+code=$?
+has "S5 without GABO_EVAL_GABO the gate runs gabo from PATH" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+
+# A prose report with every labeled line and no object fails: the prose is not parsed.
+e="$work/evidence-prose/evals"
 mkdir -p "$e"
 task "$start" >"$e/eval-001.json"
-out="$(REPORT_FILE="$work/bin/report-bullets.txt" run_eval evidence-bullets "$e" "$cfg_coder")"
+out="$(FAKE_OUTCOME=none run_eval evidence-prose "$e" "$cfg_coder")"
 code=$?
-has "S5 a report written as backticked bullets passes" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+has "S5 a prose report without the outcome object reads fail: outcome object missing" "$code" 1 \
+  "run 1: fail: outcome object missing (gabo-outcome.json)" "$out"
 
-# Each linked S# needs its own spec line.
+# Each linked S# needs its own spec entry.
 e="$work/evidence-two/evals"
 mkdir -p "$e"
 TASK_SPECS='["S4","S5"]' task "$start" >"$e/eval-001.json"
-out="$(REPORT_FILE="$work/bin/report-two.txt" run_eval evidence-two "$e" "$cfg_coder")"
+out="$(FAKE_OUTCOME="$work/bin/outcome-two.json" run_eval evidence-two "$e" "$cfg_coder")"
 code=$?
-has "S5 two linked S# with a covered or not-covered line each pass" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+has "S5 two linked S# with a covered or not-covered entry each pass" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
 out="$(run_eval evidence-two-missing "$e" "$cfg_coder")"
 code=$?
-has "S5 a linked S# with no spec line reads fail and names it" "$code" 1 \
-  "task eval-001: fail (0 of 1 runs): spec S5 line missing" "$out"
+has "S5 a linked S# with no spec entry reads fail and names it" "$code" 1 \
+  "task eval-001: fail (0 of 1 runs): outcome invalid: spec: S5 entry missing" "$out"
+
+# A gabo without the outcome command (or none at all) is named, never read as a pass.
+e="$work/evidence-novalidator/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+out="$(GABO_EVAL_GABO="$work/no-such-gabo" run_eval evidence-novalidator "$e" "$cfg_coder")"
+code=$?
+has "S5 a missing validator reads fail: outcome validator not available" "$code" 1 \
+  "run 1: fail: outcome validator not available ($work/no-such-gabo outcome validate)" "$out"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "Error: unknown command \"outcome\" for \"gabo\"" >&2' 'exit 1' >"$work/bin/old-gabo"
+chmod +x "$work/bin/old-gabo"
+out="$(GABO_EVAL_GABO="$work/bin/old-gabo" run_eval evidence-oldgabo "$e" "$cfg_coder")"
+code=$?
+has "S5 a gabo without the outcome command reads fail: outcome validator not available" "$code" 1 \
+  "run 1: fail: outcome validator not available ($work/bin/old-gabo outcome validate)" "$out"
 
 # A failing outcome check with complete evidence reads fail with the observed result.
 e="$work/evidence-check/evals"
@@ -1251,6 +1325,7 @@ n=$(( $(cat "$STUB_DIR/$me.count" 2>/dev/null || echo 0) + 1 ))
 echo "$n" >"$STUB_DIR/$me.count"
 cat >/dev/null
 if [[ "$me" == codex && "$n" == 2 ]]; then echo broken >out.txt; else echo done >out.txt; fi
+cp "$STUB_OUTCOME" gabo-outcome.json
 cat "$STUB_REPORT"
 EOF
 chmod +x "$stubs/engine-stub"
@@ -1269,7 +1344,7 @@ engine_eval() {
   local name="$1" evals="$2" cfg="$3"
   shift 3
   mkdir -p "$work/$name.stubs"
-  env -u GABO_EVAL_ENGINE_CMD STUB_DIR="$work/$name.stubs" STUB_REPORT="$work/bin/report-full.txt" \
+  env -u GABO_EVAL_ENGINE_CMD STUB_DIR="$work/$name.stubs" STUB_REPORT="$work/bin/report-full.txt" STUB_OUTCOME="$work/bin/outcome-full.json" \
     PATH="$stub_path" bash "$script" run "$evals" --repo "$repo" --head "$head" --config "$cfg" "$@" 2>&1
 }
 stub_count() { cat "$work/$1.stubs/$2.count" 2>/dev/null || echo 0; }
@@ -1352,6 +1427,7 @@ for b in claude codex opencode pi; do
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >>"$work/t38-$b.args"
 cat >"$work/t38-$b.prompt"
+cp "$work/bin/outcome-full.json" gabo-outcome.json
 cat "$work/bin/report-full.txt"
 exit 0
 EOF
@@ -1402,30 +1478,12 @@ has "T38 the report states the per-run engine timeout" "$code" 1 "engine timeout
 has "T38 a failed run names each outcome check with its result" "$code" 1 "fail (exit" "$out"
 
 
-# --- T38 round 2: the report gate reads a label before the field; the prompt asks for checks ---
-labelled="$work/t38-labelled.txt"
-{ echo 'Test evidence: `odd: RED fixture; GREEN fixture`'; tail -n +2 "$work/bin/report-full.txt"; } >"$labelled"
-out="$(GABO_EVAL_ENGINE_CMD="printf 'rule: new\n' >AGENTS.md; printf 'a\n' >src/app.txt; echo done >out.txt; cat $labelled" PATH="$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
-if grep -q "odd line missing" <<<"$out"; then
-  bad "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
+# --- T38 round 2: the prompt asks for checks and names the outcome object ---
+if grep -q "gabo-outcome.json" "$work/t38-claude.prompt" 2>/dev/null && grep -q "gabo outcome validate" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "S27 the task-mode line asks for the outcome object in gabo-outcome.json, checked with gabo outcome validate"
 else
-  ok "T38 a report field after a label (Test evidence: `odd: ...`) counts as present"
+  bad "S27 the task-mode line asks for the outcome object in gabo-outcome.json, checked with gabo outcome validate"
 fi
-
-# The gate reads the words, not the Markdown around them: a label in bold
-# (**odd:** or **odd: RED**), with or without a list marker, counts as present.
-bold_all="$work/t38-bold-all.txt"
-sed -E 's/^(odd|spec S[0-9]+|RDD|contract|tests|integration|commits|verifier):/**\1:**/' "$work/bin/report-full.txt" >"$bold_all"
-bold_line="$work/t38-bold-line.txt"
-{ echo '- **odd: RED fixture; GREEN fixture**'; tail -n +2 "$work/bin/report-full.txt"; } >"$bold_line"
-for variant in "$bold_all" "$bold_line"; do
-  out="$(GABO_EVAL_ENGINE_CMD="printf 'rule: new\n' >AGENTS.md; printf 'a\n' >src/app.txt; echo done >out.txt; cat $variant" PATH="$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
-  if grep -q "line missing" <<<"$out"; then
-    bad "T38 a report label in Markdown bold counts as present ($(basename "$variant"))"
-  else
-    ok "T38 a report label in Markdown bold counts as present ($(basename "$variant"))"
-  fi
-done
 if grep -q "Check each acceptance criterion" "$work/t38-claude.prompt" 2>/dev/null; then
   ok "T38 the task-mode line asks the engine to check each acceptance criterion"
 else
@@ -1516,6 +1574,7 @@ for b in claude codex opencode pi; do
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >"$work/mdl-$b.args"
 cat >/dev/null
+cp "$work/bin/outcome-full.json" gabo-outcome.json
 cat "$work/bin/report-full.txt"
 exit 0
 EOF
@@ -1590,11 +1649,6 @@ if grep -q "already counts as present" "$work/mdl-claude.prompt" 2>/dev/null || 
   ok "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
 else
   bad "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
-fi
-if grep -q "start with its label" "$work/t38-claude.prompt" 2>/dev/null; then
-  ok "T38 the task-mode line asks each report line to start with its label"
-else
-  bad "T38 the task-mode line asks each report line to start with its label"
 fi
 
 echo "passes: $passes failures: $failures"
