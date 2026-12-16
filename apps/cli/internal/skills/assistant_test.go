@@ -227,7 +227,7 @@ func TestAssistantRunsTheWaveInItsOwnSession(t *testing.T) {
 	_, qs, _ := strings.Cut(doc, "## Questions by Mode (J4)")
 	qs, _, _ = strings.Cut(qs, "\n## ")
 	requireIn(t, "gabo-assistant Questions by Mode", qs, []string{"travels coder → assistant"})
-	_, inter, _ := strings.Cut(doc, "## Intervene in a Task (J5)")
+	_, inter, _ := strings.Cut(readCatalog(t, "gabo-assistant/references/intervene-in-a-task.md"), "## Intervene in a Task (J5)")
 	inter, _, _ = strings.Cut(inter, "\n## ")
 	requireIn(t, "gabo-assistant Intervene", inter, []string{
 		"pass the owner's instruction straight to the running coder, or resume it by its ledger handle once it is HANDED",
@@ -249,7 +249,7 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 	if strings.Contains(merge, "the task stays open") || strings.Contains(merge, "leave its resources to the `gabo-cycle` fallback sweep") {
 		t.Errorf("gabo-assistant merge rule still leaves the task open: %q", merge)
 	}
-	resume := lineWith(t, doc, "5. **Resume from the traces.**")
+	resume := lineWith(t, readCatalog(t, "gabo-assistant/references/intervene-in-a-task.md"), "5. **Resume from the traces.**")
 	requireIn(t, "gabo-assistant Intervene resume", resume, []string{
 		"A coder that cannot be resumed is replaced by a new `gabo-coder` as in Hard Rules, under the same holder condition",
 	})
@@ -270,10 +270,10 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 // is unblocked, and works without gabo-status.
 func TestAssistantKeepsTheStatusTableCurrent(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/intent-status-table.md")
 	_, sec, ok := strings.Cut(doc, "## Intent Status Table")
 	if !ok {
-		t.Fatal("gabo-assistant/SKILL.md: no ## Intent Status Table section")
+		t.Fatal("gabo-assistant/references/intent-status-table.md: no ## Intent Status Table section")
 	}
 	sec, _, _ = strings.Cut(sec, "\n## ")
 	requireIn(t, "gabo-assistant Intent Status Table (keeps it current)", sec, []string{

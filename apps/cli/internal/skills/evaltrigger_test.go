@@ -13,8 +13,8 @@ import (
 // and names the gabo-eval-runner skill instead of re-implementing it.
 func TestAssistantTriggerRuleNamesThePathListAndTheRun(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
-	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
+	doc := readCatalog(t, "gabo-assistant/references/agent-eval-trigger.md")
+	requireIn(t, "gabo-assistant/references/agent-eval-trigger.md", doc, []string{
 		"## Agent Eval Trigger (intent 0030 S3)",
 		"a `gabo-*` skill",
 		"an agent definition",

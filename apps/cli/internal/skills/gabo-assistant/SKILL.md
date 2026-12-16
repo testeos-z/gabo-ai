@@ -77,11 +77,8 @@ The Decision Gates rows for `gabo-pm` and `gabo-dev-lead` say when to save it. W
 
 ## Role Trial
 
-A trial of merged planning roles runs only on the owner's approval naming an intent; with no approval none runs, and the assistant never chooses an intent. An approved trial is run as one generic subagent that loads `gabo-pm` and `gabo-dev-lead` for that intent's documents, the same pattern as the Decision Gates row for `gabo-db-master` and `gabo-frontend`; `agents.yaml`, the neutral templates and every runtime file stay unchanged. Its planning record carries `roles: merged (trial)` instead of `roles: separate` (Planning Record), and the wave that implements its plan saves its `Measures` under the intent's own topics.
+When the owner approves a role trial for an intent, load `.gabo/skills/gabo-assistant/references/role-trial.md`: it holds the trial rules, the planning record fields of a merged run, and the three-measure report.
 
-When the trial has run, report to the owner the merged run's values next to the baseline's for exactly three measures: fix rounds, traceability gaps and plan-change count. Say for each whether the merged run was worse, where worse means higher than every value of the baseline runs. The unit of fix rounds is the highest per-task count in the wave that implements the trialled intent's plan; gaps and proposals are read from the planning record. The baseline is the `Measures` and planning records of earlier runs with separate roles; a measure with none reads `unknown (no baseline recorded)`, which is neither worse nor not worse, and recommends no change of any role.
-
-When the merged run is worse on any measure, the report says so and recommends keeping the roles separate. When it is not worse, the report says so and leaves the decision to the owner. The report is advice: record the owner's decision with `save decision`, and the assistant removes, merges or renames no role. The text sets no numeric threshold; targets are the owner's after 3 to 5 waves (PRD section 11).
 
 ## Questions by Mode (J4)
 
@@ -122,28 +119,18 @@ Before step 1, if the print-mode check in the Hard Rules applies to this session
 
 ## Intent Status Table (intent 0036 S10)
 
-- **File:** one durable markdown file, `docs/product/intents/STATUS.md`, with one row per intent folder under `docs/product/intents/`, scaffolded by `templates/status.md` of this skill. It is created by the first update when it does not exist.
-- **Columns, in order:** Code, Name, Status, Product card, Agent, Session, Machine. Code is the intent id (`I0001`), Product card the card issue.
-- **Status** uses the intent lifecycle Draft, Specified, Planned, In wave, Done, plus Blocked, each with an emoji: white Draft, yellow Specified, purple Planned, blue In wave, green Done, red Blocked. **Machine** is Local or Cloud, each with an emoji. The template holds the legend.
-- **Footer:** the table ends with a footer that gives the count per status, one count for each of the six statuses.
-- **Agent, Session and Machine** come from the intent claim comment of `gabo-cycle` (session id and engine). For a planning-only intent (a planning-only intent has no session yet) Agent is the agent that wrote it and Session a dash. A claim comment that does not carry the machine, or no claim, gives Machine `unknown`: it is never invented.
-- **Keeping it current:** the assistant updates that intent's row and the footer in the same step at each of five status changes: spec accepted (Specified), plan merged (Planned), wave start (In wave), wave close (Done when the intent issue is closed, else Planned) and blocked (Blocked); a Blocked row shows red until it is unblocked, then returns to its previous status. Agent, Session and Machine are read from the claim comment (`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`), and a claim without the machine gives Machine `unknown`. This update is the assistant's own step, on files and the tracker only, and works without `gabo-status`.
+The table is `docs/product/intents/STATUS.md`, scaffolded from `templates/status.md` of this skill; load `.gabo/skills/gabo-assistant/references/intent-status-table.md` for its columns, legend and footer. The assistant updates the intent's row and the footer at each of five status changes: spec accepted (Specified), plan merged (Planned), wave start (In wave), wave close (Done when the intent issue is closed, else Planned) and blocked (Blocked).
+
 
 ## Agent Eval Trigger (intent 0030 S3)
 
-- **Path list:** a change to any of these paths changes the agent configuration: a `gabo-*` skill (its catalog copy under `apps/cli/internal/skills/` and its project and plugin copies), an agent definition (`.claude/agents/gabo-*.md`), the methodology adapter (`slots.methodology.adapter` in `gabo.yaml`), the instruction file (`AGENTS.md` or `CLAUDE.md`), or a hook of intent 0028: the engine relays `plugins/claude-code/hooks/` and `plugins/codex/hooks/` with their scripts under `plugins/claude-code/scripts/` and `plugins/codex/scripts/`, `packages/pi/extensions/`, and the OpenCode plugin under `apps/cli/internal/skills/gabo-runtime-opencode/plugins/`.
-- **Run:** when a PR changes the agent configuration, a run of the eval set through the `gabo-eval-runner` skill happens on the owner's machine before the owner accepts the change, started by the owner or by you. Your answer for that PR names the run report for its head, or says `eval: not run: <reason>`. This rule re-implements no runner; it only names the skill.
-- **Product code only:** a PR that touches only product code needs no run; say nothing about evals for it.
-- **Never in CI:** a run is never in CI; no workflow under `.github/` starts it.
+A PR that changes the agent configuration names its eval run for its head, or says `eval: not run: <reason>`. Load `.gabo/skills/gabo-assistant/references/agent-eval-trigger.md` for the path list and the run rule; a run happens on the owner's machine and never in CI.
+
 
 ## Incidents and Repeated Mistakes (intent 0030 S13, S15, S17, S18; D9)
 
-- **Incident (S13):** an incident is a coder run that reported done and was later found wrong by the owner, the assistant or the reviewer. A task that was BLOCKED or refused before it reported done is not an incident.
-- **Incident record (D9):** the assistant writes the record; the coder that made the mistake never writes it. When an incident is found, the assistant saves one incident line in the wave trace (`save wave trace`, read back) naming the task issue, its PR and who found it; records one entry in `docs/product/LESSONS.md` under `## Incidents`, copied from its entry template, with `eval task: pending fix`, read back (the lessons entry reaches `dev` through a documents PR, D7); and asks `gabo-pm` for a Draft `intent.md` (`Reason: role ownership`) naming the task, its PR and what was found wrong, then links it in the entry's `draft intent:` line.
-- **Eval task on the fix (S15):** When the PR that fixes an incident is merged (read its status through the `repository_host` adapter), propose one eval task for that incident to the owner. The proposal cites the lessons entry and the fix PR and states the accepted outcome; it joins the set only when the owner accepts it (S1), and the entry's `eval task:` line names it. While no fix has shipped, no task is proposed and the entry keeps `eval task: pending fix`. When the set is at its maximum (S2), the proposal says so and the task is not added until the owner raises the maximum or removes a task.
-- **Mistake seen once (S17, D8):** A mistake seen once goes to `## Mistakes seen once` in the lessons file, with its first occurrence (task and PR). No proposal and no instruction-file change for a first occurrence.
-- **Two-times rule (S17, S18):** when the same mistake is seen a second time, by the owner, the assistant or a review finding, open one proposal PR that adds its entry to the `## Repeated mistakes` section of the instruction file and names both occurrences (the PR or task of each). No agent merges it, and the reviewer never merges it: the instruction file is a human-only path (`review.human_only_paths` in `gabo.yaml`), and the owner merges it or declines it. Record the second occurrence in the lessons entry.
-- **Decline (S18):** when the owner declines the proposal, the instruction file stays unchanged and the lessons file records the decline in that mistake's entry as `- proposal: declined (PR #<n>, <UTC date>)`. Close the PR only on the owner's instruction.
+When an incident or a repeated mistake is found, load `.gabo/skills/gabo-assistant/references/incidents-and-repeated-mistakes.md` and follow its record, eval-task, mistake-seen-once, two-times and decline rules. A mistake seen a second time always opens one proposal PR, and the owner merges or declines it; no agent merges it.
+
 
 ## Intent Claims (intent 0013 S8, S12)
 
@@ -156,14 +143,8 @@ A wave claims its intent on the intent issue (`gabo-cycle` skill, Hard Rules): t
 
 ## Intervene in a Task (J5)
 
-When the owner wants to steer one task (R14, US-005):
+When the owner wants to steer one task, load `.gabo/skills/gabo-assistant/references/intervene-in-a-task.md` and follow its mediation, direct-session, close and resume rules.
 
-1. **Case A, mediate by default.** Stay in this one session and relay between the owner and that task's coder: pass the owner's instruction straight to the running coder, or resume it by its ledger handle once it is HANDED, and bring its answer back; between coder rounds end your turn and never poll. One instruction plus the coder's reply is one mediated exchange; count them per task.
-2. **Case B, offer a direct session once (APP_FLOW A5).** After three mediated exchanges on the same task without resolution, offer a direct session once: `Context: mediation on <task> took three exchanges` · "Open a direct session in its worktree?" · `Suggestions: a) open it b) keep mediating`. Do not offer it again for that task in this session, accepted or declined; the owner can still ask for one at any time.
-3. **On acceptance, open it through the `direct_sessions` slot** (`slots.direct_sessions.adapter`; the shipped adapter is `gabo-direct-sessions-orca`, D9), with no `gabo` command (D18): run its `open session` in the task worktree from the wave ledger, titled `gabo-<task id>`, with a context brief written outside the worktree. The brief names the task id, the worktree path and the branch, the acceptance criteria, a summary of the mediated exchanges, the latest commits and open review findings, and the coder's hard rules: never merge, never force-push, never post the reviewer marker. Record the session handle and worktree with `save ledger` (kind `direct session`) through the `memory` slot, read it back, and tell the owner the session title to switch to. While the session is open, do not resume or message the task's coder, so two agents never write in one worktree.
-4. **If Orca is unavailable** (no `direct_sessions` adapter configured, or `open session` reports Orca unavailable or the worktree unknown), open nothing, keep mediating in Case A and say why, quoting the error.
-5. **Resume from the traces.** Persist as the session runs: each time `read state` or the owner's message shows a decision or answer reached in the session, append it to the task issue with `log progress` of the `tasks` adapter (one short note, read back) as soon as you learn of it, since a session that drops takes unposted answers with it; a decision is also saved through the `memory` slot with every field of the decision record (`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task` and `resolver`, see Questions by Mode), read back. When the owner says the intervention is done, or `read state` shows the session finished, sweep once more for anything not yet posted before you close it. Nothing that matters is left only in a session (S5, D4). Then run `close session` (or report it still open and mark the ledger entry `live`), then resume from commits, task and memory: the branch's new commits (`git -C <worktree> log`), the task issue through `tasks` (read one), and the decisions, trace and ledger through `memory`. Resume the owning coder by its handle with a short summary of what changed, so it continues from there and closes the task without redoing work (D23). A coder that cannot be resumed is replaced by a new `gabo-coder` as in Hard Rules, under the same holder condition.
-6. **Terminals (R18).** By default only your own terminal is open; the direct session is the one extra terminal, opened only after the owner accepts it, and any further terminal opens only on the owner's request.
 
 ## Personalization (D22)
 
