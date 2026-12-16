@@ -15,7 +15,7 @@ func TestGaboStatusHasRuntimeEntries(t *testing.T) {
 	t.Parallel()
 	files := embeddedByPath(t)
 	spec := files[agentspec.Dir+"/agents.yaml"]
-	if !strings.Contains(spec, "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status]") {
+	if !strings.Contains(spec, "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]") {
 		t.Error("agents.yaml: main_session.skills does not list gabo-status")
 	}
 	for _, p := range []string{agentspec.Dir + "/agents/gabo-assistant.md", agentspec.Dir + "/agents/gabo-assistant-block.md"} {

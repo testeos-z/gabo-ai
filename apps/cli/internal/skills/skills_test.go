@@ -17,7 +17,7 @@ var want = []string{
 	"gabo-adapter-writer", "gabo-agent-host-local", "gabo-agent-host-railway-orca", "gabo-agent-templates", "gabo-assistant", "gabo-coder", "gabo-config-writer", "gabo-contract-agent-host", "gabo-contract-direct-sessions",
 	"gabo-contract-memory", "gabo-contract-methodology", "gabo-contract-notifications",
 	"gabo-contract-repository-host", "gabo-contract-reviewer-placement", "gabo-contract-tasks", "gabo-cycle", "gabo-db-master", "gabo-dev-lead",
-	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-status",
+	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-standards", "gabo-status", "gabo-status-task", "gabo-status-wave",
 	"gabo-wave-report",
 }
 
@@ -190,7 +190,7 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 			// question and the personalization layers (D22).
 			"## Wave Start", "load the `gabo-cycle` skill", "## Wave Close", "UX 1.5",
 			"`Wave <n>: <done> done, <blocked> blocked`", "answer and resolver",
-			"one question at a time", "`interaction_level`", "`low`", "`balanced`", "`high`",
+			"one numbered table", "one closing question", "`interaction_level`", "`low`", "`balanced`", "`high`",
 			"never prompt", "save decision", "`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task`",
 			"list decisions", "filter", "critical question", "directiva",
 			"comfort question", "fewer, about right, or more", "`gabo check`",
@@ -725,7 +725,7 @@ func TestWaveReportFormatLivesInOneSkill(t *testing.T) {
 				}
 			}
 		case "gabo-agent-templates/agents.yaml":
-			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status]") {
+			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]") {
 				t.Errorf("%s: the main session must load gabo-cycle and gabo-wave-report", f.Path)
 			}
 		}

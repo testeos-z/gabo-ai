@@ -57,7 +57,7 @@ Run when resumed with `PR #<n> merged`, or after `verdict=clean merge=merged`. L
    - it is not in `worktree.keep` (`gabo.yaml`);
    - `git -C <wt> status --porcelain --ignored=matching`, run before any removal, shows only committed work and rebuildable output (removal deletes ignored files);
    - `git worktree remove <wt>` succeeds, never `--force`.
-4. Delete the branch through `repository_host` (delete branch): the local branch always, and in `mode: auto`, after the merge, the remote branch of the merged task the workflow created. It never deletes any other remote branch nor a branch the workflow did not create. A refused branch goes under `leftovers:`. When the engine asks about deleting the merged remote branch or refuses it, do not retry it by another route (no API call, no force push, no other delete): list it under `leftovers:` as `merged remote branch left (<reason>)` with the exact command `git push origin --delete <branch>` for the owner, and the task still closes (step 2 unchanged). A delete that succeeds leaves no leftover.
+4. Delete the branch through `repository_host` (delete branch), with the merge checked against the PR's accepted base (the intent branch for a task PR, `dev` for any other), never only against `dev`: the local branch always, and in `mode: auto`, after the merge, the remote branch of the merged task the workflow created. It never deletes any other remote branch nor a branch the workflow did not create. A refused branch goes under `leftovers:`. When the engine asks about deleting the merged remote branch or refuses it, do not retry it by another route (no API call, no force push, no other delete): list it under `leftovers:` as `merged remote branch left (<reason>)` with the exact command `git push origin --delete <branch>` for the owner, and the task still closes (step 2 unchanged). A delete that succeeds leaves no leftover.
 5. Containers stay: the cycle removes them from the ledger.
 
 ### Cleanup gate (intent 0033 S1, S2, S3, S4)
@@ -99,6 +99,14 @@ The outcome to the cycle (TRD 9.2) holds, in this order:
 
 The outcome carries this methodology report block (intent 0027 S1, S2, S8, S12, S15, S18, S28), one line per item, in this order. A field you did not produce reads `not run: <reason>`, never as a pass; a field is never left out.
 
+Write the block first as one JSON object (intent 0040 S7, S27), in three steps:
+
+1. Run `gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.json`, with `<dir>` from `mktemp -d`, never the worktree; a caller that names another path (an eval run names `gabo-outcome.json`) gets the file there. The skeleton has every required field; prefilled are `task`, one spec slot per linked S#, `commits` (git log of the task branch) and `checks` (each `review.checks` command with its output and exit code), and `contract` reads `not run: no task issue` when the issue cannot be read.
+2. Fill every empty slot with the content: `status`, `pr` (`{"number","url"}` or null), `head_sha`, `trace_id`, `sources`, `prompt_version`, `model`, `cost` (a number or `"unknown"`), `author`, `review_status`, `odd` (`{"red","green"}` or `{"exception","checks"}`), each spec `status` (`covered`, or `not covered` with a `reason`), `contract`, `tests` (`[{"name","result"}]`), `integration` and `verifier` (`{"name","result"}` or `{"not_applicable"}`) and `rdd` (`{"outcome","assessed":[{"sha","risk","review_due_reason"}]}`); a field you did not produce reads `"not run: <reason>"` where the schema allows it. Keep the prefilled values unless they are wrong. Without the `gabo outcome` command, write the same object by hand in the shape of `schemas/worker-outcome.schema.json`.
+3. Run `gabo outcome validate <dir>/outcome.json` and fix each field it names until it exits 0. The outcome carries the validated object as one fenced `json` block in your final report: on Claude Code the gabo plugin's SubagentStop hook runs `gabo outcome stop` on that report and blocks your stop when it has no valid object (intent 0040 S27 point 4); other engines have no such hook, so this step is the only check there.
+
+Until T9 makes the gates read only that object, the labeled lines below stay in the outcome beside it, with the same content, so the report gate of `gabo-cycle` step 6 still reads them:
+
 - Test evidence: `odd: RED <test name and failure>; GREEN <test name and run>`, or, when no relevant deterministic test exists, `odd: exception: <reason>; checks: <proportional checks run>` (no RED or GREEN is claimed).
 - Spec lines: one line for every S# the task links, each `spec S<n>: covered` (with the acceptance criteria you verified) or `spec S<n>: not covered: <reason>`.
 - Done contract: `contract: written on the task issue` (the lines of the Hard Rule above), or `contract: not run: <reason>`.
@@ -108,7 +116,7 @@ The outcome carries this methodology report block (intent 0027 S1, S2, S8, S12, 
 - Verifier: `verifier: <commands and what it saw>` (the Fresh-context verifier rule above), or `verifier: not applicable: no behavior change`.
 - Review outcome: `RDD: <granted|declined|passive|off|unavailable>`, with `risk` and `review_due_reason` for each assessed commit.
 
-DONE carries the close report: merged SHA, issue closed (verified or not), worktree removed or left, local and remote branch deleted or left. Then always:
+DONE carries the close report: merged SHA, issue closed (verified or not), worktree removed or left, local and remote branch deleted or left. The close report also carries `ledger: <worktree path> removed or leftover; <branch> removed or leftover`, which the cycle copies into the ledger. Then always:
 
 ```
 leftovers: <none | one path per line from status --ignored=matching that is not committed work or rebuildable output, and each merged remote branch left (<reason>) with its command>

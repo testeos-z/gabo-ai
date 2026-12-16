@@ -170,3 +170,66 @@ func piSectionOf(t *testing.T, doc, head string) string {
 	body, _, _ = strings.Cut(body, "\n## ")
 	return body
 }
+
+// directiveCleanupSection returns the "## Branch and Worktree Cleanup" section
+// of a directive skill and checks that its Codex copy matches the catalog
+// source (PD10).
+func directiveCleanupSection(t *testing.T, skill string) string {
+	t.Helper()
+	catalog := readCatalog(t, skill+"/SKILL.md")
+	mirror, err := os.ReadFile(filepath.Join(repoRoot, "plugins/codex/skills", skill, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(mirror) != catalog {
+		t.Errorf("plugins/codex/skills/%s/SKILL.md differs from the catalog source (S24, PD10)", skill)
+	}
+	_, section, ok := strings.Cut(catalog, "\n## Branch and Worktree Cleanup\n")
+	if !ok {
+		t.Fatalf("%s/SKILL.md: no ## Branch and Worktree Cleanup section (S24)", skill)
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
+	return section
+}
+
+// Intent 0040 S24 (a), D13 (plan T41): gabo-pm and gabo-dev-lead remove the
+// branch and worktree of each docs or plan-change PR they open once it merged,
+// through the same steps, and report every removal or leftover.
+func TestDirectiveFlowsRemoveTheirDocsBranchAndWorktreeAfterMerge(t *testing.T) {
+	t.Parallel()
+	for _, skill := range []string{"gabo-pm", "gabo-dev-lead"} {
+		requireIn(t, skill+" Branch and Worktree Cleanup", directiveCleanupSection(t, skill), []string{
+			"after its PR merged into `repo.integration_branch`",
+			"`git worktree remove <path>`, never `--force`",
+			"through `repository_host` (delete branch)",
+			"never `-D`",
+			"`removed: <kind> <name>`",
+			"`pending: merge`",
+		})
+	}
+}
+
+// Intent 0040 S24 (a), D13 (plan T41): in a disposable repository with a bare
+// remote, a docs branch and its worktree that a flow created are gone after
+// the PR merged: the worktree goes first through git worktree remove, then the
+// branch goes locally and remotely through the delete-branch block of the
+// repository_host adapter, which checks the merge against origin/dev.
+func TestDocsFlowCleanupRemovesWorktreeAndBranchesAfterMerge(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{merged: true})
+	wt := filepath.Join(filepath.Dir(r.local), "gabo-ai-worktrees", "docs-0040")
+	delbGit(t, r.env, r.local, "worktree", "add", wt, r.branch)
+	delbGit(t, r.env, r.local, "worktree", "remove", wt)
+	if out, err := delbRun(t, r, "dev"); err != nil {
+		t.Fatalf("delete-branch block: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(wt); !os.IsNotExist(err) {
+		t.Errorf("worktree %s still exists after git worktree remove", wt)
+	}
+	if got := delbLocalBranch(t, r); got != "" {
+		t.Errorf("local branch %s still exists: %q", r.branch, got)
+	}
+	if got := delbRemoteBranch(t, r); got != "" {
+		t.Errorf("remote branch %s still exists at %s", r.branch, got)
+	}
+}

@@ -27,6 +27,7 @@ func TestEvalRunnerShipsItsScriptAndCopies(t *testing.T) {
 	for _, rel := range []string{
 		"SKILL.md", "scripts/eval-set.sh", "scripts/tests/eval-set.test.sh",
 		"scripts/eval-run.sh", "scripts/tests/eval-run.test.sh",
+		"scripts/wave-case.sh", "scripts/tests/wave-case.test.sh",
 	} {
 		want := evalRunnerSkill + "/" + rel
 		var data []byte
@@ -68,8 +69,11 @@ func TestEvalRunnerSkillStatesTheRules(t *testing.T) {
 		"`refused <file>: missing <field>`", "`refused config:", "`duplicate id`", "token or key pattern",
 		"`eval.min_tasks`", "`eval.max_tasks`",
 		"`source_issue`", "`source_pr`", "`source_wave`", "`starting_commit`", "`spec_refs`", "`outcome_checks`", "`acceptance`",
-		"eval-set.sh check evals", "eval-set.sh propose evals",
+		"eval-set.sh check evals", "eval-set.sh propose evals", "wave-case.sh generate",
 		"Never write a token", "no engine",
+		// Intent 0040 S1: the per-skill eval layout and the outcome check rule.
+		"`evals/skills/<skill>/`", "`skill evals:", "`skill <skill>/<file>: refused: <reason>`",
+		"outside `eval.min_tasks` and `eval.max_tasks`", "no outcome check",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("SKILL.md: missing %q", s)
@@ -88,7 +92,7 @@ func TestEvalRunnerShellTests(t *testing.T) {
 			t.Skipf("%s not found: %v", tool, err)
 		}
 	}
-	for _, test := range []string{"eval-set.test.sh", "eval-run.test.sh"} {
+	for _, test := range []string{"eval-set.test.sh", "eval-run.test.sh", "wave-case.test.sh"} {
 		out, err := exec.Command("bash", evalRunnerSkill+"/scripts/tests/"+test).CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s: %v\n%s", test, err, out)

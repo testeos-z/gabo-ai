@@ -7,7 +7,8 @@
 // gabo-reviewer-config holds the codex and opencode isolation-test script and
 // its shell test under scripts/ (intent 0001 plan T5).
 // gabo-runtime-opencode holds the OpenCode stage-gate plugin under plugins/
-// (intent 0004 plan T6).
+// (intent 0004 plan T6). gabo-assistant holds the session-start sweep under scripts/
+// (intent 0040 plan T40).
 package skills
 
 import (
@@ -29,6 +30,9 @@ import (
 //go:embed gabo-reviewer/README.md gabo-reviewer/scripts/*.sh gabo-reviewer/scripts/config.env gabo-reviewer/scripts/tests/*.sh
 //go:embed gabo-wave-report/scripts/*.sh gabo-wave-report/scripts/tests/*.sh
 //go:embed gabo-eval-runner/scripts/*.sh gabo-eval-runner/scripts/tests/*.sh
+//go:embed gabo-assistant/scripts/*.sh
+//go:embed gabo-standards/references/*.md
+//go:embed gabo-standards/scripts/*.sh gabo-standards/scripts/rules/*.sh gabo-standards/scripts/tests/*.sh
 var content embed.FS
 
 // File is one embedded file; Path is relative, like gabo-setup/SKILL.md or

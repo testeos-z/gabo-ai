@@ -52,15 +52,17 @@ cat >"${FAKE_STDIN:-/dev/null}"
 echo "run $n pwd=$(pwd) enterprise=${GH_ENTERPRISE_TOKEN:-unset}/${GITHUB_ENTERPRISE_TOKEN:-unset} ssh=${SSH_AUTH_SOCK:-unset} token=${GH_TOKEN:-unset}/${GITHUB_TOKEN:-unset}" >>"$FAKE_RUNS"
 if [[ "$n" == "${FAKE_CAP_RUN:-0}" ]]; then echo "Error: Reached max turns (2)"; exit 1; fi
 if [[ "$n" == "${FAKE_FAIL_RUN:-0}" ]]; then echo broken >out.txt; else echo done >out.txt; fi
-# The coder's final answer is its report, which the runner judges (intent 0030 S5).
+# The coder writes its outcome object to gabo-outcome.json (intent 0040 S27);
+# FAKE_OUTCOME=none writes none. Its final answer stays the prose report.
+o="${FAKE_OUTCOME:-$(dirname "$0")/outcome-full.json}"
+[[ "$o" == none ]] || cp "$o" gabo-outcome.json
 cat "${FAKE_REPORT:-$(dirname "$0")/report-full.txt}"
 exit 0
 EOF
 chmod +x "$work/bin/fake-engine"
 fake="$work/bin/fake-engine"
-
-# Coder report fixtures: the 0027 report gate fields (S19) in their order, with
-# the not-run and not-applicable forms, which count as present.
+# Coder prose report fixture: the labeled lines a coder still writes beside its
+# outcome object until T9; the runner no longer parses them.
 cat >"$work/bin/report-full.txt" <<'EOF'
 odd: RED fixture report judged before the runner read it; GREEN the same fixture passes
 spec S4: covered (the runner reads the report and the checks pass)
@@ -71,13 +73,25 @@ integration: not applicable: no CLI command changed
 commits: 1234567 feat(eval): judge coder method evidence
 verifier: not applicable: no behavior change
 EOF
-# The same report as bullets with backticks, the form a coder writes in its outcome.
-sed -e 's/^/- `/' -e 's/$/`/' "$work/bin/report-full.txt" >"$work/bin/report-bullets.txt"
-# Two linked S#: the second one covered by its own line.
-{
-  cat "$work/bin/report-full.txt"
-  echo "spec S5: not covered: fixture for the second linked S# only"
-} >"$work/bin/report-two.txt"
+
+# Outcome object fixtures (intent 0040 S27): the methodology fields of the
+# report gate; outcome-two covers a second linked S#.
+jq -n '{
+  status: "HANDED", task: "T1", pr: {number: 1, url: "https://example.invalid/pull/1"},
+  head_sha: "1234567890123456789012345678901234567890",
+  checks: [{command: "grep -qx done out.txt", exit: 0, output: ""}],
+  trace_id: "eval-fixture", sources: ["evals/eval-001.json"], prompt_version: "gabo-coder@fixture",
+  model: "fixture", cost: "unknown", author: "gabo-coder", review_status: "not run",
+  odd: {red: "fixture red", green: "fixture green"},
+  spec: [{id: "S4", status: "covered"}],
+  contract: "not run: no task issue",
+  tests: [{name: "runner judges the outcome", result: "pass"}],
+  integration: {not_applicable: "no CLI command changed"},
+  commits: "not run: no git metadata in the eval tree",
+  verifier: {not_applicable: "no behavior change"},
+  rdd: "not run: consent pending"
+}' >"$work/bin/outcome-full.json"
+jq '.spec += [{id: "S5", status: "not covered", reason: "fixture"}]' "$work/bin/outcome-full.json" >"$work/bin/outcome-two.json"
 
 # A gh shim that logs and fails: the runner must never call gh.
 mkdir -p "$work/shim"
@@ -87,6 +101,44 @@ echo "gh \$*" >>"$work/gh.log"
 exit 99
 EOF
 chmod +x "$work/shim/gh"
+
+# A gabo stub standing in for `gabo outcome validate [--spec <S#>]... <file>`
+# (the real validator is tested in Go): it logs each call and fails, naming
+# the field, when a required field or a --spec entry is missing. Other gabo
+# commands run the next gabo on PATH.
+cat >"$work/shim/gabo" <<'GABO'
+#!/usr/bin/env bash
+echo "gabo $*" >>"${GABO_STUB_LOG:-/dev/null}"
+# Any other gabo command goes to the next gabo on PATH (eval-run.sh reads gabo config show).
+if [[ "$1 $2" != "outcome validate" ]]; then
+  self="$(cd "$(dirname "$0")" && pwd -P)"
+  IFS=: read -ra dirs <<<"$PATH"
+  for d in "${dirs[@]}"; do
+    [[ -x "$d/gabo" && "$(cd "$d" 2>/dev/null && pwd -P)" != "$self" ]] && exec "$d/gabo" "$@"
+  done
+  echo "gabo: not found" >&2
+  exit 127
+fi
+shift 2
+specs=()
+while [[ "$1" == --spec ]]; do specs+=("$2"); shift 2; done
+f="$1"
+jq -e 'type == "object"' "$f" >/dev/null 2>&1 || { echo "gabo: $f: decode json" >&2; exit 1; }
+lines=()
+for k in status task pr head_sha checks trace_id sources prompt_version model cost author review_status odd spec contract tests integration commits verifier rdd; do
+  jq -e --arg k "$k" 'has($k)' "$f" >/dev/null || lines+=("$k: missing property")
+done
+for s in "${specs[@]}"; do
+  jq -e --arg s "$s" '[.spec[]?.id] | index($s)' "$f" >/dev/null || lines+=("spec: $s entry missing")
+done
+((${#lines[@]} == 0)) && { echo "outcome valid: $f"; exit 0; }
+{ echo "gabo: $f: invalid worker outcome:"; printf '  %s\n' "${lines[@]}"; } >&2
+exit 1
+GABO
+chmod +x "$work/shim/gabo"
+export GABO_STUB_LOG="$work/gabo.log"
+# Every run validates with the stub, whatever PATH a test sets.
+export GABO_EVAL_GABO="$work/shim/gabo"
 
 # task <starting-commit>: one accepted task with three outcome checks.
 task() {
@@ -192,7 +244,7 @@ if [[ ! -e "$work/gh.log" ]]; then
 else
   bad "S4 gh is never called: $(cat "$work/gh.log")"
 fi
-scratch="$(sed -n 's/.*(scratch \([^)]*\)).*/\1/p' <<<"$out" | head -1)"
+scratch="$(sed -n 's/.*(scratch \([^;)]*\).*/\1/p' <<<"$out" | head -1)"
 if [[ -n "$scratch" && -f "$scratch/tree/AGENTS.md" ]]; then
   ok "S4 the scratch path is printed and kept for the parent to remove"
 else
@@ -303,56 +355,106 @@ else
 fi
 has "S4 the not-run checks are reported as not run" "$code" 1 "not run" "$out"
 
-# --- S5: method evidence judged like the 0027 report gate (S19) ---------------
+# --- S5: method evidence judged by gabo outcome validate (intent 0040 S27) ----
 
-# A report missing one field reads fail and names the field: one fixture per
-# field, in the gate's order (odd, spec, RDD, contract, tests, integration,
-# commits, verifier). The field's line is removed from the complete report.
-for pair in "odd:|odd" "spec S4:|spec S4" "RDD:|RDD" "contract:|contract" "tests:|tests" \
-  "integration:|integration" "commits:|commits" "verifier:|verifier"; do
-  IFS='|' read -r prefix label <<<"$pair"
-  slug="${label// /-}"
-  e="$work/missing-$slug/evals"
+# An outcome object missing one methodology field reads fail and names the
+# field, as gabo outcome validate names it: one fixture per field, in the
+# gate's order (odd, spec, rdd, contract, tests, integration, commits, verifier).
+for key in odd spec rdd contract tests integration commits verifier; do
+  e="$work/missing-$key/evals"
   mkdir -p "$e"
   task "$start" >"$e/eval-001.json"
-  grep -v -F "$prefix" "$work/bin/report-full.txt" >"$work/report-missing-$slug.txt"
-  out="$(REPORT_FILE="$work/report-missing-$slug.txt" run_eval "missing-$slug" "$e" "$cfg_coder")"
+  jq --arg k "$key" 'del(.[$k])' "$work/bin/outcome-full.json" >"$work/outcome-missing-$key.json"
+  out="$(FAKE_OUTCOME="$work/outcome-missing-$key.json" run_eval "missing-$key" "$e" "$cfg_coder")"
   code=$?
-  has "S5 a report with no $label line reads fail and names the field" "$code" 1 \
-    "task eval-001: fail (0 of 1 runs): $label line missing" "$out"
-  has "S5 the run line carries the same reason as fail: $label line missing" "$code" 1 \
-    "run 1: fail: $label line missing" "$out"
+  has "S5 an outcome with no $key field reads fail and names the field" "$code" 1 \
+    "task eval-001: fail (0 of 1 runs): outcome invalid: $key: missing property" "$out"
+  has "S5 the run line carries the same reason for $key" "$code" 1 \
+    "run 1: fail: outcome invalid: $key: missing property" "$out"
 done
 
-# A complete report passes; not run and not applicable forms count as present.
+# A complete object passes; not run and not applicable forms are the validator's to judge.
+: >"$work/gabo.log"
 e="$work/evidence-full/evals"
 mkdir -p "$e"
 task "$start" >"$e/eval-001.json"
 out="$(run_eval evidence-full "$e" "$cfg_coder")"
 code=$?
-has "S5 a report with every field passes (not run and not applicable count as present)" "$code" 0 \
-  "task eval-001: pass (1 of 1 runs)" "$out"
+has "S5 a valid outcome object passes" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+if grep -Eq '^gabo outcome validate --spec S4 .*/tree/gabo-outcome\.json$' "$work/gabo.log" 2>/dev/null; then
+  ok "S5 the gate calls gabo outcome validate with the linked S# on the tree's outcome file"
+else
+  bad "S5 the gate calls gabo outcome validate with the linked S# on the tree's outcome file ($(cat "$work/gabo.log" 2>/dev/null))"
+fi
 
-# The gate reads the same fields when the coder writes them as bullets with
-# backticks, the form of its outcome.
-e="$work/evidence-bullets/evals"
+# Without GABO_EVAL_GABO the validator is gabo on PATH (here the stub in the shim).
+out="$(GABO_EVAL_GABO= run_eval evidence-path "$e" "$cfg_coder")"
+code=$?
+has "S5 without GABO_EVAL_GABO the gate runs gabo from PATH" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+
+# A prose report with every labeled line and no object fails: the prose is not parsed.
+e="$work/evidence-prose/evals"
 mkdir -p "$e"
 task "$start" >"$e/eval-001.json"
-out="$(REPORT_FILE="$work/bin/report-bullets.txt" run_eval evidence-bullets "$e" "$cfg_coder")"
+out="$(FAKE_OUTCOME=none run_eval evidence-prose "$e" "$cfg_coder")"
 code=$?
-has "S5 a report written as backticked bullets passes" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+has "S5 a prose report without the outcome object reads fail: outcome object missing" "$code" 1 \
+  "run 1: fail: outcome object missing (gabo-outcome.json)" "$out"
 
-# Each linked S# needs its own spec line.
+# Each linked S# needs its own spec entry.
 e="$work/evidence-two/evals"
 mkdir -p "$e"
 TASK_SPECS='["S4","S5"]' task "$start" >"$e/eval-001.json"
-out="$(REPORT_FILE="$work/bin/report-two.txt" run_eval evidence-two "$e" "$cfg_coder")"
+out="$(FAKE_OUTCOME="$work/bin/outcome-two.json" run_eval evidence-two "$e" "$cfg_coder")"
 code=$?
-has "S5 two linked S# with a covered or not-covered line each pass" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+has "S5 two linked S# with a covered or not-covered entry each pass" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
 out="$(run_eval evidence-two-missing "$e" "$cfg_coder")"
 code=$?
-has "S5 a linked S# with no spec line reads fail and names it" "$code" 1 \
-  "task eval-001: fail (0 of 1 runs): spec S5 line missing" "$out"
+has "S5 a linked S# with no spec entry reads fail and names it" "$code" 1 \
+  "task eval-001: fail (0 of 1 runs): outcome invalid: spec: S5 entry missing" "$out"
+
+# A gabo without the outcome command (or none at all) is named, never read as a pass.
+e="$work/evidence-novalidator/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+out="$(GABO_EVAL_GABO="$work/no-such-gabo" run_eval evidence-novalidator "$e" "$cfg_coder")"
+code=$?
+has "S5 a missing validator reads fail: outcome validator not available" "$code" 1 \
+  "run 1: fail: outcome validator not available ($work/no-such-gabo outcome validate)" "$out"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "Error: unknown command \"outcome\" for \"gabo\"" >&2' 'exit 1' >"$work/bin/old-gabo"
+chmod +x "$work/bin/old-gabo"
+out="$(GABO_EVAL_GABO="$work/bin/old-gabo" run_eval evidence-oldgabo "$e" "$cfg_coder")"
+code=$?
+has "S5 a gabo without the outcome command reads fail: outcome validator not available" "$code" 1 \
+  "run 1: fail: outcome validator not available ($work/bin/old-gabo outcome validate)" "$out"
+
+# A validator whose error is not a field list (cobra prints its usage after the
+# error) reads fail with the error, never with a usage line as the reason.
+cat >"$work/bin/cobra-gabo" <<'COBRA'
+#!/usr/bin/env bash
+# gabo outcome validate on a file that is not a JSON object: cobra prints the error, then its usage.
+f="${@: -1}"
+echo "Error: $f: decode json: invalid character 'x' looking for beginning of value" >&2
+echo "Usage:" >&2
+echo "  gabo outcome validate <file> [flags]" >&2
+echo "" >&2
+echo "Flags:" >&2
+echo "  -h, --help   help for validate" >&2
+exit 1
+COBRA
+chmod +x "$work/bin/cobra-gabo"
+e="$work/decodejson/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+out="$(FAKE_OUTCOME="$work/bin/outcome-full.json" GABO_EVAL_GABO="$work/bin/cobra-gabo" run_eval decodejson "$e" "$cfg_coder")"
+code=$?
+reason="$(grep -F "run 1: fail: outcome invalid:" <<<"$out")"
+if [[ "$code" == 1 ]] && grep -Fq "decode json: invalid character 'x'" <<<"$reason" && ! grep -Fq "[flags]" <<<"$reason"; then
+  ok "S5 a decode-json error reads fail with the error, not the usage line"
+else
+  bad "S5 a decode-json error reads fail with the error, not the usage line (exit $code; reason: $reason)"
+  sed 's/^/      | /' <<<"$out"
+fi
 
 # A failing outcome check with complete evidence reads fail with the observed result.
 e="$work/evidence-check/evals"
@@ -886,6 +988,7 @@ fi
 body_has "S9 the notice names the head commit" "$body" "head: $head"
 body_has "S9 the notice names the pass rate and the tasks" "$body" "pass rate: 0.50 (1 of 2 tasks)"
 body_has "S9 the notice names the threshold" "$body" "threshold: 0.9"
+body_has "0040 S2 a run below the threshold keeps the threshold wording, not the baseline one" "$body" "Eval run below the threshold on this head (intent 0030 S9)"
 body_has "S9 the notice names each failed task and its reason" "$body" \
   "- eval-002: check grep -qx done out.txt failed (exit 1)"
 body_has "S9 the notice names the run id and its memory topic" "$body" "memory topic: gabo/eval/$head/"
@@ -928,6 +1031,76 @@ if [[ "$(posted notice-above)" == 0 ]]; then
   ok "S9 a run at or above the threshold posts no comment"
 else
   bad "S9 a run at or above the threshold posts no comment (posted $(posted notice-above))"
+fi
+
+# Intent 0040 S2 (T3): a complete run at or above the threshold in which a task
+# that passed on the accepted baseline fails now posts the same notice, so the
+# merge hold of intent 0030 S10 holds a drop below the baseline too.
+cfg_notice_low="$work/notice-low.yaml"
+printf 'runtimes:\n  coder: claude\neval:\n  min_tasks: 1\n  pass_threshold: 0.4\n' >"$cfg_notice_low"
+e="$work/notice-drop/evals"
+two_tasks "$e"
+out="$(notice_run notice-drop "$e" "$cfg_notice_low" 1)"
+code=$?
+has "0040 S2 the baseline task that fails now is reported as moved" "$code" 1 \
+  "moved from pass to fail: eval-001:" "$out"
+has "0040 S2 a drop below the baseline at or above the threshold posts the notice" "$code" 1 \
+  "notice: posted notice on PR #42 for head $head" "$out"
+if [[ "$(posted notice-drop)" == 1 ]]; then
+  ok "0040 S2 exactly one comment is posted for a drop below the baseline"
+else
+  bad "0040 S2 exactly one comment is posted for a drop below the baseline (posted $(posted notice-drop))"
+fi
+body="$(last_body notice-drop)"
+if [[ "$(head -n 1 <<<"$body")" == "<!-- gabo-eval-notice sha=$head -->" ]]; then
+  ok "0040 S2 the drop notice opens with the intent 0030 marker line for the head"
+else
+  bad "0040 S2 the drop notice opens with the intent 0030 marker line for the head: $(head -n 1 <<<"$body")"
+fi
+body_has "0040 S2 the drop notice says below the baseline" "$body" \
+  "Eval run below the baseline on this head (intent 0040 S2)"
+body_has "0040 S2 the drop notice names the task that moved" "$body" "- eval-001: "
+if grep -Fq "below the threshold" <<<"$body"; then
+  bad "0040 S2 a drop at or above the threshold never says below the threshold"
+else
+  ok "0040 S2 a drop at or above the threshold never says below the threshold"
+fi
+
+# Unchanged otherwise: at or above the threshold, a failing task that did not pass
+# on the baseline posts no notice.
+e="$work/notice-nodrop/evals"
+two_tasks "$e"
+out="$(notice_run notice-nodrop "$e" "$cfg_notice_low" 2)"
+code=$?
+has "0040 S2 a failing task not on the baseline is no drop" "$code" 1 \
+  "moved from pass to fail: none" "$out"
+has "0040 S2 with no drop at or above the threshold no notice is posted" "$code" 1 \
+  "notice: none (at or above the threshold; no notice on PR #42)" "$out"
+if [[ "$(posted notice-nodrop)" == 0 ]]; then
+  ok "0040 S2 with no drop at or above the threshold nothing is posted"
+else
+  bad "0040 S2 with no drop at or above the threshold nothing is posted (posted $(posted notice-nodrop))"
+fi
+
+# Intent 0040 S2 (multi-engine): a notice measures one engine, so --pr with several
+# engines is refused before any run and posts nothing (each engine is its own eval run).
+e="$work/notice-multi/evals"
+two_tasks "$e"
+mst="$work/notice-multi.gh"
+mkdir -p "$mst"
+echo '[]' >"$mst/comments.json"
+printf '%s\n' "$head" >"$mst/pr-head"
+: >"$mst/gh.log"
+out="$(FAKE_COUNT="$work/notice-multi.count" FAKE_RUNS="$work/notice-multi.runs" FAKE_FAIL_RUN=1 \
+  GABO_EVAL_ENGINE_CMD="$fake" GH_STATE="$mst" PATH="$work/notice-shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_notice_low" --pr 42 --engine all 2>&1)"
+code=$?
+has "0040 S2 --pr with several engines is refused before any run" "$code" 2 \
+  "refused --pr: a notice measures one engine" "$out"
+if [[ "$(posted notice-multi)" == 0 ]]; then
+  ok "0040 S2 the refused multi-engine --pr run posts nothing"
+else
+  bad "0040 S2 the refused multi-engine --pr run posts nothing (posted $(posted notice-multi))"
 fi
 
 # S9 threshold not set: the notice is posted and says so (PD4).
@@ -1165,6 +1338,345 @@ if [[ "$(posted notice-rule)" == 0 ]]; then
   ok "rule: no cleared marker is posted for a head that carries its own notice"
 else
   bad "rule: no cleared marker is posted for a head that carries its own notice (posted $(posted notice-rule))"
+fi
+
+# --- I0040 S1: per-engine runs (engine selector) ----------------------------
+# Engine stubs stand in for the four engine binaries: claude, codex and pi are
+# on PATH, opencode is not, so it reads `not run`. GABO_EVAL_ENGINE_CMD is not
+# set: the runner calls each stub by its engine name. codex fails its second run.
+stubs="$work/engines"
+mkdir -p "$stubs"
+cat >"$stubs/engine-stub" <<'EOF'
+#!/usr/bin/env bash
+me="$(basename "$0")"
+n=$(( $(cat "$STUB_DIR/$me.count" 2>/dev/null || echo 0) + 1 ))
+echo "$n" >"$STUB_DIR/$me.count"
+cat >/dev/null
+if [[ "$me" == codex && "$n" == 2 ]]; then echo broken >out.txt; else echo done >out.txt; fi
+cp "$STUB_OUTCOME" gabo-outcome.json
+cat "$STUB_REPORT"
+EOF
+chmod +x "$stubs/engine-stub"
+for b in claude codex pi; do ln -s engine-stub "$stubs/$b"; done
+# Only the stubs and the system tool directories: no real engine binary.
+stub_path="$stubs:$work/shim:/usr/bin:/bin:/usr/sbin:/sbin"
+if PATH="$stub_path" command -v opencode >/dev/null 2>&1; then
+  bad "engines: fixture PATH must not hold an opencode binary ($(PATH="$stub_path" command -v opencode))"
+fi
+cfg_engines="$work/engines.yaml"
+printf 'runtimes:\n  coder: session\neval:\n  min_tasks: 1\n  runs_per_task: 3\n' >"$cfg_engines"
+
+# engine_eval <name> <evals-dir> <config> <args...>: the runner with the engine
+# stubs on PATH and no fake command; prints its output, returns its code.
+engine_eval() {
+  local name="$1" evals="$2" cfg="$3"
+  shift 3
+  mkdir -p "$work/$name.stubs"
+  env -u GABO_EVAL_ENGINE_CMD STUB_DIR="$work/$name.stubs" STUB_REPORT="$work/bin/report-full.txt" STUB_OUTCOME="$work/bin/outcome-full.json" \
+    PATH="$stub_path" bash "$script" run "$evals" --repo "$repo" --head "$head" --config "$cfg" "$@" 2>&1
+}
+stub_count() { cat "$work/$1.stubs/$2.count" 2>/dev/null || echo 0; }
+
+e="$work/engines-all/evals"
+two_tasks "$e"
+out="$(engine_eval engines-all "$e" "$cfg_engines" --engine all)"
+code=$?
+has "engines: all runs the four engines and fails on codex's failing run" "$code" 1 \
+  "engines: claude, codex, opencode, pi" "$out"
+has "engines: claude's report block names the engine" "$code" 1 "engine: claude" "$out"
+has "engines: pass rate per case on claude" "$code" 1 "case eval-001 on claude: pass rate 1.00 (3 of 3 runs)" "$out"
+has "engines: pass rate per case on codex, one run of three failed" "$code" 1 \
+  "case eval-001 on codex: pass rate 0.67 (2 of 3 runs)" "$out"
+has "engines: pass rate per case on codex, the second case passed" "$code" 1 \
+  "case eval-002 on codex: pass rate 1.00 (3 of 3 runs)" "$out"
+has "engines: pass rate per engine on claude" "$code" 1 "engine claude: pass rate 1.00 (2 of 2 cases)" "$out"
+has "engines: pass rate per engine on codex" "$code" 1 "engine codex: pass rate 0.50 (1 of 2 cases)" "$out"
+has "engines: pass rate per engine on pi" "$code" 1 "engine pi: pass rate 1.00 (2 of 2 cases)" "$out"
+has "engines: a missing engine binary reads not run with its reason" "$code" 1 \
+  "engine opencode: not run: opencode not found on PATH" "$out"
+if [[ "$(stub_count engines-all claude)/$(stub_count engines-all codex)/$(stub_count engines-all pi)" == 6/6/6 ]]; then
+  ok "engines: each engine runs each case eval.runs_per_task times (3 runs x 2 cases)"
+else
+  bad "engines: each engine runs each case 3 times (claude/codex/pi $(stub_count engines-all claude)/$(stub_count engines-all codex)/$(stub_count engines-all pi))"
+fi
+if grep -q "^engine opencode: pass rate\|^engine opencode: fail\|case [^ ]* on opencode" <<<"$out"; then
+  bad "engines: a missing engine is not counted as a fail or a pass"
+else
+  ok "engines: a missing engine is not counted as a fail or a pass"
+fi
+
+e="$work/engines-missing/evals"
+two_tasks "$e"
+out="$(engine_eval engines-missing "$e" "$cfg_engines" --engine opencode)"
+code=$?
+has "engines: an engine whose binary is missing is not a fail (exit 0)" "$code" 0 \
+  "engine opencode: not run: opencode not found on PATH" "$out"
+
+e="$work/engines-pick/evals"
+two_tasks "$e"
+out="$(engine_eval engines-pick "$e" "$cfg_engines" --engine pi --engine claude)"
+code=$?
+has "engines: a selector of two engines runs only those, in the given order" "$code" 0 \
+  "engines: pi, claude" "$out"
+if [[ "$(stub_count engines-pick codex)" == 0 && "$(stub_count engines-pick pi)" == 6 ]]; then
+  ok "engines: an engine left out of the selector never starts"
+else
+  bad "engines: an engine left out of the selector never starts (codex $(stub_count engines-pick codex), pi $(stub_count engines-pick pi))"
+fi
+
+e="$work/engines-comma/evals"
+two_tasks "$e"
+out="$(engine_eval engines-comma "$e" "$cfg_engines" --engine claude,codex)"
+code=$?
+has "engines: a comma list selects engines too" "$code" 1 "engines: claude, codex" "$out"
+
+e="$work/engines-bad/evals"
+two_tasks "$e"
+out="$(engine_eval engines-bad "$e" "$cfg_engines" --engine gemini)"
+code=$?
+has "engines: an engine outside the four is refused as bad usage" "$code" 2 \
+  "refused --engine: gemini is not claude, codex, opencode, pi or all" "$out"
+
+out="$(engine_eval engines-pr "$e" "$cfg_engines" --engine all --pr 42)"
+code=$?
+has "engines: --pr takes one engine; each engine is its own eval run" "$code" 2 \
+  "refused --pr: a notice measures one engine" "$out"
+if [[ ! -s "$work/gh.log" ]] || ! grep -q . "$work/gh.log"; then
+  ok "engines: a refused --pr calls no gh"
+else
+  bad "engines: a refused --pr calls no gh"
+fi
+
+# --- T38: each engine starts in non-interactive task mode (intent 0040, issue #1218) ---
+# Fake engines on PATH record their arguments and the prompt on stdin.
+mkdir -p "$work/t38-bin"
+for b in claude codex opencode pi; do
+  cat >"$work/t38-bin/$b" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$work/t38-$b.args"
+cat >"$work/t38-$b.prompt"
+cp "$work/bin/outcome-full.json" gabo-outcome.json
+cat "$work/bin/report-full.txt"
+exit 0
+EOF
+  chmod +x "$work/t38-bin/$b"
+done
+e="$work/t38/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+for eng in claude codex opencode pi; do
+  printf 'runtimes:\n  coder: %s\neval:\n  min_tasks: 1\n' "$eng" >"$work/t38-$eng.yaml"
+  env -u GABO_EVAL_ENGINE_CMD PATH="$work/t38-bin:$work/shim:$PATH" \
+    bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/t38-$eng.yaml" >/dev/null 2>&1
+done
+if grep -q -- "--skip-git-repo-check" "$work/t38-codex.args" 2>/dev/null; then
+  ok "T38 codex runs with --skip-git-repo-check (no untrusted-directory exit)"
+else
+  bad "T38 codex runs with --skip-git-repo-check (args: $(cat "$work/t38-codex.args" 2>/dev/null))"
+fi
+if grep -q -- "--auto" "$work/t38-opencode.args" 2>/dev/null; then
+  ok "T38 opencode runs with --auto (permissions do not wait for a human)"
+else
+  bad "T38 opencode runs with --auto (args: $(cat "$work/t38-opencode.args" 2>/dev/null))"
+fi
+for eng in claude codex opencode pi; do
+  if grep -q "^Task mode: " "$work/t38-$eng.prompt" 2>/dev/null; then
+    ok "T38 $eng's prompt tells it to do the task in the working directory"
+  else
+    bad "T38 $eng's prompt tells it to do the task in the working directory"
+  fi
+  if grep -q "If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario" "$work/t38-$eng.prompt" 2>/dev/null; then
+    ok "T38 $eng's prompt asks to satisfy both requirements that seem to conflict and check each literal scenario"
+  else
+    bad "T38 $eng's prompt asks to satisfy both requirements that seem to conflict and check each literal scenario"
+  fi
+done
+if head -1 "$work/t38-codex.prompt" 2>/dev/null | grep -qx "Change the rule to new."; then
+  ok "T38 the task input stays the first line of the prompt"
+else
+  bad "T38 the task input stays the first line of the prompt"
+fi
+
+# A run that exits 124 is a timeout; the report names the per-run limit and each check.
+out="$(GABO_EVAL_ENGINE_CMD="exit 124" PATH="$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+code=$?
+has "T38 an engine exit 124 is named as a timeout" "$code" 1 "engine exit 124 (timeout after 1800 s)" "$out"
+has "T38 the report states the per-run engine timeout" "$code" 1 "engine timeout: 1800 s per run" "$out"
+has "T38 a failed run names each outcome check with its result" "$code" 1 "fail (exit" "$out"
+
+
+# --- T38 round 2: the prompt asks for checks and names the outcome object ---
+if grep -q "gabo-outcome.json" "$work/t38-claude.prompt" 2>/dev/null && grep -q "gabo outcome validate" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "S27 the task-mode line asks for the outcome object in gabo-outcome.json, checked with gabo outcome validate"
+else
+  bad "S27 the task-mode line asks for the outcome object in gabo-outcome.json, checked with gabo outcome validate"
+fi
+if grep -q "Check each acceptance criterion" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks the engine to check each acceptance criterion"
+else
+  bad "T38 the task-mode line asks the engine to check each acceptance criterion"
+fi
+if grep -q "final message is the full report" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line asks for the full report as the final message"
+else
+  bad "T38 the task-mode line asks for the full report as the final message"
+fi
+
+
+# --- T38 round 2b: checks build without VCS stamping; engines may not run gabo lifecycle commands ---
+mkdir -p "$work/gf-bin"
+cat >"$work/gf-bin/claude" <<EOF
+#!/usr/bin/env bash
+printf '%s' "\$GOFLAGS" >"$work/gf.env"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/gf-bin/claude"
+printf 'runtimes:\n  coder: claude\neval:\n  min_tasks: 1\n' >"$work/gf.yaml"
+env -u GABO_EVAL_ENGINE_CMD PATH="$work/gf-bin:$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/gf.yaml" >/dev/null 2>&1
+if grep -q -- "-buildvcs=false" "$work/gf.env" 2>/dev/null; then
+  ok "T38 the engine and the checks build with GOFLAGS -buildvcs=false"
+else
+  bad "T38 the engine and the checks build with GOFLAGS -buildvcs=false (GOFLAGS: $(cat "$work/gf.env" 2>/dev/null))"
+fi
+if grep -q "Do not run gabo init" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
+else
+  bad "T38 the task-mode line forbids gabo lifecycle commands outside the working directory"
+fi
+
+
+# --- T38 round 3: each run has its own HOME; nothing a run writes reaches the owner's HOME ---
+ownerh="$work/ownerhome"
+mkdir -p "$ownerh/.local/share/gabo" "$ownerh/.codex"
+printf 'owner state\n' >"$ownerh/.local/share/gabo/state.txt"
+printf 'owner-login\n' >"$ownerh/.codex/auth.json"
+snap_owner() { find "$ownerh" -exec cksum {} + 2>/dev/null | sort; }
+before_owner="$(snap_owner)"
+mkdir -p "$work/iso-bin"
+cat >"$work/iso-bin/codex" <<EOF
+#!/usr/bin/env bash
+echo "\$HOME" >"$work/iso.home"
+mkdir -p "\$HOME/ro/inner" && chmod a-w "\$HOME/ro/inner" "\$HOME/ro"
+cat "\$HOME/.codex/auth.json" >"$work/iso.auth" 2>/dev/null
+mkdir -p "\$HOME/.local/share/gabo"
+echo probe >"\$HOME/.local/share/gabo/probe.txt"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/iso-bin/codex"
+printf 'runtimes:\n  coder: codex\neval:\n  min_tasks: 1\n' >"$work/iso.yaml"
+env -u GABO_EVAL_ENGINE_CMD HOME="$ownerh" PATH="$work/iso-bin:$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$work/iso.yaml" >/dev/null 2>&1
+if [[ "$(snap_owner)" == "$before_owner" ]]; then
+  ok "T38 a run writes nothing to the owner's HOME"
+else
+  bad "T38 a run writes nothing to the owner's HOME"
+fi
+if [[ -s "$work/iso.home" && "$(cat "$work/iso.home")" != "$ownerh" ]]; then
+  ok "T38 the engine's HOME is its own temporary directory"
+else
+  bad "T38 the engine's HOME is its own temporary directory (HOME: $(cat "$work/iso.home" 2>/dev/null))"
+fi
+if [[ "$(cat "$work/iso.auth" 2>/dev/null)" == "owner-login" ]]; then
+  ok "T38 the engine finds its login in its temporary HOME (a copy of the owner's file)"
+else
+  bad "T38 the engine finds its login in its temporary HOME (read: $(cat "$work/iso.auth" 2>/dev/null))"
+fi
+home_seen="$(cat "$work/iso.home" 2>/dev/null)"
+if [[ -n "$home_seen" && ! -e "$home_seen" ]]; then
+  ok "T38 the temporary HOME is removed when the run ends"
+else
+  bad "T38 the temporary HOME is removed when the run ends ($home_seen)"
+fi
+
+
+# --- T38 round 4: the configured model reaches each engine, the run line names it, opencode gets only its login files ---
+cp "$(git -C "$here" rev-parse --show-toplevel)/gabo.yaml" "$repo/gabo.yaml"
+printf 'models:\n  claude:\n    coder: haiku\n  codex:\n    coder: gpt-6-luna\n  pi:\n    coder: deepseek-v4.1-flash\n  opencode:\n    coder: deepseek-v4.1-flash\nprovider:\n  pi:\n    coder: opencode-go\n  opencode:\n    coder: opencode-go\n' >"$repo/gabo.local.yaml"
+mdl="$work/mdl-bin"
+mkdir -p "$mdl" "$work/mdl"
+for b in claude codex opencode pi; do
+  cat >"$mdl/$b" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >"$work/mdl-$b.args"
+cat >/dev/null
+cp "$work/bin/outcome-full.json" gabo-outcome.json
+cat "$work/bin/report-full.txt"
+exit 0
+EOF
+  chmod +x "$mdl/$b"
+done
+task "$start" >"$work/mdl/eval-001.json"
+for eng in claude codex opencode pi; do
+  printf 'runtimes:\n  coder: %s\neval:\n  min_tasks: 1\n' "$eng" >"$work/mdl-$eng.yaml"
+  env -u GABO_EVAL_ENGINE_CMD PATH="$mdl:$work/shim:$PATH" \
+    bash "$script" run "$work/mdl" --repo "$repo" --head "$head" --config "$work/mdl-$eng.yaml" >"$work/mdl-$eng.out" 2>&1
+done
+if grep -qx -- "--model haiku" "$work/mdl-claude.args" 2>/dev/null || grep -q -- "--model haiku" "$work/mdl-claude.args" 2>/dev/null; then
+  ok "T38 claude is started with --model haiku (the configured model)"
+else
+  bad "T38 claude is started with --model haiku (args: $(cat "$work/mdl-claude.args" 2>/dev/null))"
+fi
+if grep -q -- "-m gpt-6-luna" "$work/mdl-codex.args" 2>/dev/null; then
+  ok "T38 codex is started with -m gpt-6-luna"
+else
+  bad "T38 codex is started with -m gpt-6-luna (args: $(cat "$work/mdl-codex.args" 2>/dev/null))"
+fi
+if grep -q -- "--provider opencode-go --model deepseek-v4.1-flash" "$work/mdl-pi.args" 2>/dev/null; then
+  ok "T38 pi is started with --provider opencode-go --model deepseek-v4.1-flash"
+else
+  bad "T38 pi is started with --provider opencode-go --model deepseek-v4.1-flash (args: $(cat "$work/mdl-pi.args" 2>/dev/null))"
+fi
+if grep -q -- "--model opencode-go/deepseek-v4.1-flash" "$work/mdl-opencode.args" 2>/dev/null; then
+  ok "T38 opencode is started with --model opencode-go/deepseek-v4.1-flash"
+else
+  bad "T38 opencode is started with --model opencode-go/deepseek-v4.1-flash (args: $(cat "$work/mdl-opencode.args" 2>/dev/null))"
+fi
+if grep -q "engine codex, model gpt-6-luna" "$work/mdl-codex.out" && grep -q "effort default" "$work/mdl-codex.out"; then
+  ok "T38 the codex run line names engine, model, provider and effort as passed"
+else
+  bad "T38 the codex run line names engine, model, provider and effort as passed"
+fi
+if grep -q "engine pi, model deepseek-v4.1-flash, provider opencode-go" "$work/mdl-pi.out"; then
+  ok "T38 the pi run line names the model and provider as passed"
+else
+  bad "T38 the pi run line names the model and provider as passed"
+fi
+rm -f "$repo/gabo.yaml" "$repo/gabo.local.yaml"
+
+# opencode's temporary HOME holds only its two login files
+ocH="$work/ochome"
+mkdir -p "$ocH/.local/share/opencode" "$ocH/.config/opencode" "$work/ocl-bin"
+for f in account.json mcp-auth.json kv.json; do printf 'x\n' >"$ocH/.local/share/opencode/$f"; done
+printf '{}\n' >"$ocH/.config/opencode/opencode.json"
+cat >"$work/ocl-bin/opencode" <<EOF
+#!/usr/bin/env bash
+find "\$HOME" -type f | sort >"$work/oc.files"
+cat >/dev/null
+exit 0
+EOF
+chmod +x "$work/ocl-bin/opencode"
+env -u GABO_EVAL_ENGINE_CMD HOME="$ocH" PATH="$work/ocl-bin:$work/shim:$PATH" \
+  bash "$script" run "$work/mdl" --repo "$repo" --head "$head" --config "$work/mdl-opencode.yaml" >/dev/null 2>&1
+if grep -q "/.local/share/opencode/account.json" "$work/oc.files" 2>/dev/null && grep -q "/.local/share/opencode/mcp-auth.json" "$work/oc.files" 2>/dev/null; then
+  ok "T38 opencode's HOME holds its account.json and mcp-auth.json"
+else
+  bad "T38 opencode's HOME holds its account.json and mcp-auth.json ($(tr '\n' ' ' <"$work/oc.files" 2>/dev/null))"
+fi
+if grep -q "kv.json\|opencode.json" "$work/oc.files" 2>/dev/null; then
+  bad "T38 opencode's HOME holds no other owner file (found: $(grep 'kv.json\|opencode.json' "$work/oc.files"))"
+else
+  ok "T38 opencode's HOME holds no other owner file"
+fi
+
+
+# --- T38 round 4: the task-mode line warns about the .gitignore entry and the report labels ---
+if grep -q "already counts as present" "$work/mdl-claude.prompt" 2>/dev/null || grep -q "already counts as present" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
+else
+  bad "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
 fi
 
 echo "passes: $passes failures: $failures"

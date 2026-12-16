@@ -42,6 +42,10 @@
               "type": ["string", "null"],
               "pattern": "^[A-Za-z0-9._/-]+$"
             },
+            "delete_branch_on_merge": {
+              "description": "Answer to the setup offer of the repository host's delete-branch-on-merge setting (intent 0040 S24 (d)): yes or no. Absent means not asked yet; gabo init writes the host setting only after a yes.",
+              "enum": ["yes", "no", "", null]
+            },
             "protection": {
               "description": "Branch protection values the repository host operation sets (intent 0029). Both counts are optional; unset reads as zero.",
               "type": ["object", "null"],

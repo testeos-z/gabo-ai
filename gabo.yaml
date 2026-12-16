@@ -56,9 +56,10 @@ review:
 # pass_threshold posts a notice on the PR and holds the automatic merge (S9, S10).
 eval:
   pass_threshold: 1.0
+  runs_per_task: 3
   cap:
     turns_per_task_run: 300
-    task_runs_per_eval_run: 10
+    task_runs_per_eval_run: 15
 
 # Git email -> alias (TRD D10). OWNER: change "Leo" if you prefer another alias.
 # The local git user.email is dimasmerida15@gmail.com; both emails map to the owner.

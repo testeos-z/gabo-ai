@@ -1,0 +1,121 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// S27 point 3: gabo outcome validate <file> exits 0 on a valid file and 1 on an
+// invalid one, printing each failing field. Tested through the CLI.
+func TestOutcomeValidate(t *testing.T) {
+	t.Parallel()
+	valid, err := os.ReadFile(filepath.Join("..", "..", "internal", "outcome", "testdata", "valid.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	validPath := filepath.Join(dir, "valid.json")
+	invalidPath := filepath.Join(dir, "invalid.json")
+	// Drop the odd and rdd fields and break the contract value.
+	invalid := strings.NewReplacer(
+		`"odd": {`, `"odd_removed": {`,
+		`"contract": "written on the task issue"`, `"contract": "done"`,
+	).Replace(string(valid))
+	if err := os.WriteFile(validPath, valid, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(invalidPath, []byte(invalid), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("valid file exits 0", func(t *testing.T) {
+		t.Parallel()
+		var out bytes.Buffer
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&out)
+		root.SetArgs([]string{"outcome", "validate", validPath})
+		if err := root.Execute(); err != nil {
+			t.Fatalf("Execute() error = %v", err)
+		}
+	})
+
+	t.Run("invalid file exits 1 and names each failing field", func(t *testing.T) {
+		t.Parallel()
+		var out bytes.Buffer
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&out)
+		root.SetArgs([]string{"outcome", "validate", invalidPath})
+		err := root.Execute()
+		if err == nil {
+			t.Fatal("Execute() error = nil for an invalid outcome")
+		}
+		if code := exitCode(&bytes.Buffer{}, err); code != 1 {
+			t.Fatalf("exit code = %d, want 1", code)
+		}
+		msg := err.Error()
+		for _, want := range []string{"odd", "contract"} {
+			if !strings.Contains(msg, want) {
+				t.Fatalf("error does not name %s:\n%s", want, msg)
+			}
+		}
+	})
+
+	t.Run("bare not run verifier exits 1 naming verifier", func(t *testing.T) {
+		t.Parallel()
+		bare := strings.Replace(string(valid), `"verifier": "not run: launched by the assistant on the head SHA"`, `"verifier": "not run:"`, 1)
+		if bare == string(valid) {
+			t.Fatal("fixture has no verifier line to replace")
+		}
+		path := filepath.Join(t.TempDir(), "bare.json")
+		if err := os.WriteFile(path, []byte(bare), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&out)
+		root.SetArgs([]string{"outcome", "validate", path})
+		err := root.Execute()
+		if err == nil || exitCode(&bytes.Buffer{}, err) != 1 {
+			t.Fatalf("bare verifier: err = %v, want exit 1", err)
+		}
+		if !strings.Contains(err.Error(), "verifier") {
+			t.Fatalf("error does not name verifier: %v", err)
+		}
+	})
+
+	t.Run("missing file exits 1", func(t *testing.T) {
+		t.Parallel()
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&bytes.Buffer{})
+		root.SetArgs([]string{"outcome", "validate", filepath.Join(dir, "absent.json")})
+		err := root.Execute()
+		if err == nil || exitCode(&bytes.Buffer{}, err) != 1 {
+			t.Fatalf("missing file: err = %v", err)
+		}
+	})
+}
+
+// --spec <S#> (repeatable) requires a spec entry for each linked S#.
+func TestOutcomeValidateSpecFlag(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join("..", "..", "internal", "outcome", "testdata", "valid.json")
+	run := func(args ...string) error {
+		root := newRootCommand(deps{version: "1.2.3"})
+		root.SetOut(&bytes.Buffer{})
+		root.SetArgs(append([]string{"outcome", "validate"}, args...))
+		return root.Execute()
+	}
+	if err := run("--spec", "S27", "--spec", "S7", path); err != nil {
+		t.Fatalf("covered specs: %v", err)
+	}
+	err := run("--spec", "S4", path)
+	if err == nil || !strings.Contains(err.Error(), "spec: S4 entry missing") {
+		t.Fatalf("missing spec: err = %v, want spec: S4 entry missing", err)
+	}
+	if err := run("--spec", "4", path); err == nil || !strings.Contains(err.Error(), "--spec") {
+		t.Fatalf("malformed spec id: err = %v, want a --spec refusal", err)
+	}
+}
