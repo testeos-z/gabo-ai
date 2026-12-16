@@ -70,7 +70,9 @@
 # S# (intent 0040 S27, D16); a missing file reads `fail: outcome object missing
 # (gabo-outcome.json)`, an invalid one `fail: outcome invalid: <first failing
 # field>`, a failing check `fail: check <cmd> failed`. The validator is
-# $GABO_EVAL_GABO, else gabo on PATH.
+# $GABO_EVAL_GABO, else gabo on PATH. S2 runs (intent 0041, issue #1283) set
+# GABO_EVAL_GABO to the head build of gabo, never a released gabo on PATH: a released
+# binary without the outcome command fails every run.
 set -uo pipefail
 shopt -s nullglob
 
@@ -395,6 +397,20 @@ report_format() {
   awk '/^### Methodology report block/ { p = 1 } /^DONE carries/ { p = 0 } p' "$f"
 }
 
+# start_repo <tree> <start>: makes the copied start tree a git repository with one
+# commit (intent 0041, issue #1283), so a coder can read head_sha. The author, the
+# dates and the template are fixed, no hook runs and the commit is not signed. The
+# head configuration is applied after it, as uncommitted changes.
+start_repo() {
+  local tree="$1" start="$2"
+  git -C "$tree" init -q --template= || return 1
+  git -C "$tree" add -A || return 1
+  GIT_AUTHOR_NAME=gabo-eval GIT_AUTHOR_EMAIL=eval@example.invalid \
+    GIT_COMMITTER_NAME=gabo-eval GIT_COMMITTER_EMAIL=eval@example.invalid \
+    GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \
+    git -C "$tree" -c core.hooksPath=/dev/null -c commit.gpgSign=false commit -q --allow-empty -m "chore: eval start tree $start"
+}
+
 # run_one <task-file> <id> <starting-commit> <run-no> <task-input>: one run in a
 # fresh scratch copy. Prints the run line and one line per outcome check, and
 # returns 0 only when the run passes. A check that did not run is `not run`.
@@ -419,6 +435,8 @@ run_one() {
     reason="starting commit not in repository"
   elif ! git -C "$repo" archive "$start" | tar -x -C "$tree"; then
     reason="starting commit could not be copied"
+  elif ! start_repo "$tree" "$start"; then
+    reason="starting tree could not be committed"
   elif ! git -C "$repo" diff --no-color --no-ext-diff --no-textconv --binary "$start" "$head" -- "${paths[@]}" >"$scratch/head-config.patch"; then
     reason="head configuration could not be read"
   elif [[ -s "$scratch/head-config.patch" ]] && ! (cd "$tree" && GIT_CEILING_DIRECTORIES="$scratch" git apply --whitespace=nowarn "$scratch/head-config.patch") 2>"$scratch/apply.log"; then
@@ -441,7 +459,9 @@ run_one() {
     if ((turn_cut == 0)); then
       for c in "${checks[@]}"; do
         rc=0
-        (cd "$tree" && isolate_vars "$scratch/home" && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
+        # The check step runs as CI does (intent 0041, issue #1283): the reviewer link is
+        # user-level, and gabo check skips it only when CI is set. CI is set for this subshell only.
+        (cd "$tree" && isolate_vars "$scratch/home" && export CI=1 && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
         if ((rc == 0)); then
           detail+="    check: $(one_line "$c"): pass (exit 0)"$'\n'
         else

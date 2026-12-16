@@ -1679,5 +1679,52 @@ else
   bad "T38 the task-mode line says a leading-slash .gitignore entry already counts as present"
 fi
 
+# --- #1283: the check step runs as in CI, and the start tree is a git repository ---
+
+# A gabo stand-in for gabo check: the reviewer link is user-level, so the real
+# check fails it outside CI and passes it under CI (links.go skips it there).
+mkdir -p "$work/check-bin"
+cat >"$work/check-bin/gabo" <<'GABO'
+#!/usr/bin/env bash
+[[ "$1" == check ]] || exit 0
+[[ -n "$CI" ]] && { echo "gabo check: reviewer link not checked in CI"; exit 0; }
+echo "reviewer link $HOME/.claude/skills/gabo-reviewer missing"
+exit 1
+GABO
+chmod +x "$work/check-bin/gabo"
+
+e="$work/ci-check/evals"
+mkdir -p "$e"
+task "$start" | jq '.outcome_checks = ["gabo check"]' >"$e/eval-001.json"
+out="$(unset CI; export PATH="$work/check-bin:$PATH"; run_eval ci-check "$e" "$cfg_coder")"
+code=$?
+has "1283 a check that calls gabo check passes without a reviewer link, as in CI" "$code" 0 \
+  "task eval-001: pass (1 of 1 runs)" "$out"
+
+# The scratch tree is a git repository of one commit: the copied start tree, with
+# a fixed author and dates, unsigned. The head configuration stays uncommitted, so
+# the checks still see the head's files.
+e="$work/start-tree/evals"
+mkdir -p "$e"
+task "$start" | jq '.outcome_checks = ["git rev-parse HEAD >/dev/null", "[ \"$(git show HEAD:AGENTS.md)\" = \"rule: old\" ]", "[ \"$(git log -1 --format=%an:%ae:%aI:%cI)\" = \"gabo-eval:eval@example.invalid:2026-01-01T00:00:00+00:00:2026-01-01T00:00:00+00:00\" ]", "[ \"$(git log -1 --format=%G?)\" = N ]", "grep -qx \"rule: new\" AGENTS.md", "grep -qx a src/app.txt", "grep -qx done out.txt"]' >"$e/eval-001.json"
+out="$(run_eval start-tree "$e" "$cfg_coder")"
+code=$?
+has "1283 the scratch tree is a git repository and git rev-parse HEAD works" "$code" 0 \
+  "task eval-001: pass (1 of 1 runs)" "$out"
+has "1283 the start commit holds the start tree, and the outcome checks still see the head files" "$code" 0 \
+  "check: [ \"\$(git show HEAD:AGENTS.md)\" = \"rule: old\" ]: pass (exit 0)" "$out"
+
+# No template hook is copied into the scratch repository, and none runs on its commit.
+mkdir -p "$work/tpl/hooks"
+printf '#!/bin/sh\nexit 1\n' >"$work/tpl/hooks/pre-commit"
+chmod +x "$work/tpl/hooks/pre-commit"
+e="$work/hooks/evals"
+mkdir -p "$e"
+task "$start" | jq '.outcome_checks = ["git rev-parse HEAD >/dev/null", "test ! -e .git/hooks/pre-commit"]' >"$e/eval-001.json"
+out="$(export GIT_TEMPLATE_DIR="$work/tpl"; run_eval hooks "$e" "$cfg_coder")"
+code=$?
+has "1283 the start commit is made with no template hook copied or run" "$code" 0 \
+  "task eval-001: pass (1 of 1 runs)" "$out"
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
