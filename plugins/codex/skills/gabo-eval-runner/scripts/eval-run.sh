@@ -404,7 +404,9 @@ report_format() {
 start_repo() {
   local tree="$1" start="$2"
   git -C "$tree" init -q --template= || return 1
-  git -C "$tree" add -A || return 1
+  # --force stages a file the start commit tracks even when a .gitignore names it; the
+  # excludesFile of the user's git config must not drop any file either (intent 0041, #1285).
+  git -C "$tree" -c core.excludesFile=/dev/null add -A --force || return 1
   GIT_AUTHOR_NAME=gabo-eval GIT_AUTHOR_EMAIL=eval@example.invalid \
     GIT_COMMITTER_NAME=gabo-eval GIT_COMMITTER_EMAIL=eval@example.invalid \
     GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \
