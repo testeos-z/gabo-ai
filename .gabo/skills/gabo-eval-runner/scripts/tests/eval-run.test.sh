@@ -49,13 +49,13 @@ cat >"$work/bin/fake-engine" <<'EOF'
 n=$(( $(cat "$FAKE_COUNT" 2>/dev/null || echo 0) + 1 ))
 echo "$n" >"$FAKE_COUNT"
 cat >"${FAKE_STDIN:-/dev/null}"
-echo "run $n pwd=$(pwd) enterprise=${GH_ENTERPRISE_TOKEN:-unset}/${GITHUB_ENTERPRISE_TOKEN:-unset} ssh=${SSH_AUTH_SOCK:-unset} token=${GH_TOKEN:-unset}/${GITHUB_TOKEN:-unset}" >>"$FAKE_RUNS"
+echo "run $n pwd=$(pwd) gabo=$(command -v gabo) enterprise=${GH_ENTERPRISE_TOKEN:-unset}/${GITHUB_ENTERPRISE_TOKEN:-unset} ssh=${SSH_AUTH_SOCK:-unset} token=${GH_TOKEN:-unset}/${GITHUB_TOKEN:-unset}" >>"$FAKE_RUNS"
 if [[ "$n" == "${FAKE_CAP_RUN:-0}" ]]; then echo "Error: Reached max turns (2)"; exit 1; fi
 if [[ "$n" == "${FAKE_FAIL_RUN:-0}" ]]; then echo broken >out.txt; else echo done >out.txt; fi
-# The coder writes its outcome object to gabo-outcome.json (intent 0040 S27);
+# The coder writes its outcome object to gabo-outcome.toon (intent 0040 S27);
 # FAKE_OUTCOME=none writes none. Its final answer stays the prose report.
 o="${FAKE_OUTCOME:-$(dirname "$0")/outcome-full.json}"
-[[ "$o" == none ]] || cp "$o" gabo-outcome.json
+[[ "$o" == none ]] || cp "$o" gabo-outcome.toon
 cat "${FAKE_REPORT:-$(dirname "$0")/report-full.txt}"
 exit 0
 EOF
@@ -381,7 +381,7 @@ task "$start" >"$e/eval-001.json"
 out="$(run_eval evidence-full "$e" "$cfg_coder")"
 code=$?
 has "S5 a valid outcome object passes" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
-if grep -Eq '^gabo outcome validate --spec S4 .*/tree/gabo-outcome\.json$' "$work/gabo.log" 2>/dev/null; then
+if grep -Eq '^gabo outcome validate --spec S4 .*/tree/gabo-outcome\.toon$' "$work/gabo.log" 2>/dev/null; then
   ok "S5 the gate calls gabo outcome validate with the linked S# on the tree's outcome file"
 else
   bad "S5 the gate calls gabo outcome validate with the linked S# on the tree's outcome file ($(cat "$work/gabo.log" 2>/dev/null))"
@@ -399,7 +399,7 @@ task "$start" >"$e/eval-001.json"
 out="$(FAKE_OUTCOME=none run_eval evidence-prose "$e" "$cfg_coder")"
 code=$?
 has "S5 a prose report without the outcome object reads fail: outcome object missing" "$code" 1 \
-  "run 1: fail: outcome object missing (gabo-outcome.json)" "$out"
+  "run 1: fail: outcome object missing (gabo-outcome.toon)" "$out"
 
 # Each linked S# needs its own spec entry.
 e="$work/evidence-two/evals"
@@ -419,8 +419,8 @@ mkdir -p "$e"
 task "$start" >"$e/eval-001.json"
 out="$(GABO_EVAL_GABO="$work/no-such-gabo" run_eval evidence-novalidator "$e" "$cfg_coder")"
 code=$?
-has "S5 a missing validator reads fail: outcome validator not available" "$code" 1 \
-  "run 1: fail: outcome validator not available ($work/no-such-gabo outcome validate)" "$out"
+has "S5 a missing validator refuses the run, named (R3-001), never a pass" "$code" 1 \
+  "refused GABO_EVAL_GABO: '$work/no-such-gabo' is not one executable gabo" "$out"
 printf '%s\n' '#!/usr/bin/env bash' 'echo "Error: unknown command \"outcome\" for \"gabo\"" >&2' 'exit 1' >"$work/bin/old-gabo"
 chmod +x "$work/bin/old-gabo"
 out="$(GABO_EVAL_GABO="$work/bin/old-gabo" run_eval evidence-oldgabo "$e" "$cfg_coder")"
@@ -1353,7 +1353,7 @@ n=$(( $(cat "$STUB_DIR/$me.count" 2>/dev/null || echo 0) + 1 ))
 echo "$n" >"$STUB_DIR/$me.count"
 cat >/dev/null
 if [[ "$me" == codex && "$n" == 2 ]]; then echo broken >out.txt; else echo done >out.txt; fi
-cp "$STUB_OUTCOME" gabo-outcome.json
+cp "$STUB_OUTCOME" gabo-outcome.toon
 cat "$STUB_REPORT"
 EOF
 chmod +x "$stubs/engine-stub"
@@ -1455,7 +1455,7 @@ for b in claude codex opencode pi; do
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >>"$work/t38-$b.args"
 cat >"$work/t38-$b.prompt"
-cp "$work/bin/outcome-full.json" gabo-outcome.json
+cp "$work/bin/outcome-full.json" gabo-outcome.toon
 cat "$work/bin/report-full.txt"
 exit 0
 EOF
@@ -1507,10 +1507,10 @@ has "T38 a failed run names each outcome check with its result" "$code" 1 "fail 
 
 
 # --- T38 round 2: the prompt asks for checks and names the outcome object ---
-if grep -q "gabo-outcome.json" "$work/t38-claude.prompt" 2>/dev/null && grep -q "gabo outcome validate" "$work/t38-claude.prompt" 2>/dev/null; then
-  ok "S27 the task-mode line asks for the outcome object in gabo-outcome.json, checked with gabo outcome validate"
+if grep -q "gabo-outcome.toon" "$work/t38-claude.prompt" 2>/dev/null && grep -q "gabo outcome validate" "$work/t38-claude.prompt" 2>/dev/null; then
+  ok "S27 the task-mode line asks for the outcome object in gabo-outcome.toon, checked with gabo outcome validate"
 else
-  bad "S27 the task-mode line asks for the outcome object in gabo-outcome.json, checked with gabo outcome validate"
+  bad "S27 the task-mode line asks for the outcome object in gabo-outcome.toon, checked with gabo outcome validate"
 fi
 if grep -q "Check each acceptance criterion" "$work/t38-claude.prompt" 2>/dev/null; then
   ok "T38 the task-mode line asks the engine to check each acceptance criterion"
@@ -1602,7 +1602,7 @@ for b in claude codex opencode pi; do
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >"$work/mdl-$b.args"
 cat >/dev/null
-cp "$work/bin/outcome-full.json" gabo-outcome.json
+cp "$work/bin/outcome-full.json" gabo-outcome.toon
 cat "$work/bin/report-full.txt"
 exit 0
 EOF
@@ -1756,6 +1756,53 @@ out="$(unset CI; run_eval ci-pin "$e" "$cfg_coder")"
 code=$?
 has "T47 every outcome check runs with CI=1, as the reviewer runs its checks" "$code" 0 \
   "task eval-001: pass (1 of 1 runs)" "$out"
+
+# --- T40 (0041/S6): the coder's gabo is the head build, the gate reads gabo-outcome.toon, the prompt states the no-PR rule ---
+e="$work/t40/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+mkdir -p "$work/head-bin"
+cp "$work/shim/gabo" "$work/head-bin/gabo"
+out="$(GABO_EVAL_GABO="$work/head-bin/gabo" run_eval t40-path "$e" "$cfg_coder")"
+code=$?
+seen="$(sed -n 's/.* gabo=\([^ ]*\) .*/\1/p' "$work/t40-path.runs" 2>/dev/null | head -1)"
+if [[ -n "$seen" && "$(readlink -f "$seen" 2>/dev/null)" == "$(readlink -f "$work/head-bin/gabo")" ]]; then
+  ok "T40 the coder's gabo resolves to GABO_EVAL_GABO (the head build first on PATH)"
+else
+  bad "T40 the coder's gabo resolves to GABO_EVAL_GABO (saw: ${seen:-none})"
+fi
+has "T40 the run with the head build passes" "$code" 0 "task eval-001: pass (1 of 1 runs)" "$out"
+
+out="$(FAKE_OUTCOME=none run_eval t40-noobject "$e" "$cfg_coder")"
+code=$?
+has "T40 the gate reads gabo-outcome.toon: no object reads fail: outcome object missing (gabo-outcome.toon)" "$code" 1 \
+  "run 1: fail: outcome object missing (gabo-outcome.toon)" "$out"
+
+# The task-mode line names the TOON file and states the no-PR rule of T38 (an eval case has no pull request).
+printf '%s\n' '#!/usr/bin/env bash' 'cat >"$FAKE_PROMPT"' 'cp "$FAKE_OUTCOME_SRC" gabo-outcome.toon' 'exit 0' >"$work/bin/prompt-engine"
+chmod +x "$work/bin/prompt-engine"
+out="$(FAKE_PROMPT="$work/t40-prompt.txt" FAKE_OUTCOME_SRC="$work/bin/outcome-full.json" GABO_EVAL_ENGINE_CMD="$work/bin/prompt-engine" \
+  PATH="$work/shim:$PATH" bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" 2>&1)"
+code=$?
+if grep -Fq 'gabo-outcome.toon' "$work/t40-prompt.txt" 2>/dev/null && grep -Fq 'no pull request' "$work/t40-prompt.txt" 2>/dev/null \
+  && grep -Fq 'pr null' "$work/t40-prompt.txt" 2>/dev/null && grep -Fq 'no_pr' "$work/t40-prompt.txt" 2>/dev/null; then
+  ok "T40 the task-mode line names gabo-outcome.toon and states the no-PR rule (pr null, status HANDED, no_pr)"
+else
+  bad "T40 the task-mode line names gabo-outcome.toon and states the no-PR rule (exit $code)"
+fi
+
+# R3-001 (0041/S6): a GABO_EVAL_GABO that is not one executable refuses the run and never falls back to gabo on PATH.
+e="$work/t40-refuse/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+out="$(GABO_EVAL_GABO="gabo --version" run_eval t40-refuse "$e" "$cfg_coder")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "refused GABO_EVAL_GABO: 'gabo --version'" <<<"$out" && [[ ! -e "$work/t40-refuse.runs" ]]; then
+  ok "T40 a GABO_EVAL_GABO that is not one executable refuses the run before any engine starts"
+else
+  bad "T40 a GABO_EVAL_GABO that is not one executable refuses the run before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
 
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
