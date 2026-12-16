@@ -72,7 +72,7 @@ done
 name="$(awk '/^repo:/ {r = 1; next} /^[^ #]/ {r = 0} r && /^  name:/ {sub(/^  name:[ ]*/, ""); sub(/[ ]*#.*$/, ""); gsub(/"/, ""); print; exit}' "$config" | tr -d "'")"
 [[ "$name" == testeos-z/gabo-ai ]] || refuse "refused: repo.name is ${name:-unset}, not testeos-z/gabo-ai"
 [[ -n "$approver" && -n "$approved_on" ]] || refuse "not added: no owner approval recorded (--approved-by and --approved-on)"
-[[ "$approved_on" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || refuse "refused: --approved-on is not YYYY-MM-DD"
+[[ "$approved_on" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$approved_on" +%F 2>/dev/null)" == "$approved_on" ]] || refuse "refused: --approved-on is not a calendar date YYYY-MM-DD"
 [[ "$id" =~ ^[a-z0-9-]+$ ]] || refuse "refused: --id must be lowercase letters, digits and hyphens"
 [[ ! -e "$dir/$id.json" ]] || refuse "refused: $id.json is already in the set"
 [[ "$issue" =~ ^[1-9][0-9]*$ && "$pr" =~ ^[1-9][0-9]*$ ]] || refuse "refused: --issue and --pr are positive numbers"
@@ -88,14 +88,20 @@ for s in ${specs[@]+"${specs[@]}"}; do [[ "$s" =~ ^S[0-9]+$ ]] || refuse "refuse
 [[ -f "$stamps" ]] || refuse "refused: no stamps file $stamps"
 awk '$1 == "wave-started" { s = 1 } $1 == "wave-reported" { r = 1 } END { exit !(s && r) }' "$stamps" ||
   refuse "refused: wave not closed (its stamps need wave-started and wave-reported)"
+if awk '($1 == "pr-merged" && $2 !~ /^[1-9][0-9]*$/) || ($1 == "session-started" && NF < 3) { bad = 1 } END { exit !bad }' "$stamps"; then
+  refuse "refused: a pr-merged or session-started stamp is malformed"
+fi
 
-tasks="$(awk '$1 == "session-started" && !seen[$3]++ { print $3 }' "$stamps" | jq -R . | jq -s .)"
-merged="$(awk '$1 == "pr-merged" { print $2 }' "$stamps" | jq -R 'tonumber' | jq -s .)"
-checks_json="$(for f in ${checks[@]+"${checks[@]}"}; do jq -Rs . "$f"; done | jq -s .)"
-specs_json="$(printf '%s\n' "${specs[@]}" | jq -R . | jq -s .)"
+tasks="$(awk '$1 == "session-started" && !seen[$3]++ { print $3 }' "$stamps" | jq -R . | jq -s .)" ||
+  refuse "refused: could not read the session-started stamps"
+merged="$(awk '$1 == "pr-merged" { print $2 }' "$stamps" | jq -R 'tonumber' | jq -s .)" ||
+  refuse "refused: could not read the pr-merged stamps"
+checks_json="$(for f in ${checks[@]+"${checks[@]}"}; do jq -Rs . "$f"; done | jq -s .)" ||
+  refuse "refused: could not read the outcome checks"
+specs_json="$(printf '%s\n' "${specs[@]}" | jq -R . | jq -s .)" || refuse "refused: could not read the specs"
 
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/wave-case.XXXXXX")"
-trap 'rm -rf "$scratch"' EXIT
+trap 'rm -rf -- "$scratch"' EXIT
 cand="$scratch/$id.json"
 jq -n --arg id "$id" --argjson issue "$issue" --argjson pr "$pr" --arg wave "$wave" \
   --arg intent "$intent" --arg start "$start" --rawfile task "$input" \
@@ -113,5 +119,8 @@ if ! out="$(bash "$here/eval-set.sh" propose "$dir" "$cand" --config "$config" 2
   printf '%s\n' "$out" >&2
   refuse "refused by eval-set.sh propose"
 fi
-cp "$cand" "$dir/$id.json" || refuse "could not write $dir/$id.json"
+# noclobber: a file that appeared after the check above is never overwritten.
+if ! (set -C; cat "$cand" >"$dir/$id.json") 2>/dev/null; then
+  refuse "could not write $dir/$id.json (it exists now, or the write failed)"
+fi
 echo "added: $dir/$id.json"
