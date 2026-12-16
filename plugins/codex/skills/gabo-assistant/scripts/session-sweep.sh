@@ -7,8 +7,9 @@
 #
 # It fetches first, then deletes a branch only when all hold: it is owned (a ledger
 # record or a gabo flow branch pattern), its PR is MERGED into an accepted base (the
-# integration branch or an intent branch), the remote is absent or still at the
-# merged head, and the merged head is reachable from origin/<base>. The deletion
+# integration branch or an intent branch), that PR's head is the branch head (the
+# remote head, or the local head when the remote is absent), and the merged head is
+# reachable from origin/<base>. A failed ls-remote or fetch deletes nothing. The deletion
 # follows the repository_host "delete branch" block (host-github.md): a detached
 # worktree at origin/<base>, then git branch -d there, then the remote. Every other
 # leftover is listed with its reason and kept. Nothing is forced.
@@ -32,6 +33,8 @@ done
 [ -n "$repo" ] && [ -n "$integ" ] && [ -n "$prs" ] || usage
 [ -z "$ledger" ] || [ -r "$ledger" ] || usage
 command -v jq >/dev/null || { echo "sweep: jq is required" >&2; exit 2; }
+{ [ -r "$prs" ] && jq -e 'type == "array"' "$prs" >/dev/null 2>&1; } ||
+  { echo "sweep: --prs $prs is not a readable JSON array of PR records" >&2; exit 2; }
 repo_top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || { echo "sweep: $repo is not a git repository" >&2; exit 2; }
 repo_name=$(basename "$repo_top")
 wtroot="$(dirname "$repo_top")/$repo_name-worktrees"
@@ -84,30 +87,43 @@ finish_check() {
 }
 
 sweep_branch() {
-  local b=$1 remote_sha rec base oid number wt
-  remote_sha=$(git -C "$repo" ls-remote --heads origin "refs/heads/$b" | cut -f1)
+  local b=$1 remote_out remote_sha head_ref rec first base oid number wt local_sha
+  if ! remote_out=$(git -C "$repo" ls-remote --heads origin "refs/heads/$b" 2>/dev/null); then
+    leftover "$b" "git ls-remote origin failed, nothing deleted"
+    return
+  fi
+  remote_sha=$(printf '%s\n' "$remote_out" | cut -f1)
   if ! owned "$b"; then
     leftover "$b" "not owned by a ledger record or a gabo flow branch pattern"
     return
   fi
-  rec=$(jq -c --arg b "$b" '[.[] | select(.headRefName == $b and .state == "MERGED")] | last // empty' "$prs")
-  if [ -z "$rec" ]; then
+  head_ref=$remote_sha
+  if [ -z "$head_ref" ]; then
+    head_ref=$(git -C "$repo" rev-parse -q --verify "refs/heads/$b" 2>/dev/null || true)
+  fi
+  if [ -z "$head_ref" ]; then
+    leftover "$b" "only a stale origin/$b ref is left, nothing on the remote or locally"
+    return
+  fi
+  if ! jq -e --arg b "$b" 'any(.[]; .headRefName == $b and .state == "MERGED")' "$prs" >/dev/null; then
     leftover "$b" "no merged PR (states: $(jq -r --arg b "$b" '[.[] | select(.headRefName == $b) | .state] | join(",") | if . == "" then "none" else . end' "$prs"))"
     return
   fi
-  oid=$(jq -r '.headRefOid' <<<"$rec")
+  rec=$(jq -c --arg b "$b" --arg h "$head_ref" '[.[] | select(.headRefName == $b and .state == "MERGED" and .headRefOid == $h)] | first // empty' "$prs")
+  if [ -z "$rec" ]; then
+    first=$(jq -c --arg b "$b" '[.[] | select(.headRefName == $b and .state == "MERGED")] | first' "$prs")
+    if [ -n "$remote_sha" ]; then
+      leftover "$b" "remote moved past the merged head (PR #$(jq -r '.number' <<<"$first") at $(jq -r '.headRefOid' <<<"$first"))"
+    else
+      leftover "$b" "local branch is not the merged head (PR #$(jq -r '.number' <<<"$first") at $(jq -r '.headRefOid' <<<"$first"))"
+    fi
+    return
+  fi
+  oid=$head_ref
   base=$(jq -r '.baseRefName' <<<"$rec")
   number=$(jq -r '.number' <<<"$rec")
   if ! accepted_base "$base"; then
     leftover "$b" "base $base is not an accepted base (the integration branch or an intent branch)"
-    return
-  fi
-  if [ -n "$remote_sha" ] && [ "$remote_sha" != "$oid" ]; then
-    leftover "$b" "remote moved past the merged head (PR #$number at $oid)"
-    return
-  fi
-  if [ -z "$remote_sha" ] && ! git -C "$repo" show-ref --verify --quiet "refs/heads/$b"; then
-    leftover "$b" "only a stale origin/$b ref is left, nothing on the remote or locally"
     return
   fi
 
@@ -120,6 +136,14 @@ sweep_branch() {
     finish_check
     leftover "$b" "not merged into origin/$base (PR #$number head $oid is not in it)"
     return
+  fi
+  if git -C "$repo" show-ref --verify --quiet "refs/heads/$b"; then
+    local_sha=$(git -C "$repo" rev-parse "refs/heads/$b")
+    if ! git -C "$chk" merge-base --is-ancestor "$local_sha" HEAD; then
+      finish_check
+      leftover "$b" "git branch -d would refuse (the local copy is not merged into origin/$base or has unpushed commits), nothing removed"
+      return
+    fi
   fi
 
   wt=$(worktree_of "$b")
@@ -137,7 +161,7 @@ sweep_branch() {
   if git -C "$repo" show-ref --verify --quiet "refs/heads/$b"; then
     if ! (cd "$chk" && git branch -d "$b" >/dev/null 2>&1); then
       finish_check
-      leftover "$b" "git branch -d refused (the local copy is not merged into origin/$base or has unpushed commits)"
+      leftover "$b" "worktree $wt removed, git branch -d refused, branch kept"
       return
     fi
   fi
