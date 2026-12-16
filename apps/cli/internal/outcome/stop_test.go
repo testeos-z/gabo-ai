@@ -22,9 +22,19 @@ func hookInput(t *testing.T, agent string, active bool, message string) []byte {
 	return b
 }
 
-// fencedOutcome wraps one outcome object as the coder's final report carries it.
-func fencedOutcome(object string) string {
-	return "Report.\n\n```json\n" + object + "\n```\n"
+// fencedOutcome wraps one outcome object, given as JSON data, as the coder's final
+// report carries it: one fenced toon block (0041/S1).
+func fencedOutcome(t *testing.T, object string) string {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(object), &m); err != nil {
+		t.Fatal(err)
+	}
+	b, err := EncodeTOON(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "Report.\n\n```toon\n" + string(b) + "\n```\n"
 }
 
 func validObject(t *testing.T) string {
@@ -67,7 +77,7 @@ func TestStopCheckBlocksACoderReportWithoutAnObject(t *testing.T) {
 
 func TestStopCheckAcceptsAValidFencedObject(t *testing.T) {
 	t.Parallel()
-	if err := StopCheck(hookInput(t, "gabo-coder", false, fencedOutcome(validObject(t)))); err != nil {
+	if err := StopCheck(hookInput(t, "gabo-coder", false, fencedOutcome(t, validObject(t)))); err != nil {
 		t.Fatalf("StopCheck() = %v, want nil", err)
 	}
 }
@@ -75,7 +85,7 @@ func TestStopCheckAcceptsAValidFencedObject(t *testing.T) {
 func TestStopCheckNamesEachFailingFieldOfACoderObject(t *testing.T) {
 	t.Parallel()
 	invalid := strings.NewReplacer(`"model": "claude-haiku-5-5"`, `"model_removed": "claude-haiku-5-5"`).Replace(validObject(t))
-	err := StopCheck(hookInput(t, "gabo-coder", false, fencedOutcome(invalid)))
+	err := StopCheck(hookInput(t, "gabo-coder", false, fencedOutcome(t, invalid)))
 	if err == nil {
 		t.Fatal("StopCheck() = nil for an object without odd")
 	}
@@ -87,7 +97,7 @@ func TestStopCheckNamesEachFailingFieldOfACoderObject(t *testing.T) {
 func TestStopCheckUsesTheLastFencedObject(t *testing.T) {
 	t.Parallel()
 	invalid := strings.NewReplacer(`"model": "claude-haiku-5-5"`, `"model_removed": "claude-haiku-5-5"`).Replace(validObject(t))
-	msg := fencedOutcome(invalid) + "\nCorrected:\n" + fencedOutcome(validObject(t))
+	msg := fencedOutcome(t, invalid) + "\nCorrected:\n" + fencedOutcome(t, validObject(t))
 	if err := StopCheck(hookInput(t, "gabo-coder", false, msg)); err != nil {
 		t.Fatalf("StopCheck() = %v, want the last object checked", err)
 	}
@@ -97,6 +107,26 @@ func TestStopCheckChecksAPluginNamespacedCoder(t *testing.T) {
 	t.Parallel()
 	if err := StopCheck(hookInput(t, "gabo:gabo-coder", false, "no object")); err == nil {
 		t.Fatal("namespaced coder passed without an object")
+	}
+}
+
+// S1: the report carries a toon block; a json outcome block is not read.
+func TestStopCheckBlocksAJSONOnlyReport(t *testing.T) {
+	t.Parallel()
+	msg := "Report.\n\n```json\n" + validObject(t) + "\n```\n"
+	err := StopCheck(hookInput(t, "gabo-coder", false, msg))
+	if err == nil || !strings.Contains(err.Error(), "toon") {
+		t.Fatalf("StopCheck() = %v, want a block naming the toon block", err)
+	}
+}
+
+// S1: a toon syntax error in the report blocks the stop and names its line.
+func TestStopCheckNamesTheTOONSyntaxLine(t *testing.T) {
+	t.Parallel()
+	msg := "Report.\n\n```toon\nstatus: HANDED\ntask: T34\nchecks[2]: only-one\n```\n"
+	err := StopCheck(hookInput(t, "gabo-coder", false, msg))
+	if err == nil || !strings.Contains(err.Error(), "line 3") {
+		t.Fatalf("StopCheck() = %v, want a block naming line 3", err)
 	}
 }
 

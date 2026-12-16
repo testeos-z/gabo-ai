@@ -18,7 +18,7 @@ type stopInput struct {
 
 // missingObject is the reason a coder stop is blocked when its final report has no
 // outcome object.
-const missingObject = "no outcome object in the final report: write the outcome as one fenced json block, fill gabo outcome new and run gabo outcome validate until it passes"
+const missingObject = "no outcome object in the final report: write the outcome as one fenced toon block, fill gabo outcome new and run gabo outcome validate until it passes"
 
 // StopCheck is the session-end rule for a gabo coder (S27 point 4). It returns nil
 // when the stop may go on: the input is not a readable hook input, the stopping agent
@@ -35,7 +35,7 @@ func StopCheck(input []byte) error {
 	if !isCoder(in.AgentType) || in.StopHookActive {
 		return nil
 	}
-	object, ok := lastFencedJSON(in.LastAssistantMessage)
+	object, ok := lastFencedTOON(in.LastAssistantMessage)
 	if !ok {
 		return errors.New(missingObject)
 	}
@@ -48,14 +48,14 @@ func isCoder(agent string) bool {
 	return agent == CoderAgent || strings.HasSuffix(agent, ":"+CoderAgent)
 }
 
-// lastFencedJSON returns the body of the last ```json fence of text.
-func lastFencedJSON(text string) (string, bool) {
+// lastFencedTOON returns the body of the last ```toon fence of text (0041/S1).
+func lastFencedTOON(text string) (string, bool) {
 	var body []string
 	var last string
 	found, open := false, false
 	for _, line := range strings.Split(text, "\n") {
 		switch t := strings.TrimSpace(line); {
-		case !open && t == "```json":
+		case !open && t == "```toon":
 			open, body = true, nil
 		case open && t == "```":
 			open = false

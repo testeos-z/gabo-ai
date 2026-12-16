@@ -47,9 +47,9 @@ func compileSchema() (*jsonschema.Schema, error) {
 	return sch, nil
 }
 
-// Validate checks one worker outcome object given as JSON. A failure lists one
-// "<field path>: <reason>" line per failing value; a missing field is named in
-// its reason. A value that is not JSON is rejected without a field path.
+// Validate checks one worker outcome object given as TOON (0041/S1). A failure lists
+// one "<field path>: <reason>" line per failing value; a missing field is named in
+// its reason. A value that is not TOON is rejected with the line of its syntax error.
 func Validate(b []byte) error {
 	lines, err := failures(b)
 	if err != nil {
@@ -65,22 +65,31 @@ func ValidateSpecs(b []byte, ids []string) error {
 	if err != nil {
 		return err
 	}
-	var doc struct {
-		Spec []specSlot `json:"spec"`
+	m, err := DecodeTOON(b)
+	if err != nil {
+		return nil // already reported by failures
 	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		// A spec of the wrong shape is already a schema failure above; no entry is
-		// judged missing from a spec that cannot be read.
-		slices.Sort(lines)
-		return joined(slices.Compact(lines))
-	}
-	for _, id := range ids {
-		if !slices.ContainsFunc(doc.Spec, func(e specSlot) bool { return e.ID == id }) {
-			lines = append(lines, "spec: "+id+" entry missing")
+	// A spec of the wrong shape is already a schema failure above; no entry is
+	// judged missing from a spec that is not a list.
+	if spec, ok := m["spec"].([]any); ok {
+		for _, id := range ids {
+			if !hasSpecEntry(spec, id) {
+				lines = append(lines, "spec: "+id+" entry missing")
+			}
 		}
 	}
 	slices.Sort(lines)
 	return joined(slices.Compact(lines))
+}
+
+// hasSpecEntry reports whether one spec entry of a decoded outcome has the id.
+func hasSpecEntry(spec []any, id string) bool {
+	for _, e := range spec {
+		if entry, ok := e.(map[string]any); ok && entry["id"] == id {
+			return true
+		}
+	}
+	return false
 }
 
 func joined(lines []string) error {
@@ -91,13 +100,22 @@ func joined(lines []string) error {
 }
 
 // failures lists one "<field path>: <reason>" line per failing value; an
-// error means the schema or the JSON could not be read at all.
+// error means the schema or the TOON could not be read at all. The schema applies
+// to the decoded data, as JSON (0041/S2).
 func failures(b []byte) ([]string, error) {
 	sch, err := compiled()
 	if err != nil {
 		return nil, err
 	}
-	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+	m, err := DecodeTOON(b)
+	if err != nil {
+		return nil, err
+	}
+	j, err := json.Marshal(m)
+	if err != nil {
+		return nil, fmt.Errorf("encode json: %w", err)
+	}
+	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(j))
 	if err != nil {
 		return nil, fmt.Errorf("decode json: %w", err)
 	}
