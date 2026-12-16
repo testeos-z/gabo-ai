@@ -51,7 +51,7 @@ What is wrong or missing today, in product terms (copied from 0040, the parts th
 
 ### Outcome object (added 2026-12-16, owner statements L15 to L18)
 
-- Workers return their outcome as one JSON object, which costs more tokens than needed. Measured in the session of 2026-12-16 on 15 real outcomes: TOON uses 17 to 19 percent fewer tokens than pretty JSON and round-trips losslessly. The measurement was made in the session and is not re-measured by gabo-pm.
+- Workers return their outcome as one JSON object, which costs more tokens than needed. Measured in the session of 2026-12-16 on 15 real outcomes: TOON used 17 to 19 percent fewer tokens than pretty JSON in that run, and the round trip was lossless. gabo-pm did not re-measure it; the figure is re-measured in the PR (spec 0041/S1).
 - The schema rejects every field it does not name and requires 20 fields, while the coder skill asks for fields the schema has no slot for: open questions, leftovers, unverified and resources.
 - The stop check that validates the object runs only on Claude Code. The eval runner gives the coder whatever `gabo` is on PATH; the owner's run of 2026-12-16 scored the isolated round 0 of 5 because that `gabo` (0.10.0) has no `outcome` command.
 - Nobody can see at once who creates the object and where the skill, the script, the schema and the checks disagree (L17, point 2).
