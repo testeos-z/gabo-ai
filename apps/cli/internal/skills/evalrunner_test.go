@@ -74,6 +74,8 @@ func TestEvalRunnerSkillStatesTheRules(t *testing.T) {
 		// Intent 0040 S1: the per-skill eval layout and the outcome check rule.
 		"`evals/skills/<skill>/`", "`skill evals:", "`skill <skill>/<file>: refused: <reason>`",
 		"outside `eval.min_tasks` and `eval.max_tasks`", "no outcome check",
+		// Issue #1283 (intent 0041): S2 runs measure the head build through GABO_EVAL_GABO.
+		"`GABO_EVAL_GABO`", "head build",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("SKILL.md: missing %q", s)
