@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
 )
 
 // newOutcomeFixture answers the reads of gabo outcome new: the task issue (gh),
@@ -81,9 +81,9 @@ func runNewOutcome(t *testing.T, f newOutcomeFixture, args ...string) (*bytes.Bu
 
 func decodeSkeleton(t *testing.T, b []byte) map[string]any {
 	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("outcome new printed no JSON object: %v\n%s", err, b)
+	m, err := outcome.DecodeTOON(b)
+	if err != nil {
+		t.Fatalf("outcome new printed no TOON object: %v\n%s", err, b)
 	}
 	return m
 }

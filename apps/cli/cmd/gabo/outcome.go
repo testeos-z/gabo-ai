@@ -29,7 +29,7 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "outcome",
 		Short: "Scaffold and check a worker outcome object (S7 schema)",
-		Long: "Check the one JSON object a worker returns as its outcome.\n\n" +
+		Long: "Check the one TOON object a worker returns as its outcome (0041/S1).\n\n" +
 			"The object carries the trace fields (trace_id, sources, prompt_version, model,\n" +
 			"cost, author, review_status) and the methodology fields (odd, spec, contract,\n" +
 			"tests, integration, checks, commits, verifier, rdd). A field the worker did not\n" +
@@ -44,7 +44,7 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 	validate := &cobra.Command{
 		Use:   "validate <file>",
 		Short: "Validate one outcome file: exit 0 when valid, exit 1 naming each failing field",
-		Long: "Validate the outcome JSON object in <file> against the S7 schema.\n\n" +
+		Long: "Validate the outcome TOON object in <file> against the S7 schema.\n\n" +
 			"Exit 0 prints the file as valid. Exit 1 prints one line per failing field,\n" +
 			"for example a missing or malformed odd, spec, contract or rdd field.\n" +
 			"Each --spec <S#> also requires a spec entry with that id.",
@@ -90,7 +90,7 @@ func newOutcomeStopCommand() *cobra.Command {
 		Long: "Read a Claude Code SubagentStop hook input on stdin.\n\n" +
 			"Exit 0 lets the stop go on: any agent but a gabo coder, a stop the hook already\n" +
 			"blocked once, or a final report with a valid outcome object. Exit 2 blocks the\n" +
-			"stop and prints the reason: the report has no fenced json object, or the object\n" +
+			"stop and prints the reason: the report has no fenced toon block, or the object\n" +
 			"fails the same validator as gabo outcome validate.",
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -118,7 +118,7 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "new --task <issue>",
 		Short: "Print the outcome skeleton of one task: fill the empty slots, then run validate",
-		Long: "Print the outcome JSON object of one task with every required field.\n\n" +
+		Long: "Print the outcome TOON object of one task with every required field.\n\n" +
 			"Prefilled: task (the T# of the issue title), one spec slot per S# the task\n" +
 			"issue links (its \"Spec refs:\" line when it has one), commits (git log\n" +
 			"<base>..HEAD) and checks (each review.checks command of gabo.yaml, run at the\n" +

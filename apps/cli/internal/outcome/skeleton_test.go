@@ -1,9 +1,7 @@
 package outcome
 
 import (
-	"encoding/json"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -43,8 +41,9 @@ var requiredFields = []string{
 func decodeMap(t *testing.T, b []byte) map[string]any {
 	t.Helper()
 	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("skeleton is not JSON: %v\n%s", err, b)
+	m, err := DecodeTOON(b)
+	if err != nil {
+		t.Fatalf("skeleton is not TOON: %v\n%s", err, b)
 	}
 	return m
 }
@@ -193,22 +192,16 @@ func TestFilledSkeletonValidates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture, err := os.ReadFile("testdata/valid.json")
+	valid := loadValid(t)
+	m, err := DecodeTOON(b)
 	if err != nil {
-		t.Fatal(err)
-	}
-	var valid, m map[string]any
-	if err := json.Unmarshal(fixture, &valid); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"status", "pr", "head_sha", "trace_id", "sources", "prompt_version", "model", "cost", "author", "review_status", "odd", "contract", "tests", "integration", "verifier", "rdd"} {
 		m[f] = valid[f]
 	}
 	m["spec"] = []any{map[string]any{"id": "S2", "status": "covered"}}
-	filled, _ := json.Marshal(m)
+	filled, _ := EncodeTOON(m)
 	if err := Validate(filled); err != nil {
 		t.Fatalf("filled skeleton rejected: %v", err)
 	}

@@ -116,7 +116,7 @@ type skeleton struct {
 	RDD           string     `json:"rdd"`
 }
 
-// Gather builds the outcome skeleton for one task issue: every required field,
+// Gather builds the outcome skeleton for one task issue, as TOON (0041/S1): every required field,
 // with the spec slots, commits and checks prefilled from the issue, git log
 // and review.checks. An unreadable issue sets contract to NoTaskIssue and
 // leaves no spec slot; an unreadable git log sets commits to "not run: ...".
@@ -147,7 +147,15 @@ func Gather(issue string, p Ports, base string, commands []string) ([]byte, erro
 		}
 		s.Checks = append(s.Checks, ch)
 	}
-	b, err := json.MarshalIndent(s, "", "  ")
+	j, err := json.Marshal(s)
+	if err != nil {
+		return nil, fmt.Errorf("encode skeleton: %w", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(j, &m); err != nil {
+		return nil, fmt.Errorf("encode skeleton: %w", err)
+	}
+	b, err := EncodeTOON(m)
 	if err != nil {
 		return nil, fmt.Errorf("encode skeleton: %w", err)
 	}

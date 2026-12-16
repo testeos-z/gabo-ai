@@ -4,16 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// S27 point 4: gabo outcome stop reads a SubagentStop hook input and exits 2 only
-// when a gabo coder's final report carries no valid outcome.
+// S27 point 4 and 0041/S1: gabo outcome stop reads a SubagentStop hook input and exits 2
+// only when a gabo coder's final report carries no valid toon outcome.
 func TestOutcomeStop(t *testing.T) {
 	t.Parallel()
-	valid, err := os.ReadFile(filepath.Join("..", "..", "internal", "outcome", "testdata", "valid.json"))
+	valid, err := os.ReadFile(fixturePath("valid.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,10 +36,20 @@ func TestOutcomeStop(t *testing.T) {
 			t.Fatalf("Execute() = %v", err)
 		}
 	})
-	t.Run("a coder report with a valid object exits 0", func(t *testing.T) {
+	t.Run("a coder report with a valid toon object exits 0", func(t *testing.T) {
 		t.Parallel()
-		if err := run(t, input("gabo-coder", "```json\n"+string(valid)+"\n```")); err != nil {
+		if err := run(t, input("gabo-coder", "```toon\n"+string(toonOf(t, valid))+"\n```")); err != nil {
 			t.Fatalf("Execute() = %v", err)
+		}
+	})
+	t.Run("a coder report with only a json object exits 2", func(t *testing.T) {
+		t.Parallel()
+		err := run(t, input("gabo-coder", "```json\n"+string(valid)+"\n```"))
+		if err == nil {
+			t.Fatal("Execute() = nil, want a block")
+		}
+		if code := exitCode(&bytes.Buffer{}, err); code != 2 {
+			t.Fatalf("exit code = %d, want 2", code)
 		}
 	})
 	t.Run("a coder report without an object exits 2", func(t *testing.T) {

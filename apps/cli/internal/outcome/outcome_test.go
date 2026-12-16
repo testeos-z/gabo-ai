@@ -22,7 +22,7 @@ func loadValid(t *testing.T) map[string]any {
 
 func encode(t *testing.T, m map[string]any) []byte {
 	t.Helper()
-	b, err := json.Marshal(m)
+	b, err := EncodeTOON(m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func encode(t *testing.T, m map[string]any) []byte {
 }
 
 func TestValidateAcceptsValid(t *testing.T) {
-	b, err := os.ReadFile("testdata/valid.json")
+	b, err := fixtureTOON("testdata/valid.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,9 +110,9 @@ func TestValidateNamesFailingField(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsMalformedJSON(t *testing.T) {
-	if err := Validate([]byte("{")); err == nil {
-		t.Fatal("malformed JSON accepted")
+func TestValidateRejectsMalformedTOON(t *testing.T) {
+	if err := Validate([]byte("checks[2]: only-one\n")); err == nil {
+		t.Fatal("malformed TOON accepted")
 	}
 }
 
@@ -134,7 +134,7 @@ func TestEmbeddedSchemaMatchesSource(t *testing.T) {
 // The eval gate passes the task's linked S#: each needs its own spec entry.
 func TestValidateSpecsNamesAMissingSpecEntry(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("testdata/valid.json")
+	b, err := fixtureTOON("testdata/valid.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestValidateSpecsNamesAMissingSpecEntry(t *testing.T) {
 
 // 0041 S2: the minimum set is status, task and the seven trace fields.
 func TestValidateAcceptsTheMinimumSet(t *testing.T) {
-	b, err := os.ReadFile("testdata/minimal.json")
+	b, err := fixtureTOON("testdata/minimal.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,5 +274,14 @@ func TestValidateLeftoversUnverifiedResourcesAreOptionalLists(t *testing.T) {
 	err := Validate(encode(t, m))
 	if err == nil || !strings.Contains(err.Error(), "leftovers") {
 		t.Fatalf("leftovers as text: err = %v, want leftovers named", err)
+	}
+}
+
+// The outcome is TOON only (0041/S1): a syntax error names its line through Validate.
+func TestValidateNamesTheTOONSyntaxLine(t *testing.T) {
+	t.Parallel()
+	err := Validate([]byte("status: HANDED\ntask: T34\nchecks[2]: only-one\n"))
+	if err == nil || !strings.Contains(err.Error(), "line 3") {
+		t.Fatalf("Validate() = %v, want an error naming line 3", err)
 	}
 }

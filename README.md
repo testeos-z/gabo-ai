@@ -184,8 +184,8 @@ The CLI has six commands. Everything else is done by your agent through the skil
 | `gabo config show [key]` | Read-only. Prints one line per user-overridable or personal key, `<key>`, `<value>` and `<source>` separated by tabs, where the source is `local`, `user`, `project` or `default`. Values are the effective ones after the team limits; it never prints a secret and writes nothing. |
 | `gabo version` | Prints the gabo version. |
 | `gabo prompt` | Prints the setup prompt again. |
-| `gabo outcome new --task <issue>` | Prints the outcome skeleton of one task: one spec slot per S# the issue links, the commits of `git log <base>..HEAD` and each `review.checks` command with its exit code and the last 20 lines (at most 2 KiB) of its output prefilled; `contract` reads `not run: no task issue` when the issue cannot be read. The worker fills the empty slots, then runs `gabo outcome validate`. |
-| `gabo outcome validate [--spec <S#>]... <file>` | Checks one worker outcome object against the S7 schema: exit 0 when valid, exit 1 naming each failing field; each `--spec` also requires a spec entry with that id. |
+| `gabo outcome new --task <issue>` | Prints the outcome skeleton of one task as TOON (0041/S1): one spec slot per S# the issue links, the commits of `git log <base>..HEAD` and each `review.checks` command with its exit code and the last 20 lines (at most 2 KiB) of its output prefilled; `contract` reads `not run: no task issue` when the issue cannot be read. The worker fills the empty slots, then runs `gabo outcome validate`. |
+| `gabo outcome validate [--spec <S#>]... <file>` | Checks one worker outcome object, written as TOON, against the S7 schema: exit 0 when valid, exit 1 naming each failing field, or the line of a TOON syntax error; each `--spec` also requires a spec entry with that id. |
 
 ## Configuration
 
