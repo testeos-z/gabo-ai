@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0041-profile-workers-human-like-review-and-measured-skills-follow-up |
-| status | Draft: intent written, spec pending owner acceptance, no plan yet |
+| status | Draft: spec accepted by the owner 2026-12-16, no plan yet |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (closed, as for intent 0040) |
 | intent issue | [#1276](https://github.com/testeos-z/gabo-ai/issues/1276) |
@@ -36,6 +36,7 @@ The owner statements, verbatim, are the source of this intent. They are copied u
 | L16 | "me gustaria unificarlo en toon" (English: "I would like to unify it in TOON.") (owner, 2026-12-16; spec 0041/S1) |
 | L17 | "1. el schema debe ser mas flexibe debe pedir nuemro de campos minimos no maximos, si el campo no esta se acepta igual.\n\n2. quiero que hagmaos un E2E de esto revisa la skill, el script para crear los informes y todo del agente que lo crea y como lo revisamos quiero saber quien lo crea donde existe la discrepancia" (English: "1. The schema must be more flexible: it must require a minimum number of fields, not a maximum; if a field is missing, it is accepted anyway. 2. I want an E2E of this: review the skill, the script that creates the reports and everything of the agent that creates it, and how we review it. I want to know who creates it and where the discrepancy is.") (line breaks of the original written as `\n`; owner, 2026-12-16; spec 0041/S2, S9) |
 | L18 | "si arreglalo lo quiero listo para lanzar la nueva version" (English: "yes, fix it; I want it ready to launch the new version.") ("si arreglalo" answers the assistant's recommendations of 2026-12-16 for the outcome object: TOON only, flexible schema, named optional fields, prefilled fields, allowed values, stop check on every engine, eval runner PATH and task id, and the `--base` default; owner, 2026-12-16; spec 0041/S3 to S8, S11) |
+| L19 | "ok, seguimos con ese intnet" (English: "ok, we continue with that intent"). Reply to the assistant's question "¿Aceptas la spec 0041 con las cuatro recomendaciones que te di?" (English: "Do you accept spec 0041 with the four recommendations I gave you?"). It accepts spec 0041 with the recommended answers to questions 7 to 10 (spec section 6 and 7); owner, 2026-12-16. |
 
 What is wrong or missing today, in product terms (copied from 0040, the parts the moved tasks address):
 
@@ -93,10 +94,10 @@ The owner, who approves scope and releases, and every gabo user whose waves run 
 | 4 | Spelling of the owner L14 statements (0040 question 37). | carried to 0040 question 37 (open) |
 | 5 | Which release ships this intent? | open: owner, not set here |
 | 6 | The T45 part of #1274 (outcome stop hook) needs its own task in this intent (spec question 6). | open: owner or gabo-dev-lead |
-| 7 | Which fields form the required minimum of the outcome object (spec question 7)? | open: owner |
-| 8 | Status for a task with no pull request, such as an eval case (spec question 8). | open: owner |
-| 9 | Approve the new Go dependency for TOON (spec question 9). | open: owner |
-| 10 | Spelling of L15 to L18, kept verbatim (spec question 10). | open: owner |
+| 7 | Which fields form the required minimum of the outcome object (spec question 7)? | answered 2026-12-16: accepted (spec question 7) |
+| 8 | Status for a task with no pull request, such as an eval case (spec question 8). | answered 2026-12-16: accepted (spec question 8) |
+| 9 | Approve the new Go dependency for TOON (spec question 9). | answered 2026-12-16: approved, pinned at v1.0.1 (spec question 9) |
+| 10 | Spelling of L15 to L18, kept verbatim (spec question 10). | answered 2026-12-16: kept as written (spec question 10) |
 
 ## Links
 
