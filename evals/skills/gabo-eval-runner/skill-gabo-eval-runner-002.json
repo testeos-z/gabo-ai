@@ -1,0 +1,11 @@
+{
+  "id": "skill-gabo-eval-runner-002",
+  "skill": "gabo-eval-runner",
+  "spec_refs": [
+    "S3"
+  ],
+  "task_input": "Use the gabo-eval-runner skill to turn a closed wave into an eval case. Its stamps come from wave-record.sh. Do not accept the case: only the owner accepts a case, and the case carries no acceptance record.",
+  "outcome_checks": [
+    "set -u\nbash apps/cli/internal/skills/gabo-eval-runner/scripts/tests/wave-case.test.sh >\"$(mktemp -d)/out\" 2>&1 || { echo \"wave-case tests failed\"; exit 1; }\necho \"wave case generator: tests pass, no acceptance is written without the owner's approval\""
+  ]
+}

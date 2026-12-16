@@ -102,6 +102,14 @@ Both validation commands print one line per file and exit 0 when the set may run
 - `bash <skill dir>/scripts/eval-set.sh propose evals <candidate.json> --config gabo.yaml`: validates one proposed task before it is added to the set for review. A proposal needs no acceptance record yet, and its id must not be used by a task or a skill eval.
 - `bash <skill dir>/scripts/eval-set.sh config <min_tasks|max_tasks|runs_per_task|pass_threshold> --config gabo.yaml`: prints one validated count, or the pass threshold (a number from 0 to 1; nothing when unset). The runner reads its runs per task and its threshold this way.
 
+## Wave cases (intent 0040 S3, plan T5)
+
+`bash <skill dir>/scripts/wave-case.sh generate evals --stamps <stamps> --id <eval id> --issue <n> --pr <n> --wave <id> --intent <NNNN-slug> --start <commit> --task-input <file> --check <file>... --spec <S#>... --config gabo.yaml --approved-by <login> --approved-on <YYYY-MM-DD>` turns a closed wave into an end-to-end case. The stamps are the file `wave-record.sh stamp` writes for the wave. The case holds the starting commit, the intent, the tasks (from the `session-started` stamps), the expected merged result (the `pr-merged` stamps), the task input and the outcome checks.
+
+- It writes `<evals>/<eval id>.json` only when every check passes: the wave is closed (`wave-started` and `wave-reported` stamps), `repo.name` in the config is `testeos-z/gabo-ai`, the starting commit exists in `--repo`, and `eval-set.sh propose` accepts the case. The approval flags are the owner's recorded approval, copied into the case as its acceptance; without both flags the case is not added.
+- Any refusal writes nothing and exits 1 with the reason on stderr. Exit 2 is bad usage.
+- The generator runs no engine and makes no network call. The case carries its inputs, so `eval-run.sh` replays it from the starting commit.
+
 ## Hard Rules
 
 - Never write a token, key or credential into a task file, a proposal, a baseline or a report. When a source PR printed a secret, the task is not proposed with that text.
