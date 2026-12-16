@@ -74,19 +74,19 @@ func TestStopCheckAcceptsAValidFencedObject(t *testing.T) {
 
 func TestStopCheckNamesEachFailingFieldOfACoderObject(t *testing.T) {
 	t.Parallel()
-	invalid := strings.NewReplacer(`"odd": {`, `"odd_removed": {`).Replace(validObject(t))
+	invalid := strings.NewReplacer(`"model": "claude-haiku-5-5"`, `"model_removed": "claude-haiku-5-5"`).Replace(validObject(t))
 	err := StopCheck(hookInput(t, "gabo-coder", false, fencedOutcome(invalid)))
 	if err == nil {
 		t.Fatal("StopCheck() = nil for an object without odd")
 	}
-	if !strings.Contains(err.Error(), "odd") {
-		t.Fatalf("block %q does not name the odd field", err)
+	if !strings.Contains(err.Error(), "model") {
+		t.Fatalf("block %q does not name the model field", err)
 	}
 }
 
 func TestStopCheckUsesTheLastFencedObject(t *testing.T) {
 	t.Parallel()
-	invalid := strings.NewReplacer(`"odd": {`, `"odd_removed": {`).Replace(validObject(t))
+	invalid := strings.NewReplacer(`"model": "claude-haiku-5-5"`, `"model_removed": "claude-haiku-5-5"`).Replace(validObject(t))
 	msg := fencedOutcome(invalid) + "\nCorrected:\n" + fencedOutcome(validObject(t))
 	if err := StopCheck(hookInput(t, "gabo-coder", false, msg)); err != nil {
 		t.Fatalf("StopCheck() = %v, want the last object checked", err)

@@ -79,7 +79,7 @@ func TestValidateNamesFailingField(t *testing.T) {
 		{"unknown status", func(m map[string]any) { m["status"] = "WIP" }, "status"},
 		{"task without T", func(m map[string]any) { m["task"] = "8" }, "task"},
 		{"short head sha", func(m map[string]any) { m["head_sha"] = "abc123" }, "head_sha"},
-		{"handed without pr", func(m map[string]any) { m["pr"] = nil }, "pr"},
+		{"handed without pr or no_pr", func(m map[string]any) { m["pr"] = nil }, "no_pr"},
 		{"pr number zero", func(m map[string]any) {
 			m["pr"] = map[string]any{"number": 0, "url": "https://github.com/testeos-z/gabo-ai/pull/1"}
 		}, "pr"},
@@ -94,7 +94,6 @@ func TestValidateNamesFailingField(t *testing.T) {
 		{"no sources", func(m map[string]any) { m["sources"] = []any{} }, "sources"},
 		{"unknown review status", func(m map[string]any) { m["review_status"] = "maybe" }, "review_status"},
 		{"trace id as number", func(m map[string]any) { m["trace_id"] = 7.0 }, "trace_id"},
-		{"unknown field", func(m map[string]any) { m["summary"] = "x" }, "summary"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -148,5 +147,132 @@ func TestValidateSpecsNamesAMissingSpecEntry(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "S7 entry missing") {
 		t.Fatalf("ValidateSpecs() names a covered id: %v", err)
+	}
+}
+
+// 0041 S2: the minimum set is status, task and the seven trace fields.
+func TestValidateAcceptsTheMinimumSet(t *testing.T) {
+	b, err := os.ReadFile("testdata/minimal.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate(b); err != nil {
+		t.Fatalf("minimum set rejected: %v", err)
+	}
+}
+
+func TestValidateRequiresStatusAndTask(t *testing.T) {
+	for _, f := range []string{"status", "task"} {
+		t.Run(f, func(t *testing.T) {
+			m := loadValid(t)
+			delete(m, f)
+			err := Validate(encode(t, m))
+			if err == nil || !strings.Contains(err.Error(), f) {
+				t.Fatalf("outcome without %s: err = %v, want %s named", f, err, f)
+			}
+		})
+	}
+}
+
+// 0041 S2: an extra field at the top level or inside an object is accepted.
+func TestValidateAcceptsExtraFields(t *testing.T) {
+	cases := map[string]func(m map[string]any){
+		"top level": func(m map[string]any) { m["summary"] = "x" },
+		"inside tests": func(m map[string]any) {
+			m["tests"] = []any{map[string]any{"name": "TestX", "result": "ok", "seconds": 1}}
+		},
+		"inside pr": func(m map[string]any) {
+			m["pr"] = map[string]any{"number": 42, "url": "https://github.com/testeos-z/gabo-ai/pull/42", "state": "OPEN"}
+		},
+		"inside a check": func(m map[string]any) {
+			m["checks"] = []any{map[string]any{"command": "go test ./...", "exit": 0, "output": "ok", "seconds": 3}}
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			m := loadValid(t)
+			mutate(m)
+			if err := Validate(encode(t, m)); err != nil {
+				t.Fatalf("extra field %s rejected: %v", name, err)
+			}
+		})
+	}
+}
+
+// 0041 S2 and D7: HANDED or DONE names its pull request with pr and head_sha,
+// or, with no pull request (an eval case), pr null and the reason in no_pr.
+func TestValidateHandedNeedsPROrNoPR(t *testing.T) {
+	for _, status := range []string{"HANDED", "DONE"} {
+		t.Run(status+" pr null without no_pr is named", func(t *testing.T) {
+			m := loadValid(t)
+			m["status"], m["pr"], m["head_sha"] = status, nil, nil
+			err := Validate(encode(t, m))
+			if err == nil || !strings.Contains(err.Error(), "no_pr") {
+				t.Fatalf("err = %v, want no_pr named", err)
+			}
+		})
+		t.Run(status+" pr null with no_pr is valid", func(t *testing.T) {
+			m := loadValid(t)
+			m["status"], m["pr"], m["head_sha"] = status, nil, nil
+			m["no_pr"] = "eval case: no pull request by design"
+			if err := Validate(encode(t, m)); err != nil {
+				t.Fatalf("%s with no_pr rejected: %v", status, err)
+			}
+		})
+		t.Run(status+" blank no_pr is named", func(t *testing.T) {
+			m := loadValid(t)
+			m["status"], m["pr"], m["head_sha"] = status, nil, nil
+			m["no_pr"] = "   "
+			err := Validate(encode(t, m))
+			if err == nil || !strings.Contains(err.Error(), "no_pr") {
+				t.Fatalf("err = %v, want no_pr named", err)
+			}
+		})
+	}
+	t.Run("pr absent is named", func(t *testing.T) {
+		m := loadValid(t)
+		delete(m, "pr")
+		err := Validate(encode(t, m))
+		if err == nil || !strings.Contains(err.Error(), "'pr'") {
+			t.Fatalf("err = %v, want pr named", err)
+		}
+	})
+	t.Run("pr without head_sha is named", func(t *testing.T) {
+		m := loadValid(t)
+		delete(m, "head_sha")
+		err := Validate(encode(t, m))
+		if err == nil || !strings.Contains(err.Error(), "head_sha") {
+			t.Fatalf("err = %v, want head_sha named", err)
+		}
+	})
+}
+
+// 0041 S3: open_questions needs question and blocks.
+func TestValidateOpenQuestionsNeedQuestionAndBlocks(t *testing.T) {
+	m := loadValid(t)
+	m["open_questions"] = []any{map[string]any{"question": "Is no_pr an eval-case rule?"}}
+	err := Validate(encode(t, m))
+	if err == nil || !strings.Contains(err.Error(), "blocks") {
+		t.Fatalf("open question without blocks: err = %v, want blocks named", err)
+	}
+	m["open_questions"] = []any{map[string]any{"question": "Is no_pr an eval-case rule?", "blocks": "T38"}}
+	if err := Validate(encode(t, m)); err != nil {
+		t.Fatalf("open question with question and blocks rejected: %v", err)
+	}
+}
+
+// 0041 S3: leftovers, unverified and resources are optional; when present they are lists.
+func TestValidateLeftoversUnverifiedResourcesAreOptionalLists(t *testing.T) {
+	m := loadValid(t)
+	m["leftovers"] = []any{}
+	m["unverified"] = []any{}
+	m["resources"] = []any{"worktree T36", "branch task/1291-outcome-schema-minimum"}
+	if err := Validate(encode(t, m)); err != nil {
+		t.Fatalf("optional lists rejected: %v", err)
+	}
+	m["leftovers"] = "none"
+	err := Validate(encode(t, m))
+	if err == nil || !strings.Contains(err.Error(), "leftovers") {
+		t.Fatalf("leftovers as text: err = %v, want leftovers named", err)
 	}
 }
