@@ -2,6 +2,16 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.14.0 - 2026-12-16
+
+Intent 0040: profile workers, human-like review and measured skills. This release ships the tasks merged into the intent branch; releases 0.11.0 to 0.13.0 were skipped. The tasks that are not merged move to intent 0041 (follow-up), and T33, the intent close audit, did not run.
+
+Intent 0039 (probe findings and Codex verifier routing) is in this release too.
+
+The OpenCode stage gate is the npm package `@gabo-ai/opencode@0.14.0`, which `gabo init` writes into the OpenCode `plugins` entry; the file copy stays as the fallback.
+
+[Release notes](docs/releases/v0.14.0.md)
+
 ## v0.10.0 - 2026-12-06
 
 Intent 0038: harness parity for the Full-tier engines. The credentials lock judges coder shell calls and Pi reads, post-write `gabo check` runs on Pi and OpenCode, and the compatibility document and the roadmap state what works now and what is pending. Release 0.9.0 is skipped.
