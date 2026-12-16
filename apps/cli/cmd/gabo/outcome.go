@@ -114,12 +114,12 @@ var issueNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
 // outcome skeleton with every required field, the slots the model writes empty
 // and what a script knows prefilled (S27 point 2).
 func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
-	var task, base string
+	var task, base, engine string
 	cmd := &cobra.Command{
 		Use:   "new --task <issue>",
 		Short: "Print the outcome skeleton of one task: fill the empty slots, then run validate",
 		Long: "Print the outcome TOON object of one task with every required field.\n\n" +
-			"Prefilled: task (the T# of the issue title), one spec slot per S# the task\n" +
+			"Prefilled: trace_id (new per run), author and model (the engine of --engine or GABO_ENGINE and its models.<engine>.coder: the value when applied, else default), prompt_version (the project's gabo-coder skill), cost and sources (unknown and not run: no run record, as no engine report or run record is read here), review_status (not run), task (the T# of the issue title), one spec slot per S# the task\n" +
 			"issue links (its \"Spec refs:\" line when it has one), commits (git log\n" +
 			"<base>..HEAD) and checks (each review.checks command of gabo.yaml, run at the\n" +
 			"project root, with its output and exit code). When the task issue cannot be\n" +
@@ -151,11 +151,15 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 			if base == "" {
 				base = "origin/" + cfg.Repo.IntegrationBranch
 			}
-			b, err := outcome.Gather(task, outcome.Ports{
+			facts, err := runFacts(res, root, engine)
+			if err != nil {
+				return err
+			}
+			b, err := outcome.GatherRun(task, outcome.Ports{
 				Issues:  ghIssue{runner: runner, ctx: ctx, dir: root, repo: cfg.Repo.Name, warn: c.ErrOrStderr()},
 				Commits: gitCommits{runner: runner, ctx: ctx, dir: root},
 				Checks:  checkRun{runner: runner, ctx: ctx, dir: root},
-			}, base, cfg.Review.Checks)
+			}, base, cfg.Review.Checks, outcome.RunOf(facts))
 			if err != nil {
 				return err
 			}
@@ -165,6 +169,7 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&task, "task", "", "task issue number (required)")
 	cmd.Flags().StringVar(&base, "base", "", "base of the commit range (default origin/<repo.integration_branch>)")
+	cmd.Flags().StringVar(&engine, "engine", "", "engine of the run (default GABO_ENGINE)")
 	_ = cmd.MarkFlagRequired("task")
 	return cmd
 }
