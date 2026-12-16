@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -43,6 +44,9 @@ type Agent struct {
 	// (intent 0041 S9): the alias is built from the same template, and gabo
 	// check warns that it will be removed. Empty for an agent of its own.
 	AliasOf string `yaml:"alias_of"`
+	// Profile names the worker profile of a profile worker (intent 0041 S8): the
+	// row lists skill gabo-profile-<Profile>, which must declare a done contract.
+	Profile string `yaml:"profile"`
 }
 
 // MainSessionEntry is the owner's main-session entry (spec 0009 D4): the
@@ -196,6 +200,9 @@ func validate(root fs.FS, spec Spec) error {
 		}
 		checkFile(root, fail, "agent "+a.ID, "template", a.Template)
 		checkSkills(root, fail, "agent "+a.ID, a.Skills)
+		if a.Profile != "" {
+			checkProfile(root, fail, a)
+		}
 	}
 	if m := spec.MainSession; m != nil {
 		validateMainSession(root, fail, *m, byID)
@@ -306,6 +313,20 @@ func doneContractChecks(doc string) (checks int, found bool) {
 		}
 	}
 	return checks, found
+}
+
+// checkProfile requires a profile row to list its profile skill
+// gabo-profile-<profile>, and that skill to declare its done contract (intent
+// 0041 S8): a worker profile without one does not build.
+func checkProfile(root fs.FS, fail func(string, ...any), a Agent) {
+	skill := "gabo-profile-" + a.Profile
+	if !slices.Contains(a.Skills, skill) {
+		fail("agent %s: profile %s needs skill %s in skills", a.ID, a.Profile, skill)
+		return
+	}
+	if err := CheckDoneContract(root, skill+"/SKILL.md"); err != nil {
+		fail("agent %s: profile %s: %v", a.ID, a.Profile, err)
+	}
 }
 
 func isFile(root fs.FS, p string) bool {

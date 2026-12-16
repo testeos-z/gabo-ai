@@ -216,7 +216,7 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 	}
 	want := []string{
 		"gabo-pm", "gabo-dev-lead", "gabo-db-master", "gabo-frontend",
-		"gabo-plan-reviewer", "gabo-worker-coder", "gabo-coder",
+		"gabo-plan-reviewer", "gabo-worker-coder", "gabo-coder", "gabo-worker-design", "gabo-worker-math", "gabo-worker-docs",
 	}
 	if got := spec.IDs(); !slices.Equal(got, want) {
 		t.Fatalf("IDs() = %v\nwant  %v", got, want)
@@ -225,6 +225,9 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 		wantTpl := "agents/" + a.ID + ".md"
 		if a.AliasOf != "" {
 			wantTpl = "agents/" + a.AliasOf + ".md"
+		}
+		if a.Profile != "" {
+			wantTpl = "agents/gabo-worker-profile.md"
 		}
 		if a.Template != wantTpl {
 			t.Errorf("agent %s: template %q, want %s", a.ID, a.Template, wantTpl)
