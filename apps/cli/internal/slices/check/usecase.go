@@ -176,6 +176,7 @@ func (u *UseCase) Run() (Report, error) {
 	if err := u.checkDesign(&r); err != nil {
 		return Report{}, err
 	}
+	u.checkSkillDRI(&r)
 	if !r.Failed {
 		r.Lines = append(r.Lines, PassedLine)
 	}
