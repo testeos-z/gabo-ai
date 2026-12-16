@@ -45,3 +45,7 @@ Escalations use `<task>: BLOCKED — <reason>` · what was tried · the one deci
 ## Output Contract
 
 Return the full report in the format above, the `gabo/trace/<run id>` key written, and the save as `verified` or `unverified`.
+
+## Skill and profile usage
+
+The main session records, per wave, the skills it loaded and the worker profiles its tasks used: `wave-record.sh --wave <id> stamp skill-loaded <name> <cost|unknown>` (a skill's cost in tokens when the engine reports it, else `unknown`) and `stamp profile-used <name>`. `wave-record.sh usage` reads every recorded wave in time order and lists each skill with its loads and cost and each profile with its uses. A skill or profile not used in the last 5 waves is a removal or retirement candidate; the owner decides each removal. The emitters in the cycle are not wired yet.
