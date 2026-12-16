@@ -5,37 +5,40 @@ import (
 	"testing"
 )
 
-// Intent 0027 S1, S2, S8, S10, S12, S15, S18 (plan T2): the coder report
-// contract. The fields below are pinned in the `gabo-coder` output contract
-// and named by the agent template, so a coder cannot lose one silently.
+// Intent 0027 S1, S2, S8, S12, S15, S18 (plan T9, intent 0041 S1): the coder
+// report is one TOON outcome object. Its fields are named in the gabo-coder
+// output contract and the agent template, so a coder cannot lose one silently.
 var coderReportFields = []string{
 	// S8: the block is complete and a field not produced never reads as a pass.
 	"methodology report block",
 	"A field you did not produce reads `not run: <reason>`, never as a pass",
+	"one fenced `toon` block",
 	// S1: ODD evidence.
-	"`odd: RED <test name and failure>; GREEN <test name and run>`",
-	"`odd: exception: <reason>; checks: <proportional checks run>`",
-	// S2: one line per linked S#.
-	"`spec S<n>: covered`",
-	"`spec S<n>: not covered: <reason>`",
-	"one line for every S# the task links",
+	"`odd`",
+	// S2: one spec entry per linked S#.
+	"one `spec` entry per linked S#",
+	"`covered`",
+	"`not covered`",
 	// S12: done contract on the task issue before the first commit.
 	"before your first commit, write the done contract on the task issue",
 	"`not provable: <reason>`",
-	"`contract: written on the task issue`",
-	"`contract: not run: <reason>`",
-	// S15: tests with their results.
-	"`tests: <test name>: <result>`",
-	"`integration: <test name>: <result>`",
-	"`integration: not applicable: <reason>`",
-	// S18 fields: each review.checks command, its pasted output and an exit line.
-	"`check: <command line as listed in review.checks>`",
-	"its pasted output",
-	"`exit: <n>`",
-	// S8: commits and the RDD outcome.
-	"`commits: <sha> <message>`",
-	"`RDD: <granted|declined|passive|off|unavailable>`",
-	"`risk` and `review_due_reason`",
+	"`written on the task issue`",
+	// S15: tests and integration with their results.
+	"`tests`",
+	"`integration`",
+	"`not_applicable`",
+	// S18: each review.checks command with its output and exit.
+	"`checks`",
+	"`exit`",
+	"`output`",
+	// S8: commits, verifier and the RDD outcome.
+	"`commits`",
+	"`verifier`",
+	"`rdd`",
+	"`outcome`",
+	"`assessed`",
+	"`risk`",
+	"`review_due_reason`",
 }
 
 func TestCoderSkillNamesTheReportContract(t *testing.T) {
@@ -46,7 +49,7 @@ func TestCoderSkillNamesTheReportContract(t *testing.T) {
 	if !ok {
 		t.Fatal("gabo-coder/SKILL.md: no ## Output Contract section")
 	}
-	for _, s := range []string{"methodology report block", "`exit: <n>`", "`spec S<n>: covered`"} {
+	for _, s := range []string{"methodology report block", "one fenced `toon` block", "`checks`", "`spec`"} {
 		if !strings.Contains(contract, s) {
 			t.Errorf("gabo-coder/SKILL.md: the Output Contract does not hold %q", s)
 		}
@@ -57,8 +60,8 @@ func TestCoderTemplateNamesTheReportFields(t *testing.T) {
 	t.Parallel()
 	doc := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
 	for _, s := range []string{
-		"`odd:`", "`spec S<n>:`", "`contract:`", "`tests:`", "`integration:`",
-		"`check:`", "`exit: <n>`", "`commits:`", "`RDD:`",
+		"one fenced `toon` block", "`odd`", "`spec`", "`contract`", "`tests`", "`integration`",
+		"`checks`", "`commits`", "`rdd`", "`verifier`",
 		"`not run: <reason>`",
 		"write the done contract on the task issue before your first commit",
 	} {

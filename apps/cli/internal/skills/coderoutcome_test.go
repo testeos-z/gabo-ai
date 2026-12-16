@@ -5,10 +5,9 @@ import (
 	"testing"
 )
 
-// Intent 0040 S27 point 2 (plan T44): the coder's report section tells the
-// worker to scaffold the outcome object with gabo outcome new, fill the content
-// and check it with gabo outcome validate, and keeps the labeled prose lines
-// beside the object until T9, so the report gate of gabo-cycle (S19) still reads them.
+// Intent 0040 S27 point 2, intent 0041 S1 (plan T9): the coder report scaffolds
+// the outcome object with gabo outcome new, fills it, checks it with gabo outcome
+// validate and holds it as one fenced toon block. No labeled prose line stays beside it.
 func TestCoderReportScaffoldsAndValidatesTheOutcome(t *testing.T) {
 	t.Parallel()
 	text := readCatalog(t, "gabo-coder/SKILL.md")
@@ -19,21 +18,15 @@ func TestCoderReportScaffoldsAndValidatesTheOutcome(t *testing.T) {
 	}
 	block := text[start:end]
 	requireIn(t, "gabo-coder/SKILL.md (report block)", block, []string{
-		"`gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.json`",
+		"`gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.toon`",
 		"Fill every empty slot with the content",
-		"`gabo outcome validate <dir>/outcome.json`",
+		"`gabo outcome validate <dir>/outcome.toon`",
 		"until it exits 0",
-		"one fenced `json` block",
-		"Until T9 makes the gates read only that object, the labeled lines below stay in the outcome beside it",
-		// The labeled lines the S19 gate reads are still there.
-		"`odd: RED <test name and failure>; GREEN <test name and run>`",
-		"`spec S<n>: covered`",
-		"`contract: written on the task issue`",
-		"`verifier: <commands and what it saw>`",
-		"`RDD: <granted|declined|passive|off|unavailable>`",
+		"one fenced `toon` block",
 	})
-	// The object is written first: the scaffold step comes before the labeled lines.
-	if strings.Index(block, "gabo outcome new") > strings.Index(block, "- Test evidence:") {
-		t.Error("gabo-coder/SKILL.md: the outcome object steps must come before the labeled lines")
+	for _, old := range []string{"Until T9", "labeled lines", "one fenced `json` block", "`odd: RED", "`spec S<n>: covered`"} {
+		if strings.Contains(block, old) {
+			t.Errorf("gabo-coder/SKILL.md: the report block still holds the prose form %q", old)
+		}
 	}
 }
