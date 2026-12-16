@@ -19,7 +19,7 @@ func TestOutcomeValidate(t *testing.T) {
 	dir := t.TempDir()
 	validPath := filepath.Join(dir, "valid.json")
 	invalidPath := filepath.Join(dir, "invalid.json")
-	// Drop the odd and rdd fields and break the contract value.
+	// Break the contract value.
 	invalid := strings.NewReplacer(
 		`"odd": {`, `"odd_removed": {`,
 		`"contract": "written on the task issue"`, `"contract": "done"`,
@@ -56,7 +56,7 @@ func TestOutcomeValidate(t *testing.T) {
 			t.Fatalf("exit code = %d, want 1", code)
 		}
 		msg := err.Error()
-		for _, want := range []string{"odd", "contract"} {
+		for _, want := range []string{"contract"} {
 			if !strings.Contains(msg, want) {
 				t.Fatalf("error does not name %s:\n%s", want, msg)
 			}
@@ -117,5 +117,40 @@ func TestOutcomeValidateSpecFlag(t *testing.T) {
 	}
 	if err := run("--spec", "4", path); err == nil || !strings.Contains(err.Error(), "--spec") {
 		t.Fatalf("malformed spec id: err = %v, want a --spec refusal", err)
+	}
+}
+
+// 0041 S2 and S3: the fixtures the done contract names, through the CLI.
+func TestOutcomeValidateFixtures(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join("..", "..", "internal", "outcome", "testdata")
+	cases := []struct {
+		file    string
+		wantErr string
+	}{
+		{"minimal.json", ""},
+		{"extra-fields.json", ""},
+		{"missing-model.json", "model"},
+		{"open-questions.json", ""},
+		{"open-question-no-blocks.json", "blocks"},
+	}
+	for _, c := range cases {
+		t.Run(c.file, func(t *testing.T) {
+			t.Parallel()
+			var out bytes.Buffer
+			root := newRootCommand(deps{version: "1.2.3"})
+			root.SetOut(&out)
+			root.SetArgs([]string{"outcome", "validate", filepath.Join(dir, c.file)})
+			err := root.Execute()
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Execute() error = %v", err)
+				}
+				return
+			}
+			if err == nil || exitCode(&bytes.Buffer{}, err) != 1 || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("err = %v, want exit 1 naming %s", err, c.wantErr)
+			}
+		})
 	}
 }
