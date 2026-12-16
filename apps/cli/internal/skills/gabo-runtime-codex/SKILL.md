@@ -90,13 +90,13 @@ Codex has no project setting that selects the main-session agent, so the owner's
    | `{{gabo_version}}` | the single line of `.gabo/VERSION` |
    | `{{methodology}}` | `gabo-methodology` |
    | `{{adapter:tasks}}`, `{{adapter:repository_host}}`, `{{adapter:memory}}` | `gabo-tasks`, `gabo-repository-host`, `gabo-memory` |
-   | `{{reviewer_script}}` | `$HOME/.agents/skills/gabo-reviewer/scripts/reviewer.sh`, written literally: the shell expands it on each machine; filled in `gabo-coder`, the only template that carries the slot |
+   | `{{reviewer_script}}` | `$HOME/.agents/skills/gabo-reviewer/scripts/reviewer.sh`, written literally: the shell expands it on each machine; filled in `gabo-worker-coder` and its alias `gabo-coder`, the only templates that carry the slot |
    | `{{engine}}` | `codex`, the engine as written in `gabo.yaml` (intent 0013 S6) |
-   | `{{turn_limit_line}}` | with `wave.max_coder_turns` set: `Turn limit: <n> turns; stop at it and report STOPPED at turn limit.`; unset: remove the whole line; filled in `gabo-coder`, the only template that carries the slot |
+   | `{{turn_limit_line}}` | with `wave.max_coder_turns` set: `Turn limit: <n> turns; stop at it and report STOPPED at turn limit.`; unset: remove the whole line; filled in `gabo-worker-coder` and its alias `gabo-coder`, the only templates that carry the slot |
 
    A slot whose link does not exist (its slot has no skill adapter) cannot be filled: skip that agent and report it.
 
-   For `gabo-coder` on Codex only (intent 0039 S5, D5), before the slots are filled, replace the exact text `You launch no agent except the fresh-context verifier below: you run` with the text of the fenced block `codex-coder-launch`, and the whole line that starts `- Before you open the PR, run the fresh-context verifier` with the text of the fenced block `codex-coder-verifier`. Change no other byte: the shared template keeps the original two lines for Claude and Pi, and the coder runs the reviewer script itself.
+   For `gabo-worker-coder` and its alias `gabo-coder` on Codex only (intent 0039 S5, D5), before the slots are filled, replace the exact text `You launch no agent except the fresh-context verifier below: you run` with the text of the fenced block `codex-coder-launch`, and the whole line that starts `- Before you open the PR, run the fresh-context verifier` with the text of the fenced block `codex-coder-verifier`. Change no other byte: the shared template keeps the original two lines for Claude and Pi, and the coder runs the reviewer script itself.
 7. Write `.codex/agents/<id>.toml` in exactly this shape, these keys in this order and no others, except the two optional model lines below:
 
    ```toml
@@ -123,7 +123,7 @@ Codex has no project setting that selects the main-session agent, so the owner's
 
 ## Codex Coder Verifier Texts
 
-The two texts of build step 6 for `gabo-coder` (intent 0039 S5, D5). Each block holds exactly the replacement line or phrase; its fence info string names it.
+The two texts of build step 6 for `gabo-worker-coder` and its alias `gabo-coder` (intent 0039 S5, D5). Each block holds exactly the replacement line or phrase; its fence info string names it.
 
 ```codex-coder-launch
 You launch no agent: you run

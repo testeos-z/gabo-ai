@@ -16,7 +16,7 @@ func TestAgentTemplatesListTheTurnLimitSlot(t *testing.T) {
 		"| `" + turnSlot + "` |",
 		"`Turn limit: <n> turns; stop at it and report STOPPED at turn limit.`",
 		"`wave.max_coder_turns` is set", "the whole line is removed when it is unset",
-		"byte-identical", "the engine key is written into `gabo-coder` only",
+		"byte-identical", "the engine key is written into `gabo-worker-coder` and its alias `gabo-coder` only",
 	})
 }
 
@@ -27,7 +27,7 @@ func TestOnlyTheCoderTemplateCarriesTheTurnLimitSlot(t *testing.T) {
 			continue
 		}
 		has := strings.Contains(body, turnSlot)
-		if want := strings.HasSuffix(path, "/gabo-coder.md"); has != want {
+		if want := strings.HasSuffix(path, "/gabo-coder.md") || strings.HasSuffix(path, "/gabo-worker-coder.md"); has != want {
 			t.Errorf("%s: carries %s = %v, want %v", path, turnSlot, has, want)
 		}
 		if has {
@@ -57,15 +57,15 @@ func TestAgentsSpecHasNoTurnLimitField(t *testing.T) {
 func TestRuntimeSkillsMapTheTurnLimit(t *testing.T) {
 	t.Parallel()
 	requireIn(t, "gabo-runtime-claude/SKILL.md", readCatalog(t, "gabo-runtime-claude/SKILL.md"), []string{
-		"`" + turnSlot + "`", "`maxTurns: <wave.max_coder_turns>`", "for `gabo-coder` only",
+		"`" + turnSlot + "`", "`maxTurns: <wave.max_coder_turns>`", "for `gabo-worker-coder` and its alias `gabo-coder` only",
 		"after `skills` and before `gabo-version`", "omit it when `wave.max_coder_turns` is unset",
-		"keys, in this order and no others, except the one `maxTurns` key of `gabo-coder`",
+		"keys, in this order and no others, except the one `maxTurns` key of `gabo-worker-coder` and its alias `gabo-coder`",
 		"changed `wave.max_coder_turns` needs a rebuild",
 	})
 	requireIn(t, "gabo-runtime-opencode/SKILL.md", readCatalog(t, "gabo-runtime-opencode/SKILL.md"), []string{
-		"`" + turnSlot + "`", "`steps: <wave.max_coder_turns>`", "`gabo-coder` only",
+		"`" + turnSlot + "`", "`steps: <wave.max_coder_turns>`", "`gabo-worker-coder` and its alias `gabo-coder` only",
 		"omit it when `wave.max_coder_turns` is unset",
-		"frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-coder`",
+		"frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-worker-coder` and its alias `gabo-coder`",
 		"changed `wave.max_coder_turns` needs a rebuild",
 	})
 	for _, name := range []string{"gabo-runtime-codex", "gabo-runtime-pi"} {

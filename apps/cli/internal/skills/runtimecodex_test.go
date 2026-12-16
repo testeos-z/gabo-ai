@@ -441,7 +441,7 @@ func TestRuntimeCodexBuildsSixAgentsWithNoLaunch(t *testing.T) {
 	doc := runtimeCodexDoc(t)
 	mustContainIn2(t, runtimeCodex, doc,
 		"| `{{reviewer_script}}` | `$HOME/.agents/skills/gabo-reviewer/scripts/reviewer.sh`",
-		"filled in `gabo-coder`, the only template that carries the slot",
+		"filled in `gabo-worker-coder` and its alias `gabo-coder`, the only templates that carry the slot",
 		"No built agent's instructions tell it to launch an agent",
 		"launch it once from the main session",
 		"no agent launches another",

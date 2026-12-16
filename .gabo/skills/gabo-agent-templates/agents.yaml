@@ -12,6 +12,8 @@
 #   launched_by  the spec agent that launches it, or main-session (the
 #                assistant's main session, which has no agent file)
 #   template     body template, relative to this directory
+#   alias_of     optional: the id of the agent this row resolves to for one
+#                minor release (intent 0041 S9); built from the same template
 #
 # main_session is the owner's main-session entry (spec 0009 D4), built only
 # for the engine in runtimes.assistant and never one of the agents above:
@@ -49,15 +51,22 @@ agents:
     tools: [read, search, shell]
     launched_by: main-session
     template: agents/gabo-plan-reviewer.md
+  - id: gabo-worker-coder
+    role: Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge.
+    skills: [gabo-coder, gabo-reviewer-notes]
+    tools: [read, search, edit, shell, git, tracker, repository-host, skills]
+    launched_by: main-session
+    template: agents/gabo-worker-coder.md
   - id: gabo-coder
     role: Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge.
     skills: [gabo-coder, gabo-reviewer-notes]
     tools: [read, search, edit, shell, git, tracker, repository-host, skills]
     launched_by: main-session
-    template: agents/gabo-coder.md
+    alias_of: gabo-worker-coder
+    template: agents/gabo-worker-coder.md
 main_session:
   id: gabo-assistant
   role: The owner's single point of contact in the main session; hands work off only for a named reason.
-  skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status]
+  skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]
   template: agents/gabo-assistant.md
   block: agents/gabo-assistant-block.md

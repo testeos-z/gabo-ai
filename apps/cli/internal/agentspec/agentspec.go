@@ -39,6 +39,10 @@ type Agent struct {
 	LaunchedBy string `yaml:"launched_by"`
 	// Template is the body template path, relative to Dir.
 	Template string `yaml:"template"`
+	// AliasOf names the spec agent this row resolves to for one minor release
+	// (intent 0041 S9): the alias is built from the same template, and gabo
+	// check warns that it will be removed. Empty for an agent of its own.
+	AliasOf string `yaml:"alias_of"`
 }
 
 // MainSessionEntry is the owner's main-session entry (spec 0009 D4): the
@@ -60,6 +64,17 @@ type Spec struct {
 	Agents []Agent `yaml:"agents"`
 	// MainSession is nil when agents.yaml has no main_session entry.
 	MainSession *MainSessionEntry `yaml:"main_session"`
+}
+
+// AliasOf returns the agent id that id is an alias of, or "" when id is no
+// alias or not in the spec.
+func (s Spec) AliasOf(id string) string {
+	for _, a := range s.Agents {
+		if a.ID == id {
+			return a.AliasOf
+		}
+	}
+	return ""
 }
 
 // IDs lists the agent ids in spec order; the main-session entry is not one.
@@ -87,10 +102,57 @@ func Load(root fs.FS) (Spec, error) {
 	if err := dec.Decode(&spec); err != nil {
 		return Spec{}, fmt.Errorf("parse %s: %w", File, err)
 	}
+	if err := checkEmptyAliasOf(b); err != nil {
+		return Spec{}, fmt.Errorf("%s: %w", File, err)
+	}
 	if err := validate(root, spec); err != nil {
 		return Spec{}, fmt.Errorf("%s: %w", File, err)
 	}
 	return spec, nil
+}
+
+// checkEmptyAliasOf refuses an alias_of key that is present but empty or null:
+// the key must be absent for an agent of its own, or name the agent it
+// resolves to (intent 0041 S9). The string field cannot tell the two apart, so
+// the document tree decides.
+func checkEmptyAliasOf(b []byte) error {
+	var root yaml.Node
+	if err := yaml.Unmarshal(b, &root); err != nil {
+		return err
+	}
+	if len(root.Content) == 0 {
+		return nil
+	}
+	agents := mapValue(root.Content[0], "agents")
+	if agents == nil || agents.Kind != yaml.SequenceNode {
+		return nil
+	}
+	for _, a := range agents.Content {
+		v := mapValue(a, "alias_of")
+		if v == nil || v.Kind != yaml.ScalarNode || (v.Value != "" && v.ShortTag() != "!!null") {
+			continue
+		}
+		id := mapValue(a, "id")
+		name := "?"
+		if id != nil {
+			name = id.Value
+		}
+		return fmt.Errorf("agent %s: alias_of is empty; remove the key or name the agent it resolves to", name)
+	}
+	return nil
+}
+
+// mapValue returns the value node of key in a mapping node, or nil.
+func mapValue(m *yaml.Node, key string) *yaml.Node {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
 }
 
 func validate(root fs.FS, spec Spec) error {
@@ -126,6 +188,11 @@ func validate(root fs.FS, spec Spec) error {
 			fail("agent %s: missing launched_by", a.ID)
 		case a.LaunchedBy != MainSession && !known:
 			fail("agent %s: launched_by %q is not a spec agent or %s", a.ID, a.LaunchedBy, MainSession)
+		}
+		if a.AliasOf != "" {
+			if t, known := byID[a.AliasOf]; !known || t.AliasOf != "" {
+				fail("agent %s: alias_of %q is not a spec agent of its own", a.ID, a.AliasOf)
+			}
 		}
 		checkFile(root, fail, "agent "+a.ID, "template", a.Template)
 		checkSkills(root, fail, "agent "+a.ID, a.Skills)

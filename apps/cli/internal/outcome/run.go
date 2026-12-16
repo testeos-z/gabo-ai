@@ -51,7 +51,7 @@ func RunOf(f Facts) Run {
 		ReviewStatus:  "not run",
 	}
 	if f.Engine != "" {
-		r.Author = "gabo-coder (" + f.Engine + ")"
+		r.Author = "gabo-worker-coder (" + f.Engine + ")"
 		r.Model = "default"
 		if f.Model != "" && (f.Channel == channelAgentFile || f.Channel == channelLaunch) {
 			r.Model = f.Model

@@ -12,8 +12,8 @@ func (runCommits) Commits(string) ([]Commit, error) { return nil, nil }
 
 func TestRunOfNamesTheEngineAuthorAndModel(t *testing.T) {
 	r := RunOf(Facts{Engine: "claude", Model: "opus", Channel: "launch"})
-	if r.Author != "gabo-coder (claude)" || r.Model != "opus" {
-		t.Fatalf("author %q model %q, want gabo-coder (claude) and opus", r.Author, r.Model)
+	if r.Author != "gabo-worker-coder (claude)" || r.Model != "opus" {
+		t.Fatalf("author %q model %q, want gabo-worker-coder (claude) and opus", r.Author, r.Model)
 	}
 }
 
@@ -21,8 +21,8 @@ func TestRunOfModelNotAppliedOrUnsetReadsDefault(t *testing.T) {
 	if r := RunOf(Facts{Engine: "claude", Model: "opus", Channel: "not applied at launch: alias only"}); r.Model != "default" {
 		t.Errorf("not applied: model %q, want default", r.Model)
 	}
-	if r := RunOf(Facts{Engine: "claude"}); r.Model != "default" || r.Author != "gabo-coder (claude)" {
-		t.Errorf("unset: model %q author %q, want default and gabo-coder (claude)", r.Model, r.Author)
+	if r := RunOf(Facts{Engine: "claude"}); r.Model != "default" || r.Author != "gabo-worker-coder (claude)" {
+		t.Errorf("unset: model %q author %q, want default and gabo-worker-coder (claude)", r.Model, r.Author)
 	}
 }
 
@@ -63,7 +63,7 @@ func TestGatherRunWritesThePrefilledFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeTOON: %v\n%s", err, b)
 	}
-	if m["trace_id"] != "0123456789abcdef0123456789abcdef" || m["author"] != "gabo-coder (claude)" || m["model"] != "opus" ||
+	if m["trace_id"] != "0123456789abcdef0123456789abcdef" || m["author"] != "gabo-worker-coder (claude)" || m["model"] != "opus" ||
 		m["prompt_version"] != "2.3" || m["cost"] != "unknown" || m["review_status"] != "not run" {
 		t.Errorf("prefilled fields = %v", m)
 	}

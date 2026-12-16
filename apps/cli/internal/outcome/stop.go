@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// CoderAgent is the agent type of a gabo coder subagent (intent 0040 S27 point 4).
-const CoderAgent = "gabo-coder"
+// CoderAgents are the agent types of a gabo coder subagent (intent 0040 S27 point 4):
+// the code worker (intent 0041 S9) and its alias gabo-coder for one minor release.
+var CoderAgents = []string{"gabo-worker-coder", "gabo-coder"}
 
 // PluginNamespace is the Claude Code plugin that ships the gabo coder agent: its coder
 // agent type is gabo:gabo-coder.
@@ -85,7 +86,12 @@ func invalidReason(message *string) string {
 // isCoder reports whether an agent type is the gabo coder, bare or in the gabo plugin's
 // namespace (gabo:gabo-coder); another plugin's agent of the same name is not a coder.
 func isCoder(agent string) bool {
-	return agent == CoderAgent || agent == PluginNamespace+":"+CoderAgent
+	for _, c := range CoderAgents {
+		if agent == c || agent == PluginNamespace+":"+c {
+			return true
+		}
+	}
+	return false
 }
 
 // lastFencedTOON returns the body of the last toon fence of text (0041/S1). The fence
