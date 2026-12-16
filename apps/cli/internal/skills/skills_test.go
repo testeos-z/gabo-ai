@@ -206,6 +206,8 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 			"never accept a spec", "has unblocked tasks", "`wave.after`",
 			"`next`: start the next eligible intent", "`wait`: stop and report",
 			"no eligible intent", "wait in either case", "unset means `wait`",
+		},
+		"gabo-assistant/references/intervene-in-a-task.md": {
 			// T033: J5 intervene in a task: mediate by default, offer a direct session
 			// once after three mediated exchanges (APP_FLOW A5), open it through the
 			// `direct_sessions` slot, resume from the traces; R14, R18, D9, D18.

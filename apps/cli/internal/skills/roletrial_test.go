@@ -21,7 +21,7 @@ func TestAssistantRoleTrial(t *testing.T) {
 	if q := strings.Index(doc, "## Questions by Mode"); q < 0 || i > q {
 		t.Error("Role Trial must come before Questions by Mode")
 	}
-	sec := doc[i:]
+	sec := readCatalog(t, "gabo-assistant/references/role-trial.md")
 	if j := strings.Index(sec[3:], "\n## "); j >= 0 {
 		sec = sec[:j+3]
 	}
