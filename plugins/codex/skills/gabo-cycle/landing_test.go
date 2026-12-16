@@ -15,6 +15,16 @@ func readSkill(t *testing.T) string {
 	return string(b)
 }
 
+// readReference reads the reference that holds the landing rules (intent 0041 T11).
+func readReference(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("references/landing-branches.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 func requireIn(t *testing.T, doc string, want []string) {
 	t.Helper()
 	for _, s := range want {
@@ -28,7 +38,7 @@ func requireIn(t *testing.T, doc string, want []string) {
 // task PRs target the intent branch, the intent PR targets dev, and S9 always
 // runs the <NNNN-slug>-sync reverse merge even with no divergence.
 func TestLandingBranches(t *testing.T) {
-	doc := readSkill(t)
+	doc := readReference(t)
 	requireIn(t, doc, []string{
 		// S1: two landing-branch kinds.
 		"two landing-branch kinds",
@@ -76,7 +86,7 @@ func TestLandingSyncBranchNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture := string(b)
-	doc := readSkill(t)
+	doc := readReference(t)
 	for _, line := range strings.Split(fixture, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -92,6 +102,6 @@ func TestLandingSyncBranchNames(t *testing.T) {
 		}
 	}
 	if !strings.Contains(doc, "`<NNNN-slug>-sync`") {
-		t.Error("gabo-cycle/SKILL.md: missing `<NNNN-slug>-sync` naming rule")
+		t.Error("gabo-cycle/references/landing-branches.md: missing `<NNNN-slug>-sync` naming rule")
 	}
 }

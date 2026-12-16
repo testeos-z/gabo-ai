@@ -42,28 +42,11 @@ Load in the main session, on every engine: `gabo-assistant` loads this skill the
 
 ## Landing Branches (intent 0032 S1-S10)
 
-- Two landing-branch kinds exist: `repo.integration_branch` (`dev`) is the main landing branch, and one intent branch per intent (intent 0032 S1: two landing-branch kinds). Task PRs target the intent branch, never `dev` directly. Finished intents pour into `repo.integration_branch` through exactly one intent PR targeting `dev`; coders never open the intent PR.
-- Each intent branch works as the working branch works today: it is where that intent's task changes accumulate, and the reviewer auto-merges clean task heads there (intent 0032 S3).
-- The intent branch is named exactly like the intent folder (`docs/product/intents/<NNNN-slug>/`, e.g. `0032-intent-landing-branches`) (intent 0032 S4). Cut the intent branch from `dev` when the wave opens, through `repository_host` contract operations; the intent folder exists before the branch is cut, so the folder exists before the branch is cut. No new `gabo.yaml` key; `main` and `master` stay refused as landing targets; the intent branch gets the same ruleset as `dev`.
-- Task worktrees branch from `origin/<intent-branch>` (the intent branch cut at wave open). Resolve the intent branch from the intent folder in the repository and pass the folder in each coder handoff; name contract operations never host CLIs (intent 0032 S6).
-- Pour through `repository_host` contract operations only: open the intent PR from the intent branch to `repo.integration_branch` referencing the intent, request review in the same form as task PRs, and on a merged verdict mark the intent done through the `tasks` contract and delete the intent branch under the merged-only rule; a blocking verdict runs a fix round on the intent branch within the existing fix-round cap (intent 0032 S7). The intent PR into `repo.integration_branch` merges automatically under the same gate; human-only paths already approved on task PRs do not hold it again; never a direct change to `repo.integration_branch` (intent 0032 S5).
-- Before the intent PR, always run the reverse-merge sync even with no divergence (intent 0032 S9): cut `<NNNN-slug>-sync` from the intent branch, merge `repo.integration_branch` into it, resolve conflicts there, PR `<NNNN-slug>-sync` into the intent branch through the normal review, then open the intent PR into `repo.integration_branch`. Never rebase, never force-push.
-- Several intents run at once, each with its own branch and its own wave; they pour one by one, each after its own S9 sync (intent 0032 S10).
+Load `references/landing-branches.md` when the wave opens, syncs or pours an intent branch: its rules (intent 0032 S1-S10) bind every landing step.
 
 ## Launch Models (intent 0035 S5, D3, D8, A1)
 
-A user-layer model never changes a committed agent file: the agent file still carries the team value of `gabo.yaml` (for example `m1`), and the cycle applies the user value (for example `m2`) at launch, through the per-launch channel of the session engine, the launch-channel column of the native-key table in `apps/cli/internal/config/nativekeys.go`.
-
-Before each coder launch, and for a resumed or replacement coder alike, read the effective values of the session engine with `gabo config show models.<engine>.coder`, `gabo config show effort.<engine>.coder` and `gabo config show provider.<engine>.coder`, run from the main checkout so the `gabo.local.yaml` and global user layers are read; the value is the second column and the source the third column of each line. A value whose source is `local` or `user` is a user value. A key that reads empty or `default`, has the source `project`, or cannot be read adds nothing to the launch, which then runs on the value of the agent file.
-
-| engine | channel for a user value |
-|---|---|
-| `claude` | the Agent tool `model` parameter, alias only (`sonnet`, `opus`, `haiku`, `fable`), and the Agent tool `effort` parameter (`low`, `medium`, `high`, `xhigh`, `max`); a full model ID is not applied: the launch uses the team value and prints one warning with the reason `not applied at launch: alias only` |
-| `codex` | `codex exec -m <model>` and `-c model_reasoning_effort=<value>`, or the `model` and `reasoning_effort` parameters of `spawn_agent` when the coder is spawned as an agent; Codex has no S5 fallback, so a user value is always applied |
-| `opencode` | `opencode run --agent <agent> --model provider/model#variant`: join the provider from `provider.opencode.coder` when the model has no `/`, and the effort is appended as `#<effort>` unless the model already carries a `#`; a primary or all-mode agent only, read from the `mode` of the agent file; a subagent-mode agent is not used by `opencode run --agent`, so the launch uses the team value and prints one warning with the reason `not applied at launch: subagent-mode agent` |
-| `pi` | Pi has no per-launch model channel: the launch uses the team value and the value is reported as not applied: set it in your Pi profile |
-
-An engine without a channel launches on the team value and prints one warning naming the key, the engine and the reason `no per-launch model channel`. Every warning has the form `warning: <key> on <engine>: <reason>`, naming the key, the engine and the reason, once per key and task, and the launch goes on. Gabo checks no model name against the subscription (D8): a launch the engine refuses for its model (Claude `model_not_found`, Codex `not supported`, OpenCode `Model unavailable`) stops that task as BLOCKED with the engine's error text on its ledger line, and the cycle tries no other model, neither the team value nor another alias.
+Load `references/launch-models.md` before each coder launch (intent 0035 S5): it holds the user-layer model channel of each engine and the warning forms.
 
 ## Execution Steps
 
@@ -78,22 +61,11 @@ An engine without a channel launches on the team value and prints one warning na
 8. Report: as the first command of this step, run `sh .gabo/skills/gabo-wave-report/scripts/wave-record.sh --wave <run id> stamp wave-reported` (never with `--at`), paste its output unchanged, read `.gabo/skills/gabo-wave-report/SKILL.md` first and build the wave report from it (the TRD 9.2 wave report). Before the report is built, the lock records: run `sh .gabo/skills/gabo-wave-report/scripts/wave-record.sh --wave <run id> outcomes <outcome file>` and paste its output unchanged into the trace as one more entry labelled `outcomes` (`none` when it prints nothing, which holds when no hook wrote a record; a failed run reads `unverified: wave-record outcomes failed (<reason>)`), saved through `memory` with its `saves add` and read-back as the other entries, before the report entry. After the report entry is read back and the wave closes (a pause keeps it), the outcome directory is removed with `rm -r`, then its `outcome file` ledger entry is marked removed; a removal that fails leaves the entry leftover and lists its path under Leftovers. Then save the wave report as the last entry of `gabo/trace/<run id>` through `memory` (verified), then return it to the assistant. Measures is an ordered checklist of eight lines, built line by line from the trace and the tracker: wall time; fix rounds per task; agent sessions; PRs opened and merged; the proposal count; interactions; tokens; each task's outcome; each line is printed even when it reads `unknown (<source that lacked it>)`. Before you return it, read the saved wave report back with `read wave trace` and compare it before the final answer, never after it. The entry saved to `gabo/trace/<run id>` at the report step holds the whole output of `cat` of the stamps file exactly as `wave-record.sh` printed it, never a summary or a rewrite, and the report is not returned before that entry is saved and read back.
 
 ### Cleanup ledger and fallback (intent 0033 S5, S6, S7, D4, D5, D6)
-
-Missing-path provenance (intent 0033 S5, D5): a gone ledger path is marked `missing-unknown` (missing with unknown provenance), kept as history and reported separately from flow cleanups and from proven external removals; a missing path alone never names an actor. A removal proven external is marked `removed-external` with the evidence cited; a flow-owned removal records the owner and the reason. A missing entry is never rewritten as a flow cleanup.
-
-Cleanup ownership (intent 0033 S6, D4): every coder worktree under the flow's worktree roots resolves to exactly one owner — the coder flow or the review cleanup. A non-coder worktree is manual cleanup for now (owner decision): report it only, never auto-remove it. A worktree with no resolvable owner is reported as unowned and never auto-removed.
-
-Never-resumed coder fallback (intent 0033 S7, D6): as the only exception to the DONE-or-BLOCKED rule above, a merged coder worktree with a same-wave ledger entry, verified inactive coder ownership and no Task Close record is covered by the owning sweep: the owning sweep evaluates it under the S1–S4 gate (intent 0033) and removes it unless real unsaved work exists. It never marks the task DONE or BLOCKED, never closes the task, and never bypasses DONE or report controls; the task state and the report controls stay untouched. With no same-wave ledger entry, an active owner, or an unmerged worktree, the fallback does not act.
+Load `references/cleanup.md` for the cleanup ledger and the fallback sweep (intent 0033 S5-S7): missing-path provenance, cleanup ownership and the never-resumed coder fallback.
 
 ## Branch and Worktree Cleanup (intent 0040 S24(a), D13)
 
-The cycle creates this wave's intent branch and its `<NNNN-slug>-sync` branch, so it removes them after their PRs merged, never before. Only a merged resource is removed, through `repository_host` and the ledger.
-
-1. The reverse-merge sync PR `<NNNN-slug>-sync` merged into the intent branch: read it through `repository_host` (read PR status). It must show `MERGED`, base `<NNNN-slug>` and head `<NNNN-slug>-sync`; otherwise nothing is removed.
-2. Remove the worktree of that branch when the ledger holds one, with `git worktree remove <path>`, never `--force`. A refused removal is a leftover.
-3. Delete the branch through `repository_host` (delete branch): the local copy with `-d` and then the remote copy, never `-D`. A refusal is a leftover with its reason.
-4. The intent PR `<NNNN-slug>` into `repo.integration_branch` merged: read it the same way (`MERGED`, base `repo.integration_branch`, head `<NNNN-slug>`), then delete the intent branch as in step 3. The delete-branch operation runs its own ruleset step at wave close.
-5. Mark each removed ledger entry `removed` and report each leftover with its reason under the wave report's leftovers. A PR still open at the wave report is reported as `pending: merge`; its branch and worktree are cleaned up when the wave resumes and the PR reads `MERGED`.
+Load `references/cleanup.md` for the branch and worktree cleanup steps (intent 0040 S24(a), D13), only after the intent PR or sync PR merged.
 
 ## Output Contract
 
