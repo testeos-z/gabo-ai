@@ -31,6 +31,7 @@ import (
 //go:embed gabo-wave-report/scripts/*.sh gabo-wave-report/scripts/tests/*.sh
 //go:embed gabo-eval-runner/scripts/*.sh gabo-eval-runner/scripts/tests/*.sh
 //go:embed gabo-assistant/scripts/*.sh
+//go:embed gabo-standards/references/*.md
 var content embed.FS
 
 // File is one embedded file; Path is relative, like gabo-setup/SKILL.md or
