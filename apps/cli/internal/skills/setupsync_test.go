@@ -734,3 +734,9 @@ func TestSyncSetupSkillMirrorIsIdentical(t *testing.T) {
 		t.Errorf("plugins/codex/skills/gabo-setup/SKILL.md differs from apps/cli/internal/skills/gabo-setup/SKILL.md")
 	}
 }
+
+// Intent 0040 S26 (question 31, plan T37): gabo-setup keeps one question at a time.
+func TestSetupKeepsOneQuestionAtATime(t *testing.T) {
+	t.Parallel()
+	requireAll(t, readCatalog(t, "gabo-setup/SKILL.md"), []string{"ask one question at a time"})
+}

@@ -190,7 +190,7 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 			// question and the personalization layers (D22).
 			"## Wave Start", "load the `gabo-cycle` skill", "## Wave Close", "UX 1.5",
 			"`Wave <n>: <done> done, <blocked> blocked`", "answer and resolver",
-			"one question at a time", "`interaction_level`", "`low`", "`balanced`", "`high`",
+			"one numbered table", "one closing question", "`interaction_level`", "`low`", "`balanced`", "`high`",
 			"never prompt", "save decision", "`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task`",
 			"list decisions", "filter", "critical question", "directiva",
 			"comfort question", "fewer, about right, or more", "`gabo check`",

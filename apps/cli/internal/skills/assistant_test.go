@@ -290,3 +290,23 @@ func TestAssistantKeepsTheStatusTableCurrent(t *testing.T) {
 		"works without `gabo-status`",
 	})
 }
+
+// Intent 0040 S26 (plan T37): every question open for the owner goes in one
+// message as one table with recommendations and one closing question; nothing
+// is applied before the owner answers.
+func TestAssistantAsksOwnerQuestionsAsOneTable(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	_, qs, _ := strings.Cut(doc, "## Questions by Mode (J4)")
+	qs, _, _ = strings.Cut(qs, "\n## ")
+	requireIn(t, "gabo-assistant Questions by Mode table", qs, []string{
+		"one message", "one numbered table", "`#`", "recommended answer", "tradeoff", "`—`",
+		"`no recommendation: <why>`", "exactly one closing question", "what stays blocked",
+		"never a preselected default (R12)", "one decision per row", "`resolver: owner`",
+		"depends on another row", "critical question", "plan-change proposal",
+		"never prompt the owner while a wave runs",
+	})
+	if strings.Contains(qs, "one question at a time") {
+		t.Error("gabo-assistant Questions by Mode still says \"one question at a time\"")
+	}
+}

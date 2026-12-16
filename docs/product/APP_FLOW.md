@@ -98,7 +98,7 @@ Amended (owner 2026-11-03, per-change-sdlc): a wave is one intent.
 ### J4 Resolve questions by mode (R5, R6, R17)
 
 - **Trigger.** A coder or agent raises a question.
-- **Steps.** The question travels coder → cycle → assistant (Amended (owner 2026-11-11, intent 0015 S4): coder → assistant). A critical one becomes a plan-change proposal (J6). Otherwise, in manual mode the assistant asks the owner one question at a time; in auto mode it decides, or asks directiva for a researched answer, and records the decision with its reason. At wave close the comfort answer adjusts `interaction_level` and `tone`.
+- **Steps.** The question travels coder → cycle → assistant (Amended (owner 2026-11-11, intent 0015 S4): coder → assistant). A critical one becomes a plan-change proposal (J6). Otherwise, in manual mode the assistant asks the owner all open questions in one table with recommendations and one closing question (Amended (owner 2026-12-11, intent 0040 S26)); in auto mode it decides, or asks directiva for a researched answer, and records the decision with its reason. At wave close the comfort answer adjusts `interaction_level` and `tone`.
 - **Outcome.** Every question closed with answer and resolver; preferences updated.
 - **Failure and escalation.** A4.
 
