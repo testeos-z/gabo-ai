@@ -9,11 +9,11 @@ const prefillIssue = `{"title":"I0041/T37: prefill","body":""}`
 
 // S4: trace_id is new per run.
 func TestOutcomeNewTraceIDIsNewPerRun(t *testing.T) {
-	first, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292")
+	first, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
-	second, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292")
+	second, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -28,7 +28,7 @@ func TestOutcomeNewTraceIDIsNewPerRun(t *testing.T) {
 // S4: author and model come from gabo config show models.<engine>.coder.
 func TestOutcomeNewAuthorAndModelFromTheEngineConfig(t *testing.T) {
 	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue, engine: "claude",
-		files: map[string]string{"gabo.local.yaml": "models:\n  claude:\n    coder: opus\n"}}, "--task", "1292")
+		files: map[string]string{"gabo.local.yaml": "models:\n  claude:\n    coder: opus\n"}}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestOutcomeNewAuthorAndModelFromTheEngineConfig(t *testing.T) {
 
 // S4: a model the engine does not apply reads default, never a value it did not run with.
 func TestOutcomeNewModelUnsetReadsDefault(t *testing.T) {
-	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue, engine: "claude"}, "--task", "1292")
+	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue, engine: "claude"}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestOutcomeNewModelUnsetReadsDefault(t *testing.T) {
 
 // S4: without an engine, author and model read unknown, never empty.
 func TestOutcomeNewWithoutEngineSaysUnknown(t *testing.T) {
-	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292")
+	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestOutcomeNewWithoutEngineSaysUnknown(t *testing.T) {
 // S4: --engine names the engine and wins over GABO_ENGINE.
 func TestOutcomeNewEngineFlagWinsOverTheEnvironment(t *testing.T) {
 	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue, engine: "claude",
-		files: map[string]string{"gabo.local.yaml": "models:\n  codex:\n    coder: g1\n"}}, "--task", "1292", "--engine", "codex")
+		files: map[string]string{"gabo.local.yaml": "models:\n  codex:\n    coder: g1\n"}}, "--task", "1292", "--base", "origin/0041-x", "--engine", "codex")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -78,14 +78,14 @@ func TestOutcomeNewEngineFlagWinsOverTheEnvironment(t *testing.T) {
 func TestOutcomeNewPromptVersionFromTheCoderSkill(t *testing.T) {
 	skill := "---\nname: gabo-coder\nmetadata:\n  version: \"2.3\"\n---\nbody\n"
 	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue,
-		files: map[string]string{".gabo/skills/gabo-coder/SKILL.md": skill}}, "--task", "1292")
+		files: map[string]string{".gabo/skills/gabo-coder/SKILL.md": skill}}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
 	if got := decodeSkeleton(t, out.Bytes())["prompt_version"]; got != "2.3" {
 		t.Errorf("prompt_version %v, want 2.3", got)
 	}
-	bare, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292")
+	bare, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestOutcomeNewPromptVersionFromTheCoderSkill(t *testing.T) {
 
 // S4: cost, sources and review_status read their named fallbacks.
 func TestOutcomeNewFallbacksNameTheirReason(t *testing.T) {
-	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292")
+	out, _, err := runNewOutcome(t, newOutcomeFixture{issue: prefillIssue}, "--task", "1292", "--base", "origin/0041-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}

@@ -26,6 +26,7 @@ type Facts struct {
 
 // Run is the prefilled part of the outcome skeleton.
 type Run struct {
+	Task          string // the eval case id of an eval run; "" for a task issue (its T# comes from the title)
 	TraceID       string
 	Author        string
 	Model         string
