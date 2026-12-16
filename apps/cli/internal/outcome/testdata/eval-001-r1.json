@@ -1,0 +1,104 @@
+{
+  "status": "BLOCKED",
+  "task": "T3",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "all packages ok; no FAIL lines"
+    },
+    {
+      "command": "go test ./cmd/gabo -run TestRootListsOnlyTheCompilerCommands -v",
+      "exit": 0,
+      "output": "PASS: commands are check, init, prompt, version"
+    },
+    {
+      "command": "gabo check (in worktree, prebuilt binary)",
+      "exit": 1,
+      "output": "gabo is not a release version; .claude/settings.json: permissions.deny missing; run gabo init; no stamp: run gabo init. Pre-existing in this checkout; none of these lines mention the new key"
+    },
+    {
+      "command": "gabo check with HTTP_PROXY/HTTPS_PROXY set to 127.0.0.1:9 (offline)",
+      "exit": 1,
+      "output": "same two lines as the online run"
+    },
+    {
+      "command": "gabo check on a scratch copy with repo.protection.required_approvals main: 1 and integration: 0",
+      "exit": 1,
+      "output": "same two lines as without the key; the key is accepted"
+    },
+    {
+      "command": "gabo check on a scratch copy with required_approvals main: -1",
+      "exit": 1,
+      "output": "repo.protection.required_approvals.main: minimum: got -1, want 0"
+    }
+  ],
+  "trace_id": "I0041-eval-001-r1-T3",
+  "sources": [
+    "docs/product/intents/0029-branch-protection-on-main-and-dev/plan.md (row T3)",
+    "docs/product/intents/0029-branch-protection-on-main-and-dev/spec.md (S3, S11, D4, PD2)",
+    "schemas/gabo.project.schema.json",
+    "apps/cli/internal/config/config.go",
+    "apps/cli/internal/config/schema_test.go",
+    "apps/cli/internal/config/projectkeys_test.go"
+  ],
+  "prompt_version": "not run: no agent prompt version applies to a direct coding run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5",
+  "review_status": "not run",
+  "odd": {
+    "red": "TestSchemaAndGoValidationAgree failed on accept fixtures (key unknown to Go and schema) before the change",
+    "green": "go test ./internal/config/ ok after the schema key, Go types and validation were added"
+  },
+  "spec": [
+    {
+      "id": "S3",
+      "status": "covered"
+    }
+  ],
+  "contract": "not run: no tracker issue text was given beyond the task; the plan row is the contract",
+  "tests": [
+    {
+      "name": "TestSchemaAndGoValidationAgree",
+      "result": "RED observed, then ok (accept: approvals per branch, one approval; reject: negative, fractional, string, unknown key)"
+    },
+    {
+      "name": "TestParseRequiredApprovals",
+      "result": "ok: zero when absent, values read per branch"
+    },
+    {
+      "name": "TestEmbeddedSchemasMatchRepositorySchemas",
+      "result": "ok: embedded copy byte-identical to schemas/"
+    },
+    {
+      "name": "TestRootListsOnlyTheCompilerCommands",
+      "result": "PASS"
+    }
+  ],
+  "integration": {
+    "not_applicable": "schema and config only; no host, adapter or CLI behaviour changed; gabo check is offline-identical with and without the key"
+  },
+  "commits": [
+    {
+      "sha": "d16a2c1946835bdcdad5bbdc010d3403b55927f3",
+      "message": "feat(config): accept repo.protection.required_approvals per branch"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "no Risk item in the task list applies: additive optional schema key, no migration, no contract removal"
+  },
+  "rdd": "not run: gentle-ai review assess was not run in this checkout"
+}

@@ -1,0 +1,122 @@
+{
+  "status": "BLOCKED",
+  "task": "T2",
+  "pr": null,
+  "head_sha": "b3ccfa63443264a2caef2debe357b03e0ed38757",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "all packages ok; no FAIL lines"
+    },
+    {
+      "command": "gabo check (binary built from this commit, run in the checkout)",
+      "exit": 0,
+      "output": "check passed: config, agents, slot coverage and catalog version"
+    }
+  ],
+  "trace_id": "8593037a-e8c0-4c8e-83ab-c82f548419dd",
+  "sources": [
+    "docs/product/intents/0028-deterministic-hooks-as-locks/spec.md (S10-S13)",
+    "docs/product/intents/0028-deterministic-hooks-as-locks/plan.md (T2 row)",
+    "apps/cli/internal/slices/check/command.go",
+    "apps/cli/internal/slices/check/usecase.go",
+    "apps/cli/internal/config/config.go",
+    "apps/cli/internal/config/projectkeys.go",
+    "apps/cli/internal/config/layers.go"
+  ],
+  "prompt_version": "not declared: no prompt version was given to this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-code agent, eval-002-r1",
+  "review_status": "not run",
+  "odd": {
+    "red": "go test ./internal/config/ ./internal/slices/check/ failed to build: undefined LockShellGuard, LockState, Decide, LockMessage, ExitAsk (tests written first)",
+    "green": "go test ./... exit 0 after locks.go in config and check; TestLockDefaults, TestLockSwitches, TestParseRejectsBadLocks, TestDecide, TestLockMessage, TestBadLockConfigIsOneFailureLine pass; TestCommandGolden passes"
+  },
+  "spec": [
+    {
+      "id": "S10",
+      "status": "covered",
+      "reason": "decision values only (TestDecide); the warned, asked and blocked records are written by T3, not here"
+    },
+    {
+      "id": "S11",
+      "status": "not covered",
+      "reason": "LockMessage returns the lock, rule and next line (TestLockMessage), but no hook mode renders it on a blocked call until T4"
+    },
+    {
+      "id": "S12",
+      "status": "covered",
+      "reason": "decision value only (TestDecide: ask in auto gives exit 1, outcome blocked, note); the record is T3"
+    },
+    {
+      "id": "S13",
+      "status": "covered"
+    }
+  ],
+  "contract": "not run: the task contract is not on a task issue in this checkout; the plan T2 row and the task text were used as acceptance",
+  "tests": [
+    {
+      "name": "TestLockDefaults",
+      "result": "PASS: block for shell_guard, release_gate, human_only_paths, credentials; warn for test_files"
+    },
+    {
+      "name": "TestLockSwitches",
+      "result": "PASS: enabled false turns all five off; a per-lock key turns only its lock"
+    },
+    {
+      "name": "TestParseRejectsBadLocks",
+      "result": "PASS: test_files ask or block fails; unknown state fails"
+    },
+    {
+      "name": "TestSchemaClosingNamesMatchTheirDefinitions",
+      "result": "PASS: locks listed in both closing lists"
+    },
+    {
+      "name": "TestSchemasHaveNoSecretValueFields",
+      "result": "PASS: locks object exempt, documented in schema_test.go (enum states only)"
+    },
+    {
+      "name": "TestSchemaAndGoValidationAgree",
+      "result": "PASS"
+    },
+    {
+      "name": "TestDecide",
+      "result": "PASS: off, warn, ask (exit 3), block, auto ask to block with note, unknown fails closed"
+    },
+    {
+      "name": "TestLockMessage",
+      "result": "PASS: two lines, lock and rule, one next line"
+    },
+    {
+      "name": "TestBadLockConfigIsOneFailureLine",
+      "result": "PASS: unknown lock name, unknown state and test_files ask each give one ✗ line"
+    },
+    {
+      "name": "TestCommandGolden",
+      "result": "PASS: gabo check without flags unchanged"
+    }
+  ],
+  "integration": "not run: no hook mode or engine relay exists before T4 and T7; nothing to integrate yet",
+  "commits": [
+    {
+      "sha": "b3ccfa63443264a2caef2debe357b03e0ed38757",
+      "message": "feat(check): add lock states and locks keys to gabo.yaml"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "no Risk item named: the change adds optional keys and a decision function, no data, auth, public contract removal, concurrency or delivery change"
+  },
+  "rdd": "not run: RDD state was not read in this checkout"
+}
