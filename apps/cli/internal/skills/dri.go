@@ -31,6 +31,8 @@ var DRI = map[string]string{
 	"gabo-profile-design":              "Leo",
 	"gabo-profile-docs":                "Leo",
 	"gabo-profile-math":                "Leo",
+	"gabo-review-design":               "Leo",
+	"gabo-review-rubric":               "Leo",
 	"gabo-reviewer-config":             "Leo",
 	"gabo-reviewer-notes":              "Leo",
 	"gabo-reviewer-placement-local":    "Leo",
