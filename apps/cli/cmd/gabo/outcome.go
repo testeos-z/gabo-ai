@@ -88,22 +88,46 @@ func newOutcomeStopCommand() *cobra.Command {
 		Use:   "stop",
 		Short: "Session-end check of a gabo coder's final report (reads a SubagentStop hook input on stdin)",
 		Long: "Read a Claude Code SubagentStop hook input on stdin.\n\n" +
-			"Exit 0 lets the stop go on: any agent but a gabo coder, a stop the hook already\n" +
-			"blocked once, or a final report with a valid outcome object. Exit 2 blocks the\n" +
-			"stop and prints the reason: the report has no fenced toon block, or the object\n" +
-			"fails the same validator as gabo outcome validate.",
+			"Exit 0 lets the stop go on: any agent but a gabo coder, or a final report with a\n" +
+			"valid outcome object. A second stop after a block (stop_hook_active) goes on too,\n" +
+			"with a notice on stderr when the outcome is still invalid. Exit 2 blocks the stop\n" +
+			"and prints the reason: the report has no fenced toon block, the object fails the\n" +
+			"same validator as gabo outcome validate, or the hook input has no\n" +
+			"last_assistant_message. A crash exits 1 and is never a block.",
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			b, err := io.ReadAll(c.InOrStdin())
 			if err != nil {
 				return err
 			}
-			if err := outcome.StopCheck(b); err != nil {
-				return stopBlock{reason: err.Error()}
+			d, err := decideStop(b)
+			if err != nil {
+				return err
+			}
+			if d.Block != nil {
+				return stopBlock{reason: d.Block.Error()}
+			}
+			if d.Notice != "" {
+				fmt.Fprintln(c.ErrOrStderr(), d.Notice)
 			}
 			return nil
 		},
 	}
+}
+
+// stopDecide is the check that gabo outcome stop runs; a test replaces it to make the
+// check crash.
+var stopDecide = outcome.Decide
+
+// decideStop runs the stop check. A crash inside it is an error (exit 1), never a
+// block: a panic exits 2 in Go, the code the hook reads as a block.
+func decideStop(input []byte) (d outcome.Decision, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("outcome stop crashed: %v", r)
+		}
+	}()
+	return stopDecide(input), nil
 }
 
 var specFlag = regexp.MustCompile(`^S[1-9][0-9]*$`)

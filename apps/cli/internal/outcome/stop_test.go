@@ -136,3 +136,46 @@ func TestStopCheckPassesUnreadableInput(t *testing.T) {
 		t.Fatalf("StopCheck(not json) = %v, want nil", err)
 	}
 }
+
+func TestStopCheckAcceptsAnUpperCaseToonFence(t *testing.T) {
+	t.Parallel()
+	msg := strings.Replace(fencedOutcome(t, validObject(t)), "```toon", "```TOON", 1)
+	if err := StopCheck(hookInput(t, "gabo-coder", false, msg)); err != nil {
+		t.Fatalf("StopCheck(upper-case fence) = %v, want nil", err)
+	}
+}
+
+func TestStopCheckNamesAMissingLastMessage(t *testing.T) {
+	t.Parallel()
+	in := []byte(`{"hook_event_name":"SubagentStop","agent_type":"gabo-coder","stop_hook_active":false}`)
+	err := StopCheck(in)
+	if err == nil || !strings.Contains(err.Error(), "last_assistant_message") {
+		t.Fatalf("StopCheck(no last_assistant_message) = %v, want a block naming the field", err)
+	}
+}
+
+func TestDecideNoticesASecondStopWithAnInvalidOutcome(t *testing.T) {
+	t.Parallel()
+	d := Decide(hookInput(t, "gabo-coder", true, "done"))
+	if d.Block != nil {
+		t.Fatalf("Decide() blocked a second stop: %v", d.Block)
+	}
+	if !strings.Contains(d.Notice, "outcome") {
+		t.Fatalf("Decide() notice = %q, want a notice naming the still-invalid outcome", d.Notice)
+	}
+}
+
+func TestDecideIsSilentForAValidOutcomeOnASecondStop(t *testing.T) {
+	t.Parallel()
+	d := Decide(hookInput(t, "gabo-coder", true, fencedOutcome(t, validObject(t))))
+	if d.Block != nil || d.Notice != "" {
+		t.Fatalf("Decide() = %+v, want no block and no notice", d)
+	}
+}
+
+func TestStopCheckLetsOtherPluginCodersThrough(t *testing.T) {
+	t.Parallel()
+	if err := StopCheck(hookInput(t, "other:gabo-coder", false, "no object")); err != nil {
+		t.Fatalf("StopCheck(other:gabo-coder) = %v, want nil", err)
+	}
+}
