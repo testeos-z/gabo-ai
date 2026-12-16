@@ -238,6 +238,13 @@ changed_cfg="$(sed '/^$/d' <<<"$changed_cfg" | sort -u | paste -sd, - | sed 's/,
 [[ -n "$changed_cfg" ]] || changed_cfg=none
 
 # The run id names this run's report: its memory topic is gabo/eval/<head>/<run id>.
+# Intent 0041 S6 (review R3-001): a GABO_EVAL_GABO that is not one executable refuses the run
+# before any engine starts; the gabo on PATH is never used in its place.
+if [[ -n "${GABO_EVAL_GABO:-}" ]] && ! command -v -- "$GABO_EVAL_GABO" >/dev/null 2>&1; then
+  echo "refused GABO_EVAL_GABO: '$GABO_EVAL_GABO' is not one executable gabo" >&2
+  exit 1
+fi
+
 run_id="eval-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
 
 scratches=()

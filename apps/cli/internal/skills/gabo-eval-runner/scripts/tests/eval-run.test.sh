@@ -419,8 +419,8 @@ mkdir -p "$e"
 task "$start" >"$e/eval-001.json"
 out="$(GABO_EVAL_GABO="$work/no-such-gabo" run_eval evidence-novalidator "$e" "$cfg_coder")"
 code=$?
-has "S5 a missing validator reads fail: outcome validator not available" "$code" 1 \
-  "run 1: fail: outcome validator not available ($work/no-such-gabo outcome validate)" "$out"
+has "S5 a missing validator refuses the run, named (R3-001), never a pass" "$code" 1 \
+  "refused GABO_EVAL_GABO: '$work/no-such-gabo' is not one executable gabo" "$out"
 printf '%s\n' '#!/usr/bin/env bash' 'echo "Error: unknown command \"outcome\" for \"gabo\"" >&2' 'exit 1' >"$work/bin/old-gabo"
 chmod +x "$work/bin/old-gabo"
 out="$(GABO_EVAL_GABO="$work/bin/old-gabo" run_eval evidence-oldgabo "$e" "$cfg_coder")"
@@ -1789,6 +1789,19 @@ if grep -Fq 'gabo-outcome.toon' "$work/t40-prompt.txt" 2>/dev/null && grep -Fq '
   ok "T40 the task-mode line names gabo-outcome.toon and states the no-PR rule (pr null, status HANDED, no_pr)"
 else
   bad "T40 the task-mode line names gabo-outcome.toon and states the no-PR rule (exit $code)"
+fi
+
+# R3-001 (0041/S6): a GABO_EVAL_GABO that is not one executable refuses the run and never falls back to gabo on PATH.
+e="$work/t40-refuse/evals"
+mkdir -p "$e"
+task "$start" >"$e/eval-001.json"
+out="$(GABO_EVAL_GABO="gabo --version" run_eval t40-refuse "$e" "$cfg_coder")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "refused GABO_EVAL_GABO: 'gabo --version'" <<<"$out" && [[ ! -e "$work/t40-refuse.runs" ]]; then
+  ok "T40 a GABO_EVAL_GABO that is not one executable refuses the run before any engine starts"
+else
+  bad "T40 a GABO_EVAL_GABO that is not one executable refuses the run before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
 fi
 
 echo "passes: $passes failures: $failures"
