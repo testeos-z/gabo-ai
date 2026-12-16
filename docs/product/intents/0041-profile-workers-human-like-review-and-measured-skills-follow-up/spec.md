@@ -118,6 +118,7 @@ Not applicable: this intent moves tasks and changes no database. One moved task 
 | 3 | T5 (#1170) is merged (PR #1269) but its issue is open. Not in this spec. Proposed (auto): close #1170 after the merge is checked. | open: owner or gabo-dev-lead |
 | 4 | Spelling of L14 (0040 question 37). | carried to 0040 question 37 (open) |
 | 5 | Which release ships this intent? | open: owner |
+| 6 | The T45 part of #1274 (outcome stop hook, native review of T45) needs its own task in 0041. Draft PR #1275 (hardening of wave-case.sh, the T5 part of #1274) is carried as known work with base on the 0040 intent branch, to be retargeted when 0041 starts. Proposed (auto): dev-lead writes the T45 task and retargets #1275 when the spec is accepted. | open: owner or gabo-dev-lead |
 
 Fixed questions of the spec template, answered as **Proposed (auto)** for the owner's one-pass approval: Q1 requirements, section 1; Q2 verification, section 1 (unchanged from 0040); Q3 design, section 2 (D1 to D4); Q4 UX, not applicable; Q5 migrations, not applicable; Q6 policy, section 5; Q7 open questions, section 6. Reason for auto: the requirements are the owner's text from 0040, not new decisions.
 
