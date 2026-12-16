@@ -60,28 +60,9 @@ Run when resumed with `PR #<n> merged`, or after `verdict=clean merge=merged`. L
 4. Delete the branch through `repository_host` (delete branch), with the merge checked against the PR's accepted base (the intent branch for a task PR, `dev` for any other), never only against `dev`: the local branch always, and in `mode: auto`, after the merge, the remote branch of the merged task the workflow created. It never deletes any other remote branch nor a branch the workflow did not create. A refused branch goes under `leftovers:`. When the engine asks about deleting the merged remote branch or refuses it, do not retry it by another route (no API call, no force push, no other delete): list it under `leftovers:` as `merged remote branch left (<reason>)` with the exact command `git push origin --delete <branch>` for the owner, and the task still closes (step 2 unchanged). A delete that succeeds leaves no leftover.
 5. Containers stay: the cycle removes them from the ledger.
 
-### Cleanup gate (intent 0033 S1, S2, S3, S4)
+Before step 3, load `references/cleanup-gate.md`: its cleanup gate (intent 0033 S1-S5) binds every removal in this step, including the missing path record rule.
 
-step 3 removes only a worktree whose PR merged into the integration branch or the intent branch (verified in step 1); an unmerged or open-PR worktree is never removed.
-
-Real unsaved work keeps the worktree regardless of author: unpushed commits, staged changes, tracked modifications, or any untracked or ignored content whose provenance or disposability is not proven. Doubt about real unsaved work keeps the worktree. A filename or glob match alone never proves disposability.
-
-the verifier integration names its scratch path outside the worktree (a `mktemp -d` dir, never inside the worktree); it does not block removal. Ignored `.atl/` content proven rebuildable — regenerable by re-running the verifier with no user input inside, provenance proven by that rebuild and never by the path alone — does not block removal. Ignored scratch that cannot be proven rebuildable keeps the worktree and the reason names it.
-
-Generated output, placeholders and empty folders (S3, S4): untracked generated output blocks removal unless reproducible by its build with no hand input inside, proven and never assumed from the path. A `*cwd-placeholder` file blocks removal unless its flow ownership and orphaned provenance are both proven, never by the filename alone. A wave folder blocks removal unless it is actually empty and owned by this same wave; a non-empty folder or a folder not owned by this wave keeps the worktree. Every kept item is named in the reason; doubt keeps the worktree.
-
-Missing path record (S5): a gone ledger path with no flow record is reported as missing with unknown provenance, kept as history, reported separately from flow cleanups and from proven external removals, and a missing path alone never names an actor. A removal proven external records the evidence cited; a flow-owned removal records the owner and the reason.
-
-### Fresh-context verifier
-
-Fixed gabo rule (intent 0027 S28), no configuration. When the change alters behavior, run a fresh-context verifier before you open the PR, after your own checks pass and the head is committed. When the change alters no behavior (documentation or text only), skip it and report `verifier: not applicable: no behavior change`.
-
-On Codex only (intent 0039 S6), the assistant alone launches the read-only fresh-context verifier as a direct child of the assistant and relays its result to you; you launch no verifier, and your `verifier:` line reads `verifier: not run: verifier is started by the assistant`. The rest of this rule is unchanged for Claude Code and Pi.
-
-- Launch it through your engine's subagent mechanism, or, with no such mechanism, as a separate fresh session; it runs on your engine in a fresh context and gabo pins no model for it (intent 0027 Q34). Start a separate session only in the engine's read-only mode (no write tool), with the worktree as its working directory and a time limit of 10 minutes. When your engine offers neither path (your tool list has no subagent tool and no read-only fresh session can be started), do not run the check in your own conversation: report `verifier: not run: <reason>` and name the missing launch path under open questions. It starts without your conversation: give it only the task issue, the done contract, the worktree path, the diff range and the command forms to run.
-- It exercises the changed behavior and the two nearest neighboring flows (the existing behavior that shares the code you changed), reports the commands it ran and what it saw for the changed behavior and for each of the two flows, and lists each behavior that does not match a linked S# or a done-contract line.
-- It runs in the worktree as is, changes no file and leaves no scratch there (its scratch goes in a `mktemp -d` dir), and never approves or blocks: it reports, you decide. The reviewer stays the only merge gate.
-- A difference it reports that nobody asked for is a regression: fix it and pin it with a test before the PR. Put the report in the outcome as `verifier: <commands and what it saw>`, with one result per flow and each mismatch against the S# or the done contract.
+Before you open the PR, load `references/fresh-context-verifier.md` and run the fresh-context verifier it describes when the change alters behavior (intent 0027 S28); its `verifier:` line goes in the outcome.
 
 ## Output Contract
 

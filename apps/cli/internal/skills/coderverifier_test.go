@@ -29,7 +29,8 @@ var coderVerifierRule = []string{
 func TestCoderSkillNamesTheFreshContextVerifier(t *testing.T) {
 	t.Parallel()
 	doc := readCatalog(t, "gabo-coder/SKILL.md")
-	requireIn(t, "gabo-coder/SKILL.md", doc, coderVerifierRule)
+	verifier := readCatalog(t, "gabo-coder/references/fresh-context-verifier.md")
+	requireIn(t, "gabo-coder/references/fresh-context-verifier.md", verifier, coderVerifierRule)
 	_, contract, ok := strings.Cut(doc, "## Output Contract")
 	if !ok {
 		t.Fatal("gabo-coder/SKILL.md: no ## Output Contract section")
@@ -68,7 +69,7 @@ func TestCoderVerifierAddsNoAgentFile(t *testing.T) {
 // verifier rule and the template carry no model or engine-model name.
 func TestCoderVerifierPinsNoModel(t *testing.T) {
 	t.Parallel()
-	skill := readCatalog(t, "gabo-coder/SKILL.md")
+	skill := readCatalog(t, "gabo-coder/references/fresh-context-verifier.md")
 	_, rule, ok := strings.Cut(skill, "### Fresh-context verifier")
 	if !ok {
 		t.Fatal("gabo-coder/SKILL.md: no Fresh-context verifier section")
