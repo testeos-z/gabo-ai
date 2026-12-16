@@ -20,7 +20,9 @@ type newOutcomeFixture struct {
 	issueErr bool
 	issue    string
 	log      string
-	stderr   *bytes.Buffer // receives the command's stderr when set
+	stderr   *bytes.Buffer     // receives the command's stderr when set
+	engine   string            // GABO_ENGINE of the run
+	files    map[string]string // written under the project root
 }
 
 const newOutcomeGaboYAML = `version: 1
@@ -48,6 +50,18 @@ func runNewOutcome(t *testing.T, f newOutcomeFixture, args ...string) (*bytes.Bu
 	if err := os.WriteFile(filepath.Join(dir, "gabo.yaml"), []byte(newOutcomeGaboYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	for name, content := range f.files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("GABO_ENGINE", f.engine)
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Chdir(dir)
 	runner := &kerneltest.Runner{Handle: func(cmd kernel.Command) (kernel.Result, error) {
 		switch cmd.Name {
