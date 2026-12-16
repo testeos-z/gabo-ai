@@ -261,14 +261,13 @@ func TestEmbeddedCatalogHidesTheReviewerSkill(t *testing.T) {
 	}
 }
 
-
 // Intent 0041 S9 (T15): an alias row names the agent it resolves to and
 // shares its template; a missing target is refused.
 func aliasCatalog(spec string) fstest.MapFS {
 	return fstest.MapFS{
-		"gabo-agent-templates/agents.yaml":    {Data: []byte(spec)},
-		"gabo-agent-templates/agents/t.md":    {Data: []byte("body\n")},
-		"gabo-coder/SKILL.md":                 {Data: []byte("---\nname: gabo-coder\n---\n")},
+		"gabo-agent-templates/agents.yaml": {Data: []byte(spec)},
+		"gabo-agent-templates/agents/t.md": {Data: []byte("body\n")},
+		"gabo-coder/SKILL.md":              {Data: []byte("---\nname: gabo-coder\n---\n")},
 	}
 }
 
@@ -293,5 +292,18 @@ func TestAliasRowNeedsAKnownTarget(t *testing.T) {
 	_, err := Load(aliasCatalog(bad))
 	if err == nil || !strings.Contains(err.Error(), "alias_of") {
 		t.Fatalf("Load() error %v, want one naming alias_of", err)
+	}
+}
+
+// Intent 0041 S9 (T15, fix round 1): a present but empty alias_of is refused,
+// naming the row and the key; an absent key is an agent of its own.
+func TestAliasRowRejectsAnEmptyAliasOf(t *testing.T) {
+	t.Parallel()
+	for _, empty := range []string{"alias_of: \"\"", "alias_of:"} {
+		bad := strings.Replace(aliasSpec, "alias_of: gabo-worker-coder", empty, 1)
+		_, err := Load(aliasCatalog(bad))
+		if err == nil || !strings.Contains(err.Error(), "alias_of") || !strings.Contains(err.Error(), "gabo-coder") {
+			t.Errorf("%q: Load() error %v, want one naming gabo-coder and alias_of", empty, err)
+		}
 	}
 }

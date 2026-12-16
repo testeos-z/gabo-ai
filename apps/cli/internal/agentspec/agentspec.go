@@ -102,10 +102,57 @@ func Load(root fs.FS) (Spec, error) {
 	if err := dec.Decode(&spec); err != nil {
 		return Spec{}, fmt.Errorf("parse %s: %w", File, err)
 	}
+	if err := checkEmptyAliasOf(b); err != nil {
+		return Spec{}, fmt.Errorf("%s: %w", File, err)
+	}
 	if err := validate(root, spec); err != nil {
 		return Spec{}, fmt.Errorf("%s: %w", File, err)
 	}
 	return spec, nil
+}
+
+// checkEmptyAliasOf refuses an alias_of key that is present but empty or null:
+// the key must be absent for an agent of its own, or name the agent it
+// resolves to (intent 0041 S9). The string field cannot tell the two apart, so
+// the document tree decides.
+func checkEmptyAliasOf(b []byte) error {
+	var root yaml.Node
+	if err := yaml.Unmarshal(b, &root); err != nil {
+		return err
+	}
+	if len(root.Content) == 0 {
+		return nil
+	}
+	agents := mapValue(root.Content[0], "agents")
+	if agents == nil || agents.Kind != yaml.SequenceNode {
+		return nil
+	}
+	for _, a := range agents.Content {
+		v := mapValue(a, "alias_of")
+		if v == nil || v.Kind != yaml.ScalarNode || (v.Value != "" && v.ShortTag() != "!!null") {
+			continue
+		}
+		id := mapValue(a, "id")
+		name := "?"
+		if id != nil {
+			name = id.Value
+		}
+		return fmt.Errorf("agent %s: alias_of is empty; remove the key or name the agent it resolves to", name)
+	}
+	return nil
+}
+
+// mapValue returns the value node of key in a mapping node, or nil.
+func mapValue(m *yaml.Node, key string) *yaml.Node {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
 }
 
 func validate(root fs.FS, spec Spec) error {
