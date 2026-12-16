@@ -14,7 +14,9 @@ import (
 // engine: the rule runs in every declared agent directory.
 //
 // gabo-coder joins the list when its alias row leaves the spec (intent 0041
-// S9, question 3: one minor release as an alias, then a former agent).
+// S9, question 3: one minor release as an alias, then a former agent). An id the
+// spec still lists is never reported here: checkFormerAgents skips it, so the
+// spec row takes precedence over this list.
 var formerAgentIDs = []string{"gabo-cycle", "gabo-reviewer", "gabo-coder"}
 
 // checkFormerAgents fails each file in dir named after a former agent that
