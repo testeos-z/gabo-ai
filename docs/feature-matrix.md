@@ -59,5 +59,6 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-runtime-opencode` | not covered: builds the agents for OpenCode only (apps/cli/internal/skills/gabo-runtime-opencode/SKILL.md) | not covered: builds the agents for OpenCode only (apps/cli/internal/skills/gabo-runtime-opencode/SKILL.md) | full | not covered: builds the agents for OpenCode only (apps/cli/internal/skills/gabo-runtime-opencode/SKILL.md) |
 | `gabo-runtime-pi` | not covered: builds the agents for Pi only (apps/cli/internal/skills/gabo-runtime-pi/SKILL.md) | not covered: builds the agents for Pi only (apps/cli/internal/skills/gabo-runtime-pi/SKILL.md) | not covered: builds the agents for Pi only (apps/cli/internal/skills/gabo-runtime-pi/SKILL.md) | full |
 | `gabo-setup` | full | full | full | full |
+| `gabo-standards` | full | full | full | full |
 | `gabo-status` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status/SKILL.md) | full |
 | `gabo-wave-report` | full | full | full | full |
