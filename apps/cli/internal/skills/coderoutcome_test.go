@@ -19,11 +19,11 @@ func TestCoderReportScaffoldsAndValidatesTheOutcome(t *testing.T) {
 	}
 	block := text[start:end]
 	requireIn(t, "gabo-coder/SKILL.md (report block)", block, []string{
-		"`gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.json`",
+		"`gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.toon`",
 		"Fill every empty slot with the content",
-		"`gabo outcome validate <dir>/outcome.json`",
+		"`gabo outcome validate <dir>/outcome.toon`",
 		"until it exits 0",
-		"one fenced `json` block",
+		"one fenced `toon` block",
 		"Until T9 makes the gates read only that object, the labeled lines below stay in the outcome beside it",
 		// The labeled lines the S19 gate reads are still there.
 		"`odd: RED <test name and failure>; GREEN <test name and run>`",
