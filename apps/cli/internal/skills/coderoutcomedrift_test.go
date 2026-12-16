@@ -116,8 +116,7 @@ func TestCoderReportAsksForTheToonOutcome(t *testing.T) {
 		block := outcomeReportBlock(t, where, doc)
 		requireIn(t, where, block, []string{
 			"gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.toon",
-			"gabo-outcome.toon",
-			"one TOON object",
+			"as one TOON outcome object",
 			"one fenced `toon` block",
 		})
 		for _, banned := range []string{"outcome.json", "one JSON object", "fenced `json` block"} {
