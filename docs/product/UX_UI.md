@@ -20,7 +20,7 @@ Written by gabo-frontend in auto mode (R6, R19). Every item is marked **Proposed
 |---|---|---|---|
 | U1 | Scope | Replace tokens / components / Storybook with three sections: conversation UX, CLI surface, messages (the TUI section is withdrawn, owner 2026-10-26). | gabo-ai has no GUI; these are its real interfaces. |
 | U2 | 1.3 | Meaning of `interaction_level`: `low` asks only what blocks a task or needs the owner by rule; `balanced` also confirms suggestions before applying them; `high` also explains options and checks in at milestones. | DB_SCHEMA fixes the three values but not what they change. |
-| U3 | 1.5 | Every question uses one shape: context line, the question, suggested options (none preselected), and what stays blocked while it waits. | One question at a time (R20) and no silent defaults (R12) need a predictable format. |
+| U3 | 1.5 | Amended (owner 2026-12-11, intent 0040 S26): every question open for the owner in a message is one numbered table (`#`, question, recommended answer, tradeoff), each row with a recommendation or `no recommendation: <why>`, then one closing question and what stays blocked while it waits. | One closing question and no silent defaults (R12) need a predictable format. |
 | U4 | 1.5 | Wave reports reach the owner as a short summary (counts, blocked tasks, questions, decisions, leftovers) with the full report linked. | Protects the owner's energy (goal 1) while keeping R29's content one step away. |
 | U5 | 1.6 | The comfort question is one question with three answers (fewer / same / more interactions) plus an optional free-text style note. | R17 asks for a brief question; fixed answers map directly onto `interaction_level`. |
 | U6 | 1.7 | If `language` is unset, the assistant asks once during setup instead of guessing. | R12 forbids silent defaults; language is a personal key. |
@@ -42,7 +42,7 @@ Written by gabo-frontend in auto mode (R6, R19). Every item is marked **Proposed
 
 1. **The owner's energy comes first** (goal 1). The assistant brings decisions, validations and unresolved questions, never coordination work.
 2. **No silent defaults** (R12). The assistant suggests; the owner decides.
-3. **One question at a time** (R20). Never a questionnaire in one message.
+3. **One table and one closing question** (R20). Amended (owner 2026-12-11, intent 0040 S26): every question open for the owner goes in one message as one numbered table with recommendations, followed by one closing question. Never a questionnaire without recommendations.
 4. **Every question closes with an answer and a resolver** (R5).
 5. **Comfort, not minimum** (R17). The goal is the number of interactions the owner needs to feel comfortable.
 
@@ -81,7 +81,7 @@ On request, in auto mode, the assistant lists every recorded decision with its r
 
 Proposed (auto) U3 and U4. Shapes, not fixed wording:
 
-- **Question.** `Context: <one line>` · the question · `Suggestions: a) … b) …` (none preselected) · `Waiting: <task> is blocked until you answer` (or "nothing is blocked").
+- **Question.** Amended (owner 2026-12-11, intent 0040 S26): one numbered table for every open question: `#`, question, recommended answer, tradeoff (`—` when none); each row a recommendation or `no recommendation: <why>`; then one closing question (apply the recommendations or name the rows to change) and what stays blocked while it waits. Nothing is preselected (or "nothing is blocked").
 - **Escalation** (BLOCKED task, 4 review rounds exhausted, verify failure). `<task>: BLOCKED — <reason>` · what was tried · the one decision needed.
 - **Plan-change proposal.** Scope (task / group / global) · affected tasks · proposed change · rationale · debater and outcome · link to its issue and PR · what applies automatically and what waits for the owner.
 - **Wave report summary.** `Wave <n>: <done> done, <blocked> blocked` · questions (answered by whom) · decisions taken in auto mode · cleanup leftovers · interaction count · link to the full report.
