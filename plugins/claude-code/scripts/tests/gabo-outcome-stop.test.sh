@@ -23,6 +23,7 @@ cat >"$fakebin/gabo" <<'GABO'
 cat >"$FAKE_GABO_STDIN"
 echo "$*" >>"$FAKE_GABO_LOG"
 [[ -n "${FAKE_GABO_ERR:-}" ]] && echo "$FAKE_GABO_ERR" >&2
+[[ -n "${FAKE_GABO_SLEEP:-}" ]] && sleep "$FAKE_GABO_SLEEP"
 exit "${FAKE_GABO_EXIT:-0}"
 GABO
 chmod +x "$fakebin/gabo"
@@ -74,6 +75,21 @@ expect "any other gabo exit is reported as not run" "$(grep -c '^gabo-outcome-st
 run usage_error "$input" FAKE_GABO_EXIT=1 FAKE_GABO_ERR="Error: unknown command \"stop\""
 expect "an older gabo without outcome stop (exit 1) never blocks a coder" "$code" "0"
 expect "an older gabo without outcome stop is reported as not run with its reason" "$(grep -c '^gabo-outcome-stop: not run: gabo outcome stop exited 1: Error: unknown command' "$work/usage_error/err")" "1"
+
+run panic_exit "$input" FAKE_GABO_EXIT=1 FAKE_GABO_ERR="gabo: internal error: runtime error"
+expect "a recovered panic in gabo (exit 1) is not a block" "$code" "0"
+expect "a recovered panic in gabo (exit 1) is reported as not run" "$(grep -c '^gabo-outcome-stop: not run: gabo outcome stop exited 1: gabo: internal error' "$work/panic_exit/err")" "1"
+
+run fatal_exit2 "$input" FAKE_GABO_EXIT=2 FAKE_GABO_ERR="panic: runtime error: index out of range"
+expect "an exit 2 without a gabo block reason is not a block" "$code" "0"
+expect "an exit 2 without a gabo block reason is reported as not run" "$(grep -c '^gabo-outcome-stop: not run: gabo outcome stop exited 2 without a block reason: panic: runtime error' "$work/fatal_exit2/err")" "1"
+
+run timeout "$input" GABO_OUTCOME_STOP_TIMEOUT=1 FAKE_GABO_SLEEP=3
+expect "a gabo that overruns the timeout does not block" "$code" "0"
+expect "a gabo that overruns the timeout is reported as not run" "$(grep -c '^gabo-outcome-stop: not run: gabo outcome stop timed out after 1s' "$work/timeout/err")" "1"
+
+run notice "$input" FAKE_GABO_EXIT=0 FAKE_GABO_ERR="gabo: second stop, outcome still invalid"
+expect "a notice from gabo on a passing stop reaches stderr" "$err" "gabo: second stop, outcome still invalid"
 
 nogabo="$work/nogabo"
 mkdir -p "$nogabo"
