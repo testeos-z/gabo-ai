@@ -98,7 +98,8 @@ code=$?
 expect "without gabo on PATH the stop goes on" "$code" "0"
 expect "without gabo on PATH one not-run line names the skipped check" "$(grep -c '^gabo-outcome-stop: not run: gabo is not on PATH' "$work/nogabo.err")" "1"
 
-# Real gabo: the fixture transcripts (0041 S7 a and b).
+# Real gabo: the fixture transcripts (0041 S7 a and b). The worker fixture pins
+# the code worker (intent 0041 S9): its stop is checked like the coder's.
 realbin="$work/realbin"
 mkdir -p "$realbin"
 if go -C "$repo/apps/cli" build -o "$realbin/gabo" ./cmd/gabo >"$work/build.log" 2>&1; then
@@ -112,6 +113,9 @@ if go -C "$repo/apps/cli" build -o "$realbin/gabo" ./cmd/gabo >"$work/build.log"
   real_run no-outcome stop-no-outcome.json
   expect "real gabo: a coder report without an outcome is refused (exit 2)" "$code" "2"
   expect "real gabo: the missing-object reason reaches stderr" "$(grep -c 'no outcome object in the final report' <<<"$err")" "1"
+  real_run worker-no-outcome stop-worker-no-outcome.json
+  expect "real gabo: a code worker report without an outcome is refused (exit 2)" "$code" "2"
+  expect "real gabo: the worker missing-object reason reaches stderr" "$(grep -c 'no outcome object in the final report' <<<"$err")" "1"
   real_run json-only stop-json-only.json
   expect "real gabo: a coder report with only a json outcome is refused (exit 2)" "$code" "2"
   real_run valid-toon stop-valid-toon.json
