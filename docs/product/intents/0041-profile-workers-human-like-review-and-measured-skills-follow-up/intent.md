@@ -32,6 +32,10 @@ The owner statements, verbatim, are the source of this intent. They are copied u
 | L12 | "Ahora, sobre los trabajadores temporales: ¿el documento de Anthropic considera que sería bueno tener esos dos tipos de trabajadores, o mejor los guardamos todos por defecto y luego, si el usuario no usa uno, él mismo lo puede quitar o el agente le dice que puede quitarlo?" (English: "Now, about temporary workers: does the Anthropic document consider it good to have those two kinds of workers, or should we keep them all by default and then, if the user does not use one, the user can remove it or the agent tells them they can remove it?") and, to the assistant's question "¿añado a este mismo PR la regla de los workers, «se guardan todos y el agente propone retirar los que no se usan en 5 olas»?", "Sí, añádelo." (English: "Yes, add it.") (the assistant had reported that the two Anthropic articles do not discuss temporary versus persistent specialists, but advise starting simple, keeping the specialist's steps in skills, checking how often a skill is used and deleting dead weight; added 2026-12-14 by plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228)) |
 | L13 | "Corrige los errores ortográficos en mis palabras en español y ponlo tambien en inglés" (English: "Correct the spelling mistakes in my Spanish words and also put it in English"). Spelling corrected and English translation added at the owner's request (2026-12-14): L11 and L12, and every place plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228) repeats them (spec S5, S11, S22 and question 35, issue #1228, PR #1229), show the corrected Spanish followed by the English translation; L1 to L10 and the older quotes stay verbatim. Added 2026-12-14 by plan change [#1228](https://github.com/testeos-z/gabo-ai/issues/1228) |
 | L14 | "pero si esa es una estructura fija que debe tener el documeto no seria mejor dejarlo en un script de la skill que minimo cree la estructura base ? con espacios vacios y un script para validarlo ?" (English: "But if that is a fixed structure the document must have, wouldn't it be better to leave it in a script of the skill that at least creates the base structure, with empty slots, and a script to validate it?"); "si este maco de trabajo esta obligao a usar modelos grandes perderemos el punto del mismo" (English: "If this workflow is forced to use large models, we will lose the point of it"); "aun manejaremos la nomenglatura de spec, plan y task ?" (English: "Will we still keep the naming of spec, plan and task?"; answered: yes, unchanged); "ok, aplica estas mejroas" (English: "ok, apply these improvements"; approval of the scope of S27, given after the assistant proposed it). Quoted as the owner wrote them on 2026-12-14; spelling is open question 37 in spec.md. Added 2026-12-14 by plan change [#1245](https://github.com/testeos-z/gabo-ai/issues/1245) |
+| L15 | "prefiero ver lo siguiente.\n\n\n1. que sea en formato toon token oriente object notation, para disminuir el gato de tokens.\n\n2. lo probaremos en esata misma session en un sub agente para revisar el posible error . no aislemos esa prueba correla en esta session directo" (English: "I prefer to see the following. 1. That it be in TOON format (Token-Oriented Object Notation), to reduce the token cost. 2. We will test it in this same session with a sub-agent to look for the possible error. Do not isolate that test; run it here in this session directly.") (line breaks of the original written as `\n`; owner, 2026-12-16; spec 0041/S1, S10) |
+| L16 | "me gustaria unificarlo en toon" (English: "I would like to unify it in TOON.") (owner, 2026-12-16; spec 0041/S1) |
+| L17 | "1. el schema debe ser mas flexibe debe pedir nuemro de campos minimos no maximos, si el campo no esta se acepta igual.\n\n2. quiero que hagmaos un E2E de esto revisa la skill, el script para crear los informes y todo del agente que lo crea y como lo revisamos quiero saber quien lo crea donde existe la discrepancia" (English: "1. The schema must be more flexible: it must require a minimum number of fields, not a maximum; if a field is missing, it is accepted anyway. 2. I want an E2E of this: review the skill, the script that creates the reports and everything of the agent that creates it, and how we review it. I want to know who creates it and where the discrepancy is.") (line breaks of the original written as `\n`; owner, 2026-12-16; spec 0041/S2, S9) |
+| L18 | "si arreglalo lo quiero listo para lanzar la nueva version" (English: "yes, fix it; I want it ready to launch the new version.") ("si arreglalo" answers the assistant's recommendations of 2026-12-16 for the outcome object: TOON only, flexible schema, named optional fields, prefilled fields, allowed values, stop check on every engine, eval runner PATH and task id, and the `--base` default; owner, 2026-12-16; spec 0041/S3 to S8, S11) |
 
 What is wrong or missing today, in product terms (copied from 0040, the parts the moved tasks address):
 
@@ -45,6 +49,13 @@ What is wrong or missing today, in product terms (copied from 0040, the parts th
 8. **Gabo leaves branches and worktrees behind.** Flows that create a branch or a worktree do not remove it after the merge unless a session is resumed for it; the owner found dozens of merged branches and a stale worktree in this repository (L8; evidence in spec S24).
 9. **Questions reach the owner one at a time.** The assistant asks one question per message in the UX 1.5 shape and asks the next only after the answer, so a wave or a spec with many open points costs the owner many round-trips, and the recommended answer is not shown next to each question (L10; evidence in spec S26).
 
+### Outcome object (added 2026-12-16, owner statements L15 to L18)
+
+- Workers return their outcome as one JSON object, which costs more tokens than needed. Measured in the session of 2026-12-16 on 15 real outcomes: TOON used 17 to 19 percent fewer tokens than pretty JSON in that run, and the round trip was lossless. gabo-pm did not re-measure it; the figure is re-measured in the PR (spec 0041/S1).
+- The schema rejects every field it does not name and requires 20 fields, while the coder skill asks for fields the schema has no slot for: open questions, leftovers, unverified and resources.
+- The stop check that validates the object runs only on Claude Code. The eval runner gives the coder whatever `gabo` is on PATH; the owner's run of 2026-12-16 scored the isolated round 0 of 5 because that `gabo` (0.10.0) has no `outcome` command.
+- Nobody can see at once who creates the object and where the skill, the script, the schema and the checks disagree (L17, point 2).
+
 ## Who is affected
 
 The owner, who approves scope and releases, and every gabo user whose waves run the workers, review, status and planning skills that the moved tasks change. How often this happens is not measured: the per-wave records that would show it are task T7 of 0040, which is moved here.
@@ -54,6 +65,7 @@ The owner, who approves scope and releases, and every gabo user whose waves run 
 - Every moved requirement (spec section 1, the 0040 requirements with at least one moved task) meets its acceptance criteria as written, and each change lands in its own PR with the before and after eval run per engine that 0040 S2 requires.
 - The 20 moved tasks are tracked under this intent; the owner decides which release ships them.
 - The release notes of 0.14.0 name these tasks as left for this intent (0040 S25).
+- The worker outcome object is TOON, flexible, checked at every engine's coder stop and mapped end to end; it is ready to launch in the next release, and the release decision stays the owner's (spec 0041/S1 to S11).
 
 ## Constraints
 
@@ -80,6 +92,11 @@ The owner, who approves scope and releases, and every gabo user whose waves run 
 | 3 | T5 (#1170): PR #1269 merged on 2026-12-16 into the 0040 intent branch, but its tracker issue is still open. It is not part of this intent. Proposed (auto): the owner or gabo-dev-lead closes #1170 after checking the merge. | open: owner or gabo-dev-lead |
 | 4 | Spelling of the owner L14 statements (0040 question 37). | carried to 0040 question 37 (open) |
 | 5 | Which release ships this intent? | open: owner, not set here |
+| 6 | The T45 part of #1274 (outcome stop hook) needs its own task in this intent (spec question 6). | open: owner or gabo-dev-lead |
+| 7 | Which fields form the required minimum of the outcome object (spec question 7)? | open: owner |
+| 8 | Status for a task with no pull request, such as an eval case (spec question 8). | open: owner |
+| 9 | Approve the new Go dependency for TOON (spec question 9). | open: owner |
+| 10 | Spelling of L15 to L18, kept verbatim (spec question 10). | open: owner |
 
 ## Links
 
