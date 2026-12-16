@@ -12,7 +12,10 @@ import (
 // formerAgentIDs are the agents gabo 0.2.10 built and the neutral spec no
 // longer lists (intent 0015 S7, D3, D4). They are fixed here, naming no
 // engine: the rule runs in every declared agent directory.
-var formerAgentIDs = []string{"gabo-cycle", "gabo-reviewer"}
+//
+// gabo-coder joins the list when its alias row leaves the spec (intent 0041
+// S9, question 3: one minor release as an alias, then a former agent).
+var formerAgentIDs = []string{"gabo-cycle", "gabo-reviewer", "gabo-coder"}
 
 // checkFormerAgents fails each file in dir named after a former agent that
 // carries a gabo-version line, so gabo wrote it. It stays silent when the

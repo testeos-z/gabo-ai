@@ -190,7 +190,7 @@ func TestRuntimeOpenCodeWritesTheAgentShape(t *testing.T) {
 	if len(bl) < 3 || !strings.HasPrefix(bl[2], "Skills: ") {
 		t.Errorf("body third line does not start with Skills: :\n%s", body)
 	}
-	for _, want := range []string{"`.opencode/agents/<id>.md`", "no other key", "double quotes", "`mode: subagent`", "frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-coder`"} {
+	for _, want := range []string{"`.opencode/agents/<id>.md`", "no other key", "double quotes", "`mode: subagent`", "frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-worker-coder` and its alias `gabo-coder`"} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("%s: missing %q", runtimeOpenCode, want)
 		}
@@ -247,7 +247,7 @@ func TestRuntimeOpenCodeToolMap(t *testing.T) {
 	mustContainIn(t, "## Tool Map", s,
 		"No capability maps to a launch tool: every spec agent gets one `subagent` deny rule, after the rules of the table and before the `skill` rule (intent 0015 S6, D7)",
 		"The main session launches each spec agent and no agent launches another",
-		"`gabo-coder` runs `{{reviewer_script}}` through `shell`, which its spec lists, so `shell` stays at the owner's setting and no rule is written for the run",
+		"`gabo-worker-coder` runs `{{reviewer_script}}` through `shell`, which its spec lists, so `shell` stays at the owner's setting and no rule is written for the run",
 	)
 	for _, want := range []string{"`deny`", "left at the owner's setting", "`{action, resource, effect}`", "last matching rule wins"} {
 		if !strings.Contains(s, want) {
@@ -484,7 +484,7 @@ var textFence = regexp.MustCompile("(?ms)^( *)```text\n(.*?)\n *```$")
 func TestRuntimeOpenCodeCoderWorktreeStep(t *testing.T) {
 	t.Parallel()
 	steps := openCodeSection(t, runtimeOpenCodeDoc(t), "Build Steps")
-	if !strings.Contains(steps, "For `gabo-coder` only, write this paragraph between the `Skills:` line and `<filled body>`") {
+	if !strings.Contains(steps, "For `gabo-worker-coder` and its alias `gabo-coder` only, write this paragraph between the `Skills:` line and `<filled body>`") {
 		t.Errorf("## Build Steps: does not place the coder worktree step in the gabo-coder body")
 	}
 	m := textFence.FindStringSubmatch(steps)

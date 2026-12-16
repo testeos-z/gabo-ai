@@ -105,7 +105,7 @@ func TestReviewerRunsFromTheMainCheckout(t *testing.T) {
 	requireIn(t, "gabo-reviewer-placement-local/SKILL.md", local, []string{
 		"Run from the repository's main checkout", "never from a task worktree", "then run one command from the main checkout",
 	})
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	requireIn(t, "gabo-coder template", tmpl, []string{
 		"the main checkout (the parent of `git -C <worktree> rev-parse --path-format=absolute --git-common-dir`) as the working directory and never the task worktree",
 	})

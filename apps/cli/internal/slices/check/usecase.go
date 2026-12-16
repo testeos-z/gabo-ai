@@ -372,6 +372,9 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 			return err
 		}
 		for _, id := range spec.IDs() {
+			if target := spec.AliasOf(id); target != "" {
+				r.warn(fmt.Sprintf("agent %s is an alias of %s (runtime %s); the alias is removed in the next minor release (intent 0041 S9)", id, target, rt))
+			}
 			names := files[id]
 			if len(names) == 0 {
 				r.fail("✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)

@@ -98,7 +98,7 @@ func TestGuardrailsCheckGolden(t *testing.T) {
 	cases := guardCases(t)
 	got := map[string]string{}
 	for _, c := range cases {
-		got[c.name] = renderGuard(t, c)
+		got[c.name] = withoutAliasWarnings(renderGuard(t, c))
 	}
 	file := path.Join("testdata", "guardrails", "guardrails.golden")
 	if *update {
@@ -123,4 +123,17 @@ func TestGuardrailsCheckGolden(t *testing.T) {
 			t.Errorf("%s: output changed:\n got: %q\nwant: %q", c.name, got[c.name], want[c.name])
 		}
 	}
+}
+
+// withoutAliasWarnings drops the alias warning of intent 0041 S9: the alias
+// test pins it, and this golden pins the guardrail lines only.
+func withoutAliasWarnings(out string) string {
+	var keep []string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "! agent ") && strings.Contains(l, " is an alias of ") {
+			continue
+		}
+		keep = append(keep, l)
+	}
+	return strings.Join(keep, "\n")
 }

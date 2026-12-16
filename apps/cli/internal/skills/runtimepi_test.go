@@ -475,14 +475,14 @@ func TestRuntimePiHasNoPiOnlyWaveRule(t *testing.T) {
 }
 
 // Owner order 2026-11-11 (plan T9): on Pi the main session launches each coder
-// as one first-level `subagent_run` of `gabo-coder` and resumes it with
+// as one first-level `subagent_run` of `gabo-worker-coder` and its alias `gabo-coder` and resumes it with
 // `subagent_continue`; the run id is the handle. No depth concept.
 func TestRuntimePiSaysHowTheMainSessionLaunchesAndResumesCoders(t *testing.T) {
 	t.Parallel()
 	doc := runtimePiDoc(t)
 	sec := piSection(t, doc, "## Launching Agents")
 	mustContainIn(t, "## Launching Agents", sec,
-		"the main session launches each coder as one first-level `subagent_run` of `gabo-coder`",
+		"the main session launches each coder as one first-level `subagent_run` of `gabo-worker-coder` and its alias `gabo-coder`",
 		"resumes it with `subagent_continue`",
 		"the run id is the handle",
 	)
@@ -535,7 +535,7 @@ func TestRuntimePiDoesNotRewriteTheCoderReviewBullet(t *testing.T) {
 	t.Parallel()
 	doc := runtimePiDoc(t)
 	mustLackIn(t, runtimePi, doc, "### Coder review", "in place of the template's bullet", "The only agent you launch is")
-	mustContainIn(t, "Slots table", doc, "`{{reviewer_script}}`", "the Pi coder body is the template", "filled in `gabo-coder`, the only template that carries the slot")
+	mustContainIn(t, "Slots table", doc, "`{{reviewer_script}}`", "the Pi coder body is the template", "filled in `gabo-worker-coder` and its alias `gabo-coder`, the only templates that carry the slot")
 }
 
 // T10 (I0026): gentle-pi 4.7.0 registers nine subagent_* tools in the primary

@@ -426,7 +426,7 @@ func TestRuntimeClaudeProbesTheMainSession(t *testing.T) {
 	step8, _, _ = strings.Cut(step8, "\n## ")
 	for _, s := range []string{
 		"Main-session check", "`claude --print` with no `--agent`",
-		"`claude --print --agent gabo-coder`", "runs as `gabo-coder`",
+		"`claude --print --agent gabo-worker-coder`", "runs as `gabo-worker-coder`",
 		"main-session probe failed",
 	} {
 		if !strings.Contains(step8, s) {
@@ -518,7 +518,7 @@ func TestRuntimeClaudeFillsTheReviewerScriptInTheCoder(t *testing.T) {
 	doc := runtimeClaudeDoc(t)
 	mustContainIn(t, runtimeClaude, doc,
 		"| `{{reviewer_script}}` | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gabo-reviewer/scripts/reviewer.sh`",
-		"in `gabo-coder`",
+		"in `gabo-worker-coder`",
 		"Never grant an agent the `Agent` tool",
 	)
 }

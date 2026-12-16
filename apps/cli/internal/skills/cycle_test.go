@@ -91,7 +91,7 @@ func TestCoderSendsTheEngineOnlyUnderSession(t *testing.T) {
 		"only when `runtimes.reviewer` in `gabo.yaml` is `session`",
 		"your session engine", "`gabo-engine:`",
 	})
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	requireIn(t, "gabo-coder template", tmpl, []string{
 		"build the request `PR #<n> head <40-hex sha>`",
 		"`PR #<n> head <40-hex sha> engine {{engine}}`",
@@ -103,7 +103,7 @@ func TestCoderSendsTheEngineOnlyUnderSession(t *testing.T) {
 // describe the optional engine field; the coder passes it as an argument.
 func TestReviewerDescribesTheOptionalEngineField(t *testing.T) {
 	t.Parallel()
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	requireIn(t, "gabo-coder template", tmpl, []string{
 		"`PR #<n> head <40-hex sha> engine {{engine}}`",
 		"`^PR #([1-9][0-9]*) head ([0-9a-f]{40}) engine (claude|codex|pi|opencode)$`",

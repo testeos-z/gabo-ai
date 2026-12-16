@@ -451,3 +451,16 @@ func TestCheckLimitSeverities(t *testing.T) {
 		t.Fatalf("project: exit %d: %v\n%s", exitOf(err), err, out)
 	}
 }
+
+// Intent 0041 S9 (T15): the code worker is an agent file of its own; a
+// project without it fails naming it.
+func TestWorkerCoderMissingFails(t *testing.T) {
+	project := checkProject(t, "1.2.3")
+	if err := os.Remove(filepath.Join(project, ".claude", "agents", "gabo-worker-coder.md")); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCheck(t, project, "1.2.3")
+	if exitOf(err) != 1 || !strings.Contains(out, "✗ agent gabo-worker-coder missing") {
+		t.Fatalf("exit %d: %v\n%s", exitOf(err), err, out)
+	}
+}

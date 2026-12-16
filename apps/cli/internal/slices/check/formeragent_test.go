@@ -120,3 +120,35 @@ func TestFormerAgentLineSkippedInUpgradePR(t *testing.T) {
 	r := run(t, p, configFiles{projectFile: validConfig}, Settings{UpgradePR: true})
 	noLineWith(t, r, "no longer in the agent spec")
 }
+
+// Intent 0041 S9 (T15): gabo-coder is an alias of the code worker for one
+// minor release: its file is valid and gabo check warns about it.
+func TestCoderAliasWarnsAndPasses(t *testing.T) {
+	t.Parallel()
+	p := claudeBuilt(t, "1.2.3")
+	r := run(t, p, configFiles{projectFile: validConfig}, Settings{})
+	wantPassed(t, r, PassedLine)
+	if !strings.Contains(joined(r), "gabo-coder is an alias of gabo-worker-coder") {
+		t.Fatalf("no alias warning:\n%s", joined(r))
+	}
+}
+
+// Intent 0041 S9 (T15): once the alias row is gone the leftover gabo-coder
+// file is a former agent.
+func TestDroppedCoderAliasIsFormer(t *testing.T) {
+	t.Parallel()
+	p := claudeBuilt(t, "1.2.3")
+	spec := ".gabo/skills/gabo-agent-templates/agents.yaml"
+	head, rest, ok := strings.Cut(string(p[spec].Data), "  - id: gabo-coder\n")
+	if !ok {
+		t.Fatal("embedded spec has no gabo-coder alias row")
+	}
+	_, tail, ok := strings.Cut(rest, "main_session:")
+	if !ok {
+		t.Fatal("embedded spec has no main_session entry")
+	}
+	p[spec] = file(head + "main_session:" + tail)
+	p[".claude/agents/gabo-coder.md"] = file("---\nname: gabo-coder\ngabo-version: 1.2.3\n---\nbody\n")
+	r := run(t, p, configFiles{projectFile: validConfig}, Settings{})
+	wantFailed(t, r, formerLine(".claude/agents/gabo-coder.md", "gabo-coder"), NextRebuild)
+}

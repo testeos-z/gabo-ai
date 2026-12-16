@@ -53,7 +53,7 @@ func TestOpencodeBuildWritesTheTeamModel(t *testing.T) {
 		t.Errorf("gabo-coder frontmatter =\n%s\nwant\n%s", strings.Join(have, "\n"), strings.Join(expected, "\n"))
 	}
 	for p, f := range base {
-		if p == ".opencode/agents/gabo-coder.md" {
+		if p == ".opencode/agents/gabo-coder.md" || p == ".opencode/agents/gabo-worker-coder.md" {
 			continue
 		}
 		if string(got[p].Data) != string(f.Data) {

@@ -249,7 +249,7 @@ func TestCodexBuiltAgentsParseAsTOML(t *testing.T) {
 		}
 	}
 	slices.Sort(ids)
-	want := []string{"gabo-coder", "gabo-db-master", "gabo-dev-lead", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm"}
+	want := []string{"gabo-coder", "gabo-db-master", "gabo-dev-lead", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-worker-coder"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("spec ids %v, want %v", ids, want)
 	}

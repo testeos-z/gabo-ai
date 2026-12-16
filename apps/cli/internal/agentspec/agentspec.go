@@ -39,6 +39,10 @@ type Agent struct {
 	LaunchedBy string `yaml:"launched_by"`
 	// Template is the body template path, relative to Dir.
 	Template string `yaml:"template"`
+	// AliasOf names the spec agent this row resolves to for one minor release
+	// (intent 0041 S9): the alias is built from the same template, and gabo
+	// check warns that it will be removed. Empty for an agent of its own.
+	AliasOf string `yaml:"alias_of"`
 }
 
 // MainSessionEntry is the owner's main-session entry (spec 0009 D4): the
@@ -60,6 +64,17 @@ type Spec struct {
 	Agents []Agent `yaml:"agents"`
 	// MainSession is nil when agents.yaml has no main_session entry.
 	MainSession *MainSessionEntry `yaml:"main_session"`
+}
+
+// AliasOf returns the agent id that id is an alias of, or "" when id is no
+// alias or not in the spec.
+func (s Spec) AliasOf(id string) string {
+	for _, a := range s.Agents {
+		if a.ID == id {
+			return a.AliasOf
+		}
+	}
+	return ""
 }
 
 // IDs lists the agent ids in spec order; the main-session entry is not one.
@@ -126,6 +141,11 @@ func validate(root fs.FS, spec Spec) error {
 			fail("agent %s: missing launched_by", a.ID)
 		case a.LaunchedBy != MainSession && !known:
 			fail("agent %s: launched_by %q is not a spec agent or %s", a.ID, a.LaunchedBy, MainSession)
+		}
+		if a.AliasOf != "" {
+			if t, known := byID[a.AliasOf]; !known || t.AliasOf != "" {
+				fail("agent %s: alias_of %q is not a spec agent of its own", a.ID, a.AliasOf)
+			}
 		}
 		checkFile(root, fail, "agent "+a.ID, "template", a.Template)
 		checkSkills(root, fail, "agent "+a.ID, a.Skills)
