@@ -72,7 +72,7 @@ done
 name="$(awk '/^repo:/ {r = 1; next} /^[^ #]/ {r = 0} r && /^  name:/ {sub(/^  name:[ ]*/, ""); sub(/[ ]*#.*$/, ""); gsub(/"/, ""); print; exit}' "$config" | tr -d "'")"
 [[ "$name" == testeos-z/gabo-ai ]] || refuse "refused: repo.name is ${name:-unset}, not testeos-z/gabo-ai"
 [[ -n "$approver" && -n "$approved_on" ]] || refuse "not added: no owner approval recorded (--approved-by and --approved-on)"
-[[ "$approved_on" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$approved_on" +%F 2>/dev/null)" == "$approved_on" ]] || refuse "refused: --approved-on is not a calendar date YYYY-MM-DD"
+[[ "$approved_on" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$(date -u -d "$approved_on" +%F 2>/dev/null)" == "$approved_on" ]] || refuse "refused: --approved-on is not YYYY-MM-DD"
 [[ "$id" =~ ^[a-z0-9-]+$ ]] || refuse "refused: --id must be lowercase letters, digits and hyphens"
 [[ ! -e "$dir/$id.json" ]] || refuse "refused: $id.json is already in the set"
 [[ "$issue" =~ ^[1-9][0-9]*$ && "$pr" =~ ^[1-9][0-9]*$ ]] || refuse "refused: --issue and --pr are positive numbers"
@@ -121,6 +121,6 @@ if ! out="$(bash "$here/eval-set.sh" propose "$dir" "$cand" --config "$config" 2
 fi
 # noclobber: a file that appeared after the check above is never overwritten.
 if ! (set -C; cat "$cand" >"$dir/$id.json") 2>/dev/null; then
-  refuse "could not write $dir/$id.json (it exists now, or the write failed)"
+  refuse "could not write $dir/$id.json"
 fi
 echo "added: $dir/$id.json"
