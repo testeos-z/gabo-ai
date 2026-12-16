@@ -56,6 +56,8 @@ This spec adds no requirement. It carries the requirements of intent 0040 that h
 | 0040/S22 | T18 (#1183), T19 (#1184) | none |
 | 0040/S23 | T21 (#1186) | T13, T14 |
 
+Note on 0040/S2: T31 and T32 carry only 0040/S21 (their Specs column is S21), so they are listed under S21 and not under S2. The 0040/S2 row therefore lists 18 tasks; the 20 moved tasks in total hold.
+
 ## 2. Design
 
 Decisions:

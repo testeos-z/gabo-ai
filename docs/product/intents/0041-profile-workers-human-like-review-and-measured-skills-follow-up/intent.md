@@ -69,7 +69,7 @@ The owner, who approves scope and releases, and every gabo user whose waves run 
 | [#1266](https://github.com/testeos-z/gabo-ai/issues/1266) | I0040 follow-up: harden session-sweep.sh failure paths (native review of T42) | open | carried as known work (open question 2) |
 | [#1274](https://github.com/testeos-z/gabo-ai/issues/1274) | I0040 follow-up: harden outcome stop hook and wave-case.sh (native review of T45, T5) | open | carried as known work (open question 2) |
 | [#1275](https://github.com/testeos-z/gabo-ai/issues/1275) | Draft PR: hardening of wave-case.sh from #1274, the T5 part; base is the 0040 intent branch, to be retargeted when 0041 starts | draft PR | carried as known work (coordinator, 2026-12-16); retarget to the 0041 branch when it starts |
-| #1274 (T45 part) | The T45 part of #1274 (outcome stop hook) has no task yet | open | needs its own task in 0041 (open question 6) |
+| #1274 (T45 part) | The T45 part of #1274 (outcome stop hook) has no task yet | open | no task and no owner yet; proposed owner gabo-dev-lead, needs its own task in 0041 (open question 6 of spec) |
 
 ## Open questions
 
