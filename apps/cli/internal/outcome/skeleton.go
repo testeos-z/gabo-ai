@@ -141,6 +141,9 @@ func GatherRun(issue string, p Ports, base string, commands []string, run Run) (
 			s.Spec = append(s.Spec, specSlot{ID: id, Status: ""})
 		}
 	}
+	if run.Task != "" {
+		s.Task = run.Task
+	}
 	commits, err := p.Commits.Commits(base)
 	switch {
 	case err != nil:

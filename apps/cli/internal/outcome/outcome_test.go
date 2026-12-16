@@ -285,3 +285,12 @@ func TestValidateNamesTheTOONSyntaxLine(t *testing.T) {
 		t.Fatalf("Validate() = %v, want an error naming line 3", err)
 	}
 }
+
+// T39 (0041/S6): an eval case id is a valid task, the one gabo outcome new writes for an eval case.
+func TestValidateAcceptsAnEvalCaseTask(t *testing.T) {
+	m := loadValid(t)
+	m["task"] = "eval-002"
+	if err := Validate(encode(t, m)); err != nil {
+		t.Fatalf("eval case task: %v", err)
+	}
+}
