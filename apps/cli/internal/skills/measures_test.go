@@ -66,3 +66,19 @@ func TestCycleTraceHoldsNeverResetMeasureLines(t *testing.T) {
 		"built by `gabo-wave-report`",
 	})
 }
+
+// Intent 0041 T6 (0040/S4): the Measures line gives tokens and money per engine
+// from a source the engine reports, named on the line, or unknown with a reason.
+func TestWaveReportMeasuresTokensAndMoney(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-wave-report/SKILL.md")
+	measures := section(t, doc, "9. **Measures**", "\n10. **Denied board moves**")
+	requireIn(t, "gabo-wave-report Measures tokens and money", measures, []string{
+		"tokens and money per engine",
+		"from a source the engine reports, named on the line",
+		"`tokens: <n> (<engine>, source: <source>)`",
+		"`money: <amount> (<engine>, source: <source>)`",
+		"`unknown (<engine>: <reason>)`",
+		"never a figure with `~` or a computed value",
+	})
+}
