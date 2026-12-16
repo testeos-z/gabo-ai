@@ -14,7 +14,7 @@ It does not repeat the intent table of `gabo-status`; that skill shows intents, 
 
 ## Steps
 
-1. Find the current wave: the most recent run id of `gabo/trace/<run id>` through `memory` (`search`, then `read wave trace`). When there is no wave trace, or its last entry is a wave report of a closed wave that the owner has already seen, say so in one line (`no wave: no wave trace found for this project`), show no table and no paragraph, and stop.
+1. Find the current wave: the most recent run id of `gabo/trace/<run id>` through `memory` (`search`, then `read wave trace`). When there is no wave trace, say so in one line (`no wave: no wave trace found for this project`), show no table and no paragraph, and stop. Both a running and a closed wave are shown the same way: a closed wave is shown like a running one, and its wave report counts as the wave.
 2. Read the wave's tasks from the trace: task id, status, PR, last verdict, fix rounds, profile. Read the ledger `gabo/ledger/<run id>` for the coder handles and the state of each resource.
 3. For each task, read its issue through `tasks` (`read one`) to confirm its state. A task that cannot be read keeps the value from the trace and is marked `unknown` with the reason; never invent a value.
 4. For each task with a PR, read its status through `repository_host` (`read PR status and checks`): merged, open or closed, and the last review verdict from its marker comment.

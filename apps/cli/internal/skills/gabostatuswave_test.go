@@ -93,3 +93,16 @@ func TestGaboStatusWaveDoesNotRepeatTheIntentTable(t *testing.T) {
 		t.Error("gabo-status-wave/SKILL.md repeats the intent table columns of gabo-status")
 	}
 }
+
+func TestGaboStatusWaveShowsAClosedWaveLikeARunningOne(t *testing.T) {
+	t.Parallel()
+	text := gaboStatusWaveText(t)
+	for _, s := range []string{"a closed wave", "running or closed wave"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("gabo-status-wave/SKILL.md: missing %q", s)
+		}
+	}
+	if strings.Contains(text, "already seen") {
+		t.Error("gabo-status-wave/SKILL.md hides a closed wave the owner has seen; S17 shows a running or closed wave")
+	}
+}
