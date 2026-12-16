@@ -85,6 +85,16 @@ Cleanup ownership (intent 0033 S6, D4): every coder worktree under the flow's wo
 
 Never-resumed coder fallback (intent 0033 S7, D6): as the only exception to the DONE-or-BLOCKED rule above, a merged coder worktree with a same-wave ledger entry, verified inactive coder ownership and no Task Close record is covered by the owning sweep: the owning sweep evaluates it under the S1–S4 gate (intent 0033) and removes it unless real unsaved work exists. It never marks the task DONE or BLOCKED, never closes the task, and never bypasses DONE or report controls; the task state and the report controls stay untouched. With no same-wave ledger entry, an active owner, or an unmerged worktree, the fallback does not act.
 
+## Branch and Worktree Cleanup (intent 0040 S24(a), D13)
+
+The cycle creates this wave's intent branch and its `<NNNN-slug>-sync` branch, so it removes them after their PRs merged, never before. Only a merged resource is removed, through `repository_host` and the ledger.
+
+1. The reverse-merge sync PR `<NNNN-slug>-sync` merged into the intent branch: read it through `repository_host` (read PR status). It must show `MERGED`, base `<NNNN-slug>` and head `<NNNN-slug>-sync`; otherwise nothing is removed.
+2. Remove the worktree of that branch when the ledger holds one, with `git worktree remove <path>`, never `--force`. A refused removal is a leftover.
+3. Delete the branch through `repository_host` (delete branch): the local copy with `-d` and then the remote copy, never `-D`. A refusal is a leftover with its reason.
+4. The intent PR `<NNNN-slug>` into `repo.integration_branch` merged: read it the same way (`MERGED`, base `repo.integration_branch`, head `<NNNN-slug>`), then delete the intent branch as in step 3. The delete-branch operation runs its own ruleset step at wave close.
+5. Mark each removed ledger entry `removed` and report each leftover with its reason under the wave report's leftovers. A PR still open at the wave report is reported as `pending: merge`; its branch and worktree are cleaned up when the wave resumes and the PR reads `MERGED`.
+
 ## Output Contract
 
 The wave report (TRD 9.2) in the format of `gabo-wave-report`, with its comfort answer `pending`, and the save as `verified` or `unverified`. A wave that does not hold its intent returns only the refusal line, the owner-release sentence and its `session id: <session id>` line (step 2); every other return also ends with that line. A wave that returns with HANDED tasks says that it keeps its intent claim and that the claim ends with the wave close or the owner's release.

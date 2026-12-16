@@ -265,8 +265,9 @@ func TestSessionSweepRemovesMergedWorktreesOnlyUnderTheWorktreesFolder(t *testin
 	}
 }
 
-// Intent 0040 S24(b): the helper ships with the catalog and no skill text calls it.
-func TestSessionSweepShipsWithTheCatalogAndIsNotWiredIntoSkillText(t *testing.T) {
+// Intent 0040 S24(b), T42: the helper ships with the catalog and only the assistant
+// Session Start calls it.
+func TestSessionSweepShipsWithTheCatalogAndIsWiredIntoTheAssistantOnly(t *testing.T) {
 	t.Parallel()
 	files, err := Files()
 	if err != nil {
@@ -278,8 +279,8 @@ func TestSessionSweepShipsWithTheCatalogAndIsNotWiredIntoSkillText(t *testing.T)
 			shipped = true
 			continue
 		}
-		if strings.HasSuffix(f.Path, ".md") && strings.Contains(string(f.Data), "session-sweep") {
-			t.Errorf("%s calls the session sweep; it must stay unwired in this task", f.Path)
+		if strings.HasSuffix(f.Path, ".md") && f.Path != "gabo-assistant/SKILL.md" && strings.Contains(string(f.Data), "session-sweep") {
+			t.Errorf("%s calls the session sweep; only gabo-assistant Session Start calls it (S24(b))", f.Path)
 		}
 	}
 	if !shipped {
