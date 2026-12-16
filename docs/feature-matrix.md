@@ -51,6 +51,9 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-frontend` | full | full | full | full |
 | `gabo-plan-reviewer` | full | full | full | full |
 | `gabo-pm` | full | full | full | full |
+| `gabo-profile-design` | full | full | full | full |
+| `gabo-profile-docs` | full | full | full | full |
+| `gabo-profile-math` | full | full | full | full |
 | `gabo-reviewer-config` | full | full | full | full |
 | `gabo-reviewer-notes` | full | full | full | full |
 | `gabo-reviewer-placement-local` | full | full | full | full |
