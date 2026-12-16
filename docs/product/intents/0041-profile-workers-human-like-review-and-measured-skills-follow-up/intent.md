@@ -37,6 +37,7 @@ The owner statements, verbatim, are the source of this intent. They are copied u
 | L17 | "1. el schema debe ser mas flexibe debe pedir nuemro de campos minimos no maximos, si el campo no esta se acepta igual.\n\n2. quiero que hagmaos un E2E de esto revisa la skill, el script para crear los informes y todo del agente que lo crea y como lo revisamos quiero saber quien lo crea donde existe la discrepancia" (English: "1. The schema must be more flexible: it must require a minimum number of fields, not a maximum; if a field is missing, it is accepted anyway. 2. I want an E2E of this: review the skill, the script that creates the reports and everything of the agent that creates it, and how we review it. I want to know who creates it and where the discrepancy is.") (line breaks of the original written as `\n`; owner, 2026-12-16; spec 0041/S2, S9) |
 | L18 | "si arreglalo lo quiero listo para lanzar la nueva version" (English: "yes, fix it; I want it ready to launch the new version.") ("si arreglalo" answers the assistant's recommendations of 2026-12-16 for the outcome object: TOON only, flexible schema, named optional fields, prefilled fields, allowed values, stop check on every engine, eval runner PATH and task id, and the `--base` default; owner, 2026-12-16; spec 0041/S3 to S8, S11) |
 | L19 | "ok, seguimos con ese intnet" (English: "ok, we continue with that intent"). Reply to the assistant's question "¿Aceptas la spec 0041 con las cuatro recomendaciones que te di?" (English: "Do you accept spec 0041 with the four recommendations I gave you?"). It accepts spec 0041 with the recommended answers to questions 7 to 10 (spec section 6 and 7); owner, 2026-12-16. |
+| L20 | "si las acepto con un cambio la version sera 0.16.0 recuedna que suvimos de version 2 en 2 con versionado formato S.F.F  STABLE.FEAT.FIX" (English: "yes, I accept them with one change: the version will be 0.16.0; remember that we bump the version by 2, with the version format S.F.F, STABLE.FEAT.FIX"). Reply to the assistant's question "¿Acepto las cinco recomendaciones?" (English: "Do I accept the five recommendations?") on the five recommendations of 2026-12-16: the test data of T34 (spec 0041/S1 amended, not the first 15 fixtures), the release (this intent ships in 0.16.0; 0.14.0 is published as it is), the title (spec question 1), the scope of #1266 and #1274 (spec question 2), and the plan changes of T9 and T15 (accepted; gabo-dev-lead writes them into plan.md). Owner, 2026-12-16; resolver: owner, mode: manual. |
 
 What is wrong or missing today, in product terms (copied from 0040, the parts the moved tasks address):
 
@@ -88,11 +89,11 @@ The owner, who approves scope and releases, and every gabo user whose waves run 
 
 | # | question | status |
 |---|---|---|
-| 1 | Is the title and folder name final? Proposed (auto): as written; the name is a proposal and can change until the spec is accepted. | open: owner |
-| 2 | Are #1266 and #1274 part of this intent? Proposed (auto): yes, as known work, because both come from native reviews of 0040 tasks. | open: owner |
+| 1 | Is the title and folder name final? Proposed (auto): as written; the name is a proposal and can change until the spec is accepted. | answered 2026-12-16: as written (L20; spec question 1). |
+| 2 | Are #1266 and #1274 part of this intent? Proposed (auto): yes, as known work, because both come from native reviews of 0040 tasks. | answered 2026-12-16: yes, in scope (L20; spec question 2). |
 | 3 | T5 (#1170): PR #1269 merged on 2026-12-16 into the 0040 intent branch, but its tracker issue is still open. It is not part of this intent. Proposed (auto): the owner or gabo-dev-lead closes #1170 after checking the merge. | open: owner or gabo-dev-lead |
 | 4 | Spelling of the owner L14 statements (0040 question 37). | carried to 0040 question 37 (open) |
-| 5 | Which release ships this intent? | open: owner, not set here |
+| 5 | Which release ships this intent? | answered 2026-12-16: release 0.16.0 (L20; spec question 5). |
 | 6 | The T45 part of #1274 (outcome stop hook) needs its own task in this intent (spec question 6). | open: owner or gabo-dev-lead |
 | 7 | Which fields form the required minimum of the outcome object (spec question 7)? | answered 2026-12-16: accepted (spec question 7) |
 | 8 | Status for a task with no pull request, such as an eval case (spec question 8). | answered 2026-12-16: accepted (spec question 8) |
