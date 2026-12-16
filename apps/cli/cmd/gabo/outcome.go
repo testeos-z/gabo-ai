@@ -68,7 +68,42 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 	}
 	validate.Flags().StringArrayVar(&specs, "spec", nil, "an S# the task links; its spec entry is required (repeatable)")
 	cmd.AddCommand(validate)
+	cmd.AddCommand(newOutcomeStopCommand())
 	return cmd
+}
+
+// stopBlock is the exit 2 of gabo outcome stop: the session end is refused.
+type stopBlock struct{ reason string }
+
+func (b stopBlock) Error() string { return b.reason }
+
+// ExitCode is 2, the code the Claude Code SubagentStop hook turns into a block.
+func (stopBlock) ExitCode() int { return 2 }
+
+// newOutcomeStopCommand is `gabo outcome stop`: it reads a SubagentStop hook input on
+// stdin and exits 2 with the reason when a gabo coder's final report carries no valid
+// outcome object; every other stop exits 0 (S27 point 4).
+func newOutcomeStopCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "stop",
+		Short: "Session-end check of a gabo coder's final report (reads a SubagentStop hook input on stdin)",
+		Long: "Read a Claude Code SubagentStop hook input on stdin.\n\n" +
+			"Exit 0 lets the stop go on: any agent but a gabo coder, a stop the hook already\n" +
+			"blocked once, or a final report with a valid outcome object. Exit 2 blocks the\n" +
+			"stop and prints the reason: the report has no fenced json object, or the object\n" +
+			"fails the same validator as gabo outcome validate.",
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			b, err := io.ReadAll(c.InOrStdin())
+			if err != nil {
+				return err
+			}
+			if err := outcome.StopCheck(b); err != nil {
+				return stopBlock{reason: err.Error()}
+			}
+			return nil
+		},
+	}
 }
 
 var specFlag = regexp.MustCompile(`^S[1-9][0-9]*$`)
