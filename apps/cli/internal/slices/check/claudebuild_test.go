@@ -60,6 +60,7 @@ func claudeBuiltModels(t *testing.T, version string, res *config.Resolution) fst
 	proj[".claude/skills/gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
 	proj[".claude/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
 	proj[".claude/skills/gabo-status-wave"] = symlink("../../.gabo/skills/gabo-status-wave")
+	proj[".claude/skills/gabo-status-task"] = symlink("../../.gabo/skills/gabo-status-task")
 	proj[".claude/agents/"+assistantID+".md"] = file("---\nname: " + assistantID +
 		"\ndescription: 'The gabo assistant'\n" + modelLine(res, assistantID) + "skills:\n  - gabo-assistant\ngabo-version: " + version + "\n---\n" + assistantBody(t))
 	return proj
