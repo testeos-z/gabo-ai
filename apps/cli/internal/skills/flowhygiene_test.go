@@ -194,7 +194,7 @@ func TestCycleRemovesItsIntentAndSyncBranchesAfterTheirMerge(t *testing.T) {
 	if string(mirror) != catalog {
 		t.Error("plugins/codex/skills/gabo-cycle/SKILL.md differs from the catalog source (S24, PD10)")
 	}
-	_, sec, ok := strings.Cut(catalog, "## Branch and Worktree Cleanup")
+	_, sec, ok := strings.Cut(readCatalog(t, "gabo-cycle/references/cleanup.md"), "## Branch and Worktree Cleanup")
 	if !ok {
 		t.Fatal("gabo-cycle/SKILL.md: no ## Branch and Worktree Cleanup section")
 	}

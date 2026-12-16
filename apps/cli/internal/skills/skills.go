@@ -31,6 +31,7 @@ import (
 //go:embed gabo-wave-report/scripts/*.sh gabo-wave-report/scripts/tests/*.sh
 //go:embed gabo-eval-runner/scripts/*.sh gabo-eval-runner/scripts/tests/*.sh
 //go:embed gabo-assistant/scripts/*.sh gabo-assistant/references/*.md
+//go:embed gabo-cycle/references/*.md
 //go:embed gabo-standards/references/*.md
 //go:embed gabo-standards/scripts/*.sh gabo-standards/scripts/rules/*.sh gabo-standards/scripts/tests/*.sh
 var content embed.FS
