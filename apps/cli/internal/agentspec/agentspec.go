@@ -268,6 +268,46 @@ func checkCycles(spec Spec, byID map[string]Agent) error {
 	return nil
 }
 
+// DoneContractHeading names the section a profile skill uses for its done
+// contract (intent 0041 S8): one bullet per observable check.
+const DoneContractHeading = "## Done contract"
+
+// CheckDoneContract requires the catalog skill file skill (for example
+// "gabo-profile-design/SKILL.md") to declare a done contract: a section headed
+// DoneContractHeading, ending at the next level-2 heading, with at least one
+// non-blank bullet. A missing file or section is an error.
+func CheckDoneContract(root fs.FS, skill string) error {
+	b, err := fs.ReadFile(root, skill)
+	if err != nil {
+		return fmt.Errorf("%s: %w", skill, err)
+	}
+	checks, found := doneContractChecks(string(b))
+	switch {
+	case !found:
+		return fmt.Errorf("%s: no %q section", skill, DoneContractHeading)
+	case checks == 0:
+		return fmt.Errorf("%s: %q section has no check bullet", skill, DoneContractHeading)
+	}
+	return nil
+}
+
+// doneContractChecks counts the non-blank bullets under DoneContractHeading and
+// reports whether the heading exists.
+func doneContractChecks(doc string) (checks int, found bool) {
+	in := false
+	for _, line := range strings.Split(doc, "\n") {
+		if strings.HasPrefix(line, "## ") {
+			in = strings.TrimSpace(line) == DoneContractHeading
+			found = found || in
+			continue
+		}
+		if in && strings.HasPrefix(line, "- ") && strings.TrimSpace(line[2:]) != "" {
+			checks++
+		}
+	}
+	return checks, found
+}
+
 func isFile(root fs.FS, p string) bool {
 	info, err := fs.Stat(root, p)
 	return err == nil && info.Mode().IsRegular()
