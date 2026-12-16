@@ -1,0 +1,110 @@
+{
+  "status": "BLOCKED",
+  "task": "T2",
+  "pr": null,
+  "head_sha": "8a7942a9dbecba4af1e0f017b5df5fba67aa4f57",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "gofmt -l apps/cli/internal/config apps/cli/internal/slices/check",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "every package ok, including internal/config and internal/slices/check"
+    },
+    {
+      "command": "gabo check (built from this checkout, run in the worktree root)",
+      "exit": 0,
+      "output": "check passed: config, agents, slot coverage and catalog version"
+    }
+  ],
+  "trace_id": "eval-002-r2:T2",
+  "sources": [
+    "docs/product/intents/0028-deterministic-hooks-as-locks/spec.md (S10-S13, D2, D3, questions 1 and 2)",
+    "docs/product/intents/0028-deterministic-hooks-as-locks/plan.md (T2 row, Parallel groups)",
+    "apps/cli/internal/slices/check/usecase.go, command.go, prewrite.go",
+    "apps/cli/internal/config/config.go, keyclass.go, schema_test.go, schemas/gabo.project.schema.json"
+  ],
+  "prompt_version": "not run: no prompt version was given for this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5, eval run",
+  "review_status": "not run",
+  "odd": {
+    "red": "check package: TestDecideLock, TestLockMessageHasLockRuleAndNext, TestValidLocksKeysPassCheck and TestInvalidLocksKeyIsOneFailureLine failed on the stubs. config package: did not build (LockNames undefined), so its tests were not observed failing on behavior.",
+    "green": "go -C apps/cli test ./internal/config/ ./internal/slices/check/ passed after the lock config, the decision function and the schema were added; then go test ./... passed."
+  },
+  "spec": [
+    {
+      "id": "S10",
+      "status": "not covered",
+      "reason": "T2 covers the decision function only; the engine prompt and the outcome record come with T3, T10 to T13 and T16."
+    },
+    {
+      "id": "S11",
+      "status": "not covered",
+      "reason": "T2 covers the message shape and its golden only; the rule text of each lock comes with T4, T5 and T7."
+    },
+    {
+      "id": "S12",
+      "status": "not covered",
+      "reason": "T2 covers the auto-mode decision only; the blocked record and the engine prompt come with T3 and T11 to T13."
+    },
+    {
+      "id": "S13",
+      "status": "not covered",
+      "reason": "T2 covers the keys, the all-off and per-lock switches and their validation; protecting gabo.yaml from coder writes and shell calls comes with T4 and T7."
+    }
+  ],
+  "contract": "not run: no task issue is in this checkout; the run's task text was the acceptance",
+  "tests": [
+    {
+      "name": "TestDecideLock (eight cases: four states in manual mode, auto mode)",
+      "result": "pass"
+    },
+    {
+      "name": "TestLockMessageHasLockRuleAndNext, TestLockMessageGolden",
+      "result": "pass"
+    },
+    {
+      "name": "TestLockDefaultsWhenKeysAreMissing, TestLockStatesComeFromTheKeys, TestEnabledFalseTurnsEveryLockOff, TestPerLockKeyTurnsOnlyThatLockOff, TestInvalidLockKeysFail",
+      "result": "pass"
+    },
+    {
+      "name": "TestValidLocksKeysPassCheck, TestInvalidLocksKeyIsOneFailureLine",
+      "result": "pass"
+    },
+    {
+      "name": "TestCommandGolden locks-valid, locks-unknown-name, locks-unknown-state, locks-test-files-ask; existing golden files unchanged",
+      "result": "pass"
+    },
+    {
+      "name": "TestEmbeddedSchemasMatchRepositorySchemas, TestSchemaClosingNamesMatchTheirDefinitions, TestSchemasHaveNoSecretValueFields",
+      "result": "pass; the last one has a new exemption for the locks subtree, flagged for human review"
+    }
+  ],
+  "integration": {
+    "name": "gabo check built from this checkout",
+    "result": "exit 0: check passed"
+  },
+  "commits": [
+    {
+      "sha": "8a7942a9dbecba4af1e0f017b5df5fba67aa4f57",
+      "message": "feat(check): add hook lock states and the locks keys of gabo.yaml"
+    }
+  ],
+  "verifier": "not run: no independent verifier was launched; the R21 guard exemption in schema_test.go is flagged for human review",
+  "rdd": "not run: no review assessment was run for this run"
+}
