@@ -72,6 +72,9 @@ func TestEverySpecAgentHasATemplateAndEveryTemplateASpecEntry(t *testing.T) {
 		if a.AliasOf != "" {
 			want = "agents/" + a.AliasOf + ".md"
 		}
+		if a.Profile != "" {
+			want = "agents/" + sharedWorkerTemplate
+		}
 		if a.Template != want {
 			t.Errorf("agent %s: template %q, want %q (named after the spec id, or the alias target's)", a.ID, a.Template, want)
 		}
@@ -186,8 +189,8 @@ func TestCatalogHasSixAgentsLaunchedByTheMainSession(t *testing.T) {
 		}
 	}
 	spec := embeddedByPath(t)[agentspec.Dir+"/agents.yaml"]
-	if n := strings.Count(spec, "\n  - id: "); n != 7 {
-		t.Errorf("agents.yaml: %d agents, want 7", n)
+	if n := strings.Count(spec, "\n  - id: "); n != 10 {
+		t.Errorf("agents.yaml: %d agents, want 10", n)
 	}
 	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]"} {
 		if !strings.Contains(spec, s) {

@@ -50,6 +50,7 @@ Every template starts with the version line `gabo-version: {{gabo_version}}` (TR
 | `tools` | capabilities: `read`, `search`, `edit`, `shell`, `git`, `tracker`, `repository-host`, `memory`, `web`, `skills` |
 | `launched_by` | launching spec agent or `main-session` |
 | `template` | body template path relative to this skill |
+| `profile` | optional: the worker profile of a profile worker (intent 0041 S8). Its row lists skill `gabo-profile-<profile>`, which declares a done contract, and builds from the shared `agents/gabo-worker-profile.md` |
 
 The top-level `main_session` entry has `id`, `role`, `skills` and `template` as above, plus `block`: the scoped block template for an instructions file. It is never in the agent list.
 
