@@ -34,7 +34,7 @@ func TestCoderSkillNamesTheFreshContextVerifier(t *testing.T) {
 	if !ok {
 		t.Fatal("gabo-coder/SKILL.md: no ## Output Contract section")
 	}
-	if !strings.Contains(contract, "`verifier: <commands and what it saw>`") {
+	if !strings.Contains(contract, "`verifier`") {
 		t.Error("gabo-coder/SKILL.md: the Output Contract does not hold the verifier field")
 	}
 }
@@ -42,7 +42,7 @@ func TestCoderSkillNamesTheFreshContextVerifier(t *testing.T) {
 func TestCoderTemplateNamesTheVerifierField(t *testing.T) {
 	t.Parallel()
 	doc := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
-	for _, s := range []string{"`verifier:`", "fresh-context verifier", "`verifier: not applicable: no behavior change`", "Before you open the PR", "starts without your conversation", "each mismatch against a linked S# or the done contract", "changes no file and never approves or blocks", "`commits:`, `verifier:`", "`verifier: not run: <reason>`"} {
+	for _, s := range []string{"`verifier:`", "fresh-context verifier", "`verifier: not applicable: no behavior change`", "Before you open the PR", "starts without your conversation", "each mismatch against a linked S# or the done contract", "changes no file and never approves or blocks", "`commits`, `verifier`", "`verifier: not run: <reason>`"} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("gabo-coder template: missing %q", s)
 		}
@@ -98,9 +98,9 @@ func TestCoderSkillVerifierFieldOrder(t *testing.T) {
 	if !ok {
 		t.Fatal("gabo-coder/SKILL.md: no Methodology report block")
 	}
-	c := strings.Index(block, "`commits: <sha> <message>`")
-	v := strings.Index(block, "- Verifier: `verifier:")
-	r := strings.Index(block, "`RDD: <granted")
+	c := strings.Index(block, "`commits` (git log")
+	v := strings.Index(block, "`verifier` (`name`")
+	r := strings.Index(block, "`rdd` (`outcome`")
 	if c < 0 || v < 0 || r < 0 || !(c < v && v < r) {
 		t.Errorf("the verifier line must sit between commits and RDD (commits %d, verifier %d, RDD %d)", c, v, r)
 	}
