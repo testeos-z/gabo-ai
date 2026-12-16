@@ -157,7 +157,7 @@ Not applicable: this intent moves tasks and changes no database. One moved task 
 | # | question | status |
 |---|---|---|
 | 1 | Is the title and folder name final? Proposed (auto): as written. | answered by the owner, 2026-12-16: yes, title and folder as written (intent L20). |
-| 2 | Are #1266 and #1274 in scope? Proposed (auto): yes, as known work (intent section Known work carried in). | answered by the owner, 2026-12-16: yes, both in scope (intent L20), planned as T44 and T46. |
+| 2 | Are #1266 and #1274 in scope? Proposed (auto): yes, as known work (intent section Known work carried in). | answered by the owner, 2026-12-16: yes, both in scope (intent L20), planned as T44, T45 (#1274) and T46 (#1266). |
 | 3 | T5 (#1170) is merged (PR #1269) but its issue is open. Not in this spec. Proposed (auto): close #1170 after the merge is checked. | open: owner or gabo-dev-lead |
 | 4 | Spelling of L14 (0040 question 37). | carried to 0040 question 37 (open) |
 | 5 | Which release ships this intent? | answered by the owner, 2026-12-16: release 0.16.0 (intent L20). Versioning is S.F.F = STABLE.FEAT.FIX, and the version goes up by 2 per release, as the owner stated; 0.14.0 is published as it is, so 0.14.0 to 0.16.0 under that rule. Checked by the assistant: CLI tags apps/cli/v0.4.8, v0.6.0, v0.8.0, v0.10.0 and release notes to docs/releases/v0.14.0.md step by 2; no repository doc states the S.F.F rule yet. |
