@@ -87,10 +87,13 @@ On Codex only (intent 0039 S6), the assistant alone launches the read-only fresh
 
 The outcome to the cycle (TRD 9.2) holds, in this order:
 
-- `status`: `HANDED` (review clean, you stay resumable), `BLOCKED` (with the reason) or, only after the Task Close, `DONE`;
+- `status`: `HANDED` (review clean, you stay resumable), `BLOCKED` (with the reason) or, only after the Task Close, `DONE`; the schema accepts only these three values;
+- `review_status`: `not run`, `pending`, `clean`, `blocking`, `error` or `skipped`, the review state of the head you report;
+- `pr` and `head_sha`: with `HANDED` or `DONE`, a task with a pull request holds its `pr` (`number` and `url`) and `head_sha`. A task with no pull request, such as an eval case, holds `pr: null` with the `HANDED` status and a `no_pr` field holding the reason, and `head_sha` is then optional (D7). A real task holds its pull request; `pr: null` is for an eval case only;
 - task id and the PR link (number and URL, the PR that carries `Refs #<n>`), with the last reviewed SHA;
 - a one-paragraph summary of the change;
 - open questions for the cycle, each with what it blocks;
+- the optional outcome fields the schema accepts when absent: `open_questions` (each entry has `question` and `blocks`), `leftovers` and `unverified` (lists), and `resources` (the list of resources created, above);
 - resources created: worktrees, branches, containers and test databases, so the cycle can add them to the wave ledger;
 - fix rounds used (at most 4);
 - the methodology report block below, then the `methodology` adapter's per-task report.
