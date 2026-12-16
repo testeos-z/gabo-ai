@@ -1726,5 +1726,36 @@ code=$?
 has "1283 the start commit is made with no template hook copied or run" "$code" 0 \
   "task eval-001: pass (1 of 1 runs)" "$out"
 
+# --- T47 (#1285): the start tree keeps every file of the start commit ---
+
+# The start commit tracks ignored.txt although its .gitignore names it (force-added),
+# and the user's global excludesFile names every .txt file. The scratch commit must
+# hold both files, so the outcome checks see the same start tree the coder had.
+printf 'ignored.txt\n' >"$repo/.gitignore"
+printf 'kept\n' >"$repo/ignored.txt"
+gitc "$repo" add -A
+gitc "$repo" add -f ignored.txt
+gitc "$repo" commit -q -m "chore: start commit with a gitignored tracked file"
+ignored_start="$(gitc "$repo" rev-parse HEAD)"
+printf '*.txt\n' >"$work/global-excludes"
+printf '[core]\n\texcludesFile = %s\n' "$work/global-excludes" >"$work/global-gitconfig"
+e="$work/ignored-start/evals"
+mkdir -p "$e"
+task "$ignored_start" | jq '.outcome_checks = ["[ \"$(git show HEAD:ignored.txt)\" = kept ]", "[ \"$(git show HEAD:src/app.txt)\" = b ]"]' >"$e/eval-001.json"
+out="$(export GIT_CONFIG_GLOBAL="$work/global-gitconfig"; run_eval ignored-start "$e" "$cfg_coder")"
+code=$?
+has "T47 a gitignored tracked file and every file under a global excludesFile stay in the start commit" "$code" 0 \
+  "task eval-001: pass (1 of 1 runs)" "$out"
+
+# The check step runs with CI=1 for every outcome check, as the reviewer runs its checks
+# with CI=true: the baseline and the reviewer see the same environment (kept on purpose).
+e="$work/ci-pin/evals"
+mkdir -p "$e"
+task "$start" | jq '.outcome_checks = ["[ \"$CI\" = 1 ]"]' >"$e/eval-001.json"
+out="$(unset CI; run_eval ci-pin "$e" "$cfg_coder")"
+code=$?
+has "T47 every outcome check runs with CI=1, as the reviewer runs its checks" "$code" 0 \
+  "task eval-001: pass (1 of 1 runs)" "$out"
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
