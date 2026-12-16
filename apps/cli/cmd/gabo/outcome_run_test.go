@@ -33,8 +33,8 @@ func TestOutcomeNewAuthorAndModelFromTheEngineConfig(t *testing.T) {
 		t.Fatalf("outcome new: %v", err)
 	}
 	m := decodeSkeleton(t, out.Bytes())
-	if m["author"] != "gabo-coder (claude)" || m["model"] != "opus" {
-		t.Errorf("author %v model %v, want gabo-coder (claude) and opus", m["author"], m["model"])
+	if m["author"] != "gabo-worker-coder (claude)" || m["model"] != "opus" {
+		t.Errorf("author %v model %v, want gabo-worker-coder (claude) and opus", m["author"], m["model"])
 	}
 }
 
@@ -69,8 +69,8 @@ func TestOutcomeNewEngineFlagWinsOverTheEnvironment(t *testing.T) {
 		t.Fatalf("outcome new: %v", err)
 	}
 	m := decodeSkeleton(t, out.Bytes())
-	if m["author"] != "gabo-coder (codex)" || m["model"] != "g1" {
-		t.Errorf("author %v model %v, want gabo-coder (codex) and g1", m["author"], m["model"])
+	if m["author"] != "gabo-worker-coder (codex)" || m["model"] != "g1" {
+		t.Errorf("author %v model %v, want gabo-worker-coder (codex) and g1", m["author"], m["model"])
 	}
 }
 

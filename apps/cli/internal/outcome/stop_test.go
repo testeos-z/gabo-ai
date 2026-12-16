@@ -179,3 +179,14 @@ func TestStopCheckLetsOtherPluginCodersThrough(t *testing.T) {
 		t.Fatalf("StopCheck(other:gabo-coder) = %v, want nil", err)
 	}
 }
+
+// Intent 0041 S9 (T15): the code worker's stop is a coder stop, bare or in the
+// gabo plugin's namespace, so its outcome object is checked.
+func TestWorkerCoderStopIsCheckedLikeTheCoder(t *testing.T) {
+	t.Parallel()
+	for _, agent := range []string{"gabo-worker-coder", "gabo:gabo-worker-coder"} {
+		if err := StopCheck(hookInput(t, agent, false, "Done, all tests pass.")); err == nil {
+			t.Errorf("StopCheck(%s) = nil, want a block: the worker is a coder", agent)
+		}
+	}
+}
