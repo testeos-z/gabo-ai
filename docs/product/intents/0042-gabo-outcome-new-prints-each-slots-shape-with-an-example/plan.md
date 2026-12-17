@@ -15,8 +15,9 @@ Fixed questions: Q1 is answered here, Q2 to Q6 in Tasks, Q7 in Risks, Q8 in Open
 
 1. T1 (S2, D3, D4): the guide function in `apps/cli/internal/outcome`, derived from the schema, with its drift test. It starts after `0041/T36` (schema) because the slot rules must be final (D2).
 2. T2 (S1, S3, S4, D1, D2): `gabo outcome new` writes the guide to stderr, leaves stdout unchanged, and the help text and README describe it. It starts after T1 and `0041/T37` (the prefilled set that defines which slots stay empty), which also edits `apps/cli/cmd/gabo/outcome.go`.
-3. Q9, `gabo check`: this intent adds no `gabo check` rule and changes none (TRD 8.5); the drift test of T1 runs under `go test`.
-4. Cross-intent links: `0041/T36` unblocks `0042/T1` and `0041/T37` unblocks `0042/T2`. Plan 0041 does not list them yet; the mirror is plan-change proposal for plan 0041 (issue and PR opened with this plan, scope global, waits for the owner).
+3. Start condition (spec question 4): on 2026-12-17 the 0041 tasks this plan depends on are closed on the 0041 intent branch (head `b68a3839`), which is not yet in `dev`, so the tracker shows them as closed and their blocked-by edges as satisfied while `dev` lacks their code. Proposed (auto): cut the intent branch of 0042 from `dev` after the 0041 intent PR merged; a wave that starts earlier cuts it from the 0041 intent branch only if the owner says so.
+4. Q9, `gabo check`: this intent adds no `gabo check` rule and changes none (TRD 8.5); the drift test of T1 runs under `go test`.
+5. Cross-intent links: `0041/T36` unblocks `0042/T1` and `0041/T37` unblocks `0042/T2`. Plan 0041 does not list them yet; the mirror is plan-change proposal for plan 0041 (issue and PR opened with this plan, scope global, waits for the owner).
 
 ## Tasks
 
@@ -41,4 +42,5 @@ Task ids are local to the intent. A dependency in another intent is written `<NN
 1. What number of `validate` attempts counts as solved? Proposed (auto): at most 1 failed attempt in the eval runs of 0041 T48 (Dimas, owner; spec question 1).
 2. Guide on stderr (Proposed (auto)), stdout or a flag? (Dimas, owner; spec question 2).
 3. Land after `0041/T37` (Proposed (auto)) or first? (Dimas, owner; spec question 3).
-4. Plan 0041 needs the mirror of the two cross-intent links in its `unblocks` column (Dimas, owner, in the plan-change PR).
+4. Where is the intent branch of 0042 cut (start condition, Proposed (auto): from `dev` after the 0041 intent PR merged)? (Dimas, owner; spec question 4).
+5. Plan 0041 needs the mirror of the two cross-intent links in its `unblocks` column (Dimas, owner, in the plan-change PR).
