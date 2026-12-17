@@ -91,7 +91,7 @@ func TestSetupAsksTheTeamQuestions(t *testing.T) {
 func TestSetupOffersRecommendedNotRequired(t *testing.T) {
 	t.Parallel()
 	requireAll(t, setupDoc(t), []string{
-		"gentle-ai", "gentle-pi", "recommended, not required", "only if the owner accepts",
+		"a package that provides subagents", "a memory tool or server", "recommended, not required", "only if the owner accepts",
 	})
 }
 
@@ -183,18 +183,18 @@ func TestSetupExplainsSharedMemoryBeforeTheMemorySlot(t *testing.T) {
 	}
 }
 
-// Engram with Engram Cloud sync comes first with its reason; claude-mem and
-// Mem0 are listed with their sharing capability as user-supplied adapters
+// The memory option with sync comes first with its reason; the paid-sync tool and
+// the hosted server are listed with their sharing capability as user-supplied adapters
 // (PRD "Memory backends researched", open question 13); nothing is applied
 // without the owner's answer (R12).
-func TestSetupOffersEngramCloudFirstAndListsTheOthers(t *testing.T) {
+func TestSetupOffersASyncedMemoryFirstAndListsTheOthers(t *testing.T) {
 	t.Parallel()
 	sec := sharedMemory(t)
-	engram := strings.Index(sec, "Engram with Engram Cloud sync")
-	claudeMem := strings.Index(sec, "claude-mem")
-	mem0 := strings.Index(sec, "Mem0")
-	if engram < 0 || claudeMem < 0 || mem0 < 0 || engram > claudeMem || engram > mem0 {
-		t.Fatalf("%s ## Shared memory: Engram with Engram Cloud sync must come before claude-mem and Mem0", setupSkill)
+	first := strings.Index(sec, "Offer first, as recommended: a memory tool or server with sync")
+	paid := strings.Index(sec, "a memory tool with paid cloud sync")
+	hosted := strings.Index(sec, "a hosted memory server")
+	if first < 0 || paid < 0 || hosted < 0 || first > paid || first > hosted {
+		t.Fatalf("%s ## Shared memory: the memory option with sync must come before the others", setupSkill)
 	}
 	for _, s := range []string{
 		"recommended", "because", "only use Claude Code", "across machines", "across developers",
