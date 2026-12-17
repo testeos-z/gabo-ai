@@ -33,6 +33,7 @@ import (
 //go:embed gabo-assistant/scripts/*.sh gabo-assistant/references/*.md
 //go:embed gabo-cycle/references/*.md
 //go:embed gabo-coder/references/*.md
+//go:embed gabo-runtime-codex/references/*.md
 //go:embed gabo-standards/references/*.md
 //go:embed gabo-standards/scripts/*.sh gabo-standards/scripts/rules/*.sh gabo-standards/scripts/tests/*.sh
 var content embed.FS
