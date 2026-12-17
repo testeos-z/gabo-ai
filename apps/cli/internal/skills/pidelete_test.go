@@ -63,7 +63,7 @@ func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(mirror) != doc {
+	if string(mirror) != readCatalog(t, runtimePi) {
 		t.Error("plugins/codex/skills/gabo-runtime-pi/SKILL.md differs from the catalog source (S4, PD10)")
 	}
 	_, section, ok := strings.Cut(doc, "\n## Grants for an unattended Pi wave\n")
