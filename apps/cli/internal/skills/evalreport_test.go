@@ -20,7 +20,7 @@ func TestEvalRunnerGateCallsOnlyTheOutcomeValidator(t *testing.T) {
 	text := string(script)
 	requireIn(t, "eval-run.sh", text, []string{
 		`outcome validate ${specs[@]+"${specs[@]}"} "$f"`,
-		"gabo-outcome.json",
+		"gabo-outcome.toon",
 		`--spec "$s"`,
 	})
 	// The former prose parser and its field list are gone.
@@ -41,8 +41,8 @@ func TestEvalRunnerSkillStatesTheMethodEvidence(t *testing.T) {
 	requireIn(t, "gabo-eval-runner/SKILL.md", string(b), []string{
 		"## Method evidence",
 		"`gabo outcome validate`",
-		"`gabo-outcome.json`",
-		"`fail: outcome object missing (gabo-outcome.json)`",
+		"`gabo-outcome.toon`",
+		"`fail: outcome object missing (gabo-outcome.toon)`",
 		"`fail: outcome invalid: <first failing field>`",
 		"`fail: outcome validator not available (<gabo> outcome validate)`",
 		"`--spec`",

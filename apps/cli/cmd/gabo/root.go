@@ -14,6 +14,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/prompt"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/version"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers"
 )
 
 // deps holds everything the composition root wires into the slices.
@@ -50,5 +51,6 @@ func newRootCommand(d deps) *cobra.Command {
 	root.AddCommand(configshow.NewCommand(configLoader(d.runner, os.Getenv, os.Getwd)))
 	root.AddCommand(newOutcomeCommand(d.runner))
 	root.AddCommand(prompt.NewCommand(setupprompt.Text))
+	root.AddCommand(workers.NewCommand(workerFactory(d.runner, os.Getwd)))
 	return root
 }

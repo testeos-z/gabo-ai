@@ -35,7 +35,7 @@ func TestWakeRuleIsEngineDependent(t *testing.T) {
 		},
 	}
 	for name, phrases := range want {
-		doc := readCatalog(t, name)
+		doc := assistantDocFor(t, name)
 		requireIn(t, name, doc, phrases)
 		if strings.Contains(doc, "the runtime delivers each finished coder's outcome to this session and wakes it, and each wake") {
 			t.Fatalf("%s: still promises the wake without qualification", name)

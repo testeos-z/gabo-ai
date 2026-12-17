@@ -7,7 +7,7 @@ import "testing"
 // the paused report names the enforcement and spend lines.
 func TestCycleFixRoundLimitInLaunchInput(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"`fix round limit: <n>`", "when `wave.max_fix_rounds` is set",
 		"`STOPPED at fix round limit`", "the cap `max_fix_rounds`",
@@ -30,7 +30,7 @@ func TestCoderStopsAtFixRoundLimit(t *testing.T) {
 
 func TestAssistantPausedReportCarriesEnforcementAndSpendLines(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"cap lines of its Wave section", "wave-record.sh caps --engine <engine> --paused",
 	})

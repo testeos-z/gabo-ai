@@ -2,17 +2,32 @@ package gaboassistant
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
+// readSkill is SKILL.md with its references/: rules moved out of SKILL.md
+// (intent 0040 S6, plan T56) are still the skill's text.
 func readSkill(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile("SKILL.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	doc := string(b)
+	refs, err := filepath.Glob("references/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range refs {
+		rb, err := os.ReadFile(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc += "\n" + string(rb)
+	}
+	return doc
 }
 
 // Intent 0032 landing branches (assistant side): folder = branch name,

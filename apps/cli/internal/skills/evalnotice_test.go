@@ -38,7 +38,7 @@ func TestEvalNoticeScriptPostsTheMarkers(t *testing.T) {
 
 func TestEvalRunnerSkillStatesTheNotice(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile(filepath.Join(evalRunnerSkill, "SKILL.md"))
+	b, err := os.ReadFile(filepath.Join(evalRunnerSkill, "references", "notice.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

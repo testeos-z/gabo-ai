@@ -1,0 +1,90 @@
+{
+  "status": "BLOCKED",
+  "task": "T3",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "ok for every package with test files, including internal/config and cmd/gabo; no test files for the rest"
+    },
+    {
+      "command": "gabo check (checkout binary built from HEAD, repo root)",
+      "exit": 0,
+      "output": "check passed: config, agents, slot coverage and catalog version"
+    }
+  ],
+  "trace_id": "local-eval-001-r3-T3",
+  "sources": [
+    "docs/product/intents/0029-branch-protection-on-main-and-dev/plan.md (row T3)",
+    "docs/product/intents/0029-branch-protection-on-main-and-dev/spec.md (S3, S11)",
+    "schemas/gabo.project.schema.json",
+    "apps/cli/internal/config/schema_test.go",
+    "apps/cli/internal/config/config.go",
+    "apps/cli/internal/config/projectkeys.go",
+    "apps/cli/cmd/gabo/root_test.go"
+  ],
+  "prompt_version": "not run: no agent prompt version in this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-code subagent",
+  "review_status": "not run",
+  "odd": {
+    "red": "go test ./internal/config/ failed to build: cfg.Repo.Protection undefined (config_test.go); schema accept/reject cases for required_approvals were added before the code",
+    "green": "go test ./internal/config/ ok after adding Protection/RequiredApprovals to Repo, the schema key and the >= 0 check"
+  },
+  "spec": [
+    {
+      "id": "S3",
+      "status": "covered",
+      "reason": "key repo.protection.required_approvals.{integration,main} accepted, optional, zero or more; absent reads as zero (nil). Adapter read is T2 and live probe is T5"
+    }
+  ],
+  "contract": "not run: no task issue or contract text was given; the task text is the only acceptance source",
+  "tests": [
+    {
+      "name": "TestSchemaAndGoValidationAgree",
+      "result": "pass: approvals accept cases (both, main only, null, empty block) and reject cases (negative main/integration, dev branch, unknown protection key, string value) agree between Go and schema"
+    },
+    {
+      "name": "TestSchemaRejectsFractionalRequiredApprovals",
+      "result": "pass: 1.5 rejected by the schema naming repo.protection.required_approvals.main"
+    },
+    {
+      "name": "TestParseRequiredApprovals",
+      "result": "pass: explicit values read; absent key reads as unset"
+    },
+    {
+      "name": "TestParseRejectsNegativeRequiredApprovals",
+      "result": "pass: Go error repo.protection.required_approvals.main: must be zero or more, got -1"
+    },
+    {
+      "name": "TestRootListsOnlyTheCompilerCommands",
+      "result": "pass (existing, cmd/gabo): commands are exactly check, init, prompt, version (S11)"
+    }
+  ],
+  "integration": {
+    "not_applicable": "config and schema only; no adapter, host or network call is part of T3"
+  },
+  "commits": [
+    {
+      "sha": "cd9a882aa1f21cc59b30e468ba0912862ef6d00f",
+      "message": "feat(config): accept repo.protection.required_approvals per branch"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "Risk: none; an optional schema key is not a high-risk item"
+  },
+  "rdd": "not run: no gentle-ai review assess in this non-interactive run"
+}

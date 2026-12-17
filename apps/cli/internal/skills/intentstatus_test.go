@@ -31,10 +31,10 @@ func TestStatusTemplateFixesThePathColumnsLegendAndFooter(t *testing.T) {
 
 func TestAssistantSkillFixesTheStatusTableFormat(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/intent-status-table.md")
 	_, sec, ok := strings.Cut(doc, "## Intent Status Table")
 	if !ok {
-		t.Fatal("gabo-assistant/SKILL.md: no ## Intent Status Table section")
+		t.Fatal("gabo-assistant/references/intent-status-table.md: no ## Intent Status Table section")
 	}
 	sec, _, _ = strings.Cut(sec, "\n## ")
 	requireIn(t, "gabo-assistant Intent Status Table", sec, []string{

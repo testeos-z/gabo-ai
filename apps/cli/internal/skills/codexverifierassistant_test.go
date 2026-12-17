@@ -33,8 +33,8 @@ func TestCodexVerifierRuleSurfacesAgree(t *testing.T) {
 		doc     string
 		phrases []string
 	}{
-		"gabo-coder/SKILL.md": {
-			readCatalog(t, "gabo-coder/SKILL.md"),
+		"gabo-coder/references/fresh-context-verifier.md": {
+			readCatalog(t, "gabo-coder/references/fresh-context-verifier.md"),
 			[]string{"On Codex", verifierAloneLaunch, verifierDirectChild, "relays its result to you"},
 		},
 		"gabo-assistant/SKILL.md": {
@@ -42,7 +42,7 @@ func TestCodexVerifierRuleSurfacesAgree(t *testing.T) {
 			[]string{verifierAloneLaunch, verifierDirectChild, "relays its result to the coder", verifierLimitLine, "close its thread"},
 		},
 		"gabo-cycle/SKILL.md": {
-			readCatalog(t, "gabo-cycle/SKILL.md"),
+			readCycleSkill(t),
 			[]string{verifierAloneLaunch, verifierDirectChild, "relays its result to the coder", verifierLimitLine},
 		},
 		"gabo-runtime-codex/SKILL.md": {

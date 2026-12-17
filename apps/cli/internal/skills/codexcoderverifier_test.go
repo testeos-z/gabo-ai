@@ -38,7 +38,7 @@ func codexFenceText(t *testing.T, doc, info string) string {
 // template: the two verifier lines are replaced, every other byte is kept.
 func codexCoderBody(t *testing.T) string {
 	t.Helper()
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	if !strings.Contains(tmpl, codexCoderFromLaunch) {
 		t.Fatal("shared gabo-coder template lost the launch sentence Codex swaps")
 	}

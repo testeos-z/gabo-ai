@@ -28,7 +28,7 @@ func TestDirectiveReturnsListProposals(t *testing.T) {
 
 func TestPlanningRecordReadsMissingProposalsAsUnknown(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/planning-record.md")
 	i := strings.Index(doc, "## Planning Record")
 	if i < 0 {
 		t.Fatal("gabo-assistant/SKILL.md: missing the Planning Record section")

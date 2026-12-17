@@ -1,0 +1,91 @@
+{
+  "status": "BLOCKED",
+  "task": "T8",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output; build succeeded"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output; VET_EXIT=0"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "every package ok or no test files; TEST_EXIT=0"
+    },
+    {
+      "command": "gofmt -l apps/cli/internal/config apps/cli/internal/slices/check",
+      "exit": 0,
+      "output": "no files listed"
+    },
+    {
+      "command": "gabo check (copy: gabo.yaml models.claude.coder c, limits.allowed_models.claude [a])",
+      "exit": 1,
+      "output": "✗ .../gabo.yaml: models.claude.coder: value c is beyond limits.allowed_models.claude [a]; other failures are agent and reviewer-link drift in the copy, unrelated to this change"
+    },
+    {
+      "command": "gabo check (copy: same in gabo.local.yaml only, project limit [a])",
+      "exit": 1,
+      "output": "! .../gabo.local.yaml: key \"models.claude.coder\" value c is beyond the team limit limits.allowed_models.claude [a] and is ignored; exit 1 only from agent and reviewer-link drift in the copy"
+    }
+  ],
+  "trace_id": "not run: no trace id in this non-interactive run",
+  "sources": [
+    "docs/product/intents/0035-per-engine-role-models/plan.md",
+    "docs/product/intents/0035-per-engine-role-models/spec.md",
+    "apps/cli/internal/config/limits.go",
+    "apps/cli/internal/slices/check/command.go"
+  ],
+  "prompt_version": "not run: no agent prompt version recorded in this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5 (Claude Code agent)",
+  "review_status": "not run",
+  "odd": {
+    "red": "TestProjectLimitErrorsAllowedModels: engine-keyed, default and scalar cases returned no error; TestCheckFailsWhenTheProjectDefaultViolatesItsLimits/model: Failed = false",
+    "green": "after the change both tests pass; go test ./internal/config/ ./internal/slices/check/ ok; full go test ./... exit 0"
+  },
+  "spec": [
+    {
+      "id": "S8",
+      "status": "not covered",
+      "reason": "the literal binary run of the local-only case exits 1 because of unrelated agent-build and reviewer-link drift in the checkout copy; exit 0 is proven only by TestCheckWarnsOnAUserLayerAllowedModelsViolation (Failed = false) and the warning text is seen in the binary run"
+    }
+  ],
+  "contract": "not run: no task issue contract for this checkout",
+  "tests": [
+    {
+      "name": "TestProjectLimitErrorsAllowedModels",
+      "result": "pass after the change, 6 cases, red before"
+    },
+    {
+      "name": "TestCheckFailsWhenTheProjectDefaultViolatesItsLimits",
+      "result": "pass, includes the model case, red before"
+    },
+    {
+      "name": "TestCheckWarnsOnAUserLayerAllowedModelsViolation",
+      "result": "pass, warning names key, value and limit"
+    },
+    {
+      "name": "go -C apps/cli test ./...",
+      "result": "pass, exit 0"
+    }
+  ],
+  "integration": "not run: the literal binary exit code for the local-only case is blocked by unrelated agent and link drift; rebuild agents with gabo sync in a project that owns them",
+  "commits": [
+    {
+      "sha": "4b8d3bc12615db4bce5ca5a0ea237b0b6931ad75",
+      "message": "feat(config): report allowed_models violations in gabo check"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "Risk: none; config validation and help text, no high-risk item"
+  },
+  "rdd": "not run: receipt-driven development state not read in this run"
+}

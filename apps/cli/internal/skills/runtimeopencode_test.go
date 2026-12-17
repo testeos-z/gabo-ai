@@ -11,7 +11,15 @@ import (
 
 const runtimeOpenCode = "gabo-runtime-opencode/SKILL.md"
 
-func runtimeOpenCodeDoc(t *testing.T) string {
+// openCodeReferences are the files SKILL.md loads from its references/ folder
+// (intent 0040 S6): the moved text lives there.
+var openCodeReferences = []string{
+	"gabo-runtime-opencode/references/build-steps.md",
+	"gabo-runtime-opencode/references/sources.md",
+}
+
+// runtimeOpenCodeSkill returns SKILL.md alone.
+func runtimeOpenCodeSkill(t *testing.T) string {
 	t.Helper()
 	b, err := content.ReadFile(runtimeOpenCode)
 	if err != nil {
@@ -20,15 +28,36 @@ func runtimeOpenCodeDoc(t *testing.T) string {
 	return string(b)
 }
 
-// section returns the body of "## <name>" up to the next "## " heading.
+// runtimeOpenCodeDoc returns SKILL.md with every reference it loads: a rule
+// is pinned wherever the move put it, so the same text is served from there.
+func runtimeOpenCodeDoc(t *testing.T) string {
+	t.Helper()
+	doc := runtimeOpenCodeSkill(t)
+	for _, ref := range openCodeReferences {
+		doc += "\n" + readCatalog(t, ref)
+	}
+	return doc
+}
+
+// openCodeSection returns the body of every "## <name>" heading of doc (SKILL.md
+// and its references), each up to the next "## " heading.
 func openCodeSection(t *testing.T, doc, name string) string {
 	t.Helper()
-	_, s, ok := strings.Cut(doc, "\n## "+name+"\n")
-	if !ok {
+	var out []string
+	rest := doc
+	for {
+		_, after, ok := strings.Cut(rest, "\n## "+name+"\n")
+		if !ok {
+			break
+		}
+		sec, _, _ := strings.Cut(after, "\n## ")
+		out = append(out, sec)
+		rest = after
+	}
+	if len(out) == 0 {
 		t.Fatalf("%s: no ## %s section", runtimeOpenCode, name)
 	}
-	s, _, _ = strings.Cut(s, "\n## ")
-	return s
+	return strings.Join(out, "\n")
 }
 
 // The OpenCode runtime skill ships in the catalog (intent 0004 S2, D1).
@@ -78,7 +107,7 @@ func TestRuntimeOpenCodeDeclaresItsDirs(t *testing.T) {
 // The skill has the sections of its siblings, in this order (S2).
 func TestRuntimeOpenCodeSections(t *testing.T) {
 	t.Parallel()
-	doc := runtimeOpenCodeDoc(t)
+	doc := runtimeOpenCodeSkill(t)
 	var got []string
 	for _, l := range strings.Split(doc, "\n") {
 		if h, ok := strings.CutPrefix(l, "## "); ok {
@@ -190,7 +219,7 @@ func TestRuntimeOpenCodeWritesTheAgentShape(t *testing.T) {
 	if len(bl) < 3 || !strings.HasPrefix(bl[2], "Skills: ") {
 		t.Errorf("body third line does not start with Skills: :\n%s", body)
 	}
-	for _, want := range []string{"`.opencode/agents/<id>.md`", "no other key", "double quotes", "`mode: subagent`", "frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-coder`"} {
+	for _, want := range []string{"`.opencode/agents/<id>.md`", "no other key", "double quotes", "`mode: subagent`", "frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-worker-coder` and its alias `gabo-coder`"} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("%s: missing %q", runtimeOpenCode, want)
 		}
@@ -247,7 +276,7 @@ func TestRuntimeOpenCodeToolMap(t *testing.T) {
 	mustContainIn(t, "## Tool Map", s,
 		"No capability maps to a launch tool: every spec agent gets one `subagent` deny rule, after the rules of the table and before the `skill` rule (intent 0015 S6, D7)",
 		"The main session launches each spec agent and no agent launches another",
-		"`gabo-coder` runs `{{reviewer_script}}` through `shell`, which its spec lists, so `shell` stays at the owner's setting and no rule is written for the run",
+		"`gabo-worker-coder` runs `{{reviewer_script}}` through `shell`, which its spec lists, so `shell` stays at the owner's setting and no rule is written for the run",
 	)
 	for _, want := range []string{"`deny`", "left at the owner's setting", "`{action, resource, effect}`", "last matching rule wins"} {
 		if !strings.Contains(s, want) {
@@ -484,7 +513,7 @@ var textFence = regexp.MustCompile("(?ms)^( *)```text\n(.*?)\n *```$")
 func TestRuntimeOpenCodeCoderWorktreeStep(t *testing.T) {
 	t.Parallel()
 	steps := openCodeSection(t, runtimeOpenCodeDoc(t), "Build Steps")
-	if !strings.Contains(steps, "For `gabo-coder` only, write this paragraph between the `Skills:` line and `<filled body>`") {
+	if !strings.Contains(steps, "For `gabo-worker-coder` and its alias `gabo-coder` only, write this paragraph between the `Skills:` line and `<filled body>`") {
 		t.Errorf("## Build Steps: does not place the coder worktree step in the gabo-coder body")
 	}
 	m := textFence.FindStringSubmatch(steps)

@@ -176,6 +176,7 @@ func (u *UseCase) Run() (Report, error) {
 	if err := u.checkDesign(&r); err != nil {
 		return Report{}, err
 	}
+	u.checkSkillDRI(&r)
 	if !r.Failed {
 		r.Lines = append(r.Lines, PassedLine)
 	}
@@ -371,6 +372,9 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 			return err
 		}
 		for _, id := range spec.IDs() {
+			if target := spec.AliasOf(id); target != "" {
+				r.warn(fmt.Sprintf("agent %s is an alias of %s (runtime %s); the alias is removed in the next minor release (intent 0041 S9)", id, target, rt))
+			}
 			names := files[id]
 			if len(names) == 0 {
 				r.fail("✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)

@@ -23,17 +23,14 @@ var malformedMethodology = map[string]any{
 	"rdd":         "granted",
 }
 
-func TestValidateRequiresMethodologyFields(t *testing.T) {
+// 0041 S2 and D6: the methodology fields are optional; an absent one is accepted.
+func TestValidateAcceptsAbsentMethodologyFields(t *testing.T) {
 	for _, f := range methodologyFields {
 		t.Run(f, func(t *testing.T) {
 			m := loadValid(t)
 			delete(m, f)
-			err := Validate(encode(t, m))
-			if err == nil {
-				t.Fatalf("outcome without %s accepted", f)
-			}
-			if !strings.Contains(err.Error(), f) {
-				t.Fatalf("error does not name %s: %v", f, err)
+			if err := Validate(encode(t, m)); err != nil {
+				t.Fatalf("outcome without %s rejected: %v", f, err)
 			}
 		})
 	}

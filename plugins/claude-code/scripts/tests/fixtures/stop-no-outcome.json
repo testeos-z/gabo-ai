@@ -1,0 +1,6 @@
+{
+  "hook_event_name": "SubagentStop",
+  "agent_type": "gabo-coder",
+  "stop_hook_active": false,
+  "last_assistant_message": "done"
+}

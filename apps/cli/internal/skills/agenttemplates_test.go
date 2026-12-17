@@ -68,8 +68,15 @@ func TestEverySpecAgentHasATemplateAndEveryTemplateASpecEntry(t *testing.T) {
 	used := map[string]bool{}
 	for _, a := range spec.Agents {
 		p := path.Join(agentspec.Dir, a.Template)
-		if want := "agents/" + a.ID + ".md"; a.Template != want {
-			t.Errorf("agent %s: template %q, want %q (named after the spec id)", a.ID, a.Template, want)
+		want := "agents/" + a.ID + ".md"
+		if a.AliasOf != "" {
+			want = "agents/" + a.AliasOf + ".md"
+		}
+		if a.Profile != "" {
+			want = "agents/" + sharedWorkerTemplate
+		}
+		if a.Template != want {
+			t.Errorf("agent %s: template %q, want %q (named after the spec id, or the alias target's)", a.ID, a.Template, want)
 		}
 		if _, ok := tpls[p]; !ok {
 			t.Errorf("agent %s: template %s not embedded", a.ID, p)
@@ -182,10 +189,10 @@ func TestCatalogHasSixAgentsLaunchedByTheMainSession(t *testing.T) {
 		}
 	}
 	spec := embeddedByPath(t)[agentspec.Dir+"/agents.yaml"]
-	if n := strings.Count(spec, "\n  - id: "); n != 6 {
-		t.Errorf("agents.yaml: %d agents, want 6", n)
+	if n := strings.Count(spec, "\n  - id: "); n != 10 {
+		t.Errorf("agents.yaml: %d agents, want 10", n)
 	}
-	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]"} {
+	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task, gabo-workers]"} {
 		if !strings.Contains(spec, s) {
 			t.Errorf("agents.yaml: missing %q", s)
 		}
@@ -203,7 +210,7 @@ func TestCatalogHasSixAgentsLaunchedByTheMainSession(t *testing.T) {
 		"`read`, `search`, `edit`, `shell`, `git`, `tracker`, `repository-host`, `memory`, `web`, `skills` |",
 		"gets the link of every `main_session.skills` entry",
 		"a shared `.agents/skills` link stays while any listed engine uses that directory",
-		"the template that carries the slot is `gabo-coder`",
+		"the template that carries the slot is `gabo-worker-coder`",
 	} {
 		if !strings.Contains(skill, s) {
 			t.Errorf("gabo-agent-templates/SKILL.md: missing %q", s)
@@ -507,7 +514,7 @@ func TestMainSessionEntriesRunTheWaveWithTheCycleSkill(t *testing.T) {
 // bullet of 0.2.10 without its Pi wording; the coder launches no agent.
 func TestCoderTemplateRunsTheReviewerScript(t *testing.T) {
 	t.Parallel()
-	doc := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	doc := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	for _, s := range []string{
 		"an agent of the gabo assistant", "You launch no agent",
 		"report `REJECTED: expected \"PR #<n> head <40-hex sha>\"` and run nothing",
@@ -539,7 +546,7 @@ func TestCoderTemplateRunsTheReviewerScript(t *testing.T) {
 // clean verdict whose merge was skipped by a CONFLICTING PR.
 func TestCoderTemplateMergesDevOnAConflictingCleanPR(t *testing.T) {
 	t.Parallel()
-	doc := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	doc := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	for _, s := range []string{
 		"After a clean review that is not yet merged, end HANDED and stay resumable; never poll.",
 		"except `verdict=clean merge=skipped` with the PR `CONFLICTING`",
