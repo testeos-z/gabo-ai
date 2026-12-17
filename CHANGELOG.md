@@ -2,6 +2,16 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.16.0 - 2026-12-17
+
+This is a draft for owner review; not yet approved for publication. Release 0.15.0 was skipped. This release carries the work merged into `dev` since release 0.14.0 (PR #1280): intent 0041 (the follow-up of intent 0040) and the prerequisites of intent 0044. Its tasks are listed in the [release notes](docs/releases/v0.16.0.md).
+
+The engine proofs of intent 0044 are not verified yet: the per-engine notes say so.
+
+The OpenCode stage gate is the npm package `@gabo-ai/opencode@0.16.0`. `gabo init` writes it into the OpenCode `plugins` entry once the owner step publishes it; the file copy stays as the fallback.
+
+[Release notes](docs/releases/v0.16.0.md)
+
 ## v0.14.0 - 2026-12-16
 
 Intent 0040: profile workers, human-like review and measured skills. This release ships the tasks merged into the intent branch; releases 0.11.0 to 0.13.0 were skipped. The tasks that are not merged move to intent 0041 (follow-up), and T33, the intent close audit, did not run.
