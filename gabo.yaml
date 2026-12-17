@@ -14,7 +14,7 @@ repo:
 runtimes:
   coder: session
   reviewer: session
-  assistant: claude
+  assistant: [claude, codex, opencode, pi]
 
 # Adapters are the Claude Code skills that fill each slot contract (TRD 9.1).
 slots:
