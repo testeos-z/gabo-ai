@@ -18,7 +18,7 @@ const (
 
 func TestCycleTraceRecordsEveryMemoryWriteByEntry(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	trace := section(t, doc, "- Trace (D17)", "\n\n")
 	requireIn(t, "gabo-cycle Trace", trace, []string{
 		savesAdd + " after every memory write of the wave",

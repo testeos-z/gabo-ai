@@ -20,7 +20,7 @@ func TestWaveReportCapLinesAreTheScriptOutput(t *testing.T) {
 
 func TestCyclePauseRunsCapsPaused(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		capsCall + " --paused", "paused report", "cycle returns its output in the paused report",
 	})

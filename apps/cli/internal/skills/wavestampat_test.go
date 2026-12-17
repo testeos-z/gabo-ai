@@ -9,7 +9,7 @@ import (
 // PR's own times and wave-reported first in the report step.
 func TestCycleStampsPREventsWithTheirOwnTimes(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	outcome := section(t, doc, "\n6. On each outcome", "\n7. The wave closes")
 	requireIn(t, "gabo-cycle step 6", outcome, []string{
 		"`repository_host` read PR status (GitHub: `gh pr view <pr> --json createdAt,mergedAt`)",
@@ -25,7 +25,7 @@ func TestCycleStampsPREventsWithTheirOwnTimes(t *testing.T) {
 
 func TestCycleStampsWaveReportedFirstWithoutAt(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	report := section(t, doc, "\n8. Report:", "\n## Output Contract")
 	requireIn(t, "gabo-cycle step 8", report, []string{
 		"Report: as the first command of this step, run `sh .gabo/skills/gabo-wave-report/scripts/wave-record.sh --wave <run id> stamp wave-reported` (never with `--at`)",

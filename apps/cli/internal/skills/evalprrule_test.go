@@ -16,7 +16,7 @@ import (
 
 func TestEvalPRRuleInCycle(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"Eval PR rule (intent 0040 S2, D1)",
 		"a task PR of intent 0040",
 		"names the baseline file `evals/baseline/baseline.json`",

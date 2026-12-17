@@ -10,7 +10,7 @@ import (
 // outcomes. A missing value reads `not run: <reason>`.
 func TestCycleStep6WritesTheTaskTraceLines(t *testing.T) {
 	t.Parallel()
-	s := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	s := step6(t, readCycleSkill(t))
 	requireIn(t, "gabo-cycle step 6", s, []string{
 		"the trace gets one task line per outcome",
 		"`task <id>: RDD: <outcome>; ODD: <RED/GREEN or exception>; gates: done <passed or refused>, report <passed or refused>`",

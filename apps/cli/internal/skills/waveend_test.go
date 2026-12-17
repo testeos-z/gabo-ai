@@ -7,7 +7,7 @@ import "testing"
 // does not end the wave.
 func TestCycleWaveEndIsTheReportEntry(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"the wave ends at the wave report entry in its trace, never at an engine event",
 		"an `agent_settled` while a background coder return is pending does not end the wave",

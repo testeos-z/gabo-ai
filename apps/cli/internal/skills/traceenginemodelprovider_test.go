@@ -49,7 +49,7 @@ func TestCoderPRBodyTraceEngineModelProvider(t *testing.T) {
 
 func TestCycleLedgerTraceEngineModelProvider(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle", doc, []string{
 		"each task's ledger entry also carries three fields, " + traceLabels,
 		"The engine value is always the session engine (the coders run in-process on it), never read from `runtimes.coder` and never `session`",
@@ -120,6 +120,9 @@ func TestTraceReadsTheAppliedValueFromConfigShow(t *testing.T) {
 	cols := showLine(t, res, "models.coder")
 	for _, name := range []string{"gabo-coder/SKILL.md", "gabo-cycle/SKILL.md"} {
 		doc := readCatalog(t, name)
+		if name == "gabo-cycle/SKILL.md" {
+			doc = readCycleSkill(t)
+		}
 		i := columnNamed(doc)
 		if i < 0 || i >= len(cols) || cols[i] != "m" {
 			t.Errorf("%s: names value column %d of %q, want the value %q", name, i+1, cols, "m")
@@ -160,7 +163,7 @@ func loadRoles(t *testing.T, project, local string) config.Resolution {
 // Intent 0035 S10: the recorded value follows what config show says is applied.
 func TestTraceRecordsTheAppliedModelOnly(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	v, a := columnNamed(doc), appliedColumnNamed(doc)
 	if v < 0 || a < 0 {
 		t.Fatalf("gabo-cycle names value column %d and applied column %d", v, a)
