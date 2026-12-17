@@ -51,7 +51,15 @@ func NativeKeysFor(engine string) (NativeKeys, bool) {
 // agentRole maps an agent id of agents.yaml (gabo-<role>) to its role in
 // ModelRoles; the pseudo-role default and the reviewer, a script skill with no
 // agent file (intent 0035 D9), are not agents.
+// agentRoleAliases are the agent ids that do not follow gabo-<role>: the code
+// worker and its alias for one minor release (intent 0041 S9, D3) take the
+// coder role.
+var agentRoleAliases = map[string]string{"gabo-worker-coder": "coder", "gabo-coder": "coder"}
+
 func agentRole(id string) (string, bool) {
+	if role, ok := agentRoleAliases[id]; ok {
+		return role, true
+	}
 	role, ok := strings.CutPrefix(id, "gabo-")
 	if !ok || role == "default" || role == "reviewer" {
 		return "", false

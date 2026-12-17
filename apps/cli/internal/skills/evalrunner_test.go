@@ -28,6 +28,7 @@ func TestEvalRunnerShipsItsScriptAndCopies(t *testing.T) {
 		"SKILL.md", "scripts/eval-set.sh", "scripts/tests/eval-set.test.sh",
 		"scripts/eval-run.sh", "scripts/tests/eval-run.test.sh",
 		"scripts/wave-case.sh", "scripts/tests/wave-case.test.sh",
+		"references/notice.md",
 	} {
 		want := evalRunnerSkill + "/" + rel
 		var data []byte

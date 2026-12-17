@@ -17,8 +17,8 @@ var want = []string{
 	"gabo-adapter-writer", "gabo-agent-host-local", "gabo-agent-host-railway-orca", "gabo-agent-templates", "gabo-assistant", "gabo-coder", "gabo-config-writer", "gabo-contract-agent-host", "gabo-contract-direct-sessions",
 	"gabo-contract-memory", "gabo-contract-methodology", "gabo-contract-notifications",
 	"gabo-contract-repository-host", "gabo-contract-reviewer-placement", "gabo-contract-tasks", "gabo-cycle", "gabo-db-master", "gabo-dev-lead",
-	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-standards", "gabo-status", "gabo-status-task", "gabo-status-wave",
-	"gabo-wave-report",
+	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-profile-design", "gabo-profile-docs", "gabo-profile-math", "gabo-review-design", "gabo-review-e2e", "gabo-review-rubric", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-standards", "gabo-status", "gabo-status-task", "gabo-status-wave",
+	"gabo-wave-report", "gabo-workers",
 }
 
 // contracts maps each contract skill to its TRD 9.1 operations, in order, and
@@ -182,30 +182,32 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 		},
 		// J9 and R16/R18: spokesperson, identity resolution and terminal rules; D23 task close.
 		"gabo-assistant/SKILL.md": {
-			"default point of contact", "Never block", "only the owner", "user.email",
-			"`developers`", "global `alias` wins", "Ask once", "No `gabo` command",
-			"`tone`", "`language`", "terminal",
-			"resume the owning coder", "PR #<n> merged", "D23", "close report",
-			// T026: J3 and J4 wave start and report, modes, decision records, comfort
-			// question and the personalization layers (D22).
-			"## Wave Start", "load the `gabo-cycle` skill", "## Wave Close", "UX 1.5",
-			"`Wave <n>: <done> done, <blocked> blocked`", "answer and resolver",
-			"one numbered table", "one closing question", "`interaction_level`", "`low`", "`balanced`", "`high`",
-			"never prompt", "save decision", "`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task`",
-			"list decisions", "filter", "critical question", "directiva",
-			"comfort question", "fewer, about right, or more", "`gabo check`",
-			"## Personalization", "stable layer", "learning layer", "`user/preferences`",
-			"global scope", "project scope", "about 3 times", "read preferences", "save preference",
-			"secrets", "sensitive", "setup start", "time since setup start", "first wave report",
-			// The setup start is saved only once a memory slot exists; the wave start survives a restart.
-			"after `gabo-setup` verifies the `memory` slot", "save wave trace",
-			// T061: the summary and the comfort answer follow gabo-wave-report.
-			"`gabo-wave-report`",
-			// S11, S14: one wave per intent, chained only by `wave.after`.
-			"## Wave Start", "next eligible intent", "`spec.md` the owner accepted",
-			"never accept a spec", "has unblocked tasks", "`wave.after`",
-			"`next`: start the next eligible intent", "`wait`: stop and report",
-			"no eligible intent", "wait in either case", "unset means `wait`",
+			"default point of contact", "Never block", "only the owner", "user.email", "`developers`", "global `alias` wins",
+			"Ask once", "No `gabo` command", "`tone`", "`language`", "terminal", "resume the owning coder",
+			"PR #<n> merged", "D23", "close report", "## Wave Start", "load the `gabo-cycle` skill", "## Wave Close",
+			"answer and resolver", "one numbered table", "one closing question", "`interaction_level`", "`low`",
+			"`balanced`", "`high`", "never prompt", "save decision", "`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task`",
+			"list decisions", "filter", "critical question", "directiva", "comfort question", "`gabo check`",
+			"## Personalization", "stable layer", "learning layer", "`user/preferences`", "read preferences",
+			"secrets", "setup start", "## Wave Start",
+		},
+		// T56: these pins moved with their rules into references/ (intent 0041 S6).
+		"gabo-assistant/references/wave-start.md": {
+			"sensitive", "save wave trace", "next eligible intent", "`spec.md` the owner accepted", "never accept a spec",
+			"has unblocked tasks",
+		},
+		// T56: these pins moved with their rules into references/ (intent 0041 S6).
+		"gabo-assistant/references/wave-close.md": {
+			"UX 1.5", "`Wave <n>: <done> done, <blocked> blocked`", "fewer, about right, or more", "time since setup start",
+			"first wave report", "after `gabo-setup` verifies the `memory` slot", "`gabo-wave-report`", "`wave.after`",
+			"`next`: start the next eligible intent", "`wait`: stop and report", "no eligible intent", "wait in either case",
+			"unset means `wait`",
+		},
+		// T56: these pins moved with their rules into references/ (intent 0041 S6).
+		"gabo-assistant/references/personalization.md": {
+			"global scope", "project scope", "about 3 times", "save preference",
+		},
+		"gabo-assistant/references/intervene-in-a-task.md": {
 			// T033: J5 intervene in a task: mediate by default, offer a direct session
 			// once after three mediated exchanges (APP_FLOW A5), open it through the
 			// `direct_sessions` slot, resume from the traces; R14, R18, D9, D18.
@@ -262,8 +264,12 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 		},
 	}
 	for _, f := range files {
+		data := string(f.Data)
+		if f.Path == "gabo-cycle/SKILL.md" {
+			data = readCycleSkill(t)
+		}
 		for _, s := range want[f.Path] {
-			if !strings.Contains(string(f.Data), s) {
+			if !strings.Contains(data, s) {
 				t.Errorf("%s: missing %q", f.Path, s)
 			}
 		}
@@ -725,7 +731,7 @@ func TestWaveReportFormatLivesInOneSkill(t *testing.T) {
 				}
 			}
 		case "gabo-agent-templates/agents.yaml":
-			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]") {
+			if !strings.Contains(string(f.Data), "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task, gabo-workers]") {
 				t.Errorf("%s: the main session must load gabo-cycle and gabo-wave-report", f.Path)
 			}
 		}

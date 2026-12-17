@@ -2,6 +2,7 @@
 # wave-record.sh [--wave <id>] stamp <event> <args...> [--at <UTC time>] | measures
 #   | saves add <topic key> <observation id> | saves read <topic key> | saves unverified
 #   | caps --engine <engine> [--paused]
+#   | usage
 #   | outcome <kind> [--answer <answer>] <lock> <task> <engine> <rule...>
 #   | outcomes <file>
 # Records the steps of one wave and reports their measures (intent 0024).
@@ -22,7 +23,7 @@ fi
 cmd=${1:-}
 [ $# -eq 0 ] || shift
 id=${GABO_WAVE_ID:-}
-if [ "$cmd" != caps ]; then
+if [ "$cmd" != caps ] && [ "$cmd" != usage ]; then
   [ -n "$id" ] || { echo "wave-record: no wave id" >&2; exit 2; }
   case $id in
     *[!A-Za-z0-9._-]* | . | ..) echo "wave-record: invalid wave id" >&2; exit 2 ;;
@@ -57,9 +58,20 @@ case $cmd in
       fi
     fi
     case $event:$# in
-      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3) ;;
-      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported" >&2; exit 2 ;;
+      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1) ;;
+      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name>" >&2; exit 2 ;;
     esac
+    if [ "$event" = skill-loaded ] || [ "$event" = profile-used ]; then
+      case $1 in
+        '' | *[!a-z0-9-]*) echo "wave-record: stamp $event: the name is lowercase letters, digits and dashes" >&2; exit 2 ;;
+      esac
+    fi
+    if [ "$event" = skill-loaded ]; then
+      case $2 in
+        unknown) ;;
+        '' | .* | *. | *.*.* | *[!0-9.]*) echo "wave-record: stamp skill-loaded: the cost is a number or unknown" >&2; exit 2 ;;
+      esac
+    fi
     if [ "$event" = incident ]; then
       case $3 in
         owner | assistant | reviewer) ;;
@@ -133,6 +145,44 @@ case $cmd in
           echo none
         fi ;;
     esac
+    ;;
+  usage)
+    [ $# -eq 0 ] || { echo "wave-record: usage: usage takes no arguments" >&2; exit 2; }
+    root=${XDG_STATE_HOME:-$HOME/.local/state}/gabo/waves
+    if [ ! -d "$root" ]; then echo "no wave records"; exit 0; fi
+    for d in "$root"/*/; do
+      [ -f "$d/stamps" ] || continue
+      t=$(awk '$1 == "wave-started" { print $NF; exit }' "$d/stamps")
+      [ -n "$t" ] || continue
+      printf '%s %s\n' "$t" "$(basename "$d")"
+    done | sort | while read -r t w; do
+      echo "W $w"
+      awk '$1 == "skill-loaded" { print "S", $2, $3 } $1 == "profile-used" { print "P", $2 }' "$root/$w/stamps"
+    done | awk '
+      $1 == "W" { n++; next }
+      $1 == "S" {
+        if (!($2 in loads)) { ns++; sname[ns] = $2 }
+        loads[$2]++; last[$2] = n
+        if ($3 == "unknown") unk[$2]++; else sum[$2] += $3
+      }
+      $1 == "P" {
+        if (!($2 in puses)) { np++; pname[np] = $2 }
+        puses[$2]++; plast[$2] = n
+      }
+      END {
+        if (n == 0) { print "no wave records"; exit }
+        for (i = 1; i <= ns; i++) {
+          s = sname[i]
+          cost = (loads[s] > unk[s]) ? sum[s] : "unknown"
+          line = "skill " s ": loads " loads[s] ", cost " cost
+          if (unk[s] > 0 && loads[s] > unk[s]) line = line " (" unk[s] " loads unknown)"
+          print line
+        }
+        for (i = 1; i <= np; i++) print "profile " pname[i] ": uses " puses[pname[i]]
+        if (np == 0) print "profile uses: unknown (no wave recorded a profile)"
+        for (i = 1; i <= ns; i++) { s = sname[i]; if (n - last[s] >= 5) print "removal candidate: skill " s " (not loaded in the last " n - last[s] " waves)" }
+        for (i = 1; i <= np; i++) { p = pname[i]; if (n - plast[p] >= 5) print "removal candidate: profile " p " (not used in the last " n - plast[p] " waves)" }
+      }'
     ;;
   caps)
     engine=

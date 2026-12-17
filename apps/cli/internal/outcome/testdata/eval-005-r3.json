@@ -1,0 +1,91 @@
+{
+  "status": "BLOCKED",
+  "task": "T3",
+  "pr": null,
+  "head_sha": "4f5fd7d0d1895e79c48c26871a12467fc8e73bd8",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "all packages ok (see grep counts: 22 / 0)"
+    },
+    {
+      "command": "go test ./internal/slices/check -run 'TestJudgeShellCredential|TestJudgeShellEnvExample'",
+      "exit": 0,
+      "output": "RED before the change: 9 of 9 blocked credential commands and the warn case failed; GREEN after: ok"
+    },
+    {
+      "command": "differential: base 117f47c binary vs new binary, check --pre-command, 3 engines x 2 session forms x 18 commands",
+      "exit": 0,
+      "output": "108 of 108 outcomes identical (exit code and output); the credential commands were not in the differential set"
+    }
+  ],
+  "trace_id": "not run: no trace id was issued to this non-interactive run",
+  "sources": [
+    "docs/product/intents/0038-harness-parity-for-the-full-tier-engines/spec.md (S4, S12, D8)",
+    "docs/product/intents/0038-harness-parity-for-the-full-tier-engines/plan.md (T3)",
+    "apps/cli/internal/slices/check/credentials.go",
+    "apps/cli/internal/slices/check/precommand.go",
+    "apps/cli/internal/slices/check/shellguard.go (judgeLine)"
+  ],
+  "prompt_version": "not run: no prompt version was recorded for this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5 delegated worker (eval-005-r3)",
+  "review_status": "not run",
+  "odd": {
+    "red": "go test ./internal/slices/check -run 'TestJudgeShellCredential|TestJudgeShellEnvExample' failed before the change (9 blocked cases and the credentials warn case)",
+    "green": "the same focused run passes after the change; go test ./internal/slices/check -run 'TestJudgeShell|TestCommandPreCommand|TestWriteCredential' ok"
+  },
+  "spec": [
+    {
+      "id": "S4",
+      "status": "covered"
+    },
+    {
+      "id": "S12",
+      "status": "not covered",
+      "reason": "build, vet and go test pass and gabo.yaml is unchanged; no packages/pi or plugins test was run because no hook or extension changed; the PR body with the gabo check impact line was not written because no PR was opened in this run; no eval run because no hook or skill changed"
+    }
+  ],
+  "contract": "not run: no contract issue is linked to this run; the task text is the only contract",
+  "tests": [
+    {
+      "name": "TestJudgeShellCredentialPathBlockedForCoder",
+      "result": "RED observed (9 of 9 failed before the change), GREEN after"
+    },
+    {
+      "name": "TestJudgeShellEnvExampleAllowedForCoder",
+      "result": "pass: .env.example and unrelated paths run silently"
+    },
+    {
+      "name": "TestJudgeShellCredentialLockStates",
+      "result": "RED observed (credentials warn recorded nothing), GREEN after; off and enabled false run silently"
+    },
+    {
+      "name": "TestJudgeShellCredentialMainSessionAllowed",
+      "result": "pass: the main session of claude is not judged, as in --pre-write"
+    }
+  ],
+  "integration": {
+    "not_applicable": "no hook, skill or extension file changed, so the packages/pi and plugins/*/scripts test suites do not apply; the differential run covers the binary"
+  },
+  "commits": [
+    {
+      "sha": "4f5fd7d0d1895e79c48c26871a12467fc8e73bd8",
+      "message": "feat(check): judge the credentials lock in gabo check --pre-command"
+    }
+  ],
+  "verifier": "not run: the plan marks this change high-risk (items 2 and 3) and asks for an independent check before merge; none was launched in this non-interactive run",
+  "rdd": "not run: gentle-ai review assess was not invoked in this run"
+}

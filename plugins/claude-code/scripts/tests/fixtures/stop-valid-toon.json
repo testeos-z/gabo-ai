@@ -1,0 +1,6 @@
+{
+  "hook_event_name": "SubagentStop",
+  "agent_type": "gabo-coder",
+  "stop_hook_active": false,
+  "last_assistant_message": "Final report.\n\n```toon\nauthor: gabo-coder\nchecks[2]{command,exit,output}:\n  go -C apps/cli build ./...,0,\"\"\n  go -C apps/cli test ./...,0,ok\ncommits[1]{message,sha}:\n  \"feat(outcome): validate methodology fields\",0123456789abcdef0123456789abcdef01234567\ncontract: written on the task issue\ncost: 0.42\nhead_sha: 0123456789abcdef0123456789abcdef01234567\nintegration:\n  name: TestOutcomeValidate\n  result: ok\nmodel: claude-haiku-5-5\nodd:\n  green: TestValidateRequiresMethodologyFields passes\n  red: \"TestValidateRequiresMethodologyFields: outcome without odd accepted\"\npr:\n  number: 42\n  url: \"https://github.com/testeos-z/gabo-ai/pull/42\"\nprompt_version: gabo-coder@1\nrdd:\n  assessed: []\n  outcome: off\nreview_status: pending\nsources[1]: docs/product/intents/0040-profile-workers-human-like-review-and-measured-skills/spec.md#S7\nspec[2]{id,status}:\n  S27,covered\n  S7,covered\nstatus: HANDED\ntask: T8\ntests[1]{name,result}:\n  TestValidateRequiresMethodologyFields,ok\ntrace_id: I0040-T8-claude-1\nverifier: \"not run: launched by the assistant on the head SHA\"\n```"
+}

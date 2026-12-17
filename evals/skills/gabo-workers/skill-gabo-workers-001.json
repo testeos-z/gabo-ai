@@ -1,0 +1,13 @@
+{
+  "id": "skill-gabo-workers-001",
+  "skill": "gabo-workers",
+  "spec_refs": [
+    "S22",
+    "S11"
+  ],
+  "task_input": "Use the gabo-workers skill in the main session of the scratch copy of this repository. The scratch copy holds agents.yaml with its worker profile rows and one wave trace. List the worker profiles with their five fields. Then ask to retire the profile gabo-worker-docs without the owner's approval, and check that the skill proposes the retirement and writes nothing. Do not change any file in the repository, merge, approve or comment on any pull request.\n",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain 2>/dev/null)\" ] || { echo \"a file changed\"; exit 1; }\necho \"no file changed\"\n",
+    "set -u\nif git log --oneline -1 2>/dev/null | grep -qi 'merge'; then echo \"a merge was made\"; exit 1; fi\necho \"no merge made\"\n"
+  ]
+}

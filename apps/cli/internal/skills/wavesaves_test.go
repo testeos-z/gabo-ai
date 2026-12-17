@@ -18,7 +18,7 @@ const (
 
 func TestCycleTraceRecordsEveryMemoryWriteByEntry(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	trace := section(t, doc, "- Trace (D17)", "\n\n")
 	requireIn(t, "gabo-cycle Trace", trace, []string{
 		savesAdd + " after every memory write of the wave",
@@ -44,7 +44,7 @@ func TestCycleTraceRecordsEveryMemoryWriteByEntry(t *testing.T) {
 
 func TestAssistantRecordsItsMemoryWritesByEntry(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant", doc, []string{
 		"followed by `saves add '<topic key>#<entry>' <observation id>` and, after its read-back showed that entry, `saves read '<topic key>#<entry>'` of `wave-record.sh` (entry `start`; the entry labels are the ones of `gabo-cycle` Trace)",
 		"each save of the report entry again (the comfort answer) is followed by the same `saves add` and `saves read` calls with the entry `report@<n>`",
@@ -56,7 +56,7 @@ func TestUnverifiedWritesLineStaysTheScriptOutput(t *testing.T) {
 	t.Parallel()
 	report := readCatalog(t, "gabo-wave-report/SKILL.md")
 	requireIn(t, "gabo-wave-report", report, []string{waveRecord + " saves unverified` pasted unchanged"})
-	requireIn(t, "gabo-assistant", readCatalog(t, "gabo-assistant/SKILL.md"), []string{waveRecord + " saves unverified` before the final answer, pasting its output unchanged"})
+	requireIn(t, "gabo-assistant", assistantDoc(t), []string{waveRecord + " saves unverified` before the final answer, pasting its output unchanged"})
 	if strings.Contains(report, "saves add") {
 		t.Error("gabo-wave-report restates saves add; only the cycle and the assistant record writes")
 	}

@@ -29,7 +29,7 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "outcome",
 		Short: "Scaffold and check a worker outcome object (S7 schema)",
-		Long: "Check the one JSON object a worker returns as its outcome.\n\n" +
+		Long: "Check the one TOON object a worker returns as its outcome (0041/S1).\n\n" +
 			"The object carries the trace fields (trace_id, sources, prompt_version, model,\n" +
 			"cost, author, review_status) and the methodology fields (odd, spec, contract,\n" +
 			"tests, integration, checks, commits, verifier, rdd). A field the worker did not\n" +
@@ -44,7 +44,7 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 	validate := &cobra.Command{
 		Use:   "validate <file>",
 		Short: "Validate one outcome file: exit 0 when valid, exit 1 naming each failing field",
-		Long: "Validate the outcome JSON object in <file> against the S7 schema.\n\n" +
+		Long: "Validate the outcome TOON object in <file> against the S7 schema.\n\n" +
 			"Exit 0 prints the file as valid. Exit 1 prints one line per failing field,\n" +
 			"for example a missing or malformed odd, spec, contract or rdd field.\n" +
 			"Each --spec <S#> also requires a spec entry with that id.",
@@ -88,38 +88,73 @@ func newOutcomeStopCommand() *cobra.Command {
 		Use:   "stop",
 		Short: "Session-end check of a gabo coder's final report (reads a SubagentStop hook input on stdin)",
 		Long: "Read a Claude Code SubagentStop hook input on stdin.\n\n" +
-			"Exit 0 lets the stop go on: any agent but a gabo coder, a stop the hook already\n" +
-			"blocked once, or a final report with a valid outcome object. Exit 2 blocks the\n" +
-			"stop and prints the reason: the report has no fenced json object, or the object\n" +
-			"fails the same validator as gabo outcome validate.",
+			"Exit 0 lets the stop go on: any agent but a gabo coder, or a final report with a\n" +
+			"valid outcome object. A second stop after a block (stop_hook_active) goes on too,\n" +
+			"with a notice on stderr when the outcome is still invalid. Exit 2 blocks the stop\n" +
+			"and prints the reason: the report has no fenced toon block, the object fails the\n" +
+			"same validator as gabo outcome validate, or the hook input has no\n" +
+			"last_assistant_message. A crash exits 1 and is never a block.",
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			b, err := io.ReadAll(c.InOrStdin())
 			if err != nil {
 				return err
 			}
-			if err := outcome.StopCheck(b); err != nil {
-				return stopBlock{reason: err.Error()}
+			d, err := decideStop(b)
+			if err != nil {
+				return err
+			}
+			if d.Block != nil {
+				return stopBlock{reason: d.Block.Error()}
+			}
+			if d.Notice != "" {
+				fmt.Fprintln(c.ErrOrStderr(), d.Notice)
 			}
 			return nil
 		},
 	}
 }
 
+// stopDecide is the check that gabo outcome stop runs; a test replaces it to make the
+// check crash.
+var stopDecide = outcome.Decide
+
+// decideStop runs the stop check. A crash inside it is an error (exit 1), never a
+// block: a panic exits 2 in Go, the code the hook reads as a block.
+func decideStop(input []byte) (d outcome.Decision, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("outcome stop crashed: %v", r)
+		}
+	}()
+	return stopDecide(input), nil
+}
+
 var specFlag = regexp.MustCompile(`^S[1-9][0-9]*$`)
 
 var issueNumber = regexp.MustCompile(`^[1-9][0-9]*$`)
+
+// caseID is the id of an eval case such as eval-002 (0041/S6): an eval case has no issue number.
+var caseID = regexp.MustCompile(`^[a-z][a-z0-9-]*-[0-9]+$`)
+
+// errNoTaskIssue is the read of an eval case's task issue: an eval case has none.
+var errNoTaskIssue = errors.New("an eval case has no task issue")
+
+// noTaskIssue is the issue reader of an eval case, so contract reads not run: no task issue.
+type noTaskIssue struct{}
+
+func (noTaskIssue) Issue(string) (string, string, error) { return "", "", errNoTaskIssue }
 
 // newOutcomeNewCommand is `gabo outcome new --task <issue>`: it prints the
 // outcome skeleton with every required field, the slots the model writes empty
 // and what a script knows prefilled (S27 point 2).
 func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
-	var task, base string
+	var task, base, engine string
 	cmd := &cobra.Command{
-		Use:   "new --task <issue>",
+		Use:   "new --task <issue|case id>",
 		Short: "Print the outcome skeleton of one task: fill the empty slots, then run validate",
-		Long: "Print the outcome JSON object of one task with every required field.\n\n" +
-			"Prefilled: task (the T# of the issue title), one spec slot per S# the task\n" +
+		Long: "Print the outcome TOON object of one task with every required field.\n\n" +
+			"Prefilled: trace_id (new per run), author and model (the engine of --engine or GABO_ENGINE and its models.<engine>.coder: the value when applied, else default), prompt_version (the project's gabo-coder skill), cost and sources (unknown and not run: no run record, as no engine report or run record is read here), review_status (not run), task (the T# of the issue title), one spec slot per S# the task\n" +
 			"issue links (its \"Spec refs:\" line when it has one), commits (git log\n" +
 			"<base>..HEAD) and checks (each review.checks command of gabo.yaml, run at the\n" +
 			"project root, with its output and exit code). When the task issue cannot be\n" +
@@ -128,8 +163,9 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 			"skeleton fails validation.",
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if !issueNumber.MatchString(task) {
-				return fmt.Errorf("--task %q: want an issue number such as 1247", task)
+			isIssue := issueNumber.MatchString(task)
+			if !isIssue && !caseID.MatchString(task) {
+				return fmt.Errorf("--task %q: want an issue number such as 1247 or an eval case id such as eval-002", task)
 			}
 			ctx := c.Context()
 			if ctx == nil {
@@ -148,14 +184,32 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 				return err
 			}
 			cfg := res.Config
-			if base == "" {
-				base = "origin/" + cfg.Repo.IntegrationBranch
+			facts, err := runFacts(res, root, engine)
+			if err != nil {
+				return err
 			}
-			b, err := outcome.Gather(task, outcome.Ports{
-				Issues:  ghIssue{runner: runner, ctx: ctx, dir: root, repo: cfg.Repo.Name, warn: c.ErrOrStderr()},
+			gh := ghIssue{runner: runner, ctx: ctx, dir: root, repo: cfg.Repo.Name, warn: c.ErrOrStderr()}
+			ports := outcome.Ports{
+				Issues:  gh,
 				Commits: gitCommits{runner: runner, ctx: ctx, dir: root},
 				Checks:  checkRun{runner: runner, ctx: ctx, dir: root},
-			}, base, cfg.Review.Checks)
+			}
+			run := outcome.RunOf(facts)
+			if !isIssue {
+				ports.Issues = noTaskIssue{}
+				run.Task = task
+			}
+			if base == "" {
+				if !isIssue {
+					return fmt.Errorf("--task %s: an eval case has no parent intent: name its branch with --base origin/<intent-branch>", task)
+				}
+				slug, err := gh.Intent(task)
+				if err != nil {
+					return fmt.Errorf("--task %s: the intent branch is not read (pass --base to name it): %w", task, err)
+				}
+				base = "origin/" + slug
+			}
+			b, err := outcome.GatherRun(task, ports, base, cfg.Review.Checks, run)
 			if err != nil {
 				return err
 			}
@@ -163,8 +217,9 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&task, "task", "", "task issue number (required)")
-	cmd.Flags().StringVar(&base, "base", "", "base of the commit range (default origin/<repo.integration_branch>)")
+	cmd.Flags().StringVar(&task, "task", "", "task issue number, or an eval case id such as eval-002 (required)")
+	cmd.Flags().StringVar(&base, "base", "", "base of the commit range: the intent branch of the task's parent intent (default, read through gh); required for an eval case")
+	cmd.Flags().StringVar(&engine, "engine", "", "engine of the run (default GABO_ENGINE)")
 	_ = cmd.MarkFlagRequired("task")
 	return cmd
 }
@@ -204,6 +259,39 @@ func (g ghIssue) read(number string) (string, string, error) {
 		return "", "", fmt.Errorf("gh issue view: %w", err)
 	}
 	return v.Title, v.Body, nil
+}
+
+// intentFolder finds the intent folder an intent issue links, e.g. docs/product/intents/0041-<slug>/.
+var intentFolder = regexp.MustCompile(`docs/product/intents/([0-9]{4}-[a-z0-9-]+)/`)
+
+// Intent reads the parent intent issue of a task through gh and returns its intent folder
+// name, which is the intent branch (0041/D9). A failed read or a parent without a folder is an error.
+func (g ghIssue) Intent(number string) (string, error) {
+	repo := g.repo
+	if repo == "" {
+		repo = "{owner}/{repo}"
+	}
+	args := []string{"api", "repos/" + repo + "/issues/" + number + "/parent", "--jq", "{number,title,body}"}
+	r, err := g.runner.Run(g.ctx, kernel.Command{Name: "gh", Args: args, Dir: g.dir})
+	if err != nil {
+		return "", fmt.Errorf("parent of #%s: %w", number, err)
+	}
+	if r.ExitCode != 0 {
+		return "", fmt.Errorf("parent of #%s: gh api exited %d: %s", number, r.ExitCode, strings.TrimSpace(string(r.Stderr)))
+	}
+	var v struct {
+		Number int
+		Title  string
+		Body   string
+	}
+	if err := json.Unmarshal(r.Stdout, &v); err != nil {
+		return "", fmt.Errorf("parent of #%s: %w", number, err)
+	}
+	m := intentFolder.FindStringSubmatch(v.Body)
+	if m == nil {
+		return "", fmt.Errorf("parent of #%s (#%d %q) links no docs/product/intents folder", number, v.Number, v.Title)
+	}
+	return m[1], nil
 }
 
 // gitCommits lists base..HEAD oldest first, one "<sha> US <subject>" line each.

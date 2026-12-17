@@ -116,12 +116,22 @@ type skeleton struct {
 	RDD           string     `json:"rdd"`
 }
 
-// Gather builds the outcome skeleton for one task issue: every required field,
+// Gather builds the outcome skeleton with no run facts: the run fields stay empty slots.
+func Gather(issue string, p Ports, base string, commands []string) ([]byte, error) {
+	return GatherRun(issue, p, base, commands, Run{})
+}
+
+// GatherRun builds the outcome skeleton for one task issue, as TOON (0041/S1): every required field,
 // with the spec slots, commits and checks prefilled from the issue, git log
 // and review.checks. An unreadable issue sets contract to NoTaskIssue and
 // leaves no spec slot; an unreadable git log sets commits to "not run: ...".
-func Gather(issue string, p Ports, base string, commands []string) ([]byte, error) {
+func GatherRun(issue string, p Ports, base string, commands []string, run Run) ([]byte, error) {
 	s := skeleton{Sources: []string{}, Spec: []specSlot{}, Checks: []Check{}}
+	s.TraceID, s.Author, s.Model, s.PromptVersion = run.TraceID, run.Author, run.Model, run.PromptVersion
+	s.Cost, s.ReviewStatus = run.Cost, run.ReviewStatus
+	if run.Sources != nil {
+		s.Sources = run.Sources
+	}
 	title, body, err := p.Issues.Issue(issue)
 	if err != nil {
 		s.Contract = NoTaskIssue
@@ -130,6 +140,9 @@ func Gather(issue string, p Ports, base string, commands []string) ([]byte, erro
 		for _, id := range SpecIDs(body) {
 			s.Spec = append(s.Spec, specSlot{ID: id, Status: ""})
 		}
+	}
+	if run.Task != "" {
+		s.Task = run.Task
 	}
 	commits, err := p.Commits.Commits(base)
 	switch {
@@ -147,7 +160,15 @@ func Gather(issue string, p Ports, base string, commands []string) ([]byte, erro
 		}
 		s.Checks = append(s.Checks, ch)
 	}
-	b, err := json.MarshalIndent(s, "", "  ")
+	j, err := json.Marshal(s)
+	if err != nil {
+		return nil, fmt.Errorf("encode skeleton: %w", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(j, &m); err != nil {
+		return nil, fmt.Errorf("encode skeleton: %w", err)
+	}
+	b, err := EncodeTOON(m)
 	if err != nil {
 		return nil, fmt.Errorf("encode skeleton: %w", err)
 	}

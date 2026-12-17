@@ -36,6 +36,15 @@ func TestRebuildSkillsHashGaboYaml(t *testing.T) {
 			t.Fatal(err)
 		}
 		doc := string(b)
+		if name == "gabo-runtime-codex" {
+			// Intent 0041 T53: the hash record moved to references/build-checks.md,
+			// which the SKILL.md rule loads; the same text is checked there.
+			ref, err := fs.ReadFile(Catalog(), name+"/references/build-checks.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc += string(ref)
+		}
 		for _, m := range musts {
 			if !strings.Contains(doc, m.text) {
 				t.Errorf("%s/SKILL.md: missing %s: %q", name, m.name, m.text)

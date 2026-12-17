@@ -13,7 +13,7 @@ import (
 // reads it fails on its own.
 func syncConfig(t *testing.T) string {
 	t.Helper()
-	_, sec, ok := strings.Cut(setupDoc(t), "\n## Sync config")
+	_, sec, ok := strings.Cut("\n"+refDoc(t, "gabo-setup/references/sync-config.md"), "\n## Sync config")
 	if !ok {
 		t.Errorf("%s: no ## Sync config section", setupSkill)
 		return ""

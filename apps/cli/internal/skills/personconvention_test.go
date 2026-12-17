@@ -10,7 +10,7 @@ import (
 // the owner approves; never a repository file, never a secret.
 func TestPersonConventionProposalNeedsOwnerApproval(t *testing.T) {
 	t.Parallel()
-	b, err := content.ReadFile("gabo-assistant/SKILL.md")
+	b, err := content.ReadFile("gabo-assistant/references/personalization.md")
 	if err != nil {
 		t.Fatal(err)
 	}

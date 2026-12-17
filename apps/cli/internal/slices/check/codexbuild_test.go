@@ -115,6 +115,7 @@ func codexBuiltModels(t *testing.T, version string, res *config.Resolution) fste
 	proj[".agents/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
 	proj[".agents/skills/gabo-status-wave"] = symlink("../../.gabo/skills/gabo-status-wave")
 	proj[".agents/skills/gabo-status-task"] = symlink("../../.gabo/skills/gabo-status-task")
+	proj[".agents/skills/gabo-workers"] = symlink("../../.gabo/skills/gabo-workers")
 	proj["AGENTS.md"] = file("# Project\n\n" + assistantBlock(t))
 	return proj
 }
@@ -249,7 +250,7 @@ func TestCodexBuiltAgentsParseAsTOML(t *testing.T) {
 		}
 	}
 	slices.Sort(ids)
-	want := []string{"gabo-coder", "gabo-db-master", "gabo-dev-lead", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm"}
+	want := []string{"gabo-coder", "gabo-db-master", "gabo-dev-lead", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-worker-coder", "gabo-worker-design", "gabo-worker-docs", "gabo-worker-math"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("spec ids %v, want %v", ids, want)
 	}

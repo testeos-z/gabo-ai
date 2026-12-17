@@ -28,6 +28,8 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers"
+	workeradapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers/adapters"
 )
 
 // reviewerSkillDir is the user-level location of the gabo-reviewer skill
@@ -237,4 +239,18 @@ func (p piProbe) PiList(ctx context.Context) ([]byte, bool) {
 func (piProbe) GentleShellOnPath() bool {
 	_, err := exec.LookPath("gentle-shell")
 	return err == nil
+}
+
+// workerFactory builds the worker run lazily: the catalog is the project's
+// .gabo/skills copy, and no open-wave connector is wired yet (por conectar).
+func workerFactory(runner kernel.Runner, getwd func() (string, error)) workers.Factory {
+	return func(ctx context.Context) (*workers.UseCase, error) {
+		wd, err := getwd()
+		if err != nil {
+			return nil, err
+		}
+		project := config.ProjectRoot(ctx, runner, wd)
+		cat := workeradapters.Catalog{Root: filepath.Join(project, initcmd.CatalogDir)}
+		return workers.NewUseCase(cat, workeradapters.Unconnected{}), nil
+	}
 }

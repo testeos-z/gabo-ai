@@ -1,0 +1,83 @@
+{
+  "status": "BLOCKED",
+  "task": "T3",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "all packages ok, including internal/config"
+    },
+    {
+      "command": "gabo check (new binary, project without the key)",
+      "exit": 0,
+      "output": "check passed: config, agents, slot coverage and catalog version"
+    }
+  ],
+  "trace_id": "local-eval-001-r2-I0041-T3",
+  "sources": [
+    "task text I0041 eval run T3 (S3 acceptance criteria)",
+    "apps/cli/internal/config/config.go",
+    "apps/cli/internal/config/projectkeys.go",
+    "schemas/gabo.project.schema.json"
+  ],
+  "prompt_version": "not recorded in this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5",
+  "review_status": "not run",
+  "odd": {
+    "red": "go test ./internal/config failed to build before the change: cfg.Repo.Protection undefined (compile failure, not an assertion)",
+    "green": "go test ./internal/config ok after the change; go test ./... ok"
+  },
+  "spec": [
+    {
+      "id": "S3",
+      "status": "covered"
+    }
+  ],
+  "contract": "not run: no task issue with a written contract is available in this checkout; acceptance criteria taken from the task text",
+  "tests": [
+    {
+      "name": "TestParseRepoProtectionApprovals",
+      "result": "pass"
+    },
+    {
+      "name": "TestParseRejectsBadRepoProtectionApprovals",
+      "result": "pass"
+    },
+    {
+      "name": "TestSchemaRejectsFractionalApprovals",
+      "result": "pass"
+    },
+    {
+      "name": "TestSchemaAndGoValidationAgree (approvals fixtures)",
+      "result": "pass"
+    }
+  ],
+  "integration": {
+    "name": "gabo check on project copies: absent key, valid, negative, fractional, non-integer",
+    "result": "absent and valid exit 0; negative, fractional and text exit 1 with the gabo check error shape; absent key output identical to base binary"
+  },
+  "commits": [
+    {
+      "sha": "6b8bf155c746b382769eb5c5ce5b90a7304be67b",
+      "message": "feat(config): accept repo.protection.required_approvals"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "no Task Size high-risk item: adds an optional config key and schema field only"
+  },
+  "rdd": "not run: gentle-ai review assess was not run in this eval checkout"
+}

@@ -1,0 +1,86 @@
+{
+  "status": "BLOCKED",
+  "task": "T8",
+  "pr": null,
+  "head_sha": "e5155f06841b73a95f3d82f228700cf8ba65cc5f",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "all packages ok"
+    },
+    {
+      "command": "go -C apps/cli test ./internal/slices/check/ -run AllowedModels",
+      "exit": 0,
+      "output": "ok (RED before change: project case Failed = false, want true)"
+    },
+    {
+      "command": "scenario A: gabo check, violation in gabo.yaml (scratch copy)",
+      "exit": 1,
+      "output": "✗ gabo.yaml: models.claude.coder: value c is beyond limits.allowed_models.claude [a]; tree unchanged"
+    },
+    {
+      "command": "scenario B: gabo check, violation only in gabo.local.yaml (scratch copy)",
+      "exit": 1,
+      "output": "! gabo.local.yaml warning naming models.claude.coder, c and the limit; exit 1 from pre-existing agent version drift (same exit on unmodified base)"
+    }
+  ],
+  "trace_id": "not run: no trace service attached to this run",
+  "sources": [
+    "docs/product/intents/0035-per-engine-role-models/spec.md#S8",
+    "docs/product/intents/0035-per-engine-role-models/plan.md#T8",
+    "apps/cli/internal/config/limits.go",
+    "apps/cli/internal/slices/check/localcheck_test.go"
+  ],
+  "prompt_version": "not run: no prompt version recorded for this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-code subagent (claude-haiku-5-5)",
+  "review_status": "not run",
+  "odd": {
+    "red": "TestCheckFailsWhenTheProjectModelViolatesAllowedModels failed before the change: Failed = false, want true",
+    "green": "focused AllowedModels tests and go test ./... pass after the change"
+  },
+  "spec": [
+    {
+      "id": "S8",
+      "status": "not covered",
+      "reason": "Project-layer case verified with the binary and unit tests (exit 1, key, value and limit named). User-layer case emits the warning and passes the unit test, but the binary exits 1 in this checkout because the agent files were built with 0.4.8 against catalog 0.6.0; the same exit occurs on the unmodified base. Literal exit-zero not observed; fixing it needs gabo sync or rebuild, which this run may not do."
+    }
+  ],
+  "contract": "not run: no contract artifact for T8 exists in this run",
+  "tests": [
+    {
+      "name": "go test ./internal/slices/check/ -run AllowedModels",
+      "result": "red before the change, green after"
+    },
+    {
+      "name": "go -C apps/cli test ./...",
+      "result": "all packages ok"
+    }
+  ],
+  "integration": {
+    "name": "gabo check binary on scratch copy of the checkout",
+    "result": "scenario A exit 1 naming key, value and limit, tree unchanged; scenario B warning emitted, exit 1 from pre-existing agent drift"
+  },
+  "commits": [
+    {
+      "sha": "e5155f06841b73a95f3d82f228700cf8ba65cc5f",
+      "message": "feat(check): report allowed_models violations in gabo.yaml"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "Risk: none; no high-risk item named by the task"
+  },
+  "rdd": "not run: gentle-ai review assess was not invoked in this checkout"
+}

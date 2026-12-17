@@ -143,10 +143,10 @@ func TestDirectSessionsContractReadStateNamesUnreturnedReplies(t *testing.T) {
 // gabo-assistant skill, up to the next level-2 heading.
 func interveneSection(t *testing.T) string {
 	t.Helper()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
-	_, inter, found := strings.Cut(doc, "\n## Intervene in a Task (J5)\n")
+	doc := readCatalog(t, "gabo-assistant/references/intervene-in-a-task.md")
+	_, inter, found := strings.Cut(doc, "## Intervene in a Task (J5)\n")
 	if !found {
-		t.Fatal("gabo-assistant/SKILL.md: missing the Intervene in a Task (J5) section")
+		t.Fatal("gabo-assistant/references/intervene-in-a-task.md: missing the Intervene in a Task (J5) section")
 	}
 	inter, _, _ = strings.Cut(inter, "\n## ")
 	return inter

@@ -1,0 +1,96 @@
+{
+  "status": "BLOCKED",
+  "task": "T6",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "all packages ok; cmd/gabo and internal/slices/initcmd ok; no FAIL lines"
+    },
+    {
+      "command": "gofmt -l ./internal/slices/initcmd ./cmd/gabo",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./internal/slices/initcmd/",
+      "exit": 0,
+      "output": "ok initcmd"
+    },
+    {
+      "command": "built gabo (go build -ldflags -X main.buildVersion=0.2.6) run twice: gabo init in a fresh git project under mktemp -d",
+      "exit": 0,
+      "output": "first run .gitignore = gabo.local.yaml; second run .gitignore unchanged, count of gabo.local.yaml lines = 1"
+    }
+  ],
+  "trace_id": "eval-003-r1-T6-eb18984",
+  "sources": [
+    "docs/product/intents/0034-per-user-configuration-layers/spec.md (S6)",
+    "docs/product/intents/0034-per-user-configuration-layers/plan.md (T6)"
+  ],
+  "prompt_version": "unknown",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-code agent",
+  "review_status": "not run",
+  "odd": {
+    "red": "go test ./internal/slices/initcmd/ -run 'Gitignore|LocalLayer|FreshProject|NotARegular' failed: .gitignore stayed empty for a fresh project; a symlinked .gitignore was not refused",
+    "green": "go test ./internal/slices/initcmd/ ok after the change; go -C apps/cli test ./... ok"
+  },
+  "spec": [
+    {
+      "id": "S6",
+      "status": "not covered",
+      "reason": "T6 covers only the init half of S6 (fresh init lists gabo.local.yaml in .gitignore; repeat init adds no duplicate). The gabo check half, failing when gabo.local.yaml is tracked, belongs to T5 and is not implemented here."
+    }
+  ],
+  "contract": "not run: T6 names no contract document; its requirement is intent 0034 spec S6 and plan T6",
+  "tests": [
+    {
+      "name": "TestFreshProjectAddsLocalLayerToGitignore",
+      "result": "pass: fresh init writes .gitignore with gabo.local.yaml"
+    },
+    {
+      "name": "TestGitignoreKeepsContentAndListsLocalLayerOnce",
+      "result": "pass: existing rules kept, missing newline added, no duplicate on second run"
+    },
+    {
+      "name": "TestRefusesGitignoreThatIsNotARegularFile",
+      "result": "pass: symlinked and directory .gitignore refused before any write"
+    },
+    {
+      "name": "TestFreshProjectCopiesCatalogAndStamp",
+      "result": "pass: write-scope assertion widened to allow the root .gitignore only"
+    },
+    {
+      "name": "TestInitCopiesEmbeddedCatalogWithoutReviewer",
+      "result": "pass: fresh project holds .gabo and .gitignore; .gitignore lists gabo.local.yaml"
+    }
+  ],
+  "integration": {
+    "name": "gabo init twice in a fresh git project (built binary, temp dirs)",
+    "result": "pass: both runs exit 0; .gitignore holds one gabo.local.yaml line"
+  },
+  "commits": [
+    {
+      "sha": "eb18984399784ad60b6ce43b8e710b3aa081b797",
+      "message": "feat(init): add gabo.local.yaml to .gitignore"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "Risk: none (writes one line to the project's own .gitignore; no security, stored data or consumed contract changes; help text only)"
+  },
+  "rdd": "not run: no gentle-ai review assess in this eval checkout"
+}

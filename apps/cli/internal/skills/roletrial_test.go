@@ -21,7 +21,7 @@ func TestAssistantRoleTrial(t *testing.T) {
 	if q := strings.Index(doc, "## Questions by Mode"); q < 0 || i > q {
 		t.Error("Role Trial must come before Questions by Mode")
 	}
-	sec := doc[i:]
+	sec := readCatalog(t, "gabo-assistant/references/role-trial.md")
 	if j := strings.Index(sec[3:], "\n## "); j >= 0 {
 		sec = sec[:j+3]
 	}
@@ -61,4 +61,28 @@ func TestAgentSpecKeepsPlanningRolesSeparate(t *testing.T) {
 			t.Errorf("agents.yaml: want exactly one %q", strings.TrimSpace(s))
 		}
 	}
+}
+
+// Intent 0041 S21 (plan T30): stage 1 and stage 2 of the Role Trial, with the
+// plan-quality rubric the owner reviews, reported per engine.
+func TestAssistantRoleTrialRubricAndStageTwo(t *testing.T) {
+	t.Parallel()
+	sec := readCatalog(t, "gabo-assistant/references/role-trial.md")
+	if j := strings.Index(sec[3:], "\n## "); j >= 0 {
+		sec = sec[:j+3]
+	}
+	requireIn(t, "Role Trial stages and rubric", sec, []string{
+		"The trial runs in two stages",
+		"Stage 1 runs `gabo-pm` and `gabo-dev-lead` merged",
+		"on two intents the owner names",
+		"Stage 2 adds `gabo-db-master` and `gabo-frontend` as skills",
+		"Each stage runs only on the owner's approval naming its intents",
+		"`agents.yaml` is unchanged by either stage",
+		"plan-quality rubric the owner reviews",
+		"`unknown (rubric not approved)`",
+		"rubric score per engine",
+		"`not run: <reason>`",
+		"does not change the worse rule",
+		"Stage 2 produces the same report as stage 1",
+	})
 }

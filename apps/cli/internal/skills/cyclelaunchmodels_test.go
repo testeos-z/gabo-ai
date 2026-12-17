@@ -40,7 +40,7 @@ var launchChannels = map[string][]string{
 
 func TestCycleLaunchAppliesUserModelsThroughTheEngineChannel(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCatalog(t, "gabo-cycle/references/launch-models.md")
 	requireIn(t, "gabo-cycle", doc, []string{
 		"## Launch Models (intent 0035 S5, D3, D8, A1)",
 		// D3: team value in the file, user value at launch.
@@ -69,7 +69,7 @@ func TestCycleLaunchAppliesUserModelsThroughTheEngineChannel(t *testing.T) {
 // a launch channel there has a pinned channel here, and one without has none.
 func TestCycleLaunchChannelsMatchTheNativeKeyTable(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCatalog(t, "gabo-cycle/references/launch-models.md")
 	for engine := range launchChannels {
 		keys, ok := config.NativeKeysFor(engine)
 		if !ok {

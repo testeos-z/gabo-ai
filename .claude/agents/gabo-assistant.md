@@ -6,6 +6,9 @@ skills:
   - gabo-cycle
   - gabo-wave-report
   - gabo-status
+  - gabo-status-wave
+  - gabo-status-task
+  - gabo-workers
 gabo-version: 0.10.0
 gabo-engine: claude
 ---

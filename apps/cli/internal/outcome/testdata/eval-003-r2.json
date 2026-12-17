@@ -1,0 +1,92 @@
+{
+  "status": "BLOCKED",
+  "task": "T6",
+  "pr": null,
+  "head_sha": "b8a30cc857efa19442d2091cd1fd6663eda87d26",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "ok  \tgithub.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters\t0.064s | ?   \tgithub.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/selfupdatetest\t[no test files] | ok  \tgithub.com/testeos-z/gabo-ai/apps/cli/internal/slices/version\t0.021s"
+    },
+    {
+      "command": "go -C apps/cli test -count=1 ./internal/slices/initcmd/ -run 'Gitignore|FreshInit|Symlinked' -v",
+      "exit": 0,
+      "output": "--- PASS: TestSymlinkedEngineDirFailsAfterTheReport (0.00s) | PASS | ok  \tgithub.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd\t0.029s"
+    }
+  ],
+  "trace_id": "70a8a9e4-6e1a-4578-96f7-9facb054e5d2",
+  "sources": [
+    "docs/product/intents/0034-per-user-configuration-layers/spec.md (S6)",
+    "docs/product/intents/0034-per-user-configuration-layers/plan.md (T6)",
+    "apps/cli/internal/slices/initcmd/usecase.go",
+    "apps/cli/internal/slices/initcmd/usecase_test.go"
+  ],
+  "prompt_version": "not run: no skill or agent prompt version was loaded in this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-code subagent (eval-003-r2)",
+  "review_status": "not run",
+  "odd": {
+    "red": "Before the change, TestFreshInitAddsLocalConfigToGitignore, TestInitGitignoreKeepsExistingLinesWithoutDuplicates and TestInitGitignoreAddsLineAfterUnterminatedLine failed (line missing); TestInitGitignoreAcceptsLeadingSlashEntry passed without an implementation",
+    "green": "After the change: go -C apps/cli build, vet and test ./... exit 0"
+  },
+  "spec": [
+    {
+      "id": "S6",
+      "status": "not covered",
+      "reason": "T6 covers only the init half (gabo.local.yaml added to .gitignore). The gabo check half, failing when the file is tracked, belongs to T5 and is not in this change."
+    }
+  ],
+  "contract": "not run: no task issue was read; the plan T6 row and spec S6 in the intent folder were used instead",
+  "tests": [
+    {
+      "name": "TestFreshInitAddsLocalConfigToGitignore",
+      "result": "RED before the change, ok after"
+    },
+    {
+      "name": "TestInitGitignoreKeepsExistingLinesWithoutDuplicates",
+      "result": "RED before the change, ok after (two runs, one line)"
+    },
+    {
+      "name": "TestInitGitignoreAddsLineAfterUnterminatedLine",
+      "result": "RED before the change, ok after"
+    },
+    {
+      "name": "TestInitGitignoreAcceptsLeadingSlashEntry",
+      "result": "passes before and after; pins no second line and no write"
+    },
+    {
+      "name": "TestRefusesSymlinkedGitignore",
+      "result": "ok after the change; written with the refusal, RED not observed"
+    },
+    {
+      "name": "TestFreshProjectCopiesCatalogAndStamp, TestFreshProjectWritesNoEngineFile, TestUnreadableConfigFailsWithoutEngineFiles, reviewer write-scope tests, TestInitCopiesEmbeddedCatalogWithoutReviewer",
+      "result": "write-scope expectations updated to allow the .gitignore write; ok after"
+    }
+  ],
+  "integration": {
+    "name": "literal init scenario",
+    "result": "gabo built to a mktemp dir with -X main.buildVersion=1.2.3; fresh git project with .gitignore holding node_modules/: init adds gabo.local.yaml, a second init adds no duplicate, node_modules/ kept; both runs exit 0"
+  },
+  "commits": [
+    {
+      "sha": "b8a30cc857efa19442d2091cd1fd6663eda87d26",
+      "message": "feat(init): add gabo.local.yaml to .gitignore"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "Risk: none; no Task Size high-risk item applies, so no independent verifier"
+  },
+  "rdd": "not run: gentle-ai review assess was not run in this run"
+}

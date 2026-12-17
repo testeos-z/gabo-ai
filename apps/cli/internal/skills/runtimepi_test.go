@@ -17,7 +17,7 @@ func TestRuntimePiSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := string(b)
+	doc := runtimePiDoc(t)
 
 	rest, _ := bytes.CutPrefix(b, []byte("---\n"))
 	front, _, ok := bytes.Cut(rest, []byte("\n---\n"))
@@ -87,11 +87,7 @@ func TestRuntimePiSkill(t *testing.T) {
 // limits.
 func TestRuntimePiNarrowsTheEngineConfigRule(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
+	doc := runtimePiDoc(t)
 	assertEngineConfigRule(t, "gabo-runtime-pi/SKILL.md", doc,
 		"Never edit Pi's or the subagent package's own configuration",
 		"Pi needs no engine key today, so this skill writes no Pi config",
@@ -123,11 +119,7 @@ func TestRuntimePiDeclaresAgentPlaces(t *testing.T) {
 // anything else.
 func TestRuntimePiMovesToAgentsSkills(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
+	doc := runtimePiDoc(t)
 	for _, s := range []string{
 		"Skills: before work read `.agents/skills/<name>/SKILL.md` for each of",
 		"relative to `.agents/skills/`",
@@ -153,22 +145,28 @@ func TestRuntimePiMovesToAgentsSkills(t *testing.T) {
 // every link a declared engine needs, the assistant link included.
 func TestRuntimePiKeepsSharedLinks(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertSharedRemovalRule(t, "gabo-runtime-pi/SKILL.md", string(b))
+	assertSharedRemovalRule(t, "gabo-runtime-pi/SKILL.md", runtimePiDoc(t))
 }
 
 const runtimePi = "gabo-runtime-pi/SKILL.md"
 
+// runtimePiDoc returns SKILL.md with its references/ files, so a rule that
+// moved to a reference is still found by the same text check.
 func runtimePiDoc(t *testing.T) string {
 	t.Helper()
 	b, err := fs.ReadFile(Catalog(), runtimePi)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	doc := string(b)
+	for _, ref := range []string{"grants.md", "main-session-entry.md", "sources.md"} {
+		rb, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/references/"+ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc += "\n" + string(rb)
+	}
+	return doc
 }
 
 // piSection returns the body of the heading line head up to the next "## "
@@ -475,14 +473,14 @@ func TestRuntimePiHasNoPiOnlyWaveRule(t *testing.T) {
 }
 
 // Owner order 2026-11-11 (plan T9): on Pi the main session launches each coder
-// as one first-level `subagent_run` of `gabo-coder` and resumes it with
+// as one first-level `subagent_run` of `gabo-worker-coder` and its alias `gabo-coder` and resumes it with
 // `subagent_continue`; the run id is the handle. No depth concept.
 func TestRuntimePiSaysHowTheMainSessionLaunchesAndResumesCoders(t *testing.T) {
 	t.Parallel()
 	doc := runtimePiDoc(t)
 	sec := piSection(t, doc, "## Launching Agents")
 	mustContainIn(t, "## Launching Agents", sec,
-		"the main session launches each coder as one first-level `subagent_run` of `gabo-coder`",
+		"the main session launches each coder as one first-level `subagent_run` of `gabo-worker-coder` and its alias `gabo-coder`",
 		"resumes it with `subagent_continue`",
 		"the run id is the handle",
 	)
@@ -535,7 +533,7 @@ func TestRuntimePiDoesNotRewriteTheCoderReviewBullet(t *testing.T) {
 	t.Parallel()
 	doc := runtimePiDoc(t)
 	mustLackIn(t, runtimePi, doc, "### Coder review", "in place of the template's bullet", "The only agent you launch is")
-	mustContainIn(t, "Slots table", doc, "`{{reviewer_script}}`", "the Pi coder body is the template", "filled in `gabo-coder`, the only template that carries the slot")
+	mustContainIn(t, "Slots table", doc, "`{{reviewer_script}}`", "the Pi coder body is the template", "filled in `gabo-worker-coder` and its alias `gabo-coder`, the only templates that carry the slot")
 }
 
 // T10 (I0026): gentle-pi 4.7.0 registers nine subagent_* tools in the primary
