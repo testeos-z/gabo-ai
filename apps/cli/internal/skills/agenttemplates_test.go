@@ -192,7 +192,7 @@ func TestCatalogHasSixAgentsLaunchedByTheMainSession(t *testing.T) {
 	if n := strings.Count(spec, "\n  - id: "); n != 10 {
 		t.Errorf("agents.yaml: %d agents, want 10", n)
 	}
-	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task]"} {
+	for _, s := range []string{"launched_by: main-session", "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task, gabo-workers]"} {
 		if !strings.Contains(spec, s) {
 			t.Errorf("agents.yaml: missing %q", s)
 		}
