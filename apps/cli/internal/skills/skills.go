@@ -34,6 +34,7 @@ import (
 //go:embed gabo-cycle/references/*.md
 //go:embed gabo-coder/references/*.md
 //go:embed gabo-runtime-pi/references/*.md
+//go:embed gabo-runtime-claude/references/*.md
 //go:embed gabo-standards/references/*.md
 //go:embed gabo-standards/scripts/*.sh gabo-standards/scripts/rules/*.sh gabo-standards/scripts/tests/*.sh
 var content embed.FS

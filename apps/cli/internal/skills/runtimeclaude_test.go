@@ -13,13 +13,23 @@ import (
 
 const runtimeClaude = "gabo-runtime-claude/SKILL.md"
 
+// runtimeClaudeDoc returns SKILL.md with its references/ files, so a rule
+// that moved to a reference is still found by the same text check.
 func runtimeClaudeDoc(t *testing.T) string {
 	t.Helper()
 	b, err := content.ReadFile(runtimeClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	doc := string(b)
+	for _, ref := range []string{"sources.md"} {
+		rb, err := content.ReadFile("gabo-runtime-claude/references/" + ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc += "\n" + string(rb)
+	}
+	return doc
 }
 
 // gabo check reads the agent directory from the runtime skill's frontmatter
