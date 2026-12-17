@@ -1,0 +1,108 @@
+{
+  "default_agent": "gabo-assistant",
+  "permissions": [
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.pem",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.pem",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.key",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.key",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*secrets/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*secrets/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "~/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.aws/credentials",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "~/.aws/credentials",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.config/gh/hosts.yml",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "~/.config/gh/hosts.yml",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/Library/Keychains/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "~/Library/Keychains/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.credentials/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "~/.credentials/*",
+      "effect": "deny"
+    }
+  ],
+  "plugins": [
+    "@gabo-ai/opencode@0.16.0"
+  ]
+}

@@ -21,4 +21,6 @@ Load in the review of a docs or math task (intent 0041 S12, plan T21), after the
 
 ## Output Contract
 
+The outcome carries the seven S19 fields of this output: `trace id: <id>; sources: <list>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-review-rubric; review status: pending, a finding is advisory until the gate or the owner reads it`. A field the skill cannot read is `unknown`.
+
 The `Rubric items:` line, then one line per item, with `pass` or `fail` and its evidence. Name this skill as the review type that ran.

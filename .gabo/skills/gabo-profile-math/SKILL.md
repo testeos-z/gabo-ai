@@ -32,4 +32,6 @@ The review of a math task is `gabo-review-rubric` (intent 0041 S13). Its finding
 
 ## Output Contract
 
+The outcome carries the seven S19 fields of this output: `trace id: <id>; sources: <list>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-profile-math; review status: not reviewed`. A field the skill cannot read is `unknown`.
+
 Report one line per rubric item in the outcome's `checks` field, with `pass` or `fail` and its evidence, and the scratch command of each numeric result.
