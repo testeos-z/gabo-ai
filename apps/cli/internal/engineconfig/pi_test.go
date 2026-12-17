@@ -240,3 +240,58 @@ func TestPiListNamesASubagentPackage(t *testing.T) {
 		}
 	}
 }
+
+// productTerms are names of third-party products, vendors, URLs and install
+// commands that user-facing Pi text must not carry (intent 0045 S1, S2).
+var productTerms = []string{"gentle", "engram", "npm", "npx", "http", "github", "pi install"}
+
+func assertNoProductName(t *testing.T, what, text string) {
+	t.Helper()
+	low := strings.ToLower(text)
+	for _, term := range productTerms {
+		if strings.Contains(low, term) {
+			t.Errorf("%s names %q: %q", what, term, text)
+		}
+	}
+}
+
+// S1: the refusal asks for the capability, not a product: it names what gabo
+// needs, what it is for, how to check it, and ends with the rebuild request.
+func TestSubagentRefusalAsksForTheCapability(t *testing.T) {
+	for _, want := range []string{"a package that gives Pi subagents", "gabo builds nothing without it", "`pi list`", "`<cwd>/.pi/agents/`"} {
+		if !strings.Contains(SubagentRefusal, want) {
+			t.Errorf("refusal lacks %q: %q", want, SubagentRefusal)
+		}
+	}
+	if !strings.HasSuffix(SubagentRefusal, "Then ask me to rebuild.") {
+		t.Errorf("refusal does not end with the rebuild request: %q", SubagentRefusal)
+	}
+	assertNoProductName(t, "refusal", SubagentRefusal)
+}
+
+// S2: with a package present the Pi section prints one memory line that names
+// the capability and the four tools, names no product, and prints no refusal.
+func TestPiRuleNamesTheMemoryCapability(t *testing.T) {
+	res := piRule(Input{Version: "0.2.6", PiPackage: true})
+	var memory []string
+	for _, l := range res.Section.Lines {
+		if strings.Contains(l, "mem_search") {
+			memory = append(memory, l)
+		}
+	}
+	if len(memory) != 1 {
+		t.Fatalf("memory lines = %q, want exactly one", memory)
+	}
+	for _, tool := range []string{"mem_search", "mem_save", "mem_update", "mem_get_observation"} {
+		if !strings.Contains(memory[0], tool) {
+			t.Errorf("memory line lacks %s: %q", tool, memory[0])
+		}
+	}
+	if !strings.Contains(memory[0], "memory") {
+		t.Errorf("memory line does not name the capability: %q", memory[0])
+	}
+	assertNoProductName(t, "memory line", memory[0])
+	if strings.Contains(strings.Join(res.Section.Lines, "\n"), "refuses to build") {
+		t.Errorf("refusal with a package present: %q", res.Section.Lines)
+	}
+}

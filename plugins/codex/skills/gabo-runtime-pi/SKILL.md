@@ -52,7 +52,7 @@ Run in the repository root, read-only:
 3. Another subagent package is acceptable (for example `pi-subagents-j0k3r`) only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers; else treat it as absent.
 4. None present: refuse, build nothing, install nothing, and say:
 
-   > Pi has no subagents, so gabo cannot work on Pi without a subagent package. For subagents I recommend gentle-pi, installed with `npm i -g gentle-pi` (adds the `gentle-shell` launcher) or `pi install npm:gentle-pi` (inside plain Pi; npm is used only because gentle-pi's postinstall needs it); another subagent package is acceptable. As the recommended setup I recommend the full Gentle AI framework (https://github.com/Gentleman-Programming/gentle-ai): its methodology with RDD and the Engram memory stack, set up for Pi with `gentle-ai install --agent pi`. Then ask me to rebuild.
+   > Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents. gabo builds nothing without it, because its agents run as Pi subagents. To check it, run `pi list` (read-only) and confirm that the package loads its agents from `<cwd>/.pi/agents/`. Install a package that gives Pi subagents. Then ask me to rebuild.
 
    There is no fallback: without a subagent package, gabo does not build on Pi.
 

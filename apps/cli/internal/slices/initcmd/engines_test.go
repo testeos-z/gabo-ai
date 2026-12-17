@@ -905,3 +905,31 @@ var defaultAgentMember = regexp.MustCompile(`"default_agent": "[^"]*"`)
 func noDefaultAgent(got string) bool {
 	return !strings.Contains(got, "default_agent") && strings.Contains(got, `"model": "x"`)
 }
+
+// S2 (intent 0045): with a package present the Pi section of the init report
+// prints one memory capability line naming the four tools, no product, and no
+// refusal.
+func TestEngineStepPiPackagePrintsTheMemoryCapability(t *testing.T) {
+	s := newStore(map[string]string{})
+	sec := sectionOf(t, engineStepPi(s, &fakePi{list: []byte("npm:gentle-pi\n"), listed: true}, engineconfig.Pi), engineconfig.Pi)
+	var memory []string
+	for _, l := range sec.Lines {
+		if strings.Contains(l, "mem_search") {
+			memory = append(memory, l)
+		}
+	}
+	if len(memory) != 1 {
+		t.Fatalf("memory lines = %q, want exactly one: %v", memory, sec.Lines)
+	}
+	for _, tool := range []string{"mem_search", "mem_save", "mem_update", "mem_get_observation"} {
+		if !strings.Contains(memory[0], tool) {
+			t.Errorf("memory line lacks %s: %q", tool, memory[0])
+		}
+	}
+	if strings.Contains(strings.ToLower(memory[0]), "gentle") {
+		t.Errorf("memory line names a product: %q", memory[0])
+	}
+	if strings.Contains(strings.Join(sec.Lines, "\n"), "refuses to build") {
+		t.Errorf("refusal with a package present: %v", sec.Lines)
+	}
+}

@@ -48,12 +48,10 @@ func TestRuntimePiSkill(t *testing.T) {
 
 	for _, s := range []string{
 		// prerequisite: a subagent package, checked read-only, never configured.
-		"`pi list`", "`npm i -g gentle-pi`", "`pi install npm:gentle-pi`", "npm is used only because gentle-pi's postinstall needs it", "another subagent package",
-		"Never edit", "`subagents.json`", "refuse",
-		// refusal without a subagent package: no fallback, recommends gentle-pi and the full Gentle AI framework (S15).
-		"Pi has no subagents, so gabo cannot work on Pi without a subagent package",
-		"the full Gentle AI framework", "https://github.com/Gentleman-Programming/gentle-ai",
-		"`gentle-ai install --agent pi`", "Then ask me to rebuild",
+		"`pi list`", "`npm i -g gentle-pi`", "Never edit", "`subagents.json`", "refuse",
+		// refusal without a subagent package: asks for the capability, names no product (intent 0045 S1).
+		"Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents",
+		"gabo builds nothing without it", "`<cwd>/.pi/agents/`", "Then ask me to rebuild.",
 		// inputs read from the project copy.
 		"`.gabo/skills/gabo-agent-templates/agents.yaml`", "`.gabo/VERSION`", "`runtimes.*`", "`slots.<slot>.adapter`",
 		// agents: one file per spec id, version line in the frontmatter.

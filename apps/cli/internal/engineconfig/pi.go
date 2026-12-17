@@ -9,7 +9,11 @@ import (
 // intent 0006 S7): the quoted block of gabo-runtime-pi Prerequisite step 4,
 // kept equal to the catalog skill by a test. The Pi hook mode and the pi
 // section of the init report both print it.
-const SubagentRefusal = "Pi has no subagents, so gabo cannot work on Pi without a subagent package. For subagents I recommend gentle-pi, installed with `npm i -g gentle-pi` (adds the `gentle-shell` launcher) or `pi install npm:gentle-pi` (inside plain Pi; npm is used only because gentle-pi's postinstall needs it); another subagent package is acceptable. As the recommended setup I recommend the full Gentle AI framework (https://github.com/Gentleman-Programming/gentle-ai): its methodology with RDD and the Engram memory stack, set up for Pi with `gentle-ai install --agent pi`. Then ask me to rebuild."
+const SubagentRefusal = "Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents. gabo builds nothing without it, because its agents run as Pi subagents. To check it, run `pi list` (read-only) and confirm that the package loads its agents from `<cwd>/.pi/agents/`. Install a package that gives Pi subagents. Then ask me to rebuild."
+
+// piMemoryLine is the one memory line of the Pi section of the init report
+// (intent 0045 S2, D4): a capability and its tools, a recommendation only.
+const piMemoryLine = "memory (recommended, not required): a tool or server that provides mem_search, mem_save, mem_update and mem_get_observation; gabo builds without it"
 
 // PiPackage is the npm package of the gabo Pi integration, published with
 // each release (D9). gabo writes it from this constant, never from
@@ -33,6 +37,7 @@ func piRule(in Input) Result {
 	res.Section.Lines = append(res.Section.Lines, piCredentialNotRun)
 	res.Section.Steps = append(res.Section.Steps, "trust the project in Pi so it installs and loads "+PiPackage+" from "+PiSettings)
 	if in.PiPackage {
+		res.Section.Lines = append(res.Section.Lines, piMemoryLine)
 		return res
 	}
 	if in.PiProbeFailed {
