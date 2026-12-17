@@ -48,7 +48,7 @@ The coder subagent of every wave on every engine (points 1 to 3) and whoever gen
 
 | # | question | status |
 |---|---|---|
-| 1 | Is the fix for point 4 text only, or does `agentRole` in `apps/cli/internal/config/nativekeys.go` also need to map `worker-coder` to `coder`? | carried to spec section 6 (owner) |
+| 1 | Is the fix for point 4 text only, or does `agentRole` in `apps/cli/internal/config/nativekeys.go` also need to map `worker-coder` to `coder`? | answered in spec section 6, question 1: the Go mapping exists on the 0041 intent branch; text only here |
 | 2 | How is the base gabo built and kept? | carried to spec D2 (Proposed (auto)) |
 
 ## Links

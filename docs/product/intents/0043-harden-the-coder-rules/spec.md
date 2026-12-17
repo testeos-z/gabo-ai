@@ -32,7 +32,7 @@ All four rules are text in catalog skills: `apps/cli/internal/skills/gabo-coder/
 | D1 | When the coder rules change relative to 0041 | (a) now, on `gabo-coder`; (b) after `0041/T38` (outcome section) | (b) for S1 to S3. **Proposed (auto):** T38 rewrites the outcome steps that S1 extends; two PRs on one section conflict | Plan 0043 T1 depends on `0041/T38`; T2 follows T1 (same file) |
 | D2 | How the base gabo is built and kept | (a) build in the task worktree; (b) build from a clean export of `origin/<intent-branch>` in a `mktemp -d` directory, outside the worktree; (c) use the gabo of the cycle | (b). **Proposed (auto):** the worktree holds the coder's own edits, which are not the base; (b) needs no extra worktree to remove | The coder keeps the directory until the DONE object validates, then reports it as scratch in its `resources` line so the cycle removes it |
 | D3 | Form of S2 and S3 | (a) rules in the skill only; (b) a new check or hook | (a). The owner asked for coder rules; a hook is a new enforcement and a high-risk item | If a coder ignores the rule nothing blocks it; `gabo check` is unchanged |
-| D4 | When S4 lands | (a) now, against `gabo-coder`; (b) after `0041/T15` (rename) and `0041/T54` (trim of the same skill) | (b). **Proposed (auto):** `gabo-worker-coder` exists only after T15, the owner's words name it, and T54 rewrites the same file | Plan 0043 T3 depends on `0041/T15` and `0041/T54`; open question 2 |
+| D4 | When S4 lands | (a) now, against `gabo-coder`; (b) after `0041/T15` (rename) and `0041/T54` (trim of the same skill) | (b). **Proposed (auto):** `gabo-worker-coder` exists only after T15 (closed on the 0041 intent branch, head `b68a3839`, 2026-12-17; not yet in `dev`), the owner's words name it, and T54 (open, #1345) rewrites the same file | Plan 0043 T3 depends on `0041/T15` and `0041/T54`; open question 2 |
 
 ## 3. UX and app flow (optional)
 
@@ -55,10 +55,11 @@ Not applicable: the change alters no stored data.
 
 | # | question | status |
 |---|---|---|
-| 1 | Does `agentRole` (`apps/cli/internal/config/nativekeys.go`) map `worker-coder` to the role `coder` after the rename, or must the skill text carry the mapping alone? The skill cannot make `gabo check` pass if Go does not map it. Proposed: 0041 T15, which changes the four `gabo-runtime-*` skills, `agents.yaml` and `gabo check` together, owns the Go mapping; this intent only aligns the text | open: owner (and 0041 T15 coder) |
+| 1 | Does `agentRole` (`apps/cli/internal/config/nativekeys.go`) map `worker-coder` to the role `coder`? | answered by evidence: on the 0041 intent branch (head `b68a3839`) `agentRoleAliases` maps `gabo-worker-coder` and `gabo-coder` to `coder`; `dev` has no such map yet. The `gabo-runtime-claude` text there still says the role is the agent id without the `gabo-` prefix, which is the disagreement S4 fixes. The Go mapping reaches `dev` with the 0041 intent PR; this intent changes no Go |
 | 2 | Does S4 wait for `0041/T15` and `0041/T54` (D4 proposal) or ship now against `gabo-coder`? | open: owner |
 | 3 | Is the base gabo built from an export in `mktemp -d` (D2 proposal), or built in the worktree? | open: owner |
-| 4 | Should S2 and S3 also be enforced by a hook or a `gabo check` rule, as a later intent (D3)? | open: owner |
+| 4 | Where is the intent branch of 0043 cut: from `dev` after the 0041 intent PR merged (Proposed (auto)), or from the 0041 intent branch now? | open: owner |
+| 5 | Should S2 and S3 also be enforced by a hook or a `gabo check` rule, as a later intent (D3)? | open: owner |
 
 ## 7. Acceptance
 
