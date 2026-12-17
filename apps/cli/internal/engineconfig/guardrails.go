@@ -24,7 +24,7 @@ const guardBoolReason = guardKey + " must be true or false"
 // guardWrote is the report line of a written guardrails file. It names the
 // file as project config and the environment variable as the per-session
 // alternative (S5, D4).
-const guardWrote = "wrote " + GuardrailsFile + ": autonomousMode true (mode auto; gentle-pi will not ask before git push; the file is project config, commit it or set GENTLE_PI_AUTONOMOUS_MODE=1 for the session instead)"
+const guardWrote = "wrote " + GuardrailsFile + ": autonomousMode true (mode auto; the Pi package that gives subagents does not ask before git push, so an unattended wave does not stop at push; the file is project config, commit it or set GENTLE_PI_AUTONOMOUS_MODE=1 for the session instead)"
 
 // Guardrails is the S5 rule (PD8). In mode auto it makes GuardrailsFile hold
 // autonomousMode true: a missing file becomes exactly that one key, and an
@@ -79,7 +79,7 @@ func guardFail(reason string) Result {
 
 // guardCheckLine is the gabo check warning while the guardrails file does not
 // turn autonomous mode on (intent 0023 S6). The report adds its "! " prefix.
-const guardCheckLine = GuardrailsFile + ": autonomousMode is not true (mode auto with pi); coders stop at git push unless GENTLE_PI_AUTONOMOUS_MODE=1 is set; next: run gabo init"
+const guardCheckLine = GuardrailsFile + ": autonomousMode is not true (mode auto with pi); the Pi package that gives subagents asks before git push, so coders stop at push in an unattended wave unless GENTLE_PI_AUTONOMOUS_MODE=1 is set; next: run gabo init"
 
 // GuardrailsChecked reports whether gabo check reads the guardrails file: only
 // in mode auto with pi in set (S6). Any other project reads nothing.
