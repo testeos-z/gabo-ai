@@ -68,3 +68,4 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-status-wave` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-wave/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-wave/SKILL.md) | full |
 | `gabo-status-task` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-task/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-task/SKILL.md) | full |
 | `gabo-wave-report` | full | full | full | full |
+| `gabo-workers` | full | full | full | full |

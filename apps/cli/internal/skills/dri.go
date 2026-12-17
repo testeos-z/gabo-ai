@@ -45,4 +45,5 @@ var DRI = map[string]string{
 	"gabo-status-wave":                 "Leo",
 	"gabo-status":                      "Leo",
 	"gabo-wave-report":                 "Leo",
+	"gabo-workers":                     "Leo",
 }
