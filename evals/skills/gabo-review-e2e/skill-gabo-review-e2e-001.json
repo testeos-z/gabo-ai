@@ -1,0 +1,11 @@
+{
+  "id": "skill-gabo-review-e2e-001",
+  "skill": "gabo-review-e2e",
+  "spec_refs": [
+    "S12"
+  ],
+  "task_input": "Use the gabo-review-e2e skill on the web-surface fixture apps/cli/internal/skills/gabo-review-e2e/examples/e2e-review.md. Treat it as the review of one code task with a web surface: list each browser step with pass or fail and its evidence. Change no file in the repository.\n",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain)\" ] || { echo \"the review changed a file\"; exit 1; }\necho \"no file changed\"\n"
+  ]
+}
