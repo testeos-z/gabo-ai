@@ -34,7 +34,7 @@ func runBuild(t *testing.T, env []string, args ...string) (string, error) {
 // slice reads: one archive per platform, a checksums file that lists them, a
 // signature when a key is given, and a host binary that reports the version.
 func TestBuildCLILayout(t *testing.T) {
-	const version = "0.14.0"
+	const version = "0.16.0"
 	out := t.TempDir()
 	env := []string{"MINISIGN_SECRET_KEY=", "MINISIGN_PASSWORD="}
 	var pub string
