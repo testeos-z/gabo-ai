@@ -1,7 +1,7 @@
 ---
 name: gabo-frontend
 description: "Directiva frontend; designs UX and UI, components, design tokens and the app flow."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

@@ -1,7 +1,7 @@
 ---
 name: gabo-db-master
 description: "Directiva database master; designs the DB configuration, schema, migrations and the data doc."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

@@ -1,7 +1,7 @@
 ---
 name: gabo-plan-reviewer
 description: "Fresh clean-context reviewer of one plan-change proposal; returns agree or a counter-proposal. Read-only."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

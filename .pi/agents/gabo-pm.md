@@ -1,7 +1,7 @@
 ---
 name: gabo-pm
 description: "Directiva product manager; writes the PRD, each intent and its spec, and opens plan-change proposals."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

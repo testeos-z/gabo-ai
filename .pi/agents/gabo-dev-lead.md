@@ -1,7 +1,7 @@
 ---
 name: gabo-dev-lead
 description: "Directiva dev lead; writes the TRD, each intent's plan and the task issues with dependencies."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

@@ -1,7 +1,7 @@
 ---
 name: gabo-worker-docs
 description: "Docs worker for one task; writes or checks documentation against the rubric the task names and the repository check."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

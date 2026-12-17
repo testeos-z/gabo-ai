@@ -1,7 +1,7 @@
 ---
 name: gabo-worker-design
 description: "Design worker for one task; checks the DESIGN.md rules the task names and reports each rule id as pass or fail."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

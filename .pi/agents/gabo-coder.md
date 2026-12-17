@@ -1,7 +1,7 @@
 ---
 name: gabo-coder
 description: "Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read

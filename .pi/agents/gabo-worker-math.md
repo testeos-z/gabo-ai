@@ -1,7 +1,7 @@
 ---
 name: gabo-worker-math
 description: "Math worker for one task; checks formulas and numeric results against the rubric the task names."
-gabo-version: 0.10.0
+gabo-version: 0.16.0
 gabo-engine: pi
 tools:
   - read
