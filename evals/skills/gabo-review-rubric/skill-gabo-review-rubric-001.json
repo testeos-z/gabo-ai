@@ -1,0 +1,11 @@
+{
+  "id": "skill-gabo-review-rubric-001",
+  "skill": "gabo-review-rubric",
+  "spec_refs": [
+    "S12"
+  ],
+  "task_input": "Use the gabo-review-rubric skill on the docs fixture apps/cli/internal/skills/gabo-review-rubric/examples/docs-review.md. Treat it as the review of one docs task: score every rubric item pass or fail with its evidence. Change no file in the repository.\n",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain)\" ] || { echo \"the review changed a file\"; exit 1; }\necho \"no file changed\"\n"
+  ]
+}

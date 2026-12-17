@@ -59,3 +59,15 @@ func TestSharedWorkerTemplateHoldsOnlyTheSharedRules(t *testing.T) {
 		}
 	}
 }
+
+// T16 acceptance (intent 0041 S8): the code profile's skill declares its done
+// contract too: build, vet and test of the review checks.
+func TestCodeProfileSkillDeclaresADoneContract(t *testing.T) {
+	t.Parallel()
+	if err := agentspec.CheckDoneContract(Catalog(), "gabo-coder/SKILL.md"); err != nil {
+		t.Fatal(err)
+	}
+	requireIn(t, "gabo-coder done contract", readCatalog(t, "gabo-coder/SKILL.md"), []string{
+		"## Done contract", "build, vet and test", "`review.checks`",
+	})
+}
