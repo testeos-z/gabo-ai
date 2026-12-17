@@ -60,7 +60,7 @@ func TestRunIDFallbackMatchesOnlyRunIDKeys(t *testing.T) {
 
 func TestWaveRunIDCycleAndReport(t *testing.T) {
 	t.Parallel()
-	cycle := readCatalog(t, "gabo-cycle/SKILL.md")
+	cycle := readCycleSkill(t)
 	requireIn(t, "gabo-cycle", cycle, []string{
 		"`gabo/trace/<run id>`", "`gabo/ledger/<run id>`", "--wave <run id>",
 		"`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`",
@@ -88,7 +88,7 @@ func TestWaveRunIDNoWaveLeftInKeys(t *testing.T) {
 			t.Errorf("%s: %q still keys by <wave>", p, m)
 		}
 	}
-	if !strings.Contains(readCatalog(t, "gabo-cycle/SKILL.md"), "-worktrees/<wave>/<task>") {
+	if !strings.Contains(readCycleSkill(t), "-worktrees/<wave>/<task>") {
 		t.Error("gabo-cycle: the worktree namespace keeps the intent id")
 	}
 }

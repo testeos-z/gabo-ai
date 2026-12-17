@@ -12,11 +12,7 @@ import (
 // when the checklist fallback was used.
 func gaboCycleWaveTodoText(t *testing.T) string {
 	t.Helper()
-	b, err := content.ReadFile("gabo-cycle/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
+	return readCycleSkill(t)
 }
 
 func TestWaveTodoListUsesTheNativeToolOnClaudeCode(t *testing.T) {

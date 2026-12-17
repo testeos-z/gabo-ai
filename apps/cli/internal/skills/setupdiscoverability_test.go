@@ -9,7 +9,7 @@ import "testing"
 // recorded in their own layer (D1, D2).
 func TestSetupAsksTheStarAndBadgeOnce(t *testing.T) {
 	t.Parallel()
-	ask := setupStep(t, "**Ask.**", "\n2. ")
+	ask := setupStep(t, "**Ask.**", "\n2. ") + "\n" + refDoc(t, "gabo-setup/references/ask-details.md")
 	requireAll(t, ask, []string{
 		"**Star and badge.**",
 		"Star testeos-z/gabo-ai with gh and open a pull request that adds the Made with gabo-ai badge to this project's README? [Y/n]",

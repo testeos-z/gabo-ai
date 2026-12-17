@@ -38,7 +38,7 @@ func section(t *testing.T, doc, from, to string) string {
 // ledger of wave-record.sh and pastes the output unchanged.
 func TestCycleRunsWaveRecordStamps(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	steps := section(t, doc, "\n2. Intent claim", "\n3. Resume")
 	requireIn(t, "gabo-cycle step 2", steps, []string{waveRecord + " stamp wave-started`", "paste each output unchanged", "On a wave start only (never when the holder resumes)",
 		waveRecord + " stamp session-started gabo-assistant main`", "the stamps are kept per run id"})
@@ -102,7 +102,7 @@ func TestAssistantWaveCloseRunsSavesUnverified(t *testing.T) {
 // one.
 func TestCycleStampsIncident(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	trace := section(t, doc, "- Trace (D17)", "\n\n")
 	requireIn(t, "gabo-cycle Trace incident", trace, []string{
 		waveRecord + " stamp incident <task id> <pr> <who>` (who is owner, assistant or reviewer)",
@@ -139,7 +139,11 @@ func TestDocumentedWaveRecordCommandsRun(t *testing.T) {
 
 	seen := 0
 	for _, name := range []string{"gabo-cycle", "gabo-wave-report", "gabo-assistant"} {
-		for _, m := range re.FindAllStringSubmatch(readCatalog(t, name+"/SKILL.md"), -1) {
+		doc := readCatalog(t, name+"/SKILL.md")
+		if name == "gabo-cycle" {
+			doc = readCycleSkill(t)
+		}
+		for _, m := range re.FindAllStringSubmatch(doc, -1) {
 			args := strings.Fields(repl.Replace(m[1]))
 			if len(args) > 0 && args[0] == "caps" {
 				continue // caps takes no --wave and is covered by waverecordcaps_test.go

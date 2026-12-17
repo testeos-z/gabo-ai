@@ -56,7 +56,7 @@ func TestWaveReportHasMeasuresSection(t *testing.T) {
 
 func TestCycleTraceHoldsNeverResetMeasureLines(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle", doc, []string{
 		"`session started <agent> <task id> <UTC time>`",
 		"every agent session it starts",

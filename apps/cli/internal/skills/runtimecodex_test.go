@@ -231,16 +231,16 @@ func TestRuntimeCodexKeepsSharedLinks(t *testing.T) {
 	assertSharedRemovalRule(t, runtimeCodex, runtimeCodexDoc(t))
 }
 
-// codexMainSession returns the Main-Session Entry section of the Codex
-// runtime skill (intent 0009 T6).
+// codexMainSession returns the main-session rules of the Codex runtime skill
+// (intent 0009 T6). Intent 0041 T53 moved them to
+// references/main-session-entry.md; the SKILL.md section only names that file.
 func codexMainSession(t *testing.T) string {
 	t.Helper()
-	_, after, ok := strings.Cut(runtimeCodexDoc(t), "\n## Main-Session Entry\n")
-	if !ok {
-		t.Fatalf("%s: no ## Main-Session Entry section", runtimeCodex)
+	b, err := content.ReadFile("gabo-runtime-codex/references/main-session-entry.md")
+	if err != nil {
+		t.Fatal(err)
 	}
-	section, _, _ := strings.Cut(after, "\n## ")
-	return section
+	return string(b)
 }
 
 // intent 0009 S1, S3, D1: with runtimes.assistant codex the skill links the

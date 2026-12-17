@@ -12,7 +12,7 @@ import (
 // is the only engine with a SubagentStop hook (plugins/claude-code/hooks/hooks.json).
 func TestCycleReportNamesEnginesWithoutStopHook(t *testing.T) {
 	t.Parallel()
-	catalog := readCatalog(t, "gabo-cycle/SKILL.md")
+	catalog := readCycleSkill(t)
 	if !strings.Contains(catalog, "SubagentStop") {
 		t.Error("gabo-cycle does not name the Claude Code SubagentStop hook")
 	}

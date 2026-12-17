@@ -20,7 +20,7 @@ func TestWaveReportMeasuresIsAnOrderedChecklist(t *testing.T) {
 
 func TestCycleReportStepBuildsTheMeasuresChecklist(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	step8 := doc[strings.Index(doc, "\n8. Report:"):]
 	requireIn(t, "gabo-cycle step 8", step8, []string{
 		"Measures is an ordered checklist of eight lines, built line by line from the trace and the tracker: wall time; fix rounds per task; agent sessions; PRs opened and merged; the proposal count; interactions; tokens; each task's outcome",
@@ -30,7 +30,7 @@ func TestCycleReportStepBuildsTheMeasuresChecklist(t *testing.T) {
 
 func TestCycleReportStepReadsTheSavedReportBackBeforeTheFinalAnswer(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	step8 := doc[strings.Index(doc, "\n8. Report:"):]
 	requireIn(t, "gabo-cycle step 8", step8, []string{
 		"read the saved wave report back with `read wave trace` and compare it before the final answer, never after it",
@@ -51,7 +51,7 @@ func TestAssistantWaveCloseReadsTheSavedReportBackBeforeTheFinalAnswer(t *testin
 
 func TestCycleLaunchStepAppendsTheSessionStartedLine(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	i := strings.Index(doc, "\n5. Per task:")
 	j := strings.Index(doc, "\n6. On each outcome")
 	if i < 0 || j < i {
@@ -64,7 +64,7 @@ func TestCycleLaunchStepAppendsTheSessionStartedLine(t *testing.T) {
 
 func TestCycleOutcomeStepAppendsThePRLines(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	i := strings.Index(doc, "\n6. On each outcome")
 	j := strings.Index(doc, "\n7. The wave closes")
 	if i < 0 || j < i {

@@ -264,8 +264,12 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 		},
 	}
 	for _, f := range files {
+		data := string(f.Data)
+		if f.Path == "gabo-cycle/SKILL.md" {
+			data = readCycleSkill(t)
+		}
 		for _, s := range want[f.Path] {
-			if !strings.Contains(string(f.Data), s) {
+			if !strings.Contains(data, s) {
 				t.Errorf("%s: missing %q", f.Path, s)
 			}
 		}

@@ -13,11 +13,11 @@ import (
 // the next step.
 func modelsStep(t *testing.T) string {
 	t.Helper()
-	_, step, ok := strings.Cut(setupDoc(t), "**Models per engine and role.**")
+	_, step, ok := strings.Cut(refDoc(t, "gabo-setup/references/ask-details.md"), "**Models per engine and role.**")
 	if !ok {
 		t.Fatalf("%s: no **Models per engine and role.** question", setupSkill)
 	}
-	step, _, _ = strings.Cut(step, "\n2. **Adapter.**")
+	step, _, _ = strings.Cut(step, "\n## Star and badge")
 	return step
 }
 
