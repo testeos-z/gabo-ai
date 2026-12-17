@@ -9,15 +9,17 @@ import (
 // directiva's own return, and the memory example names its topic (PD8, PD9).
 func TestAssistantSavesPlanningRecord(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	skill := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/planning-record.md")
 	i := strings.Index(doc, "## Planning Record")
 	if i < 0 {
 		t.Fatal("gabo-assistant/SKILL.md: missing the Planning Record section")
 	}
-	if dg := strings.Index(doc, "## Decision Gates"); dg < 0 || i < dg {
+	pi := strings.Index(skill, "## Planning Record")
+	if dg := strings.Index(skill, "## Decision Gates"); dg < 0 || pi < dg {
 		t.Error("Planning Record must come after Decision Gates")
 	}
-	if q := strings.Index(doc, "## Questions by Mode"); q < 0 || i > q {
+	if q := strings.Index(skill, "## Questions by Mode"); q < 0 || pi > q {
 		t.Error("Planning Record must come before Questions by Mode")
 	}
 	sec := doc[i:]

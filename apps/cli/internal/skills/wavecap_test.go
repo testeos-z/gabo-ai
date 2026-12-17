@@ -46,7 +46,7 @@ func TestCyclePauseAndContinue(t *testing.T) {
 
 func TestAssistantWaveClosePresentsThePausedReport(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"paused report", "final answer of the wave in auto mode", "continue or stop",
 		"`resume <session id>`", "under its Resume rule",
@@ -85,5 +85,5 @@ func TestWaveCapReviewFixes(t *testing.T) {
 		"stays claimed with no worktree and no PR; on resume the cycle launches it as a first launch",
 	})
 	requireIn(t, "gabo-wave-report/SKILL.md", readCatalog(t, "gabo-wave-report/SKILL.md"), []string{"`<cap>: <label>`", "the labels belong to the script"})
-	requireIn(t, "gabo-assistant/SKILL.md", readCatalog(t, "gabo-assistant/SKILL.md"), []string{"In manual mode the paused report is shown the same way"})
+	requireIn(t, "gabo-assistant/SKILL.md", assistantDoc(t), []string{"In manual mode the paused report is shown the same way"})
 }

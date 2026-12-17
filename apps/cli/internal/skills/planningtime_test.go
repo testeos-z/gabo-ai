@@ -10,7 +10,7 @@ import (
 // from `date`, run when the record is saved, never a date alone.
 func TestPlanningRecordTimeIsAFullUTCTime(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"`date -u +%Y-%m-%dT%H:%M:%SZ`",
 		"the `time` line is never a date alone",
@@ -19,7 +19,7 @@ func TestPlanningRecordTimeIsAFullUTCTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(b) != doc {
+	if string(b) != readCatalog(t, "gabo-assistant/SKILL.md") {
 		t.Error("plugins/codex/skills/gabo-assistant/SKILL.md differs from the catalog file")
 	}
 }

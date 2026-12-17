@@ -10,7 +10,7 @@ import (
 // is enforced. Only the owner sets mandatory, through the documents PR (T3).
 func TestConventionsAreReportOnlyUntilTheOwnerMakesThemMandatory(t *testing.T) {
 	t.Parallel()
-	_, sec, ok := strings.Cut(readCatalog(t, "gabo-assistant/SKILL.md"), "## Personalization (D22)")
+	_, sec, ok := strings.Cut(readCatalog(t, "gabo-assistant/references/personalization.md"), "## Personalization (D22)")
 	if !ok {
 		t.Fatal("gabo-assistant/SKILL.md: no Personalization section")
 	}

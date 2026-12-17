@@ -38,7 +38,7 @@ func TestCycleTraceSavesAreMandatoryBeforeTheFinalAnswer(t *testing.T) {
 
 func TestAssistantWaveCloseReadsTheWaveReportSkillAndSavesFirst(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/wave-close.md")
 	i := strings.Index(doc, "## Wave Close")
 	if i < 0 {
 		t.Fatal("gabo-assistant: missing Wave Close")

@@ -11,7 +11,7 @@ import (
 // it from the claim comment that holds the intent, then by `mem_search`, then the old key.
 func TestWaveRunIDAssistant(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant", doc, []string{
 		"note the wave start time once (UTC ISO 8601) and build the run id from it as `<I####>-<YYYYMMDDTHHMMSSZ>`",
 		"the comment `intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>` claims it",
@@ -54,7 +54,7 @@ var runIDFallbackPins = []string{
 func TestRunIDFallbackMatchesOnlyRunIDKeys(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{"gabo-assistant/SKILL.md", "gabo-contract-memory/examples/memory-engram.md"} {
-		requireIn(t, p, readCatalog(t, p), runIDFallbackPins)
+		requireIn(t, p, assistantDocFor(t, p), runIDFallbackPins)
 	}
 }
 

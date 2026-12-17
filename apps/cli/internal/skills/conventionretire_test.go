@@ -10,7 +10,7 @@ import (
 // no proposal, and a convention is retired only with the owner's approval.
 func TestConventionRetirementNeedsThreeOppositeObservationsAndOwnerApproval(t *testing.T) {
 	t.Parallel()
-	b := readCatalog(t, "gabo-assistant/SKILL.md")
+	b := readCatalog(t, "gabo-assistant/references/personalization.md")
 	_, rest, ok := strings.Cut(b, "## Personalization (D22)")
 	if !ok {
 		t.Fatal("no Personalization section")

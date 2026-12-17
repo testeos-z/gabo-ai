@@ -30,7 +30,7 @@ func TestCoderStopsAtFixRoundLimit(t *testing.T) {
 
 func TestAssistantPausedReportCarriesEnforcementAndSpendLines(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"cap lines of its Wave section", "wave-record.sh caps --engine <engine> --paused",
 	})

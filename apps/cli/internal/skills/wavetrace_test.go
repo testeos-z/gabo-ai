@@ -15,7 +15,7 @@ func TestCycleWaveTraceCarriesStampsSessionLinesAndStartLedger(t *testing.T) {
 }
 
 func TestAssistantWaveStartNamesTheStartEntryLedgerLines(t *testing.T) {
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant", doc, []string{
 		"followed by `saves add '<topic key>#<entry>' <observation id>` and, after its read-back showed that entry, `saves read '<topic key>#<entry>'` of `wave-record.sh`",
 	})
