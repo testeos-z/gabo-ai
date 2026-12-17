@@ -54,6 +54,10 @@ const (
 	observedDelete = "gentle-pi deleted a remote branch without asking under `autonomousMode: true`"
 	observedSource = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
 	oldDeleteLine  = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
+
+	// observedDeleteByPackage is the same observed fact in the Pi section of
+	// docs/compatibility.md, which names no third-party product (intent 0045 S6).
+	observedDeleteByPackage = "the Pi subagent package deleted a remote branch without asking under `autonomousMode: true`"
 )
 
 func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
@@ -88,7 +92,7 @@ func TestCompatibilityPiSectionStatesTheObservedRemoteBranchDelete(t *testing.T)
 		t.Fatal("docs/compatibility.md: no ## Pi package section")
 	}
 	pi, _, _ = strings.Cut(pi, "\n## ")
-	requireIn(t, "docs/compatibility.md Pi section", pi, []string{observedDelete, observedSource, "`mode: auto`"})
+	requireIn(t, "docs/compatibility.md Pi section", pi, []string{observedDeleteByPackage, observedSource, "`mode: auto`"})
 	if strings.Contains(pi, oldDeleteLine) {
 		t.Errorf("docs/compatibility.md Pi section: still states the 0023 S9 sentence %q (S4)", oldDeleteLine)
 	}

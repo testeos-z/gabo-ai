@@ -43,14 +43,14 @@ The extension is a thin connection layer. It collects the session facts (the nam
 - **`tool_call` on `read`.** Runs `gabo check --pre-write` once with the call's `path` as the target and the operation `read`, unchanged. Only the `credentials` lock judges a read: a read of a credential path (for example `.env` or `*.pem`, but not `.env.example`) is blocked before it runs with gabo's reason. Other reads run as today.
 - **Credential protection (intent 0038 S5, S7).** The `credentials` lock covers the hooked tools `read`, `write`, `edit` and `bash` in a gabo project. It is protection of those tools, not process isolation: a process the agent starts can still read files the hooks do not see, for example a script or interpreter run through `bash`.
 - **Exit mapping of a judged call.** Exit 0 runs the call. Exit 1 blocks it with gabo's text. Exit 3 (an ask) blocks it as exit 1 and says Pi shows no prompt for an ask. Exit 1 with no text blocks with one generic line. Any other exit, a signal or the 30 s timeout blocks the call and names the failure (intent 0028 S15). Exit 0 with unreadable session facts shows one warning and runs the call.
-- **gabo unavailable.** When `gabo` is not on `PATH`, the call runs and one warning says that gabo's checks were skipped. The extension never edits or reads gentle-pi's guardrail list: when gentle-pi blocks a call that gabo allows, the call stays blocked, and the reverse holds too (intent 0028 S17). The allowed case returns no result, so Pi's other handlers still decide.
+- **gabo unavailable.** When `gabo` is not on `PATH`, the call runs and one warning says that gabo's checks were skipped. The extension never edits or reads the subagent package's guardrail list: when that package blocks a call that gabo allows, the call stays blocked, and the reverse holds too (intent 0028 S17). The allowed case returns no result, so Pi's other handlers still decide.
 
 ## Coexistence with `gabo init` and `gabo-runtime-pi`
 
 - **`gabo init` stays required.** The package does not configure a project. Per-project config (`gabo.yaml`), the `.gabo/skills/` catalog, slots and adapters still come from `gabo init` and the setup prompt (see the [Install and set up](../../README.md#install-and-set-up)).
 - **`gabo-runtime-pi` stays required.** It builds the agents in `.pi/agents/` and the skill links in `.agents/skills/`, the directory Codex and OpenCode share; a rebuild removes the gabo links it made earlier in `.pi/skills/`. The package replaces none of them.
 - **It writes no project file.** Installing the package or running a Pi session with it changes nothing in the project: `git status` stays clean.
-- **It is not a subagent package.** gabo on Pi needs a subagent package such as gentle-pi (`pi install npm:gentle-pi`). The `gabo-runtime-pi` Prerequisite still refuses when the gabo package is the only one installed.
+- **It is not a subagent package.** gabo on Pi needs a package that provides subagents. The `gabo-runtime-pi` Prerequisite still refuses when the gabo package is the only one installed.
 
 ## Versioning
 
