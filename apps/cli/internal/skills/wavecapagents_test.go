@@ -62,7 +62,7 @@ func TestRuntimeSkillsMapTheTurnLimit(t *testing.T) {
 		"keys, in this order and no others, except the one `maxTurns` key of `gabo-worker-coder` and its alias `gabo-coder`",
 		"changed `wave.max_coder_turns` needs a rebuild",
 	})
-	requireIn(t, "gabo-runtime-opencode/SKILL.md", readCatalog(t, "gabo-runtime-opencode/SKILL.md"), []string{
+	requireIn(t, "gabo-runtime-opencode/SKILL.md", runtimeOpenCodeDoc(t), []string{
 		"`" + turnSlot + "`", "`steps: <wave.max_coder_turns>`", "`gabo-worker-coder` and its alias `gabo-coder` only",
 		"omit it when `wave.max_coder_turns` is unset",
 		"frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-worker-coder` and its alias `gabo-coder`",
