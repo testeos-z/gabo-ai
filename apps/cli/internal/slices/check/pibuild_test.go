@@ -164,6 +164,7 @@ func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.
 	proj[".agents/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
 	proj[".agents/skills/gabo-status-wave"] = symlink("../../.gabo/skills/gabo-status-wave")
 	proj[".agents/skills/gabo-status-task"] = symlink("../../.gabo/skills/gabo-status-task")
+	proj[".agents/skills/gabo-workers"] = symlink("../../.gabo/skills/gabo-workers")
 	proj["AGENTS.md"] = file("# Project\n\n" + assistantBlock(t))
 	return proj
 }
