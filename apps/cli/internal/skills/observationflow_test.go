@@ -26,7 +26,7 @@ func TestObservationFlowKindAndCounter(t *testing.T) {
 		rest, _, _ = strings.Cut(rest, "\n## ")
 		return rest
 	}
-	assistant := section(read("gabo-assistant/SKILL.md"), "## Personalization (D22)")
+	assistant := section(read("gabo-assistant/references/personalization.md"), "## Personalization (D22)")
 	memory := read("gabo-contract-memory/SKILL.md")
 	flow := section(memory, "## Observation Flow")
 	for name, text := range map[string]string{"gabo-assistant Personalization": assistant, "gabo-contract-memory observation flow": flow} {
@@ -43,7 +43,7 @@ func TestObservationFlowKindAndCounter(t *testing.T) {
 	}
 	// The existing preference path and the two-times mistake rule stay.
 	for _, s := range []string{"`save preference`", "`read preferences`", "## Repeated mistakes"} {
-		if !strings.Contains(read("gabo-assistant/SKILL.md"), s) {
+		if !strings.Contains(read("gabo-assistant/references/personalization.md"), s) {
 			t.Errorf("gabo-assistant: existing text lost %q", s)
 		}
 	}

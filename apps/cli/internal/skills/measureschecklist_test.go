@@ -39,7 +39,7 @@ func TestCycleReportStepReadsTheSavedReportBackBeforeTheFinalAnswer(t *testing.T
 
 func TestAssistantWaveCloseReadsTheSavedReportBackBeforeTheFinalAnswer(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	i := strings.Index(doc, "## Wave Close")
 	if i < 0 {
 		t.Fatal("gabo-assistant: missing Wave Close")
@@ -77,7 +77,7 @@ func TestCycleOutcomeStepAppendsThePRLines(t *testing.T) {
 
 func TestAssistantDecisionGatesRowsSaveThePlanningRecord(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	i := strings.Index(doc, "## Decision Gates")
 	j := strings.Index(doc, "## Planning Record")
 	if i < 0 || j < i {

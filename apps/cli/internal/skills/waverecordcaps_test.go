@@ -28,7 +28,7 @@ func TestCyclePauseRunsCapsPaused(t *testing.T) {
 
 func TestAssistantPausedAnswerCarriesTheScriptOutput(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		capsCall + " --paused", "unchanged", "its last line is `continue or stop`",
 		"placed as the Wave section of `gabo-wave-report` says", "asks no comfort question", "when the script fails the answer still ends with `continue or stop`",

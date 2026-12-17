@@ -88,7 +88,7 @@ func TestWaveReportMeasuresAndSavesComeFromTheScript(t *testing.T) {
 
 func TestAssistantWaveCloseRunsSavesUnverified(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	step1 := section(t, doc, "\n1. Before anything else, read", "\n2. **In the first wave report**")
 	requireIn(t, "gabo-assistant Wave Close step 1", step1, []string{
 		"run " + waveRecord + " saves unverified`",

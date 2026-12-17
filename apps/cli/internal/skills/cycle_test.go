@@ -373,7 +373,7 @@ func TestClaimCommentRecordsTheMachine(t *testing.T) {
 		"The machine is `cloud` when `slots.agent_host.adapter` in `gabo.yaml` names the cloud agent host adapter (`gabo-agent-host-railway-orca`) and `local` otherwise",
 		"a claim comment without the machine (every claim comment written before intent 0036) is a valid claim that holds the intent like any other, with Machine read as `unknown`, never an invented value",
 	})
-	requireIn(t, "gabo-assistant/SKILL.md", readCatalog(t, "gabo-assistant/SKILL.md"), []string{
+	requireIn(t, "gabo-assistant/SKILL.md", assistantDoc(t), []string{
 		claim,
 		"a claim comment without the machine is a valid claim, and its Machine is `unknown`, never an invented value",
 	})

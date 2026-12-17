@@ -86,7 +86,7 @@ func TestPiMainSessionRefusesOnlyWhenTheModeIsReadable(t *testing.T) {
 // reads the intent and loads the cycle that claims it.
 func TestPiPrintCheckRunsBeforeWaveStart(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/wave-start.md")
 	_, start, ok := strings.Cut(doc, "## Wave Start (J3)")
 	if !ok {
 		t.Fatal("gabo-assistant/SKILL.md: no Wave Start section")

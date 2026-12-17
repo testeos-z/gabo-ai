@@ -26,7 +26,7 @@ func repoFile(t *testing.T, rel string) string {
 
 func TestCompanyConventionsGoThroughADocumentsPROnly(t *testing.T) {
 	t.Parallel()
-	_, sec, ok := strings.Cut(readCatalog(t, "gabo-assistant/SKILL.md"), "## Personalization (D22)")
+	_, sec, ok := strings.Cut(readCatalog(t, "gabo-assistant/references/personalization.md"), "## Personalization (D22)")
 	if !ok {
 		t.Fatal("gabo-assistant/SKILL.md: no Personalization section")
 	}

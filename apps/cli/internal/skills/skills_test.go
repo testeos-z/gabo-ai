@@ -182,30 +182,30 @@ func TestSkillsCarryTheProcessRules(t *testing.T) {
 		},
 		// J9 and R16/R18: spokesperson, identity resolution and terminal rules; D23 task close.
 		"gabo-assistant/SKILL.md": {
-			"default point of contact", "Never block", "only the owner", "user.email",
-			"`developers`", "global `alias` wins", "Ask once", "No `gabo` command",
-			"`tone`", "`language`", "terminal",
-			"resume the owning coder", "PR #<n> merged", "D23", "close report",
-			// T026: J3 and J4 wave start and report, modes, decision records, comfort
-			// question and the personalization layers (D22).
-			"## Wave Start", "load the `gabo-cycle` skill", "## Wave Close", "UX 1.5",
-			"`Wave <n>: <done> done, <blocked> blocked`", "answer and resolver",
-			"one numbered table", "one closing question", "`interaction_level`", "`low`", "`balanced`", "`high`",
-			"never prompt", "save decision", "`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task`",
-			"list decisions", "filter", "critical question", "directiva",
-			"comfort question", "fewer, about right, or more", "`gabo check`",
-			"## Personalization", "stable layer", "learning layer", "`user/preferences`",
-			"global scope", "project scope", "about 3 times", "read preferences", "save preference",
-			"secrets", "sensitive", "setup start", "time since setup start", "first wave report",
-			// The setup start is saved only once a memory slot exists; the wave start survives a restart.
-			"after `gabo-setup` verifies the `memory` slot", "save wave trace",
-			// T061: the summary and the comfort answer follow gabo-wave-report.
-			"`gabo-wave-report`",
-			// S11, S14: one wave per intent, chained only by `wave.after`.
-			"## Wave Start", "next eligible intent", "`spec.md` the owner accepted",
-			"never accept a spec", "has unblocked tasks", "`wave.after`",
-			"`next`: start the next eligible intent", "`wait`: stop and report",
-			"no eligible intent", "wait in either case", "unset means `wait`",
+			"default point of contact", "Never block", "only the owner", "user.email", "`developers`", "global `alias` wins",
+			"Ask once", "No `gabo` command", "`tone`", "`language`", "terminal", "resume the owning coder",
+			"PR #<n> merged", "D23", "close report", "## Wave Start", "load the `gabo-cycle` skill", "## Wave Close",
+			"answer and resolver", "one numbered table", "one closing question", "`interaction_level`", "`low`",
+			"`balanced`", "`high`", "never prompt", "save decision", "`what`, `question`, `choice`, `reason`, `mode`, `wave`, `task`",
+			"list decisions", "filter", "critical question", "directiva", "comfort question", "`gabo check`",
+			"## Personalization", "stable layer", "learning layer", "`user/preferences`", "read preferences",
+			"secrets", "setup start", "## Wave Start",
+		},
+		// T56: these pins moved with their rules into references/ (intent 0041 S6).
+		"gabo-assistant/references/wave-start.md": {
+			"sensitive", "save wave trace", "next eligible intent", "`spec.md` the owner accepted", "never accept a spec",
+			"has unblocked tasks",
+		},
+		// T56: these pins moved with their rules into references/ (intent 0041 S6).
+		"gabo-assistant/references/wave-close.md": {
+			"UX 1.5", "`Wave <n>: <done> done, <blocked> blocked`", "fewer, about right, or more", "time since setup start",
+			"first wave report", "after `gabo-setup` verifies the `memory` slot", "`gabo-wave-report`", "`wave.after`",
+			"`next`: start the next eligible intent", "`wait`: stop and report", "no eligible intent", "wait in either case",
+			"unset means `wait`",
+		},
+		// T56: these pins moved with their rules into references/ (intent 0041 S6).
+		"gabo-assistant/references/personalization.md": {
+			"global scope", "project scope", "about 3 times", "save preference",
 		},
 		"gabo-assistant/references/intervene-in-a-task.md": {
 			// T033: J5 intervene in a task: mediate by default, offer a direct session
