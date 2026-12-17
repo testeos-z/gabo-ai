@@ -7,9 +7,26 @@ import (
 
 const setupSkill = "gabo-setup/SKILL.md"
 
+// setupDoc returns the setup skill's text: SKILL.md, then its reference files
+// (references/), so a rule served from a reference is still found by name. The
+// structure tests cut SKILL.md itself; the references come after it.
 func setupDoc(t *testing.T) string {
 	t.Helper()
-	b, err := content.ReadFile(setupSkill)
+	doc := refDoc(t, setupSkill)
+	entries, err := content.ReadDir("gabo-setup/references")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		doc += "\n" + refDoc(t, "gabo-setup/references/"+e.Name())
+	}
+	return doc
+}
+
+// refDoc returns one embedded reference file of the setup skill.
+func refDoc(t *testing.T, path string) string {
+	t.Helper()
+	b, err := content.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,20 +280,11 @@ func TestSetupCopiesACatalogMemoryAdapterBeforeWriting(t *testing.T) {
 	}
 }
 
-// productModel returns the **Product model.** step of the setup skill.
+// productModel returns the **Product model.** step of the setup skill, which
+// lives in its reference file.
 func productModel(t *testing.T) string {
 	t.Helper()
-	_, steps, ok := strings.Cut(setupDoc(t), "## Steps")
-	if !ok {
-		t.Fatalf("%s: no ## Steps section", setupSkill)
-	}
-	steps, _, _ = strings.Cut(steps, "\n## ")
-	_, step, ok := strings.Cut(steps, "**Product model.**")
-	if !ok {
-		t.Fatalf("%s: no **Product model.** step", setupSkill)
-	}
-	step, _, _ = strings.Cut(step, "\n10. Tell the owner")
-	return step
+	return setupStep(t, "**Product model.**", "\n10. Tell the owner") + "\n" + refDoc(t, "gabo-setup/references/product-model.md")
 }
 
 // Setup guides the project into the per-change model (S13): the owner
