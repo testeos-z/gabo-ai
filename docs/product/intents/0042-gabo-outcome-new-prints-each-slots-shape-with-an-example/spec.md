@@ -29,7 +29,7 @@ Success is measured after release, not gated here: the number of `gabo outcome v
 | id | decision | options considered | choice | consequences |
 |---|---|---|---|---|
 | D1 | Where the guide is written | (a) stderr; (b) stdout, before or after the skeleton; (c) behind a new flag such as `--shape`; (d) as extra keys inside the skeleton | (a) stderr. **Proposed (auto):** the coder skill redirects stdout to a file (`> <dir>/outcome.json`, after 0041 a TOON file), so anything extra on stdout breaks the file (S3); stderr shows in the coder's tool output. Open question 2 for the owner | A caller that merges stderr into stdout (`2>&1`) gets the guide in the file: the guide says so in its first line; no new flag |
-| D2 | Order against 0041 | (a) land first, on the JSON skeleton; (b) land after 0041 T36 (schema) and T37 (prefilled set) | (b). **Proposed (auto):** the set of empty slots is defined by T37 and the slot rules by T36; T35 (TOON) fixes the example format. Landing first would rewrite the guide three times | Plan 0042 depends on `0041/T36` and `0041/T37`; the tracker mirrors it with blocked-by links |
+| D2 | Order against 0041 | (a) land first, on the JSON skeleton; (b) land after 0041 T36 (schema) and T37 (prefilled set) | (b). **Proposed (auto):** the set of empty slots is defined by T37 and the slot rules by T36; T35 (TOON) fixes the example format. Landing first would rewrite the guide three times | Plan 0042 depends on `0041/T36` and `0041/T37`; the tracker mirrors it with blocked-by links. On 2026-12-17 both tasks are closed on the 0041 intent branch (head `b68a3839`) but that branch is not yet in `dev`; the plan states the start condition (open question 4) |
 | D3 | Source of shape and example | (a) hand-written text per slot; (b) derived from the schema plus a small example table checked by a test | (b). One source: the schema; the table only holds examples, and S2's drift test fails when they diverge | A new schema field needs one table row; the test names it |
 | D4 | Example format | JSON or TOON | the format the skeleton prints at that time (after 0041 T35: TOON) | No second renderer |
 
@@ -56,6 +56,7 @@ Not applicable: the change alters no stored data.
 | 1 | What number of `validate` attempts per outcome counts as solved (today the owner reports 2 to 8)? Proposed: at most 1 failed attempt in the eval runs of 0041 T48. | open: owner; carried to plan open question 1 |
 | 2 | Guide on stderr (D1 proposal), on stdout or behind a flag? | open: owner |
 | 3 | Order against 0041: land after `0041/T37` (D2 proposal) or first? | open: owner |
+| 4 | Where is the intent branch of 0042 cut: from `dev` after the 0041 intent PR merged (Proposed (auto): the 0041 tasks are then in the base), or from the 0041 intent branch now? | open: owner |
 
 ## 7. Acceptance
 
