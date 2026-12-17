@@ -49,7 +49,7 @@ Run in the repository root, read-only:
    - Present: `pi list` exited 0 and the output lists `npm:gentle-pi` (any `@<version>` counts) or a `git:` source whose last path segment is `gentle-pi`, or, with that same exit-0 run, `gentle-shell` is on `PATH` (`npm i -g gentle-pi` ships it with its own Pi). Build.
    - Genuinely missing: `pi list` exited 0 and shows neither marker. Refuse with step 4.
    - Probe failed: `pi` is not on `PATH`, `pi list` exits non-zero or times out, or you cannot run it in this session. Report the probe failure (the exact command, its exit or timeout, and its stderr) and stop: print no install paragraph, build nothing, and ask the parent or owner for a `pi list` result. Never report this case as "no subagents".
-3. Another subagent package is acceptable (for example `pi-subagents-j0k3r`) only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers; else treat it as absent.
+3. Another subagent package is acceptable when `pi list` exits 0 and shows a package other than the gabo one, only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers, `subagent_run` and `subagent_continue` among them; else treat it as absent.
 4. None present: refuse, build nothing, install nothing, and say:
 
    > Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents. gabo builds nothing without it, because its agents run as Pi subagents. To check it, run `pi list` (read-only) and confirm that the package loads its agents from `<cwd>/.pi/agents/`. Install a package that gives Pi subagents. Then ask me to rebuild.
