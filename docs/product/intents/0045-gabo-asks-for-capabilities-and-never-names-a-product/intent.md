@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0045-gabo-asks-for-capabilities-and-never-names-a-product |
-| status | Ready for spec |
+| status | Specified: spec accepted by the owner 2026-12-17 ("aprobado", spec section 7) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (closed, as for intents 0040 to 0043) |
 | intent issue | [#1396](https://github.com/testeos-z/gabo-ai/issues/1396) |
@@ -50,11 +50,11 @@ Facts on `origin/dev` (verified 2026-12-17):
 
 | # | question | status |
 |---|---|---|
-| 1 | Does the methodology adapter (`gabo-methodology-gentle-ai`, `gabo.yaml` `methodology`) and intent 0027 change? | carried to spec section 6, question 1 (owner) |
-| 2 | Do historical documents (past intents, release notes, archive, evals) change? | carried to spec section 6, question 2 (owner) |
-| 3 | How does `gabo init` recognize a subagent package it does not know? | carried to spec section 6, question 3 (owner) |
-| 4 | What happens to identifiers that only exist because a third party defines them (a config path, environment variables, a launcher name, tested versions)? | carried to spec section 6, question 4 (owner) |
-| 5 | Is memory required or recommended on Pi? | carried to spec section 6, question 5 (owner) |
+| 1 | Does the methodology adapter (`gabo-methodology-gentle-ai`, `gabo.yaml` `methodology`) and intent 0027 change? | answered in spec section 6, question 1: owner accepted the recommendation ("aprobado", 2026-12-17) |
+| 2 | Do historical documents (past intents, release notes, archive, evals) change? | answered in spec section 6, question 2: owner accepted the recommendation ("aprobado", 2026-12-17) |
+| 3 | How does `gabo init` recognize a subagent package it does not know? | answered in spec section 6, question 3: owner accepted the recommendation ("aprobado", 2026-12-17) |
+| 4 | What happens to identifiers that only exist because a third party defines them (a config path, environment variables, a launcher name, tested versions)? | answered in spec section 6, question 4: owner accepted the recommendation ("aprobado", 2026-12-17) |
+| 5 | Is memory required or recommended on Pi? | answered in spec section 6, question 5: owner accepted the recommendation ("aprobado", 2026-12-17) |
 
 ## Links
 
