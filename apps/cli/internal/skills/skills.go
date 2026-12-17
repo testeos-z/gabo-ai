@@ -35,6 +35,7 @@ import (
 //go:embed gabo-assistant/scripts/*.sh gabo-assistant/references/*.md
 //go:embed gabo-cycle/references/*.md
 //go:embed gabo-coder/references/*.md
+//go:embed gabo-runtime-codex/references/*.md
 //go:embed gabo-runtime-pi/references/*.md
 //go:embed gabo-runtime-claude/references/*.md
 //go:embed gabo-standards/references/*.md
