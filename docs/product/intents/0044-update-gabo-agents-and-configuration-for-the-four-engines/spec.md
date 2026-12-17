@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent | [0044-update-gabo-agents-and-configuration-for-the-four-engines](intent.md) |
-| status | Draft: awaiting the owner's acceptance |
+| status | Accepted 2026-12-17 by the owner (section 7) |
 | owner | gabo-pm |
 | contributors | — |
 | date | 2026-12-17 |
@@ -77,10 +77,10 @@ Not applicable: the change alters no stored data.
 
 | # | question | status |
 |---|---|---|
-| 1 | Which model (and effort) per role for Codex, OpenCode and Pi? | **Proposed (auto):** none set, so the engine default applies and no model key is written; open: owner (cost and subscription choice) |
-| 2 | Which one eval case runs on the four engines? | **Proposed (auto):** `eval-001`, the case already in the accepted baseline; open: owner |
-| 3 | Is D4 right: only a Claude Code failure blocks 0.16.0? | **Proposed (auto):** yes (D4); open: owner |
-| 4 | Is D2 right: agents are built on the release candidate head after the owner sets 0.16.0? | **Proposed (auto):** yes (D2); open: owner |
+| 1 | Which model (and effort) per role for Codex, OpenCode and Pi? | answered: answered by the owner, 2026-12-17: the Proposed (auto) answer, accepted as proposed (section 7): none set, so the engine default applies and no model key is written |
+| 2 | Which one eval case runs on the four engines? | answered: answered by the owner, 2026-12-17: the Proposed (auto) answer, accepted as proposed (section 7): `eval-001`, the case already in the accepted baseline |
+| 3 | Is D4 right: only a Claude Code failure blocks 0.16.0? | answered: answered by the owner, 2026-12-17: the Proposed (auto) answer, accepted as proposed (section 7): yes (D4) |
+| 4 | Is D2 right: agents are built on the release candidate head after the owner sets 0.16.0? | answered: answered by the owner, 2026-12-17: the Proposed (auto) answer, accepted as proposed (section 7): yes (D2) |
 
 Carried elsewhere: whether gabo ships a Codex stop check stays [0041 question 13](../0041-profile-workers-human-like-review-and-measured-skills-follow-up/spec.md); here it reads `not run`.
 
@@ -90,4 +90,4 @@ Filled by a human only.
 
 | accepted by | date | notes |
 |---|---|---|
-| — | — | Pending the owner. |
+| Dimas (owner) | 2026-12-17 | Acceptance of this spec and answers to section 6 questions 1 to 4 (the four Proposed (auto) answers, accepted as proposed). Asked by the assistant: "¿Aceptas las respuestas propuestas, o quieres cambiar alguna?" (English: "Do you accept the proposed answers, or do you want to change any?"). Owner's literal reply (Spanish, typos kept): "as apruebio inicia" (English reading: "he approved, start"). Resolver: owner, mode: manual. Recorded by gabo-pm at the owner's instruction, relayed by the assistant; the owner confirms or corrects it in the review of this PR. |

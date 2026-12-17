@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0044-update-gabo-agents-and-configuration-for-the-four-engines |
-| status | Ready for spec: spec written, awaiting the owner's acceptance |
+| status | Specified: spec accepted by the owner 2026-12-17 (spec section 7) |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (closed, as for intents 0040 and 0041) |
 | intent issue | [#1373](https://github.com/testeos-z/gabo-ai/issues/1373) |
@@ -47,7 +47,7 @@ The owner, who has to say in the 0.16.0 notes what works on each engine, and eve
 
 | # | question | status |
 |---|---|---|
-| 1 to 4 | see spec section 6 | carried to spec |
+| 1 to 4 | see spec section 6 | answered in spec section 6 (owner, 2026-12-17) |
 
 ## Links
 
