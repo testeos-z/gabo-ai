@@ -20,7 +20,7 @@ func step6(t *testing.T, doc string) string {
 // Intent 0027 S18 (plan T9): the done gate reads the outcome object only.
 func TestCycleStep6DoneGate(t *testing.T) {
 	t.Parallel()
-	s := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	s := step6(t, readCycleSkill(t))
 	for _, want := range []string{
 		"done gate",
 		"`gabo outcome validate`",
@@ -40,7 +40,7 @@ func TestCycleStep6DoneGate(t *testing.T) {
 // Intent 0027 S19 (plan T9): the report gate reads the object fields.
 func TestCycleStep6ReportGate(t *testing.T) {
 	t.Parallel()
-	s := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	s := step6(t, readCycleSkill(t))
 	for _, want := range []string{
 		"report gate",
 		"`odd`", "`spec`", "`rdd`", "`contract`", "`tests`", "`integration`", "`commits`", "`verifier`",
@@ -58,7 +58,7 @@ func TestCycleStep6ReportGate(t *testing.T) {
 // missing or invalid object is refused, never DONE.
 func TestCycleStep6ReadsTheObjectOnly(t *testing.T) {
 	t.Parallel()
-	s := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	s := step6(t, readCycleSkill(t))
 	for _, want := range []string{
 		"no gate reads a prose line",
 		"`refused: outcome object missing`",
@@ -80,7 +80,7 @@ func TestCycleStep6ReadsTheObjectOnly(t *testing.T) {
 // cycle never writes DONE (D23), so a refused task is held or reopened.
 func TestCycleStep6GatesRunBeforeTheClose(t *testing.T) {
 	t.Parallel()
-	s := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	s := step6(t, readCycleSkill(t))
 	for _, want := range []string{
 		"text of each HANDED or DONE outcome",
 		"the coder writes DONE in its Task Close, never you",
@@ -110,7 +110,7 @@ func TestCycleGateFieldsAreInTheCoderReportBlock(t *testing.T) {
 	if i := strings.Index(block, "\n#"); i >= 0 {
 		block = block[:i]
 	}
-	gate := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	gate := step6(t, readCycleSkill(t))
 	for _, f := range []string{"odd", "spec", "contract", "tests", "integration", "checks", "commits", "rdd", "verifier"} {
 		if !strings.Contains(gate, "`"+f+"`") {
 			t.Errorf("gabo-cycle step 6 does not read the field %s", f)
@@ -124,7 +124,7 @@ func TestCycleGateFieldsAreInTheCoderReportBlock(t *testing.T) {
 // Step 3 (Resume) keeps a task whose DONE was refused out of the DONE skip.
 func TestCycleStep3KeepsARefusedDoneOpen(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	var step3 string
 	for _, line := range strings.Split(doc, "\n") {
 		if strings.HasPrefix(line, "3. Resume") {
@@ -141,7 +141,7 @@ func TestCycleStep3KeepsARefusedDoneOpen(t *testing.T) {
 // A refused DONE reaches a coder that may be gone: the rule says how.
 func TestCycleStep6RefusedDoneSaysHowToReachTheCoder(t *testing.T) {
 	t.Parallel()
-	s := step6(t, readCatalog(t, "gabo-cycle/SKILL.md"))
+	s := step6(t, readCycleSkill(t))
 	for _, want := range []string{"resumed by its handle", "a new `gabo-coder` launched from the main checkout", "never as live code work and never as DONE", "read the completed outcome through both gates again", "the coder closes the issue again with DONE via PR", "on a second refusal, mark the task BLOCKED with the refusal string"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("gabo-cycle step 6: refused DONE lacks %q", want)

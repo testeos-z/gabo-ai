@@ -57,7 +57,7 @@ func TestCoderTaskCloseReportMarksItsLedgerEntries(t *testing.T) {
 // a DONE task removed from the coder's close report.
 func TestCycleMarksDoneLedgerEntriesRemoved(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"On DONE, the coder's `ledger:` line marks that task's worktree and branch entries `removed` (or `leftover` where the line names one)",
 	})

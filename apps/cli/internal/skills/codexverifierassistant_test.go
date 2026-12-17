@@ -42,7 +42,7 @@ func TestCodexVerifierRuleSurfacesAgree(t *testing.T) {
 			[]string{verifierAloneLaunch, verifierDirectChild, "relays its result to the coder", verifierLimitLine, "close its thread"},
 		},
 		"gabo-cycle/SKILL.md": {
-			readCatalog(t, "gabo-cycle/SKILL.md"),
+			readCycleSkill(t),
 			[]string{verifierAloneLaunch, verifierDirectChild, "relays its result to the coder", verifierLimitLine},
 		},
 		"gabo-runtime-codex/SKILL.md": {

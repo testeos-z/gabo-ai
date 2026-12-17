@@ -52,7 +52,7 @@ func TestCycleSameWaveSweepFallbackGuards(t *testing.T) {
 		"the task state and the report controls stay untouched",
 		"With no same-wave ledger entry, an active owner, or an unmerged worktree, the fallback does not act",
 	})
-	step7 := lineWith(t, readCatalog(t, "gabo-cycle/SKILL.md"), "7. The wave closes when")
+	step7 := lineWith(t, readCycleSkill(t), "7. The wave closes when")
 	requireIn(t, "gabo-cycle step 7", step7, []string{
 		"except a merged coder worktree with a same-wave ledger entry, verified inactive coder ownership and no Task Close record, which the never-resumed coder fallback evaluates under the S1–S4 gate without touching task state",
 	})
@@ -64,7 +64,7 @@ func TestCycleSameWaveSweepFallbackGuards(t *testing.T) {
 // work; it reports by default (intent 0036 S8) and never deletes unmerged work.
 func TestCycleIntentCloseLeftoverCheck(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"Intent-close compliance check (intent 0036 S7, T7)",
 		"lists every leftover worktree and branch of this wave's ledger",
