@@ -167,7 +167,7 @@ func TestCompatibilityPiNamesTheUserFilePermission(t *testing.T) {
 	}
 	pi, _, _ = strings.Cut(pi, "\n## ")
 	for _, s := range []string{
-		"`~/.config/gabo/config.yaml`", "gentle-pi",
+		"`~/.config/gabo/config.yaml`", "subagent package",
 		"approve that read once in an interactive session",
 		"unattended Pi waves", "`/gentle:mode`",
 		"user config unreadable (<reason>): continuing without alias, language, tone and interaction level",
