@@ -32,6 +32,8 @@ Load in the review of a code task that changes a user-facing web surface (intent
 
 ## Output Contract
 
+The outcome carries the seven S19 fields of this output: `trace id: <id>; sources: <list>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-review-e2e; review status: pending, a finding is advisory until the gate or the owner reads it`. A field the skill cannot read is `unknown`.
+
 Name this skill as the review type that ran. Then, in order:
 
 - `Driver: <Orca browser | Chrome headless> in an isolated profile`, with the reason when the second driver ran.
