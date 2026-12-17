@@ -105,7 +105,7 @@ func TestPromptRecommendsASharedMemory(t *testing.T) {
 	for _, want := range []string{
 		"one memory backend and one memory project name", "every agent of this project",
 		"except the reviewer", "never reads or writes", "local-only memory is fine",
-		"Engram with Engram Cloud sync", "scratch topic", "deletes",
+		"a memory server with cloud sync", "scratch topic", "deletes",
 	} {
 		if !strings.Contains(Text, want) {
 			t.Errorf("prompt lacks %q", want)

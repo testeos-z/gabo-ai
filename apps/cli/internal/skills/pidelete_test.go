@@ -51,10 +51,10 @@ func TestCoderTaskCloseForbidsAnyOtherRemoteBranch(t *testing.T) {
 // observed behavior (I0023 T15, #599), in the runtime skill and in the Pi
 // section of docs/compatibility.md.
 const (
-	observedDelete      = "gentle-pi deleted a remote branch without asking under `autonomousMode: true`"
-	observedDeleteSkill = "The subagent package deleted a remote branch without asking under `autonomousMode: true`"
-	observedSource      = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
-	oldDeleteLine       = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
+	observedDeleteSkill     = "The subagent package deleted a remote branch without asking under `autonomousMode: true`"
+	observedDeleteByPackage = "the Pi subagent package deleted a remote branch without asking under `autonomousMode: true`"
+	observedSource          = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
+	oldDeleteLine           = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
 )
 
 func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
@@ -89,7 +89,7 @@ func TestCompatibilityPiSectionStatesTheObservedRemoteBranchDelete(t *testing.T)
 		t.Fatal("docs/compatibility.md: no ## Pi package section")
 	}
 	pi, _, _ = strings.Cut(pi, "\n## ")
-	requireIn(t, "docs/compatibility.md Pi section", pi, []string{observedDelete, observedSource, "`mode: auto`"})
+	requireIn(t, "docs/compatibility.md Pi section", pi, []string{observedDeleteByPackage, observedSource, "`mode: auto`"})
 	if strings.Contains(pi, oldDeleteLine) {
 		t.Errorf("docs/compatibility.md Pi section: still states the 0023 S9 sentence %q (S4)", oldDeleteLine)
 	}
