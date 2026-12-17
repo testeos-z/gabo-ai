@@ -639,3 +639,17 @@ func TestRuntimePiProbeFailureNamesItsCause(t *testing.T) {
 	)
 	mustLackIn(t, runtimePi+" ## Prerequisite", sec, "counts as no package")
 }
+
+// Intent 0045 S3, D3: step 3 accepts any subagent package once the agent
+// confirms its agent folder and tool names from its docs, and names no product.
+func TestRuntimePiStepThreeAcceptsAConfirmedPackage(t *testing.T) {
+	t.Parallel()
+	doc := runtimePiDoc(t)
+	sec := piSection(t, doc, "## Prerequisite")
+	mustContainIn(t, "## Prerequisite", sec,
+		"Another subagent package is acceptable when `pi list` exits 0 and shows a package other than the gabo one",
+		"only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers",
+		"else treat it as absent",
+	)
+	mustLackIn(t, runtimePi+" ## Prerequisite", sec, "pi-subagents", "j0k3r")
+}

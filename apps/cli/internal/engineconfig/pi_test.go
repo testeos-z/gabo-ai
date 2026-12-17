@@ -295,3 +295,52 @@ func TestPiRuleNamesTheMemoryCapability(t *testing.T) {
 		t.Errorf("refusal with a package present: %q", res.Section.Lines)
 	}
 }
+
+// S3, D3 (intent 0045): a `pi list` line names an unrecognized package when
+// its source is npm: or git: and it is neither gentle-pi nor the gabo package.
+func TestPiListNamesAnUnrecognizedPackage(t *testing.T) {
+	cases := []struct {
+		list string
+		want bool
+	}{
+		{"npm:pi-subagents-x\n", true},
+		{"npm:pi-subagents-x@1.0.0\n", true},
+		{"git:github.com/someone/subagents\n", true},
+		{"npm:gentle-pi\n", false},
+		{"npm:gentle-pi@1.2.3\n", false},
+		{"npm:@gabo-ai/pi@0.2.6\n", false},
+		{"git:github.com/someone/gentle-pi\n", false},
+		{"No packages installed.\n", false},
+		{"", false},
+		{"npm:gentle-pi\nnpm:pi-subagents-x\n", true},
+	}
+	for _, c := range cases {
+		if got := PiListNamesUnrecognizedPackage([]byte(c.list)); got != c.want {
+			t.Errorf("PiListNamesUnrecognizedPackage(%q) = %v, want %v", c.list, got, c.want)
+		}
+	}
+}
+
+// S3, D3 (intent 0045): an unrecognized package is not refused: the Pi
+// section prints the confirmation line, names no product and keeps the trust
+// step, and prints no refusal and no install step.
+func TestPiRuleAsksToConfirmAnUnrecognizedPackage(t *testing.T) {
+	res := piRule(Input{Version: "0.2.6", PiUnconfirmed: true})
+	if !slices.Contains(res.Section.Lines, piUnconfirmedLine) {
+		t.Errorf("lines = %q, want the confirmation line", res.Section.Lines)
+	}
+	for _, l := range res.Section.Lines {
+		if l == SubagentRefusal || strings.Contains(l, "refuses to build") {
+			t.Errorf("refusal with an unrecognized package: %q", l)
+		}
+	}
+	for _, s := range res.Section.Steps {
+		if strings.Contains(s, "install a subagent package") {
+			t.Errorf("install step with an unrecognized package: %q", s)
+		}
+	}
+	if !slices.ContainsFunc(res.Section.Steps, func(s string) bool { return strings.HasPrefix(s, "trust the project in Pi") }) {
+		t.Errorf("trust step missing: %q", res.Section.Steps)
+	}
+	assertNoProductName(t, "confirmation line", piUnconfirmedLine)
+}
