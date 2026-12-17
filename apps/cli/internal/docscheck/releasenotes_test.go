@@ -86,3 +86,30 @@ func TestReleaseNotes0140CoverTheOpenCodePackageAndTheDeferredTasks(t *testing.T
 		}
 	}
 }
+
+
+// Release 0.16.0 (intent 0044 prerequisite, issue #1387): the notes and the
+// CHANGELOG section name the @gabo-ai/opencode package at 0.16.0 with the
+// gabo init plugins entry and the file-copy fallback, mark the engine proofs as
+// not verified, and stay a draft for owner review.
+func TestReleaseNotes0160NameThePackageAndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.16.0.md"
+	body := read(t, note)
+	for _, want := range []string{"@gabo-ai/opencode@0.16.0", "`plugins`", "`gabo init`", "fallback", "not verified", "intent 0044", "draft", "owner review", "0.15.0"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.16.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.16.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"@gabo-ai/opencode@0.16.0", "`gabo init`", "fallback", "0.15.0 was skipped", "draft"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.16.0: missing %q", want)
+		}
+	}
+}
