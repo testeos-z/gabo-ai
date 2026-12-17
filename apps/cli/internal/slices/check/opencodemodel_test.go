@@ -127,6 +127,13 @@ func TestOpencodeRuntimeSkillDocumentsTheModelRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := string(b)
+	for _, ref := range []string{"gabo-runtime-opencode/references/build-steps.md", "gabo-runtime-opencode/references/sources.md"} {
+		r, err := fs.ReadFile(skills.Catalog(), ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc += "\n" + string(r)
+	}
 	for _, want := range []string{
 		"models.opencode.<role>",
 		"provider.opencode.<role>",

@@ -24,8 +24,10 @@ import (
 
 //go:embed */SKILL.md */examples/*.md */templates/*.md
 //go:embed gabo-setup/instruction-blocks.md
+//go:embed gabo-setup/references/*.md
 //go:embed gabo-agent-templates/agents.yaml gabo-agent-templates/agents/*.md
 //go:embed gabo-runtime-opencode/plugins/*.js
+//go:embed gabo-runtime-opencode/references/*.md
 //go:embed gabo-reviewer-config/scripts/*.sh gabo-reviewer-config/scripts/tests/*.sh
 //go:embed gabo-reviewer/README.md gabo-reviewer/scripts/*.sh gabo-reviewer/scripts/config.env gabo-reviewer/scripts/tests/*.sh
 //go:embed gabo-wave-report/scripts/*.sh gabo-wave-report/scripts/tests/*.sh

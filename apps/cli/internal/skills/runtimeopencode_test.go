@@ -11,7 +11,15 @@ import (
 
 const runtimeOpenCode = "gabo-runtime-opencode/SKILL.md"
 
-func runtimeOpenCodeDoc(t *testing.T) string {
+// openCodeReferences are the files SKILL.md loads from its references/ folder
+// (intent 0040 S6): the moved text lives there.
+var openCodeReferences = []string{
+	"gabo-runtime-opencode/references/build-steps.md",
+	"gabo-runtime-opencode/references/sources.md",
+}
+
+// runtimeOpenCodeSkill returns SKILL.md alone.
+func runtimeOpenCodeSkill(t *testing.T) string {
 	t.Helper()
 	b, err := content.ReadFile(runtimeOpenCode)
 	if err != nil {
@@ -20,15 +28,36 @@ func runtimeOpenCodeDoc(t *testing.T) string {
 	return string(b)
 }
 
-// section returns the body of "## <name>" up to the next "## " heading.
+// runtimeOpenCodeDoc returns SKILL.md with every reference it loads: a rule
+// is pinned wherever the move put it, so the same text is served from there.
+func runtimeOpenCodeDoc(t *testing.T) string {
+	t.Helper()
+	doc := runtimeOpenCodeSkill(t)
+	for _, ref := range openCodeReferences {
+		doc += "\n" + readCatalog(t, ref)
+	}
+	return doc
+}
+
+// openCodeSection returns the body of every "## <name>" heading of doc (SKILL.md
+// and its references), each up to the next "## " heading.
 func openCodeSection(t *testing.T, doc, name string) string {
 	t.Helper()
-	_, s, ok := strings.Cut(doc, "\n## "+name+"\n")
-	if !ok {
+	var out []string
+	rest := doc
+	for {
+		_, after, ok := strings.Cut(rest, "\n## "+name+"\n")
+		if !ok {
+			break
+		}
+		sec, _, _ := strings.Cut(after, "\n## ")
+		out = append(out, sec)
+		rest = after
+	}
+	if len(out) == 0 {
 		t.Fatalf("%s: no ## %s section", runtimeOpenCode, name)
 	}
-	s, _, _ = strings.Cut(s, "\n## ")
-	return s
+	return strings.Join(out, "\n")
 }
 
 // The OpenCode runtime skill ships in the catalog (intent 0004 S2, D1).
@@ -78,7 +107,7 @@ func TestRuntimeOpenCodeDeclaresItsDirs(t *testing.T) {
 // The skill has the sections of its siblings, in this order (S2).
 func TestRuntimeOpenCodeSections(t *testing.T) {
 	t.Parallel()
-	doc := runtimeOpenCodeDoc(t)
+	doc := runtimeOpenCodeSkill(t)
 	var got []string
 	for _, l := range strings.Split(doc, "\n") {
 		if h, ok := strings.CutPrefix(l, "## "); ok {

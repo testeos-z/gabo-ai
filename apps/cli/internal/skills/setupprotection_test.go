@@ -15,7 +15,7 @@ import (
 // protectionStep returns the **Branch protection.** step of the setup skill.
 func protectionStep(t *testing.T) string {
 	t.Helper()
-	return setupStep(t, "**Branch protection.**", "**Product model.**")
+	return setupStep(t, "**Branch protection.**", "**Product model.**") + "\n" + refDoc(t, "gabo-setup/references/branch-protection.md")
 }
 
 // S6: the step follows the smoke test that verifies the repository_host slot
