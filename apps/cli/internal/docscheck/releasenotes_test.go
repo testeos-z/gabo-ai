@@ -87,7 +87,6 @@ func TestReleaseNotes0140CoverTheOpenCodePackageAndTheDeferredTasks(t *testing.T
 	}
 }
 
-
 // Release 0.16.0 (intent 0044 prerequisite, issue #1387): the notes and the
 // CHANGELOG section name the @gabo-ai/opencode package at 0.16.0 with the
 // gabo init plugins entry and the file-copy fallback, mark the engine proofs as
