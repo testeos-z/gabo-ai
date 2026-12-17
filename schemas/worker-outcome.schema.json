@@ -2,30 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/testeos-z/gabo-ai/main/schemas/worker-outcome.schema.json",
   "title": "gabo worker outcome",
-  "description": "The one JSON object a worker returns as its outcome (intent 0040 S7, D6, D16). It carries the seven trace fields of S19 and the methodology fields of the S19 report gate (S27 point 1): odd, spec, contract, tests, integration, checks, commits, verifier and rdd; a field the worker did not produce reads \"not run: <reason>\" where the schema allows it, never as a pass. A HANDED or DONE outcome names its pull request and head SHA; a BLOCKED one may not. Unknown fields are rejected. The script `gabo outcome validate` is the one checker.",
+  "description": "The one JSON object a worker returns as its outcome (intent 0040 S7, D6, D16; intent 0041 S2, S3, D6, D7). The minimum set is required: status, task and the seven trace fields of 0040 S19. pr and head_sha are required with HANDED or DONE when the task has a pull request; a task with no pull request holds pr null and names the reason in no_pr. Every other field is optional, and an extra field is accepted at the top level and inside an object. A field the worker did not produce reads \"not run: <reason>\" where the schema allows it, never as a pass. The script `gabo outcome validate` is the one checker.",
   "type": "object",
-  "additionalProperties": false,
   "required": [
     "status",
     "task",
-    "pr",
-    "head_sha",
-    "checks",
     "trace_id",
     "sources",
     "prompt_version",
     "model",
     "cost",
     "author",
-    "review_status",
-    "odd",
-    "spec",
-    "contract",
-    "tests",
-    "integration",
-    "commits",
-    "verifier",
-    "rdd"
+    "review_status"
   ],
   "properties": {
     "status": {
@@ -37,7 +25,7 @@
     },
     "task": {
       "type": "string",
-      "pattern": "^T[0-9]+$"
+      "pattern": "^(T[0-9]+|[a-z][a-z0-9-]*-[0-9]+)$"
     },
     "pr": {
       "oneOf": [
@@ -46,7 +34,6 @@
         },
         {
           "type": "object",
-          "additionalProperties": false,
           "required": [
             "number",
             "url"
@@ -71,11 +58,14 @@
       ],
       "pattern": "^[0-9a-f]{40}$"
     },
+    "no_pr": {
+      "type": "string",
+      "pattern": "\\S"
+    },
     "checks": {
       "type": "array",
       "items": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "command",
           "exit",
@@ -158,7 +148,6 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "status"
@@ -221,7 +210,6 @@
         },
         {
           "type": "object",
-          "additionalProperties": false,
           "required": [
             "not_applicable"
           ],
@@ -243,7 +231,6 @@
           "type": "array",
           "items": {
             "type": "object",
-            "additionalProperties": false,
             "required": [
               "sha",
               "message"
@@ -272,7 +259,6 @@
         },
         {
           "type": "object",
-          "additionalProperties": false,
           "required": [
             "not_applicable"
           ],
@@ -292,7 +278,6 @@
       "oneOf": [
         {
           "type": "object",
-          "additionalProperties": false,
           "required": [
             "outcome",
             "assessed"
@@ -311,7 +296,6 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": false,
                 "required": [
                   "sha",
                   "risk",
@@ -339,6 +323,47 @@
           "$ref": "#/$defs/notRun"
         }
       ]
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "question",
+          "blocks"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "blocks": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "leftovers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "unverified": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "$defs": {
@@ -348,7 +373,6 @@
     },
     "namedResult": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
         "name",
         "result"
@@ -366,7 +390,6 @@
     },
     "oddRedGreen": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
         "red",
         "green"
@@ -384,7 +407,6 @@
     },
     "oddException": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
         "exception",
         "checks"
@@ -417,12 +439,39 @@
         ]
       },
       "then": {
-        "properties": {
-          "pr": {
-            "type": "object"
+        "required": [
+          "pr"
+        ],
+        "if": {
+          "properties": {
+            "pr": {
+              "type": "null"
+            }
           },
-          "head_sha": {
-            "type": "string"
+          "required": [
+            "pr"
+          ]
+        },
+        "then": {
+          "required": [
+            "no_pr"
+          ],
+          "properties": {
+            "no_pr": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        "else": {
+          "required": [
+            "head_sha"
+          ],
+          "properties": {
+            "head_sha": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            }
           }
         }
       }

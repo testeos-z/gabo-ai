@@ -16,7 +16,7 @@ import (
 
 func TestEvalPRRuleInCycle(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"Eval PR rule (intent 0040 S2, D1)",
 		"a task PR of intent 0040",
 		"names the baseline file `evals/baseline/baseline.json`",
@@ -29,14 +29,14 @@ func TestEvalPRRuleInCycle(t *testing.T) {
 
 func TestEvalPRRuleInNotice(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile(filepath.Join(evalRunnerSkill, "SKILL.md"))
+	b, err := os.ReadFile(filepath.Join(evalRunnerSkill, "references", "notice.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc := string(b)
 	i := strings.Index(doc, "## Notice on the PR (intent 0030 S9, D6, PD4, PD5)")
 	if i < 0 {
-		t.Fatal("gabo-eval-runner/SKILL.md: the notice section is missing")
+		t.Fatal("gabo-eval-runner/references/notice.md: the notice section is missing")
 	}
 	section := doc[i:]
 	if j := strings.Index(section[1:], "\n## "); j >= 0 {

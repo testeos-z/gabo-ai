@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
 )
 
 // newOutcomeFixture answers the reads of gabo outcome new: the task issue (gh),
@@ -20,7 +20,15 @@ type newOutcomeFixture struct {
 	issueErr bool
 	issue    string
 	log      string
-	stderr   *bytes.Buffer // receives the command's stderr when set
+	stderr   *bytes.Buffer     // receives the command's stderr when set
+	engine   string            // GABO_ENGINE of the run
+	files    map[string]string // written under the project root
+	parent   string            // the gh api answer of the parent intent; "" makes that read fail
+}
+
+// intentParent answers the parent intent issue of a task, linking the intent folder slug.
+func intentParent(slug string) string {
+	return `{"number":1200,"title":"I0040: intent","body":"Intent folder: docs/product/intents/` + slug + `/"}`
 }
 
 const newOutcomeGaboYAML = `version: 1
@@ -48,6 +56,18 @@ func runNewOutcome(t *testing.T, f newOutcomeFixture, args ...string) (*bytes.Bu
 	if err := os.WriteFile(filepath.Join(dir, "gabo.yaml"), []byte(newOutcomeGaboYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	for name, content := range f.files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("GABO_ENGINE", f.engine)
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Chdir(dir)
 	runner := &kerneltest.Runner{Handle: func(cmd kernel.Command) (kernel.Result, error) {
 		switch cmd.Name {
@@ -59,6 +79,12 @@ func runNewOutcome(t *testing.T, f newOutcomeFixture, args ...string) (*bytes.Bu
 				return kernel.Result{Stdout: []byte(f.log)}, nil
 			}
 		case "gh":
+			if len(cmd.Args) > 0 && cmd.Args[0] == "api" {
+				if f.parent == "" {
+					return kernel.Result{ExitCode: 1, Stderr: []byte("HTTP 404: Not Found")}, nil
+				}
+				return kernel.Result{Stdout: []byte(f.parent)}, nil
+			}
 			if f.issueErr {
 				return kernel.Result{ExitCode: 1, Stderr: []byte("Could not resolve to an issue")}, nil
 			}
@@ -81,9 +107,9 @@ func runNewOutcome(t *testing.T, f newOutcomeFixture, args ...string) (*bytes.Bu
 
 func decodeSkeleton(t *testing.T, b []byte) map[string]any {
 	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("outcome new printed no JSON object: %v\n%s", err, b)
+	m, err := outcome.DecodeTOON(b)
+	if err != nil {
+		t.Fatalf("outcome new printed no TOON object: %v\n%s", err, b)
 	}
 	return m
 }
@@ -93,8 +119,9 @@ func decodeSkeleton(t *testing.T, b []byte) map[string]any {
 func TestOutcomeNewPrefillsTheSkeleton(t *testing.T) {
 	const sha = "1111111111111111111111111111111111111111"
 	out, runner, err := runNewOutcome(t, newOutcomeFixture{
-		issue: `{"title":"I0040/T44: scaffold","body":"Links S3 and S4."}`,
-		log:   sha + "\x1ffeat(outcome): add new\n",
+		issue:  `{"title":"I0040/T44: scaffold","body":"Links S3 and S4."}`,
+		parent: intentParent("0040-agent-x"),
+		log:    sha + "\x1ffeat(outcome): add new\n",
 	}, "--task", "1247")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
@@ -122,16 +149,16 @@ func TestOutcomeNewPrefillsTheSkeleton(t *testing.T) {
 	if m["contract"] != "" {
 		t.Errorf("contract = %v, want an empty slot for the model when the issue is reachable", m["contract"])
 	}
-	// The branch base defaults to origin/<repo.integration_branch>; git log reads base..HEAD.
-	if !logCalled(runner, "origin/dev..HEAD") {
-		t.Errorf("git log did not read origin/dev..HEAD: %v", runner.Calls)
+	// The branch base defaults to the parent intent branch (0041/D9); git log reads base..HEAD.
+	if !logCalled(runner, "origin/0040-agent-x..HEAD") {
+		t.Errorf("git log did not read origin/0040-agent-x..HEAD: %v", runner.Calls)
 	}
 }
 
 // S27 point 2: no reachable task issue reads `contract: not run: no task issue`.
 func TestOutcomeNewNoTaskIssueSaysNotRun(t *testing.T) {
 	var stderr bytes.Buffer
-	out, _, err := runNewOutcome(t, newOutcomeFixture{issueErr: true, stderr: &stderr}, "--task", "9999")
+	out, _, err := runNewOutcome(t, newOutcomeFixture{issueErr: true, stderr: &stderr}, "--task", "9999", "--base", "origin/0040-x")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
 	}
@@ -186,4 +213,77 @@ func logCalled(r *kerneltest.Runner, rng string) bool {
 		}
 	}
 	return false
+}
+
+// T39 (0041/S6): an eval case id is accepted as the task; no issue is read and the contract says so.
+func TestOutcomeNewAcceptsAnEvalCaseId(t *testing.T) {
+	out, runner, err := runNewOutcome(t, newOutcomeFixture{}, "--task", "eval-002", "--base", "origin/0041-x")
+	if err != nil {
+		t.Fatalf("outcome new --task eval-002: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if m["task"] != "eval-002" {
+		t.Errorf("task = %v, want eval-002", m["task"])
+	}
+	if m["contract"] != outcome.NoTaskIssue {
+		t.Errorf("contract = %v, want %q", m["contract"], outcome.NoTaskIssue)
+	}
+	if !logCalled(runner, "origin/0041-x..HEAD") {
+		t.Errorf("git log did not read origin/0041-x..HEAD: %v", runner.Calls)
+	}
+	for _, c := range runner.Calls {
+		if c.Command.Name == "gh" {
+			t.Errorf("gh ran for an eval case: %v", c.Command.Args)
+		}
+	}
+}
+
+// T39 (0041/D9): an eval case has no parent intent, so its base must be named; nothing falls back.
+func TestOutcomeNewEvalCaseNeedsItsBase(t *testing.T) {
+	_, runner, err := runNewOutcome(t, newOutcomeFixture{}, "--task", "eval-002")
+	if err == nil || !strings.Contains(err.Error(), "--base") {
+		t.Fatalf("outcome new --task eval-002 without --base: err = %v, want a --base refusal", err)
+	}
+	if logCalled(runner, "origin/dev..HEAD") {
+		t.Errorf("git log read the integration branch: %v", runner.Calls)
+	}
+}
+
+// T39 (0041/D9): when the parent intent cannot be read, the command fails with the reason and
+// never falls back to the integration branch.
+func TestOutcomeNewFailsWhenTheParentIntentIsUnreadable(t *testing.T) {
+	_, runner, err := runNewOutcome(t, newOutcomeFixture{issue: `{"title":"I0041/T39: x","body":""}`}, "--task", "1294")
+	if err == nil || !strings.Contains(err.Error(), "parent") {
+		t.Fatalf("outcome new without a readable parent: err = %v, want the parent read named", err)
+	}
+	for _, c := range runner.Calls {
+		if c.Command.Name == "git" && len(c.Command.Args) > 0 && c.Command.Args[0] == "log" {
+			t.Errorf("git log ran without a parent intent branch: %v", c.Command.Args)
+		}
+	}
+}
+
+// T39 (0041/D9): a parent intent that links no intent folder names no branch and fails.
+func TestOutcomeNewFailsWhenTheParentLinksNoIntentFolder(t *testing.T) {
+	_, _, err := runNewOutcome(t, newOutcomeFixture{
+		issue:  `{"title":"I0041/T39: x","body":""}`,
+		parent: `{"number":1200,"title":"I0041: x","body":"no folder"}`,
+	}, "--task", "1294")
+	if err == nil || !strings.Contains(err.Error(), "docs/product/intents") {
+		t.Fatalf("outcome new with no intent folder: err = %v, want the missing link named", err)
+	}
+}
+
+// T39 (0041/S8): the --base default is documented as the intent branch, the same as the coder skill.
+func TestOutcomeNewBaseDefaultMatchesTheCoderSkill(t *testing.T) {
+	skill, err := os.ReadFile("../../internal/skills/gabo-coder/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(skill), "--base origin/<intent-branch>") {
+		t.Errorf("gabo-coder skill does not name --base origin/<intent-branch>")
+	}
+	if usage := newOutcomeNewCommand(nil).Flags().Lookup("base").Usage; !strings.Contains(usage, "intent branch") {
+		t.Errorf("--base usage = %q, want the intent branch named as the default", usage)
+	}
 }

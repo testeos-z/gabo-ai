@@ -216,14 +216,21 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 	}
 	want := []string{
 		"gabo-pm", "gabo-dev-lead", "gabo-db-master", "gabo-frontend",
-		"gabo-plan-reviewer", "gabo-coder",
+		"gabo-plan-reviewer", "gabo-worker-coder", "gabo-coder", "gabo-worker-design", "gabo-worker-math", "gabo-worker-docs",
 	}
 	if got := spec.IDs(); !slices.Equal(got, want) {
 		t.Fatalf("IDs() = %v\nwant  %v", got, want)
 	}
 	for _, a := range spec.Agents {
-		if a.Template != "agents/"+a.ID+".md" {
-			t.Errorf("agent %s: template %q, want agents/%s.md", a.ID, a.Template, a.ID)
+		wantTpl := "agents/" + a.ID + ".md"
+		if a.AliasOf != "" {
+			wantTpl = "agents/" + a.AliasOf + ".md"
+		}
+		if a.Profile != "" {
+			wantTpl = "agents/gabo-worker-profile.md"
+		}
+		if a.Template != wantTpl {
+			t.Errorf("agent %s: template %q, want %s", a.ID, a.Template, wantTpl)
 		}
 		if a.LaunchedBy != MainSession {
 			t.Errorf("agent %s: launched_by %q, want %s", a.ID, a.LaunchedBy, MainSession)
@@ -236,7 +243,7 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 	if m == nil {
 		t.Fatal("embedded spec has no main_session entry")
 	}
-	if m.ID != "gabo-assistant" || !slices.Equal(m.Skills, []string{"gabo-assistant", "gabo-cycle", "gabo-wave-report", "gabo-status", "gabo-status-wave", "gabo-status-task"}) ||
+	if m.ID != "gabo-assistant" || !slices.Equal(m.Skills, []string{"gabo-assistant", "gabo-cycle", "gabo-wave-report", "gabo-status", "gabo-status-wave", "gabo-status-task", "gabo-workers"}) ||
 		m.Template != "agents/gabo-assistant.md" || m.Block != "agents/gabo-assistant-block.md" {
 		t.Fatalf("main_session = %+v", *m)
 	}
@@ -254,5 +261,52 @@ func TestEmbeddedCatalogHidesTheReviewerSkill(t *testing.T) {
 	}
 	if _, err := skills.Catalog().Open("gabo-reviewer/SKILL.md"); err == nil {
 		t.Fatal("Catalog() exposes gabo-reviewer/SKILL.md")
+	}
+}
+
+// Intent 0041 S9 (T15): an alias row names the agent it resolves to and
+// shares its template; a missing target is refused.
+func aliasCatalog(spec string) fstest.MapFS {
+	return fstest.MapFS{
+		"gabo-agent-templates/agents.yaml": {Data: []byte(spec)},
+		"gabo-agent-templates/agents/t.md": {Data: []byte("body\n")},
+		"gabo-coder/SKILL.md":              {Data: []byte("---\nname: gabo-coder\n---\n")},
+	}
+}
+
+const aliasSpec = "agents:\n" +
+	"  - id: gabo-worker-coder\n    role: coder\n    skills: [gabo-coder]\n    tools: [read]\n    launched_by: main-session\n    template: agents/t.md\n" +
+	"  - id: gabo-coder\n    role: alias\n    tools: [read]\n    launched_by: main-session\n    alias_of: gabo-worker-coder\n    template: agents/t.md\n"
+
+func TestAliasRowNamesItsTarget(t *testing.T) {
+	t.Parallel()
+	spec, err := Load(aliasCatalog(aliasSpec))
+	if err != nil {
+		t.Fatalf("Load() error %v", err)
+	}
+	if got := spec.Agents[1].AliasOf; got != "gabo-worker-coder" {
+		t.Fatalf("AliasOf = %q, want gabo-worker-coder", got)
+	}
+}
+
+func TestAliasRowNeedsAKnownTarget(t *testing.T) {
+	t.Parallel()
+	bad := strings.Replace(aliasSpec, "alias_of: gabo-worker-coder", "alias_of: gabo-nothing", 1)
+	_, err := Load(aliasCatalog(bad))
+	if err == nil || !strings.Contains(err.Error(), "alias_of") {
+		t.Fatalf("Load() error %v, want one naming alias_of", err)
+	}
+}
+
+// Intent 0041 S9 (T15, fix round 1): a present but empty alias_of is refused,
+// naming the row and the key; an absent key is an agent of its own.
+func TestAliasRowRejectsAnEmptyAliasOf(t *testing.T) {
+	t.Parallel()
+	for _, empty := range []string{"alias_of: \"\"", "alias_of:"} {
+		bad := strings.Replace(aliasSpec, "alias_of: gabo-worker-coder", empty, 1)
+		_, err := Load(aliasCatalog(bad))
+		if err == nil || !strings.Contains(err.Error(), "alias_of") || !strings.Contains(err.Error(), "gabo-coder") {
+			t.Errorf("%q: Load() error %v, want one naming gabo-coder and alias_of", empty, err)
+		}
 	}
 }

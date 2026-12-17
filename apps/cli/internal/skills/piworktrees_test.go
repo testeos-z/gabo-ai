@@ -11,7 +11,7 @@ import (
 // text in `gabo-cycle`; the launch line itself stays as it is.
 func TestCycleRegistersPiWorktreesBeforeTheCoder(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	step5 := lineWith(t, doc, "5. Per task:")
 	requireIn(t, "gabo-cycle step 5", step5, []string{
 		"your session engine is `pi`",
@@ -35,7 +35,7 @@ func TestCycleRegistersPiWorktreesBeforeTheCoder(t *testing.T) {
 // and in the wave report.
 func TestCycleLaunchesTheCoderWhenRegistrationFails(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"When the tool is missing or the call fails",
 		"launch the coder anyway",
 		"`worktree not registered (<reason>)`",
@@ -48,7 +48,7 @@ func TestCycleLaunchesTheCoderWhenRegistrationFails(t *testing.T) {
 // nothing and its ledger and report carry no registration line.
 func TestCycleRegistersNothingOffPi(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"On another engine register nothing",
 	})
 }

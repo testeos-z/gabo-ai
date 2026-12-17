@@ -12,7 +12,7 @@ Load when a runtime skill (for example `gabo-runtime-claude`) builds or rebuilds
 
 ## Hard Rules
 
-- `agents.yaml` is the single source of which agents exist. Build exactly one agent file per `agents` entry, named after its spec `id`; never add, drop or rename an agent. The `main_session` entry is no spec agent: build it only as the Main-Session Entry below.
+- `agents.yaml` is the single source of which agents exist. Build exactly one agent file per `agents` entry, named after its spec `id`; never add, drop or rename an agent. An entry with `alias_of` is built the same way, from the same template, under its own id, and resolves to the agent it names (intent 0041 S9). The `main_session` entry is no spec agent: build it only as the Main-Session Entry below.
 - Read the spec and templates from the project copy (`.gabo/skills/gabo-agent-templates/`), never from memory.
 - `tools` are engine-neutral capabilities; the runtime skill maps them to the engine's tool names.
 - `skills` lists catalog skills only; slot adapters are linked by the runtime skill under their fixed slot names.
@@ -35,8 +35,8 @@ Each template is a Markdown body. A slot is written `{{name}}`; these are the on
 | `{{adapter:tasks}}` | the fixed-name link of the tasks slot adapter |
 | `{{adapter:repository_host}}` | the fixed-name link of the repository host slot adapter |
 | `{{adapter:memory}}` | the fixed-name link of the memory slot adapter |
-| `{{reviewer_script}}` | the path of `scripts/reviewer.sh` in the user-level reviewer skill the runtime skill links (D20); never a copy inside the project; the template that carries the slot is `gabo-coder` |
-| `{{turn_limit_line}}` | optional, on its own line, carried by the `gabo-coder` template only: when `wave.max_coder_turns` is set, the line `Turn limit: <n> turns; stop at it and report STOPPED at turn limit.` with `<n>` its value; the whole line is removed when it is unset, so an unset build is byte-identical to a build before the slot (intent 0020 PD7). It is text only: `agents.yaml` has no field for it, and a runtime skill whose engine documents a turn cap also writes that engine key, the engine key is written into `gabo-coder` only |
+| `{{reviewer_script}}` | the path of `scripts/reviewer.sh` in the user-level reviewer skill the runtime skill links (D20); never a copy inside the project; the template that carries the slot is `gabo-worker-coder` |
+| `{{turn_limit_line}}` | optional, on its own line, carried by the `gabo-worker-coder` template only (its alias `gabo-coder` builds the same template): when `wave.max_coder_turns` is set, the line `Turn limit: <n> turns; stop at it and report STOPPED at turn limit.` with `<n>` its value; the whole line is removed when it is unset, so an unset build is byte-identical to a build before the slot (intent 0020 PD7). It is text only: `agents.yaml` has no field for it, and a runtime skill whose engine documents a turn cap also writes that engine key, the engine key is written into `gabo-worker-coder` and its alias `gabo-coder` only |
 
 Every template starts with the version line `gabo-version: {{gabo_version}}` (TRD 9.4, no hashes) and, next to it, the engine line `gabo-engine: {{engine}}` (intent 0013 S6), so an agent knows its session engine. The runtime skill writes both, filled, where the engine keeps agent metadata (for example the frontmatter), and strips both from the body with the blank line after them. `gabo check` compares the version with `.gabo/VERSION` and fails an agent file whose filled engine is not the engine of its agent directory with `✗ <file>: built for <value>, not <engine>`; a file with no engine line passes (built before the slot). The block `main_session.block` has no slots and carries neither line. A runtime skill that links an adapter also makes the agent load it, so the slot name in the body names a skill the agent has.
 
@@ -50,6 +50,7 @@ Every template starts with the version line `gabo-version: {{gabo_version}}` (TR
 | `tools` | capabilities: `read`, `search`, `edit`, `shell`, `git`, `tracker`, `repository-host`, `memory`, `web`, `skills` |
 | `launched_by` | launching spec agent or `main-session` |
 | `template` | body template path relative to this skill |
+| `profile` | optional: the worker profile of a profile worker (intent 0041 S8). Its row lists skill `gabo-profile-<profile>`, which declares a done contract, and builds from the shared `agents/gabo-worker-profile.md` |
 
 The top-level `main_session` entry has `id`, `role`, `skills` and `template` as above, plus `block`: the scoped block template for an instructions file. It is never in the agent list.
 

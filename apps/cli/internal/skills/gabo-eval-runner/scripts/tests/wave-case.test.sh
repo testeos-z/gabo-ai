@@ -107,6 +107,16 @@ refuses "an open wave writes nothing" "$d" eval-007 --stamps "$open_stamps" "${a
 refuses "a starting commit outside the repository writes nothing" "$d" eval-007 --start 1111111111111111111111111111111111111111 "${approval[@]}"
 refuses "a malformed approval date writes nothing" "$d" eval-007 --approved-by owner --approved-on 16-12-2026
 
+refuses "a non-calendar approval date (30 February) writes nothing" "$d" eval-007 --approved-by owner --approved-on 2026-02-30
+refuses "an id with capitals writes nothing" "$d" Eval-007 "${approval[@]}"
+refuses "an issue number of zero writes nothing" "$d" eval-007 --issue 0 "${approval[@]}"
+refuses "an intent that is not NNNN-slug writes nothing" "$d" eval-007 --intent 40-x "${approval[@]}"
+refuses "a starting commit that is not 40-hex writes nothing" "$d" eval-007 --start not-a-commit "${approval[@]}"
+refuses "a spec that is not an S# id writes nothing" "$d" eval-007 --spec X1 "${approval[@]}"
+cp "$stamps" "$work/bad-stamps"
+printf 'pr-merged x 2026-12-01T13:00:00Z\n' >>"$work/bad-stamps"
+refuses "a malformed pr-merged stamp writes nothing" "$d" eval-007 --stamps "$work/bad-stamps" "${approval[@]}"
+
 before="$(cksum <"$case_file")"
 if generate "$evals" eval-006 "${approval[@]}" >/dev/null 2>&1; then
   bad "an existing eval id is refused"

@@ -401,13 +401,17 @@ func TestStageGatePluginGatesShellCalls(t *testing.T) {
 // (intent 0038 S13).
 func TestOpenCodeRuntimeCopiesAreByteIdentical(t *testing.T) {
 	t.Parallel()
-	skill := runtimeOpenCodeDoc(t)
+	skill := runtimeOpenCodeSkill(t)
 	plugin := string(stageGateSource(t))
 	for _, c := range []struct{ path, want string }{
 		{".gabo/skills/gabo-runtime-opencode/SKILL.md", skill},
 		{".gabo/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js", plugin},
 		{"plugins/codex/skills/gabo-runtime-opencode/SKILL.md", skill},
 		{"plugins/codex/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js", plugin},
+		{".gabo/skills/gabo-runtime-opencode/references/build-steps.md", readCatalog(t, "gabo-runtime-opencode/references/build-steps.md")},
+		{".gabo/skills/gabo-runtime-opencode/references/sources.md", readCatalog(t, "gabo-runtime-opencode/references/sources.md")},
+		{"plugins/codex/skills/gabo-runtime-opencode/references/build-steps.md", readCatalog(t, "gabo-runtime-opencode/references/build-steps.md")},
+		{"plugins/codex/skills/gabo-runtime-opencode/references/sources.md", readCatalog(t, "gabo-runtime-opencode/references/sources.md")},
 		{"packages/opencode/gabo-stage-gate.js", plugin},
 	} {
 		got, err := os.ReadFile(filepath.Join(repoRoot, c.path))

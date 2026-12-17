@@ -66,13 +66,14 @@
 # Exit 0 when every task passes, 1 on a refusal, a failing task or a notice that
 # was not posted, 2 on bad usage, 3 when a cap paused the run and no task failed.
 # A run also passes only when the coder's outcome object, written to
-# gabo-outcome.json in the tree, passes `gabo outcome validate` with each linked
+# gabo-outcome.toon in the tree, passes `gabo outcome validate` with each linked
 # S# (intent 0040 S27, D16); a missing file reads `fail: outcome object missing
-# (gabo-outcome.json)`, an invalid one `fail: outcome invalid: <first failing
+# (gabo-outcome.toon)`, an invalid one `fail: outcome invalid: <first failing
 # field>`, a failing check `fail: check <cmd> failed`. The validator is
 # $GABO_EVAL_GABO, else gabo on PATH. S2 runs (intent 0041, issue #1283) set
 # GABO_EVAL_GABO to the head build of gabo, never a released gabo on PATH: a released
-# binary without the outcome command fails every run.
+# binary without the outcome command fails every run. The coder's PATH starts with
+# that build too (intent 0041 S6), so `gabo` in its run is the head build.
 set -uo pipefail
 shopt -s nullglob
 
@@ -237,6 +238,13 @@ changed_cfg="$(sed '/^$/d' <<<"$changed_cfg" | sort -u | paste -sd, - | sed 's/,
 [[ -n "$changed_cfg" ]] || changed_cfg=none
 
 # The run id names this run's report: its memory topic is gabo/eval/<head>/<run id>.
+# Intent 0041 S6 (review R3-001): a GABO_EVAL_GABO that is not one executable refuses the run
+# before any engine starts; the gabo on PATH is never used in its place.
+if [[ -n "${GABO_EVAL_GABO:-}" ]] && ! command -v -- "$GABO_EVAL_GABO" >/dev/null 2>&1; then
+  echo "refused GABO_EVAL_GABO: '$GABO_EVAL_GABO' is not one executable gabo" >&2
+  exit 1
+fi
+
 run_id="eval-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
 
 scratches=()
@@ -248,7 +256,7 @@ limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 # the task in its working tree instead of answering in chat (intent 0040, #1218).
 # Go builds in a tree with no git metadata fail VCS stamping; the checks and engines build without it.
 export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
-task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Write your outcome object (the methodology report block below) to the file gabo-outcome.json at the root of this directory, with one spec entry for each S# of the task, and run gabo outcome validate gabo-outcome.json until it exits 0; the run is judged on that file. A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it. If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario (the exact files and commands the criterion names) before you report."
+task_mode="Task mode: this is a non-interactive run in the working directory. Do the task above by changing the files here, not only by describing the change. Do not run gabo init, gabo sync, gabo setup or gabo upgrade, and write nothing outside this directory. Check each acceptance criterion of the task with a command in this directory before you report; a criterion you did not check is not done. Your final message is the full report, written after all work and checks are finished. Write your outcome object as one TOON object (the methodology report block below) to the file gabo-outcome.toon at the root of this directory, with one spec entry for each S# of the task, and run gabo outcome validate gabo-outcome.toon until it exits 0; the run is judged on that file. This task is an eval case with no pull request: write pr null, status HANDED and the reason in no_pr; head_sha is then optional. A .gitignore entry written with a leading slash (/gabo.local.yaml) already counts as present: do not add a second line for it. If two requirements of the task seem to conflict, satisfy both, and check each criterion with its literal scenario (the exact files and commands the criterion names) before you report."
 
 # run_bounded <cmd...>: the command under timeout(1) when it exists.
 run_bounded() {
@@ -329,14 +337,25 @@ model_args() {
 # sandbox: the engine keeps the owner's HOME and filesystem access. claude gets
 # the turn cap as --max-turns when eval.cap.turns_per_task_run is set.
 engine_run() {
-  local engine="$1" tree="$2" prompt="$3" log="$4" gh_cfg="$5" text
+  local engine="$1" tree="$2" prompt="$3" log="$4" gh_cfg="$5" text gabo_bin="" bindir=""
   local -a extra
   text="$(cat "$prompt")"
+  # Intent 0041 S6: the head build named by GABO_EVAL_GABO goes first on the coder's PATH, as a
+  # link named gabo in a scratch dir, so `command -v gabo` in the run resolves to it.
+  if [[ -n "${GABO_EVAL_GABO:-}" ]]; then
+    gabo_bin="$(command -v -- "$GABO_EVAL_GABO" 2>/dev/null)" || gabo_bin=""
+    if [[ -n "$gabo_bin" && "$gabo_bin" != /* ]]; then gabo_bin="$PWD/$gabo_bin"; fi
+  fi
+  if [[ -n "$gabo_bin" ]]; then
+    bindir="$(dirname "$gh_cfg")/gabo-bin"
+    mkdir -p "$bindir" && ln -sfn -- "$gabo_bin" "$bindir/gabo" || return 1
+  fi
   (
     cd "$tree" || exit 1
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK
     isolate_vars "$(dirname "$gh_cfg")/home"
     export GH_CONFIG_DIR="$gh_cfg"
+    if [[ -n "$bindir" ]]; then export PATH="$bindir:$PATH"; fi
     if [[ -n "${GABO_EVAL_ENGINE_CMD:-}" ]]; then
       run_bounded bash -c "$GABO_EVAL_ENGINE_CMD"
     else
@@ -354,15 +373,15 @@ engine_run() {
 }
 
 # outcome_gate <task-file> <tree>: the reason the coder's outcome object fails
-# the report gate, nothing when it passes. The object is gabo-outcome.json at the
+# the report gate, nothing when it passes. The object is gabo-outcome.toon at the
 # tree root; gabo outcome validate is its only reader (intent 0040 S27 point 3):
 # each S# of the task's spec_refs is passed as --spec, so each needs its entry.
 # A validator that is missing or lacks the outcome command is named, never a pass.
 outcome_gate() {
-  local file="$1" tree="$2" f="$2/gabo-outcome.json" bin="${GABO_EVAL_GABO:-gabo}" out rc s field
+  local file="$1" tree="$2" f="$2/gabo-outcome.toon" bin="${GABO_EVAL_GABO:-gabo}" out rc s field
   local -a specs=()
   [[ -f "$f" ]] || {
-    echo "outcome object missing (gabo-outcome.json)"
+    echo "outcome object missing (gabo-outcome.toon)"
     return 0
   }
   while IFS= read -r s; do specs+=(--spec "$s"); done < <(jq -r '.spec_refs[]' "$file")
@@ -404,7 +423,9 @@ report_format() {
 start_repo() {
   local tree="$1" start="$2"
   git -C "$tree" init -q --template= || return 1
-  git -C "$tree" add -A || return 1
+  # --force stages a file the start commit tracks even when a .gitignore names it; the
+  # excludesFile of the user's git config must not drop any file either (intent 0041, #1285).
+  git -C "$tree" -c core.excludesFile=/dev/null add -A --force || return 1
   GIT_AUTHOR_NAME=gabo-eval GIT_AUTHOR_EMAIL=eval@example.invalid \
     GIT_COMMITTER_NAME=gabo-eval GIT_COMMITTER_EMAIL=eval@example.invalid \
     GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \

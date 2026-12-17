@@ -5,7 +5,7 @@ import "testing"
 // Intent 0024 S6 and S10 (plan T5, D8): a clean head at the fix round limit
 // finishes the task, and the report names each coder's launch reason.
 func TestCleanHeadAtFixRoundLimitFinishesTheTask(t *testing.T) {
-	requireIn(t, "gabo-cycle", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle", readCycleSkill(t), []string{
 		"re-read the review of the head SHA it reports",
 		"finishes through Task Close (the normal DONE path) and the wave does not pause",
 		"`finished at the fix round limit (clean head)`",
@@ -18,7 +18,7 @@ func TestCleanHeadAtFixRoundLimitFinishesTheTask(t *testing.T) {
 }
 
 func TestReportNamesEachCodersLaunchReason(t *testing.T) {
-	requireIn(t, "gabo-cycle", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle", readCycleSkill(t), []string{
 		"keeps the first handoff line `Reason: <label>` of each coder in the trace as one line `reason <task id> <label>`",
 	})
 	requireIn(t, "gabo-wave-report", readCatalog(t, "gabo-wave-report/SKILL.md"), []string{
