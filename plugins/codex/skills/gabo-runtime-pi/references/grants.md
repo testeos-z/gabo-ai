@@ -13,5 +13,5 @@ The four grants an unattended Pi wave needs are the owner's to give for the sess
 
 The grant is the owner's: gabo grants none of them, gabo writes no grant file, and gabo writes no permission to the user's engine config. The only file this skill writes under the agent home is the reviewer link above.
 
-gentle-pi deleted a remote branch without asking under `autonomousMode: true` ([#599](https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718), I0023 T15). In `mode: auto` a coder's Task Close deletes the remote branch of its own merged task and no other branch (`gabo-coder`, Task Close step 4). A delete that is refused, or asked with nobody to answer, is a leftover: its Task Close lists the branch under `leftovers:` with the command for the owner, and the task still closes.
+The subagent package deleted a remote branch without asking under `autonomousMode: true` ([#599](https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718), I0023 T15). In `mode: auto` a coder's Task Close deletes the remote branch of its own merged task and no other branch (`gabo-coder`, Task Close step 4). A delete that is refused, or asked with nobody to answer, is a leftover: its Task Close lists the branch under `leftovers:` with the command for the owner, and the task still closes.
 
