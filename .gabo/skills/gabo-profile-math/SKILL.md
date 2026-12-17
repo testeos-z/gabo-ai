@@ -17,6 +17,12 @@ Load in a worker built from the shared worker template whose profile is `math` (
 - List every assumption in the outcome. Never hide an assumption inside a result.
 - The rubric is the one the task names in its issue or spec. Score each rubric item; do not add items the task never asked for.
 
+## Review type
+
+Review type: gabo-review-rubric
+
+The review of a math task is `gabo-review-rubric` (intent 0041 S13). Its findings block the merge only when they fail a spec acceptance criterion.
+
 ## Done contract
 
 - Every rubric item the task names is scored `pass` or `fail` with its evidence.

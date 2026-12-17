@@ -16,7 +16,7 @@ Load in the review of a docs or math task (intent 0041 S12, plan T21), after the
 - Give each item one line: `- R<n>: pass. Evidence: <path:line>` or `- R<n>: fail. Evidence: <path:line and what breaks the item>`.
 - Never mark an item `pass` without evidence.
 - Docs: a claim in a changed document without a source is a `fail` of its item. Math: restate each formula with its units, and reproduce each numeric result by a script run from a `mktemp -d` directory, naming its command.
-- Report each `fail` as a finding on the PR with its evidence. Whether a finding blocks the merge is decided by the review type rules of intent 0041 (question 4, plan T23); until then a finding is advisory.
+- Report each `fail` as a finding on the PR with its evidence. A finding blocks the merge only when it fails an acceptance criterion of the spec: it then counts as a fix round. Any other finding is advisory on the PR (intent 0041 question 4).
 - Scratch files go in `mktemp -d`, never in the repository.
 
 ## Output Contract

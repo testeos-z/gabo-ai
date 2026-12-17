@@ -17,6 +17,12 @@ Load in a worker built from the shared worker template whose profile is `design`
 - A `fail` keeps the done contract open: fix it, or report it to the assistant as an open question. Never mark a rule `pass` without evidence.
 - Scratch files go in `mktemp -d`, never in the worktree.
 
+## Review type
+
+Review type: gabo-review-design
+
+The review of a design task is `gabo-review-design` (intent 0041 S13). Its findings block the merge only when they fail a spec acceptance criterion.
+
 ## Done contract
 
 - Every `DESIGN.md` rule id the task names is listed with `pass` or `fail` and its evidence.

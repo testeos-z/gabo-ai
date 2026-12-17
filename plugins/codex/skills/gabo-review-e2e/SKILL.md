@@ -18,7 +18,7 @@ Load in the review of a code task that changes a user-facing web surface (intent
 - Name every browser step the change touches on one line, `Browser steps: E1, E2, ...`; none is left out.
 - Give each step one line: `- <step id>: pass. Evidence: <what was observed>` or `- <step id>: fail. Evidence: <what was observed and how it breaks the expected result>`.
 - Never mark a step `pass` without observed evidence (page text, DOM read or snapshot). A screenshot is kept in a `mktemp -d` directory and cited by its path.
-- Report each `fail` as a finding on the PR with its evidence. Whether a finding blocks the merge is decided by the review type rules of intent 0041 (plan T23); until then a finding is advisory.
+- Report each `fail` as a finding on the PR with its evidence. A finding blocks the merge only when it fails an acceptance criterion of the spec: it then counts as a fix round. Any other finding is advisory on the PR (intent 0041 question 4).
 - A code task with no web surface is skipped with a stated reason and runs no browser step.
 - Scratch files go in `mktemp -d`, never in the repository.
 
