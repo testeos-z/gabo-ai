@@ -77,7 +77,7 @@ The Decision Gates rows for `gabo-pm` and `gabo-dev-lead` say when to save it. W
 
 ## Role Trial
 
-When the owner approves a role trial for an intent, load `.gabo/skills/gabo-assistant/references/role-trial.md`: it holds the trial rules, the planning record fields of a merged run, and the three-measure report.
+When the owner approves a role trial for an intent, load `.gabo/skills/gabo-assistant/references/role-trial.md`: it holds the two stages, the plan-quality rubric, the planning record fields of a merged run, and the three-measure report.
 
 
 ## Questions by Mode (J4)
