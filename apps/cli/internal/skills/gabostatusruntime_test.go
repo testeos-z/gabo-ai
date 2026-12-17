@@ -29,7 +29,7 @@ func TestGaboStatusHasRuntimeEntries(t *testing.T) {
 			t.Errorf("gabo-runtime-claude/SKILL.md: missing %q", s)
 		}
 	}
-	pi := files["gabo-runtime-pi/SKILL.md"]
+	pi := files["gabo-runtime-pi/SKILL.md"] + files["gabo-runtime-pi/references/main-session-entry.md"]
 	for _, s := range []string{"/skill:gabo-status", ".agents/skills/gabo-status", "project-trust", "docs/product/intents/0036-learned-work-conventions/probes.md"} {
 		if !strings.Contains(pi, s) {
 			t.Errorf("gabo-runtime-pi/SKILL.md: missing %q", s)
