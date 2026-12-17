@@ -64,6 +64,12 @@ Before step 3, load `references/cleanup-gate.md`: its cleanup gate (intent 0033 
 
 Before you open the PR, load `references/fresh-context-verifier.md` and run the fresh-context verifier it describes when the change alters behavior (intent 0027 S28); its `verifier:` line goes in the outcome.
 
+## Review type
+
+Review type: gabo-reviewer
+
+The review of a code task is the deterministic gate, `gabo-reviewer` (intent 0041 S13). It runs after every push and its findings block the merge as the gate decides; no review skill records a separate review type for the coder.
+
 ## Done contract
 
 - The build, vet and test checks of `review.checks` in `gabo.yaml` exit 0 on the pushed head; in this repository those are `build`, `vet` and `test` of `apps/cli`.

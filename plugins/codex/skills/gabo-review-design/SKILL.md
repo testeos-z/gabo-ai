@@ -16,7 +16,7 @@ Load in the review of a design task (intent 0041 S12, plan T21), after the deter
 - Put the rule ids that apply on one line, `Rule ids that apply: <ids>`: each rule id the task names and each rule id that applies to a changed screen or component. None is left out.
 - Give each rule id one line: `- <rule id>: pass. Evidence: <path:line>` or `- <rule id>: fail. Evidence: <path:line and what breaks the rule>`. A screenshot is kept in a `mktemp -d` directory and cited by its path.
 - Never mark a rule `pass` without evidence.
-- Report each `fail` as a finding on the PR with its evidence. Whether a finding blocks the merge is decided by the review type rules of intent 0041 (question 4, plan T23); until then a finding is advisory.
+- Report each `fail` as a finding on the PR with its evidence. A finding blocks the merge only when it fails an acceptance criterion of the spec: it then counts as a fix round. Any other finding is advisory on the PR (intent 0041 question 4).
 - Scratch files go in `mktemp -d`, never in the repository.
 
 ## Output Contract

@@ -18,6 +18,12 @@ Load in a worker built from the shared worker template whose profile is `docs` (
 - Never copy client data, credentials or personal data into a document.
 - Scratch files go in `mktemp -d`, never in the worktree.
 
+## Review type
+
+Review type: gabo-review-rubric
+
+The review of a docs task is `gabo-review-rubric` (intent 0041 S13). Its findings block the merge only when they fail a spec acceptance criterion.
+
 ## Done contract
 
 - Every rubric item the task names is scored `pass` or `fail` with its evidence.
