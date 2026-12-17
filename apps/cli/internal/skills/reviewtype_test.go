@@ -6,19 +6,23 @@ import (
 )
 
 // profileReviewTypes maps each profile skill to the review skill its tasks are
-// reviewed with (intent 0041 S13, plan T23). The coder profile has no profile
-// skill: its review is the deterministic gate.
+// reviewed with (intent 0041 S13, plan T23). The coder's review is the
+// deterministic gate, gabo-reviewer, so its review skill has no review record.
 var profileReviewTypes = map[string]string{
 	"gabo-profile-design": "gabo-review-design",
 	"gabo-profile-math":   "gabo-review-rubric",
 	"gabo-profile-docs":   "gabo-review-rubric",
+	"gabo-coder":          "gabo-reviewer",
 }
 
 func TestProfileSkillsDeclareTheirReviewType(t *testing.T) {
 	t.Parallel()
 	for profile, review := range profileReviewTypes {
 		requireIn(t, profile, readCatalog(t, profile+"/SKILL.md"), []string{"Review type: " + review})
-		requireIn(t, review, readCatalog(t, review+"/SKILL.md"), []string{"Name this skill as the review type that ran"})
+		if review != "gabo-reviewer" {
+			readCatalog(t, review+"/SKILL.md")
+			requireIn(t, review, readCatalog(t, review+"/SKILL.md"), []string{"Name this skill as the review type that ran"})
+		}
 	}
 }
 

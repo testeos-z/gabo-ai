@@ -24,7 +24,7 @@ List every profile with five fields, one line each:
 
 1. `name`: the row id, `gabo-worker-<profile>`.
 2. `skills`: the skills the row lists.
-3. `review type`: the review the profile declares in its profile skill, else `not declared` (the design, math and docs profile skills declare it).
+3. `review type`: the review the profile declares in its profile skill, else `not declared` (the design, math, docs and coder profile skills declare it).
 4. `done contract`: `declared` when the profile skill has a `## Done contract` section, else `missing`.
 5. `usage count`: the `profile <name>: uses N` line of `wave-record.sh usage` (the per-wave records of intent 0040 S5). `unknown` when no wave recorded the profile.
 
