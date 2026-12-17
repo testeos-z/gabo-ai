@@ -30,6 +30,7 @@ import (
 //go:embed gabo-reviewer/README.md gabo-reviewer/scripts/*.sh gabo-reviewer/scripts/config.env gabo-reviewer/scripts/tests/*.sh
 //go:embed gabo-wave-report/scripts/*.sh gabo-wave-report/scripts/tests/*.sh
 //go:embed gabo-eval-runner/scripts/*.sh gabo-eval-runner/scripts/tests/*.sh
+//go:embed gabo-eval-runner/references/*.md
 //go:embed gabo-assistant/scripts/*.sh gabo-assistant/references/*.md
 //go:embed gabo-cycle/references/*.md
 //go:embed gabo-coder/references/*.md
