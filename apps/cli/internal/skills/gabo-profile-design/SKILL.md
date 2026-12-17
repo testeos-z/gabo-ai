@@ -31,4 +31,6 @@ The review of a design task is `gabo-review-design` (intent 0041 S13). Its findi
 
 ## Output Contract
 
+The outcome carries the seven S19 fields of this output: `trace id: <id>; sources: <list>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-profile-design; review status: not reviewed`. A field the skill cannot read is `unknown`.
+
 Report one line per rule id in the outcome's `checks` field, with the rule id, `pass` or `fail`, and its evidence.
