@@ -18,10 +18,10 @@ gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and on
 go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
 ```
 
-Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.18.0`:
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.20.0`:
 
 ```sh
-go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.18.0
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.20.0
 ```
 
 **With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
@@ -30,10 +30,10 @@ go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.18.0
 curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
 ```
 
-Pin a version with `--version` (or `GABO_VERSION=0.18.0`):
+Pin a version with `--version` (or `GABO_VERSION=0.20.0`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.18.0
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.20.0
 ```
 
 The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
@@ -96,18 +96,18 @@ You don't need to plan everything from zero before you start. Start with an idea
 | Claude Code | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.claude/settings.json` | trust the project folder |
 | Codex | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.codex/config.toml` | trust the project and its two hooks |
 | Pi | full | package `@gabo-ai/pi`, added by `gabo init` to `.pi/settings.json` | needs a package that provides subagents |
-| OpenCode | full | npm package @gabo-ai/opencode@0.18.0, added by `gabo init` to the `plugins` list of the project config (on npm; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
+| OpenCode | full | npm package @gabo-ai/opencode@0.20.0, added by `gabo init` to the `plugins` list of the project config (not on npm yet; publish is an owner step; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
 | any other engine | flexible | gabo skills and configuration only: no plugin, no hooks | `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once `gabo-runtime-builder` has written its runtime skill; `runtimes.reviewer` takes only the four |
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
 
 ### Harness parity matrix
 
-What each Full-tier engine does today, for gabo 0.18.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
+What each Full-tier engine does today, for gabo 0.20.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
 
 | Capability | Claude Code | Codex | Pi | OpenCode |
 |---|---|---|---|---|
-| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.18.0` (on npm); file copy as fallback |
+| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.20.0` (not on npm yet; publish is an owner step); file copy as fallback |
 | Subagents | 🟢 native | 🟢 native | 🟡 needs a package that provides subagents | 🟢 native |
 | Pre-write hook | 🟢 `Write`, `Edit` | 🟢 `apply_patch` | 🟢 `write`, `edit`, `read` | 🟢 `write`, `edit`, `patch` |
 | Pre-command hook | 🟢 `Bash` | 🟢 `Bash` | 🟢 `bash` | 🟢 shell |
