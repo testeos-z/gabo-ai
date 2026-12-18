@@ -11,7 +11,7 @@ import (
 // it from the claim comment that holds the intent, then by `mem_search`, then the old key.
 func TestWaveRunIDAssistant(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant", doc, []string{
 		"note the wave start time once (UTC ISO 8601) and build the run id from it as `<I####>-<YYYYMMDDTHHMMSSZ>`",
 		"the comment `intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>` claims it",
@@ -42,7 +42,6 @@ var runIDFallbackPins = []string{
 	"asking for 20 hits, the tool's maximum",
 	"`gabo/trace/<I####>-<8 digits>T<6 digits>Z`",
 	"`<8 digits>` the UTC date YYYYMMDD, `<6 digits>` the UTC time HHMMSS",
-	"compared case-insensitively because Engram lowercases topic keys",
 	"take the one that sorts last, the latest run",
 	"`gabo/trace/i0001-w8-t001`",
 	"`gabo/trace/i0001-20261113t145700z`",
@@ -54,13 +53,17 @@ var runIDFallbackPins = []string{
 func TestRunIDFallbackMatchesOnlyRunIDKeys(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{"gabo-assistant/SKILL.md", "gabo-contract-memory/examples/memory-engram.md"} {
-		requireIn(t, p, readCatalog(t, p), runIDFallbackPins)
+		requireIn(t, p, assistantDocFor(t, p), runIDFallbackPins)
 	}
+	requireIn(t, "gabo-assistant/SKILL.md", assistantDocFor(t, "gabo-assistant/SKILL.md"),
+		[]string{"compared case-insensitively because the memory adapter may lowercase topic keys"})
+	requireIn(t, "gabo-contract-memory/examples/memory-engram.md", assistantDocFor(t, "gabo-contract-memory/examples/memory-engram.md"),
+		[]string{"compared case-insensitively because the memory tool lowercases topic keys"})
 }
 
 func TestWaveRunIDCycleAndReport(t *testing.T) {
 	t.Parallel()
-	cycle := readCatalog(t, "gabo-cycle/SKILL.md")
+	cycle := readCycleSkill(t)
 	requireIn(t, "gabo-cycle", cycle, []string{
 		"`gabo/trace/<run id>`", "`gabo/ledger/<run id>`", "--wave <run id>",
 		"`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`",
@@ -88,7 +91,7 @@ func TestWaveRunIDNoWaveLeftInKeys(t *testing.T) {
 			t.Errorf("%s: %q still keys by <wave>", p, m)
 		}
 	}
-	if !strings.Contains(readCatalog(t, "gabo-cycle/SKILL.md"), "-worktrees/<wave>/<task>") {
+	if !strings.Contains(readCycleSkill(t), "-worktrees/<wave>/<task>") {
 		t.Error("gabo-cycle: the worktree namespace keeps the intent id")
 	}
 }

@@ -162,6 +162,9 @@ func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.
 	proj[".agents/skills/gabo-cycle"] = symlink("../../.gabo/skills/gabo-cycle")
 	proj[".agents/skills/gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
 	proj[".agents/skills/gabo-status"] = symlink("../../.gabo/skills/gabo-status")
+	proj[".agents/skills/gabo-status-wave"] = symlink("../../.gabo/skills/gabo-status-wave")
+	proj[".agents/skills/gabo-status-task"] = symlink("../../.gabo/skills/gabo-status-task")
+	proj[".agents/skills/gabo-workers"] = symlink("../../.gabo/skills/gabo-workers")
 	proj["AGENTS.md"] = file("# Project\n\n" + assistantBlock(t))
 	return proj
 }
@@ -386,11 +389,16 @@ func TestPiRuntimeSkillDocumentsTheNoModelRule(t *testing.T) {
 // Intent 0035 S6, T12: gabo setup says where a Pi model is set.
 func TestSetupSkillNamesThePiProfile(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(skills.Catalog(), "gabo-setup/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
+	// The Pi rule sits in the models question, which lives in a reference.
+	text := ""
+	for _, p := range []string{"gabo-setup/SKILL.md", "gabo-setup/references/ask-details.md"} {
+		b, err := fs.ReadFile(skills.Catalog(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text += string(b)
 	}
-	if !strings.Contains(string(b), "set the model in your Pi profile") {
-		t.Error("gabo-setup/SKILL.md does not say where to set a Pi model")
+	if !strings.Contains(text, "set the model in your Pi profile") {
+		t.Error("gabo-setup does not say where to set a Pi model")
 	}
 }

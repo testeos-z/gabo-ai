@@ -1,0 +1,25 @@
+{
+  "status": "BLOCKED",
+  "task": "T36",
+  "trace_id": "I0041-T36-claude-1",
+  "sources": [
+    "docs/product/intents/0041-profile-workers-human-like-review-and-measured-skills-follow-up/spec.md#S2"
+  ],
+  "prompt_version": "gabo-coder@2.3",
+  "model": "haiku",
+  "cost": "unknown",
+  "author": "gabo-coder",
+  "review_status": "not run",
+  "open_questions": [
+    {
+      "question": "Is the no_pr reason an eval-case rule?",
+      "blocks": "T38 skill text"
+    }
+  ],
+  "leftovers": [],
+  "unverified": [],
+  "resources": [
+    "worktree T36",
+    "branch task/1291-outcome-schema-minimum"
+  ]
+}

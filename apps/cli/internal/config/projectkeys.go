@@ -160,6 +160,12 @@ func (c Config) validateProjectKeys() []error {
 		fail("plan_change.scope", "must be %q, %q or %q, got %q", ScopeTask, ScopeGroup, ScopeGlobal, c.PlanChange.Scope)
 	}
 
+	switch c.Repo.DeleteBranchOnMerge {
+	case "", "yes", "no":
+	default:
+		fail("repo.delete_branch_on_merge", "must be %q or %q, got %q", "yes", "no", c.Repo.DeleteBranchOnMerge)
+	}
+
 	approvals := c.Repo.Protection.RequiredApprovals
 	for _, b := range []struct {
 		name string

@@ -74,7 +74,7 @@ func TestClaudeBuildWritesTheTeamModel(t *testing.T) {
 		t.Errorf("gabo-coder frontmatter =\n%s\nwant\n%s", strings.Join(have, "\n"), strings.Join(expected, "\n"))
 	}
 	for p, f := range base {
-		if p == ".claude/agents/gabo-coder.md" {
+		if p == ".claude/agents/gabo-coder.md" || p == ".claude/agents/gabo-worker-coder.md" {
 			continue
 		}
 		if string(got[p].Data) != string(f.Data) {

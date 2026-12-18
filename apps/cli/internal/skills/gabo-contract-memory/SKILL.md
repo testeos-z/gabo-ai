@@ -8,7 +8,7 @@ metadata:
 ---
 ## Activation Contract
 
-Load when writing, checking or using the adapter of the `memory` slot (`slots.memory.adapter`, TRD 9.1). This contract states WHAT agents must be able to record and read back across sessions; the adapter states HOW with the user's own memory tool (D2, D4). Recommended, not required: Engram.
+Load when writing, checking or using the adapter of the `memory` slot (`slots.memory.adapter`, TRD 9.1). This contract states WHAT agents must be able to record and read back across sessions; the adapter states HOW with the user's own memory tool (D2, D4). Recommended, not required: a memory tool or server.
 
 ## Hard Rules
 
@@ -82,4 +82,4 @@ Intent 0036 S1: there is one observation flow. Each record carries a `kind` fiel
 
 An adapter answers every operation with the exact tool calls, the keys or ids they use, and how to read the result back. An agent using it returns the keys written and each save as `verified` or `unverified`.
 
-Example adapter: `examples/memory-engram.md` (Engram MCP tools).
+Example adapter: `examples/memory-engram.md` (the memory tool's MCP operations).

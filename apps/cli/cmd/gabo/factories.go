@@ -28,6 +28,8 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers"
+	workeradapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers/adapters"
 )
 
 // reviewerSkillDir is the user-level location of the gabo-reviewer skill
@@ -81,17 +83,24 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 					Args:        upd.args,
 				})
 		}
+		// One reader for both questions, so the second reads the next line.
+		in := bufio.NewReader(upd.in)
+		interactive := initcmd.AnswerAllowed(upd.interactive, os.Getenv("CI"), false)
 		discovery := &initcmd.Discovery{
 			Store: osfs.FS{}, ProjectDir: project,
 			UserConfig:  config.UserPath(os.Getenv),
-			Interactive: initcmd.AnswerAllowed(upd.interactive, os.Getenv("CI"), false),
-			In:          bufio.NewReader(upd.in),
+			Interactive: interactive,
+			In:          in,
 			GH:          discoveryadapters.GH{Runner: runner, Dir: project},
 			Host:        discoveryadapters.GH{Runner: runner, Dir: project},
 		}
 		return &initcmd.Init{
 			Updater:   updater,
 			Discovery: discovery,
+			MergeDelete: &initcmd.MergeDelete{
+				Store: osfs.FS{}, ProjectDir: project, Interactive: interactive, In: in,
+				GH: discoveryadapters.GH{Runner: runner, Dir: project},
+			},
 			Reviewer: initcmd.NewReviewer(osfs.FS{}, toFiles(reviewer, "gabo-reviewer/"), initcmd.ReviewerSettings{
 				Dir: dir, ProjectDir: project, Version: version,
 			}),
@@ -113,11 +122,16 @@ func checkFactory(runner kernel.Runner, version string, getenv func(string) stri
 		if err != nil {
 			return nil, err
 		}
+		embedded, err := skills.Files()
+		if err != nil {
+			return nil, err
+		}
 		project := config.ProjectRoot(ctx, runner, wd)
 		// An unknown reviewer dir is reported by the check, not here.
 		reviewerDir, _ := reviewerSkillDir(getenv)
 		return check.NewUseCase(os.DirFS(project), osfs.FS{}, osfs.FS{}, check.Settings{
 			Version:      version,
+			Catalog:      toFiles(embedded, ""),
 			Layers:       config.LayerPaths(getenv, project),
 			UpgradePR:    getenv("GABO_UPGRADE_PR") == "1",
 			Former:       config.FormerNames(getenv, project),
@@ -230,4 +244,18 @@ func (p piProbe) PiList(ctx context.Context) ([]byte, bool) {
 func (piProbe) GentleShellOnPath() bool {
 	_, err := exec.LookPath("gentle-shell")
 	return err == nil
+}
+
+// workerFactory builds the worker run lazily: the catalog is the project's
+// .gabo/skills copy, and no open-wave connector is wired yet (por conectar).
+func workerFactory(runner kernel.Runner, getwd func() (string, error)) workers.Factory {
+	return func(ctx context.Context) (*workers.UseCase, error) {
+		wd, err := getwd()
+		if err != nil {
+			return nil, err
+		}
+		project := config.ProjectRoot(ctx, runner, wd)
+		cat := workeradapters.Catalog{Root: filepath.Join(project, initcmd.CatalogDir)}
+		return workers.NewUseCase(cat, workeradapters.Unconnected{}), nil
+	}
 }

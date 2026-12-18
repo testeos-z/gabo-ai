@@ -905,3 +905,72 @@ var defaultAgentMember = regexp.MustCompile(`"default_agent": "[^"]*"`)
 func noDefaultAgent(got string) bool {
 	return !strings.Contains(got, "default_agent") && strings.Contains(got, `"model": "x"`)
 }
+
+// S2 (intent 0045): with a package present the Pi section of the init report
+// prints one memory capability line naming the four tools, no product, and no
+// refusal.
+func TestEngineStepPiPackagePrintsTheMemoryCapability(t *testing.T) {
+	s := newStore(map[string]string{})
+	sec := sectionOf(t, engineStepPi(s, &fakePi{list: []byte("npm:gentle-pi\n"), listed: true}, engineconfig.Pi), engineconfig.Pi)
+	var memory []string
+	for _, l := range sec.Lines {
+		if strings.Contains(l, "mem_search") {
+			memory = append(memory, l)
+		}
+	}
+	if len(memory) != 1 {
+		t.Fatalf("memory lines = %q, want exactly one: %v", memory, sec.Lines)
+	}
+	for _, tool := range []string{"mem_search", "mem_save", "mem_update", "mem_get_observation"} {
+		if !strings.Contains(memory[0], tool) {
+			t.Errorf("memory line lacks %s: %q", tool, memory[0])
+		}
+	}
+	if strings.Contains(strings.ToLower(memory[0]), "gentle") {
+		t.Errorf("memory line names a product: %q", memory[0])
+	}
+	if strings.Contains(strings.Join(sec.Lines, "\n"), "refuses to build") {
+		t.Errorf("refusal with a package present: %v", sec.Lines)
+	}
+}
+
+// S3, D3 (intent 0045): `pi list` exits 0 and names a package gabo does not
+// recognize: no refusal and no install step; the report asks the user to
+// confirm the subagents. gentle-shell on PATH still counts as present.
+func TestEngineStepPiUnrecognizedPackageAsksToConfirm(t *testing.T) {
+	const asked = "gabo cannot confirm that Pi has subagents; confirm them"
+	cases := []struct {
+		name  string
+		probe *fakePi
+		asks  bool
+	}{
+		{"unrecognized npm package", &fakePi{list: []byte("npm:pi-subagents-x@1.0.0\n"), listed: true}, true},
+		{"unrecognized git source", &fakePi{list: []byte("git:github.com/someone/subagents\n"), listed: true}, true},
+		{"unrecognized with gentle-shell", &fakePi{list: []byte("npm:pi-subagents-x\n"), listed: true, shell: true}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := newStore(map[string]string{})
+			sec := sectionOf(t, engineStepPi(s, c.probe, engineconfig.Pi), engineconfig.Pi)
+			for _, l := range piRefusalLines[:2] {
+				if slices.Contains(sec.Lines, l) {
+					t.Errorf("refusal line %q with an unrecognized package: %v", l, sec.Lines)
+				}
+			}
+			if got := slices.ContainsFunc(sec.Lines, func(l string) bool { return strings.HasPrefix(l, asked) }); got != c.asks {
+				t.Errorf("confirmation line present = %v, want %v: %v", got, c.asks, sec.Lines)
+			}
+			for _, step := range sec.Steps {
+				if strings.Contains(step, "install a subagent package") {
+					t.Errorf("install step with an unrecognized package: %v", sec.Steps)
+				}
+			}
+			if !slices.ContainsFunc(sec.Steps, func(step string) bool { return strings.HasPrefix(step, "trust the project in Pi") }) {
+				t.Errorf("trust step missing: %v", sec.Steps)
+			}
+			if !slices.ContainsFunc(s.Writes, func(w string) bool { return strings.HasSuffix(w, engineconfig.PiSettings) }) {
+				t.Errorf("pi settings not written: %v", s.Writes)
+			}
+		})
+	}
+}

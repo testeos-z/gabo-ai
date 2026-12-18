@@ -152,7 +152,7 @@ expect_match '^PREFLIGHT-FAILED .*pass for codex-cli 0.170.0: .*isolation test \
   "$(pre REVIEWER_ENGINE=codex REVIEWER_CODEX="$work/bin/codex" bash "$skill/reviewer.sh" preflight)" \
   "REVIEWER_ENGINE=codex is accepted and an upgraded codex needs a new isolation test"
 rm -f "$work/bin/stub-context"
-oc_pre() { pre REVIEWER_ENGINE=opencode REVIEWER_OPENCODE="$work/bin/opencode" "$@"; }
+oc_pre() { pre REVIEWER_ENGINE=opencode REVIEWER_OPENCODE="$work/bin/opencode" OPENCODE_API_KEY=secret-opencode "$@"; }
 expect_match "^PREFLIGHT-FAILED runtimes.reviewer opencode has no isolation test pass for 1.0.0: no marker $marks/opencode; run the gabo-reviewer-config isolation test \(isolation-test.sh opencode\)$" \
   "$(oc_pre bash "$skill/reviewer.sh" preflight)" "opencode without a pass marker is refused, naming the missing isolation test"
 echo "0.9.0" >"$marks/opencode"
@@ -163,6 +163,24 @@ expect_match '^PREFLIGHT-OK .* engine=opencode ' "$(oc_pre bash "$skill/reviewer
   "opencode with a marker matching opencode --version passes"
 expect_match '^PREFLIGHT-FAILED no opencode binary \(REVIEWER_OPENCODE=gabo-test-no-opencode\) for runtimes.reviewer opencode$' \
   "$(oc_pre REVIEWER_OPENCODE=gabo-test-no-opencode bash "$skill/reviewer.sh" preflight)" "opencode missing from PATH is refused naming REVIEWER_OPENCODE"
+# OpenCode v2 keeps logins in its database, never in auth.json: the reviewer
+# authenticates OpenCode only through OPENCODE_API_KEY, from the environment
+# or the private reviewer.env.
+out="$(oc_pre OPENCODE_API_KEY= bash "$skill/reviewer.sh" preflight 2>&1)"
+expect_match '^PREFLIGHT-FAILED runtimes.reviewer opencode: OPENCODE_API_KEY is empty: set it in /nonexistent/gabo-reviewer-test-env \(mode 600\)$' \
+  "$out" "opencode without OPENCODE_API_KEY is refused, naming the variable and reviewer.env"
+oc_env="$work/oc-reviewer.env"
+printf 'OPENCODE_API_KEY=secret-from-file\n' >"$oc_env"
+chmod 600 "$oc_env"
+out="$(oc_pre OPENCODE_API_KEY= REVIEWER_ENV_FILE="$oc_env" bash "$skill/reviewer.sh" preflight 2>&1)"
+expect_match '^PREFLIGHT-OK .* engine=opencode ' "$out" "OPENCODE_API_KEY from a mode-600 reviewer.env passes"
+check "the preflight never prints the key" bash -c "! grep -qF secret-from-file <<<\"\$1\"" _ "$out"
+chmod 644 "$oc_env"
+expect_match "^PREFLIGHT-FAILED $oc_env must be mode 600 and owned by " \
+  "$(oc_pre OPENCODE_API_KEY= REVIEWER_ENV_FILE="$oc_env" bash "$skill/reviewer.sh" preflight 2>&1)" \
+  "a reviewer.env that is not mode 600 is refused"
+expect_match '^PREFLIGHT-OK .* engine=claude ' "$(pre OPENCODE_API_KEY= bash "$skill/reviewer.sh" preflight)" \
+  "claude needs no OPENCODE_API_KEY"
 rm -rf "$fake_home/.config/gabo"
 
 echo "# engine argument (runtimes.reviewer: session, intent 0013 S11, D5)"
@@ -248,7 +266,7 @@ PRE_ORIGIN="$work/origin-session-codex.git" PRE_STATE="$work/state-session-codex
 PRE_ORIGIN="$work/origin-session-codex.git" PRE_STATE="$work/state-session-codex" refused \
   "(g) session with listed engine opencode and no isolation pass marker is refused (head)" \
   "runtimes.reviewer session \(engine opencode\) has no isolation test pass .*isolation-test.sh opencode\)$" \
-  REVIEWER_OPENCODE="$work/bin/opencode" bash "$skill/reviewer.sh" head 7 "$sha" engine opencode
+  REVIEWER_OPENCODE="$work/bin/opencode" OPENCODE_API_KEY=secret-opencode bash "$skill/reviewer.sh" head 7 "$sha" engine opencode
 mkdir -p "$marks" && echo "codex-cli 0.163.0" >"$marks/codex"
 expect_match '^PREFLIGHT-OK .* engine=codex ' \
   "$(PRE_ORIGIN="$work/origin-session-codex.git" PRE_STATE="$work/state-session-codex" pre REVIEWER_CODEX="$work/bin/codex" bash "$skill/reviewer.sh" preflight engine codex)" \

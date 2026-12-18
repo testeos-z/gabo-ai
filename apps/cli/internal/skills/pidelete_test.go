@@ -51,9 +51,10 @@ func TestCoderTaskCloseForbidsAnyOtherRemoteBranch(t *testing.T) {
 // observed behavior (I0023 T15, #599), in the runtime skill and in the Pi
 // section of docs/compatibility.md.
 const (
-	observedDelete = "gentle-pi deleted a remote branch without asking under `autonomousMode: true`"
-	observedSource = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
-	oldDeleteLine  = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
+	observedDeleteSkill     = "The subagent package deleted a remote branch without asking under `autonomousMode: true`"
+	observedDeleteByPackage = "the Pi subagent package deleted a remote branch without asking under `autonomousMode: true`"
+	observedSource          = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
+	oldDeleteLine           = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
 )
 
 func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
@@ -63,7 +64,7 @@ func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(mirror) != doc {
+	if string(mirror) != readCatalog(t, runtimePi) {
 		t.Error("plugins/codex/skills/gabo-runtime-pi/SKILL.md differs from the catalog source (S4, PD10)")
 	}
 	_, section, ok := strings.Cut(doc, "\n## Grants for an unattended Pi wave\n")
@@ -71,7 +72,7 @@ func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
 		t.Fatalf("%s: no ## Grants for an unattended Pi wave section", runtimePi)
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
-	requireIn(t, runtimePi+" Pi notes", section, []string{observedDelete, observedSource})
+	requireIn(t, runtimePi+" Pi notes", section, []string{observedDeleteSkill, observedSource})
 	if strings.Contains(section, oldDeleteLine) {
 		t.Errorf("%s: still states the 0023 S9 sentence %q (S4)", runtimePi, oldDeleteLine)
 	}
@@ -88,7 +89,7 @@ func TestCompatibilityPiSectionStatesTheObservedRemoteBranchDelete(t *testing.T)
 		t.Fatal("docs/compatibility.md: no ## Pi package section")
 	}
 	pi, _, _ = strings.Cut(pi, "\n## ")
-	requireIn(t, "docs/compatibility.md Pi section", pi, []string{observedDelete, observedSource, "`mode: auto`"})
+	requireIn(t, "docs/compatibility.md Pi section", pi, []string{observedDeleteByPackage, observedSource, "`mode: auto`"})
 	if strings.Contains(pi, oldDeleteLine) {
 		t.Errorf("docs/compatibility.md Pi section: still states the 0023 S9 sentence %q (S4)", oldDeleteLine)
 	}
@@ -154,8 +155,8 @@ func TestCompatibilityPiSectionGrantsNameTheFourOutsidePaths(t *testing.T) {
 func TestRuntimePiSourcesAreCheckedAgainstTheInstalledVersions(t *testing.T) {
 	t.Parallel()
 	requireIn(t, runtimePi+" Sources", piSectionOf(t, runtimePiDoc(t), "## Sources"), []string{
-		"Checked 2026-11-13 against Pi 1.5.2 and gentle-pi 4.7.0",
-		"gentle-engram 0.7.0 `index.ts` `ENGRAM_TOOLS`",
+		"Checked 2026-11-13 against Pi 1.5.2 and the subagent package 4.7.0",
+		"memory package 0.7.0 `index.ts` `ENGRAM_TOOLS`",
 		"Pi 1.5.2 `dist/core/resource-loader.js` (line 130)",
 	})
 }
@@ -169,4 +170,67 @@ func piSectionOf(t *testing.T, doc, head string) string {
 	}
 	body, _, _ = strings.Cut(body, "\n## ")
 	return body
+}
+
+// directiveCleanupSection returns the "## Branch and Worktree Cleanup" section
+// of a directive skill and checks that its Codex copy matches the catalog
+// source (PD10).
+func directiveCleanupSection(t *testing.T, skill string) string {
+	t.Helper()
+	catalog := readCatalog(t, skill+"/SKILL.md")
+	mirror, err := os.ReadFile(filepath.Join(repoRoot, "plugins/codex/skills", skill, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(mirror) != catalog {
+		t.Errorf("plugins/codex/skills/%s/SKILL.md differs from the catalog source (S24, PD10)", skill)
+	}
+	_, section, ok := strings.Cut(catalog, "\n## Branch and Worktree Cleanup\n")
+	if !ok {
+		t.Fatalf("%s/SKILL.md: no ## Branch and Worktree Cleanup section (S24)", skill)
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
+	return section
+}
+
+// Intent 0040 S24 (a), D13 (plan T41): gabo-pm and gabo-dev-lead remove the
+// branch and worktree of each docs or plan-change PR they open once it merged,
+// through the same steps, and report every removal or leftover.
+func TestDirectiveFlowsRemoveTheirDocsBranchAndWorktreeAfterMerge(t *testing.T) {
+	t.Parallel()
+	for _, skill := range []string{"gabo-pm", "gabo-dev-lead"} {
+		requireIn(t, skill+" Branch and Worktree Cleanup", directiveCleanupSection(t, skill), []string{
+			"after its PR merged into `repo.integration_branch`",
+			"`git worktree remove <path>`, never `--force`",
+			"through `repository_host` (delete branch)",
+			"never `-D`",
+			"`removed: <kind> <name>`",
+			"`pending: merge`",
+		})
+	}
+}
+
+// Intent 0040 S24 (a), D13 (plan T41): in a disposable repository with a bare
+// remote, a docs branch and its worktree that a flow created are gone after
+// the PR merged: the worktree goes first through git worktree remove, then the
+// branch goes locally and remotely through the delete-branch block of the
+// repository_host adapter, which checks the merge against origin/dev.
+func TestDocsFlowCleanupRemovesWorktreeAndBranchesAfterMerge(t *testing.T) {
+	t.Parallel()
+	r := delbSetup(t, delbCase{merged: true})
+	wt := filepath.Join(filepath.Dir(r.local), "gabo-ai-worktrees", "docs-0040")
+	delbGit(t, r.env, r.local, "worktree", "add", wt, r.branch)
+	delbGit(t, r.env, r.local, "worktree", "remove", wt)
+	if out, err := delbRun(t, r, "dev"); err != nil {
+		t.Fatalf("delete-branch block: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(wt); !os.IsNotExist(err) {
+		t.Errorf("worktree %s still exists after git worktree remove", wt)
+	}
+	if got := delbLocalBranch(t, r); got != "" {
+		t.Errorf("local branch %s still exists: %q", r.branch, got)
+	}
+	if got := delbRemoteBranch(t, r); got != "" {
+		t.Errorf("remote branch %s still exists at %s", r.branch, got)
+	}
 }

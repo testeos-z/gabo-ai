@@ -31,12 +31,15 @@ else
 fi
 
 # 3. Exactly the accepted tasks of the set, each with pass or fail.
-set_ids="$(for f in "$evals"/*.json; do jq -r '.id' "$f"; done | sort)"
+# Tasks accepted after the baseline date have no baseline run yet (T4 records it), so the
+# baseline names the tasks accepted on or before its own acceptance date, and no other.
+base_date="$(jq -r '.accepted_on // ""' "$baseline")"
+set_ids="$(for f in "$evals"/*.json; do jq -r --arg d "$base_date" 'select(.acceptance.accepted_on <= $d) | .id' "$f"; done | sort)"
 base_ids="$(jq -r '.tasks | keys[]' "$baseline" | sort)"
 if [[ -n "$set_ids" && "$set_ids" == "$base_ids" ]]; then
-  ok "S6 the baseline names every task of the set and no other"
+  ok "S6 the baseline names every task accepted on or before its date and no other"
 else
-  bad "S6 the baseline names every task of the set and no other (set: $(tr '\n' ' ' <<<"$set_ids") base: $(tr '\n' ' ' <<<"$base_ids"))"
+  bad "S6 the baseline names every task accepted on or before its date and no other (set: $(tr '\n' ' ' <<<"$set_ids") base: $(tr '\n' ' ' <<<"$base_ids"))"
 fi
 if jq -e '[.tasks[]] | all(. == "pass" or . == "fail")' "$baseline" >/dev/null 2>&1; then
   ok "S6 every baseline task reads pass or fail"

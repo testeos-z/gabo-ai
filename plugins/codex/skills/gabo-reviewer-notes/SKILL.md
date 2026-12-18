@@ -19,7 +19,7 @@ Use when an agent needs to understand or explain a review result. Agents never r
 
 ### Coder-side review (optional)
 
-- The `methodology` slot adapter declares whether a coder reviews its own work before pushing and how (for example `gabo-methodology-gentle-ai` runs gentle-ai RDD only when `gentle-ai review mode status` reports it on).
+- The `methodology` slot adapter declares whether a coder reviews its own work before pushing and how (for example a methodology adapter that runs the coder-side review only when its review tool reports it on).
 - It runs inside the coder's worktree with the coder's tools. Its outcome (granted, declined, passive, off, unavailable) is reported by the coder, never posted as a verdict.
 - It never replaces, skips or weakens the reviewer-side gate. A methodology without coder-side review is valid.
 

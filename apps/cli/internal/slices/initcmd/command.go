@@ -58,6 +58,10 @@ func NewCommand(factory Factory) *cobra.Command {
 			"layer is never committed); the rest of .gitignore is kept and a second run adds nothing.\n" +
 			"At a terminal, init then asks one question about starring the repository and adding the badge\n" +
 			"(yes by Enter, asked once); --yes, CI or piped input counts as no answer and records nothing.\n" +
+			"Then, when gabo.yaml names repo.name and the host's delete-branch-on-merge setting is off, it\n" +
+			"offers once to turn it on (yes by Enter): only after yes does it write the setting with gh api,\n" +
+			"read it back and record repo.delete_branch_on_merge; a no is recorded and nothing changes on the\n" +
+			"host; --yes, CI or piped input asks nothing and writes nothing.\n" +
 			"init never creates or edits " + ConfigFile + " or the user config.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -72,21 +76,41 @@ func NewCommand(factory Factory) *cobra.Command {
 					err = werr
 				}
 			}
-			if err != nil || out.Replaced || uc.Discovery == nil {
+			if err != nil || out.Replaced {
 				return err
 			}
-			// --yes counts as no answer (intent 0037 S11).
-			uc.Discovery.Interactive = uc.Discovery.Interactive && !yes
-			uc.Discovery.Out = w
-			lines, derr := uc.Discovery.Run(cmd.Context())
-			if len(lines) > 0 {
-				if _, werr := fmt.Fprintln(w, strings.Join(lines, "\n")); werr != nil && derr == nil {
+			print := func(lines []string) error {
+				if len(lines) == 0 {
+					return nil
+				}
+				_, werr := fmt.Fprintln(w, strings.Join(lines, "\n"))
+				return werr
+			}
+			// --yes counts as no answer to both questions (intent 0037 S11,
+			// intent 0040 S24 (d)).
+			if uc.Discovery != nil {
+				uc.Discovery.Interactive = uc.Discovery.Interactive && !yes
+				uc.Discovery.Out = w
+				lines, derr := uc.Discovery.Run(cmd.Context())
+				if werr := print(lines); derr == nil {
 					derr = werr
 				}
+				if derr != nil {
+					return derr
+				}
 			}
-			return derr
+			if uc.MergeDelete != nil {
+				uc.MergeDelete.Interactive = uc.MergeDelete.Interactive && !yes
+				uc.MergeDelete.Out = w
+				lines, merr := uc.MergeDelete.Run(cmd.Context())
+				if werr := print(lines); merr == nil {
+					merr = werr
+				}
+				return merr
+			}
+			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star and badge question")
+	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star and badge question and the delete-branch-on-merge offer")
 	return cmd
 }

@@ -5,17 +5,15 @@ package initcmd
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
+	skillcatalog "github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
@@ -30,11 +28,8 @@ const (
 	installPath = "github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo"
 )
 
-// File is one catalog file; Path is relative to the catalog directory.
-type File struct {
-	Path string
-	Data []byte
-}
+// File is one catalog file (catalog.File), as the binary embeds it.
+type File = skillcatalog.File
 
 // Settings locate the project and carry the binary version and the setup
 // prompt printed on a fresh project (D25).
@@ -203,20 +198,10 @@ func (u *UseCase) copyCatalog(v version) error {
 // contentHash is the digest of the embedded catalog (see digest).
 func (u *UseCase) contentHash() string { return digest(u.files) }
 
-// digest is a stable SHA-256 of a set of embedded files: every path and
-// content, in path order. The catalog (HashFile) and the user-level
-// reviewer (ReviewerHashFile) stamp it, so one function decides both (intent 0016 PD5).
-func digest(files []File) string {
-	files = slices.Clone(files)
-	slices.SortFunc(files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
-	h := sha256.New()
-	for _, f := range files {
-		fmt.Fprintf(h, "%d:%s\n%d:", len(f.Path), f.Path, len(f.Data))
-		h.Write(f.Data)
-		h.Write([]byte("\n"))
-	}
-	return hex.EncodeToString(h.Sum(nil))
-}
+// digest is the content digest of a set of files (catalog.Digest): the catalog
+// (HashFile) and the user-level reviewer (ReviewerHashFile) stamp it, and the check
+// compares each skill copy with it.
+func digest(files []File) string { return skillcatalog.Digest(files) }
 
 // sameContent reports whether the hash stamped at the last copy equals the
 // embedded catalog's; a missing hash counts as different.

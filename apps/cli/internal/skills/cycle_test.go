@@ -2,6 +2,7 @@ package skills
 
 import (
 	"io/fs"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,48 @@ func readCatalog(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// readCycleSkill returns gabo-cycle as an agent loads it: SKILL.md with each
+// load line of a moved reference (intent 0041 T57) replaced, in place, by that
+// reference's text. The rules keep their order and stay checked where the skill
+// serves them.
+func readCycleSkill(t *testing.T) string {
+	t.Helper()
+	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	var out []string
+	expanded := map[string]bool{}
+	for _, line := range strings.Split(doc, "\n") {
+		ref := cycleMovedRef(line)
+		if ref == "" {
+			out = append(out, line)
+			continue
+		}
+		if expanded[ref] {
+			continue
+		}
+		expanded[ref] = true
+		body := readCatalog(t, "gabo-cycle/references/"+ref)
+		_, rest, _ := strings.Cut(body, "\n")
+		out = append(out, strings.TrimLeft(rest, "\n"))
+	}
+	return strings.Join(out, "\n")
+}
+
+var cycleMovedRefPointer = regexp.MustCompile("load `references/([a-z-]+\\.md)`")
+
+// cycleMovedRef returns the moved reference a SKILL.md line loads, or "".
+func cycleMovedRef(line string) string {
+	m := cycleMovedRefPointer.FindStringSubmatch(line)
+	if m == nil {
+		return ""
+	}
+	switch m[1] {
+	case "intent-claim.md", "wave-start.md", "resume.md", "launch.md", "outcomes.md",
+		"close-and-report.md", "caps-and-trace.md", "resource-ledger.md", "eval-and-todo.md":
+		return m[1]
+	}
+	return ""
 }
 
 // requireIn fails for every want string missing from doc.
@@ -33,7 +76,7 @@ func requireIn(t *testing.T, name, doc string, want []string) {
 // owner).
 func TestCycleRunsTheWaveOnItsSessionEngine(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		// where the session engine comes from.
 		"session engine", "`gabo-engine:`", "`{{engine}}`", "intent 0013 S6",
@@ -57,7 +100,7 @@ func TestCycleRunsTheWaveOnItsSessionEngine(t *testing.T) {
 // `opencode`, before any claim; single values keep today's step.
 func TestCycleResolvesTheReviewEngineBeforeThePreflight(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	const withEngine = "`bash \"${XDG_DATA_HOME:-$HOME/.local/share}/gabo/skills/gabo-reviewer/scripts/reviewer.sh\" preflight engine <engine>`"
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"resolve the review engine first",
@@ -91,7 +134,7 @@ func TestCoderSendsTheEngineOnlyUnderSession(t *testing.T) {
 		"only when `runtimes.reviewer` in `gabo.yaml` is `session`",
 		"your session engine", "`gabo-engine:`",
 	})
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	requireIn(t, "gabo-coder template", tmpl, []string{
 		"build the request `PR #<n> head <40-hex sha>`",
 		"`PR #<n> head <40-hex sha> engine {{engine}}`",
@@ -103,7 +146,7 @@ func TestCoderSendsTheEngineOnlyUnderSession(t *testing.T) {
 // describe the optional engine field; the coder passes it as an argument.
 func TestReviewerDescribesTheOptionalEngineField(t *testing.T) {
 	t.Parallel()
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-coder.md"]
+	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
 	requireIn(t, "gabo-coder template", tmpl, []string{
 		"`PR #<n> head <40-hex sha> engine {{engine}}`",
 		"`^PR #([1-9][0-9]*) head ([0-9a-f]{40}) engine (claude|codex|pi|opencode)$`",
@@ -138,7 +181,7 @@ func TestWaveReportNamesTheSessionEngine(t *testing.T) {
 // resume (open question 1, owner: no timeout, owner release).
 func TestCycleClaimsItsIntentBeforeAnyTask(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	const (
 		claim   = "`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`"
 		refusal = "`intent <I####> is claimed by session <session id> (engine <engine>) since <UTC time>; it is released when that wave closes`"
@@ -198,7 +241,7 @@ func TestCycleClaimsItsIntentBeforeAnyTask(t *testing.T) {
 // of another wave is neither removed nor reported as a leftover of this wave.
 func TestCycleKeepsAndCleansOnlyItsOwnWave(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"intent 0013 S9", "D6",
 		// the ledger line names the session id.
@@ -245,7 +288,7 @@ func lineWith(t *testing.T, doc, s string) string {
 // or agent file, and no rule on where the cycle runs names one engine.
 func TestCycleRunsInTheMainSession(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	_, act, _ := strings.Cut(doc, "## Activation Contract")
 	act, _, _ = strings.Cut(act, "\n## ")
 	requireIn(t, "gabo-cycle Activation Contract", act, []string{
@@ -287,7 +330,7 @@ func TestWaveReportLoadsInTheMainSession(t *testing.T) {
 // says that it keeps its intent claim.
 func TestCycleReturnWithHandedTasksKeepsTheClaim(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"A wave that returns with HANDED tasks says that it keeps its intent claim and that the claim ends with the wave close or the owner's release.",
 	})
@@ -301,7 +344,7 @@ func TestCycleReturnWithHandedTasksKeepsTheClaim(t *testing.T) {
 // a coder that cannot be resumed; the sweep keeps the entries of open tasks.
 func TestCycleResumeLaunchesANewCoderForAnUnresumableOne(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	step3 := lineWith(t, doc, "3. Resume (D17)")
 	requireIn(t, "gabo-cycle step 3", step3, []string{
 		"a coder handle that cannot be resumed (no transcript after a session close or restart)",
@@ -325,7 +368,7 @@ func TestCycleResumeLaunchesANewCoderForAnUnresumableOne(t *testing.T) {
 // after the PR is merged) and never takes the entry of a task still open.
 func TestCycleSweepKeepsOpenTasks(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	sweep := lineWith(t, doc, "fallback sweep) runs only")
 	requireIn(t, "gabo-cycle sweep rule", sweep, []string{
 		"only for entries no coder could close, only after `repository_host` shows the PR merged",
@@ -342,7 +385,7 @@ func TestCycleSweepKeepsOpenTasks(t *testing.T) {
 // Existing rules the T16 change must not touch.
 func TestCycleResumeRulesStayPinned(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"3. Resume (D17), only as the holder: read `gabo/trace/<run id>` and `gabo/ledger/<run id>`",
 		"The cycle skips DONE tasks (closed issues).",
@@ -368,12 +411,12 @@ func TestCycleResumeRulesStayPinned(t *testing.T) {
 func TestClaimCommentRecordsTheMachine(t *testing.T) {
 	t.Parallel()
 	const claim = "`intent claimed by session <session id> (engine <engine>, machine <local|cloud>) run <run id>`"
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		claim,
 		"The machine is `cloud` when `slots.agent_host.adapter` in `gabo.yaml` names the cloud agent host adapter (`gabo-agent-host-railway-orca`) and `local` otherwise",
 		"a claim comment without the machine (every claim comment written before intent 0036) is a valid claim that holds the intent like any other, with Machine read as `unknown`, never an invented value",
 	})
-	requireIn(t, "gabo-assistant/SKILL.md", readCatalog(t, "gabo-assistant/SKILL.md"), []string{
+	requireIn(t, "gabo-assistant/SKILL.md", assistantDoc(t), []string{
 		claim,
 		"a claim comment without the machine is a valid claim, and its Machine is `unknown`, never an invented value",
 	})

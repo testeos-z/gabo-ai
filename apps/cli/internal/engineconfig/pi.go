@@ -9,7 +9,16 @@ import (
 // intent 0006 S7): the quoted block of gabo-runtime-pi Prerequisite step 4,
 // kept equal to the catalog skill by a test. The Pi hook mode and the pi
 // section of the init report both print it.
-const SubagentRefusal = "Pi has no subagents, so gabo cannot work on Pi without a subagent package. For subagents I recommend gentle-pi, installed with `npm i -g gentle-pi` (adds the `gentle-shell` launcher) or `pi install npm:gentle-pi` (inside plain Pi; npm is used only because gentle-pi's postinstall needs it); another subagent package is acceptable. As the recommended setup I recommend the full Gentle AI framework (https://github.com/Gentleman-Programming/gentle-ai): its methodology with RDD and the Engram memory stack, set up for Pi with `gentle-ai install --agent pi`. Then ask me to rebuild."
+const SubagentRefusal = "Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents. gabo builds nothing without it, because its agents run as Pi subagents. To check it, run `pi list` (read-only) and confirm that the package loads its agents from `<cwd>/.pi/agents/`. Install a package that gives Pi subagents. Then ask me to rebuild."
+
+// piUnconfirmedLine is the one report line of a `pi list` that names a package
+// gabo does not recognize (intent 0045 S3, D3): gabo asks the user to confirm
+// the subagents, names the rule and the tools to check, and refuses nothing.
+const piUnconfirmedLine = "gabo cannot confirm that Pi has subagents; confirm them: the package must load its agents from `<cwd>/.pi/agents/` and register the tools `subagent_run` and `subagent_continue`"
+
+// piMemoryLine is the one memory line of the Pi section of the init report
+// (intent 0045 S2, D4): a capability and its tools, a recommendation only.
+const piMemoryLine = "memory (recommended, not required): a tool or server that provides mem_search, mem_save, mem_update and mem_get_observation; gabo builds without it"
 
 // PiPackage is the npm package of the gabo Pi integration, published with
 // each release (D9). gabo writes it from this constant, never from
@@ -33,6 +42,12 @@ func piRule(in Input) Result {
 	res.Section.Lines = append(res.Section.Lines, piCredentialNotRun)
 	res.Section.Steps = append(res.Section.Steps, "trust the project in Pi so it installs and loads "+PiPackage+" from "+PiSettings)
 	if in.PiPackage {
+		res.Section.Lines = append(res.Section.Lines, piMemoryLine)
+		return res
+	}
+	if in.PiUnconfirmed {
+		res.Section.Lines = append(res.Section.Lines, piUnconfirmedLine)
+		res.Section.Steps = append(res.Section.Steps, "confirm the package's subagents from its docs, as the line above says")
 		return res
 	}
 	if in.PiProbeFailed {
@@ -109,6 +124,28 @@ func PiListNamesPackage(list []byte) bool {
 		if fields := strings.Fields(line); len(fields) > 0 && namesGentlePi(fields[0]) {
 			return true
 		}
+	}
+	return false
+}
+
+// PiListNamesUnrecognizedPackage reports whether the output of `pi list` names
+// a package source (npm: or git:) that is neither gentle-pi nor the gabo
+// package (intent 0045 S3, D3): a candidate subagent package that gabo cannot
+// recognize, so gabo asks the user to confirm it instead of refusing.
+func PiListNamesUnrecognizedPackage(list []byte) bool {
+	for _, line := range strings.Split(string(list), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		src := fields[0]
+		if !strings.HasPrefix(src, "npm:") && !strings.HasPrefix(src, "git:") {
+			continue
+		}
+		if namesGentlePi(src) || namesPiPackage(src) {
+			continue
+		}
+		return true
 	}
 	return false
 }

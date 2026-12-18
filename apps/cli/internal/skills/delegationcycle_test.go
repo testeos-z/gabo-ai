@@ -7,7 +7,7 @@ import "testing"
 // reason line first in the launch input.
 func TestCycleLaunchesCodersOnlyUnderReasonA(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		// S4: coders only, at most parallelism at once, one per task worktree.
 		"while the main session runs the cycle it launches `gabo-coder` subagents and no other agent",

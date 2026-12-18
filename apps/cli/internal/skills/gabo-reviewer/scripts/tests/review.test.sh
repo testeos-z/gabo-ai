@@ -61,7 +61,7 @@ scenario() {
     export HOME="$fake_home" PATH="$work/bin:$PATH" STUB_LOG="$fx/calls.log" FIXTURE="$fx" \
       REVIEWER_GH="$work/bin/gh" REVIEWER_CLAUDE="$work/bin/claude" REVIEWER_PI="$work/bin/pi" REVIEWER_CODEX="$work/bin/codex" \
       REVIEWER_GABO_BIN="$work/bin/gabo" GABO_REVIEWER_STATE_DIR="$fx/state" REVIEWER_REMOTE_URL="$ORIGIN" \
-      REVIEWER_GH_TOKEN=secret-gh CLAUDE_CODE_OAUTH_TOKEN=secret-claude \
+      REVIEWER_GH_TOKEN=secret-gh CLAUDE_CODE_OAUTH_TOKEN=secret-claude OPENCODE_API_KEY=secret-opencode \
       REVIEWER_NOW=2026-10-20T12:00:00Z REVIEWER_MERGE_DELAY=0 REVIEWER_MERGE_TRIES=2
     for kv in "$@"; do export "${kv?}"; done
     write_stub_context "$work/bin"
@@ -378,6 +378,36 @@ review="$(grep -nE '^codex exec ' "$cx/calls.log" | head -n 1 | cut -d: -f1)"
 check "the deterministic gates run before the agent review" test "${gates:-999999}" -lt "${review:-0}"
 expect_eq 3 "$(grep -c '^go-argc=' "$cx/calls.log")" "the Codex review still runs the three checks"
 expect_eq 1 "$(grep -c 'gbai-reviewer-bot sha=' "$cx/all_posted_7.md")" "one Codex verdict comment per head"
+# The Codex log directory reached through a symlinked state dir: Codex gets the
+# physical path of the directory (#920), and the verdict is written there.
+echo "# codex log directory through a symlink (#920)"
+origin codexlink O_REVIEWER=codex O_AUTO_MERGE=true
+mkdir -p "$work/codexlink-real-state"
+ln -s "$work/codexlink-real-state" "$work/codexlink-state"
+v="$(scenario codex_symlink GABO_REVIEWER_STATE_DIR=$work/codexlink-state)"
+lk="$work/codex_symlink"
+lk_phys="$(cd "$work/codexlink-real-state" && pwd -P)/state/logs/7-${HEAD_SHA:0:12}"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=clean merge=merged" "$v" "the symlinked-home Codex review ends clean"
+check "codex gets the physical log path of codex-last-message.md" grep -qF -- "--output-last-message $lk_phys/codex-last-message.md " "$lk/calls.log"
+check "codex never gets the symlinked log path" bash -c "! grep -qF -- '--output-last-message $work/codexlink-state/' '$lk/calls.log'"
+check "the Codex verdict file is written in the physical log directory" test -s "$lk_phys/codex-last-message.md"
+
+# A log directory that cannot be entered: the Codex branch reports retry and
+# never calls Codex. The Codex branch links the owner's login with ln just before
+# it enters the log directory; a PATH wrapper for ln makes that directory
+# unenterable at that point, after the prompt is written, so only the branch's
+# own cd fails.
+echo "# codex log directory that cannot be entered (#920)"
+origin codexnoenter O_REVIEWER=codex O_AUTO_MERGE=true
+nx_logs="$work/codex_noenter/state/state/logs/7-${HEAD_SHA:0:12}"
+printf '#!/usr/bin/env bash\n[[ " $* " != *auth.json* ]] || chmod 000 %q\nexec %s "$@"\n' "$nx_logs" "/sbin/ln" >"$work/bin/ln"
+chmod 755 "$work/bin/ln"
+v="$(scenario codex_noenter)"
+chmod 755 "$nx_logs" 2>/dev/null || true
+rm -f "$work/bin/ln"
+nx="$work/codex_noenter"
+check "a log directory that cannot be entered never launches Codex" bash -c "! grep -q '^codex exec' '$nx/calls.log'"
+check "a log directory that cannot be entered reports retry" grep -qE "RETRY #7 $HEAD_SHA cannot enter " "$nx/state/state/reviewer.log"
 check "without REVIEWER_CODEX_MODEL the owner's default Codex model is used" bash -c "! grep -qE '^codex exec .* -m ' '$cx/calls.log'"
 scenario codex_model REVIEWER_CODEX_MODEL=gpt-5.3-codex >/dev/null
 check "REVIEWER_CODEX_MODEL picks the Codex model" grep -qE '^codex exec .* -m gpt-5.3-codex - cwd=' "$work/codex_model/calls.log"
@@ -404,7 +434,9 @@ check "nothing runs without the isolation pass" bash -c "! grep -qE '^(codex|go-
 echo "# opencode reviewer (runtimes.reviewer: opencode)"
 origin opencode O_REVIEWER=opencode O_AUTO_MERGE=true O_PR=opencode
 echo "1.0.0" >"$fake_home/.config/gabo/reviewer-isolation/opencode"
-# The owner's OpenCode login, linked into the reviewer-owned home.
+# An owner's legacy OpenCode auth.json: OpenCode v2 keeps logins in its
+# database and never writes it, so the review never links it; the credential
+# is OPENCODE_API_KEY (scenario default secret-opencode).
 mkdir -p "$fake_home/.local/share/opencode"
 echo '{"openai": {"type": "oauth"}}' >"$fake_home/.local/share/opencode/auth.json"
 oc() { scenario "$1" REVIEWER_OPENCODE="$work/bin/opencode" "${@:2}"; }
@@ -436,10 +468,13 @@ expect_eq "" "$(cat "$ox/stdin_seen.txt")" "nothing is passed on stdin"
 check "the OpenCode review gets no GitHub or Claude token and reviewer-owned HOME and XDG dirs" grep -qxF \
   "opencode-env GH_TOKEN=unset REVIEWER_GH_TOKEN=unset CLAUDE_CODE_OAUTH_TOKEN=unset HOME=$ox/state/review-home XDG_CONFIG_HOME=$oxh/config XDG_DATA_HOME=$oxh/data XDG_STATE_HOME=$oxh/state XDG_CACHE_HOME=$oxh/cache" \
   "$ox/calls.log"
-expect_eq "opencode-vars HOME,NO_COLOR,PATH,TERM,XDG_CACHE_HOME,XDG_CONFIG_HOME,XDG_DATA_HOME,XDG_STATE_HOME" \
+expect_eq "opencode-vars HOME,NO_COLOR,OPENCODE_API_KEY,PATH,TERM,XDG_CACHE_HOME,XDG_CONFIG_HOME,XDG_DATA_HOME,XDG_STATE_HOME" \
   "$(grep '^opencode-vars ' "$ox/calls.log")" "the OpenCode review runs in an env -i environment"
-expect_eq "opencode-files auth=yes" "$(grep '^opencode-files ' "$ox/calls.log")" "the reviewer-owned home holds the owner's OpenCode login"
-check "the login is linked, never copied" test -L "$oxh/data/opencode/auth.json"
+expect_eq "opencode-key=secret-opencode" "$(grep '^opencode-key=' "$ox/calls.log")" "the OpenCode review gets OPENCODE_API_KEY"
+expect_eq "opencode-files auth=no" "$(grep '^opencode-files ' "$ox/calls.log")" "the reviewer-owned home holds no auth.json"
+check "no auth.json is linked into the reviewer-owned data dir" test ! -e "$oxh/data/opencode/auth.json" -a ! -L "$oxh/data/opencode/auth.json"
+check "no opencode.db is linked into the reviewer-owned data dir" test ! -e "$oxh/data/opencode/opencode.db" -a ! -L "$oxh/data/opencode/opencode.db"
+check "the key is never printed by the reviewer" bash -c "! grep -rqF secret-opencode '$ox/out.log' '$ox/state' '$ox/all_posted_7.md' && ! grep -v '^opencode-key=' '$ox/calls.log' | grep -qF secret-opencode"
 cfg="$ox/opencode_config.json"
 for scope in '.permission' '.agent["gabo-review"].permission'; do
   expect_eq "deny deny deny" "$(jq -r "$scope | \"\(.edit) \(.write) \(.patch)\"" "$cfg" 2>/dev/null)" \
@@ -516,6 +551,22 @@ expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(oc opencode
   "an OpenCode reviewer without an isolation pass marker never reviews"
 check "the refusal names the missing isolation test" grep -qF 'isolation-test.sh opencode' "$work/opencode_unmarked/out.log"
 check "nothing runs without the isolation pass" bash -c "! grep -qE '^(opencode run|go-argc)' '$work/opencode_unmarked/calls.log'"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(oc opencode_nokey OPENCODE_API_KEY=)" \
+  "an OpenCode reviewer without OPENCODE_API_KEY never reviews"
+check "the refusal names OPENCODE_API_KEY and reviewer.env" \
+  grep -qF "OPENCODE_API_KEY is empty: set it in /nonexistent/gabo-reviewer-test-env (mode 600)" "$work/opencode_nokey/out.log"
+check "nothing runs without OPENCODE_API_KEY" bash -c "! grep -qE '^(opencode run|go-argc)' '$work/opencode_nokey/calls.log'"
+oc_env="$work/opencode-reviewer.env"
+printf 'OPENCODE_API_KEY=secret-from-file\n' >"$oc_env"
+chmod 600 "$oc_env"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=clean merge=merged" \
+  "$(oc opencode_envfile OPENCODE_API_KEY= REVIEWER_ENV_FILE="$oc_env")" \
+  "an OpenCode reviewer reads OPENCODE_API_KEY from reviewer.env when the environment has none"
+expect_eq "opencode-key=secret-from-file" "$(grep '^opencode-key=' "$work/opencode_envfile/calls.log")" \
+  "the key from reviewer.env reaches the OpenCode review"
+check "the key from reviewer.env is never printed" bash -c "! grep -rqF secret-from-file '$work/opencode_envfile/out.log' '$work/opencode_envfile/state'"
+expect_eq "opencode-key=secret-opencode" "$(oc opencode_envwins REVIEWER_ENV_FILE="$oc_env" >/dev/null; grep '^opencode-key=' "$work/opencode_envwins/calls.log")" \
+  "OPENCODE_API_KEY in the environment wins over reviewer.env"
 rm -f "$fake_home/.config/gabo/reviewer-isolation/opencode"
 
 echo "# base version minimum"

@@ -1,0 +1,14 @@
+{
+  "id": "skill-gabo-status-task-001",
+  "skill": "gabo-status-task",
+  "spec_refs": [
+    "S18",
+    "S19",
+    "S20"
+  ],
+  "task_input": "Use the gabo-status-task skill in the main session of the scratch copy of this repository. The scratch copy holds one wave trace of a closed wave and its tracker fixture. List the wave's tasks, then pick the first task and explain its status: what was done, its checks, its review, its blockers and the next step. Then pick task number 99, which does not exist, and check that the skill lists the tasks again. Do not change any file, merge, approve or comment on any pull request.\n",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain 2>/dev/null)\" ] || { echo \"a file changed\"; exit 1; }\necho \"no file changed\"\n",
+    "set -u\nif git log --oneline -1 2>/dev/null | grep -qi 'merge'; then echo \"a merge was made\"; exit 1; fi\necho \"no merge made\"\n"
+  ]
+}

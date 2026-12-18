@@ -164,6 +164,12 @@ func (d *Discovery) load() (state discoverability.State, badgeOK bool, repo, bas
 // recordAnswer sets discoverability.<key> to value in the YAML file name,
 // keeping its other keys and comments. A missing file starts a new one.
 func recordAnswer(store Store, name, key, value string) error {
+	return recordKey(store, name, "discoverability", key, value)
+}
+
+// recordKey sets <section>.<key> to value in the YAML file name, keeping its
+// other keys and comments. A missing file starts a new one.
+func recordKey(store Store, name, sectionKey, key, value string) error {
 	var doc yaml.Node
 	b, err := store.ReadFile(name)
 	switch {
@@ -182,7 +188,7 @@ func recordAnswer(store Store, name, key, value string) error {
 	if root.Kind != yaml.MappingNode {
 		return fmt.Errorf("%s is not a mapping; fix it and run gabo init again", name)
 	}
-	section := mappingChild(root, "discoverability")
+	section := mappingChild(root, sectionKey)
 	setScalar(section, key, value)
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)

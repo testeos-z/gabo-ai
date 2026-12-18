@@ -27,5 +27,6 @@ The assistant's automatic path (S10) stays in force: `gabo-assistant` updates th
 
 - No `gabo` binary command runs (D18): only files and the tracker are read and the S10 file is written.
 - Refresh, write and show all three every run; a refreshed row and the footer show the new status.
+- Show the S19 fields of this output in one line: `trace id: <id>; sources: tracker, claim comments; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-status; review status: not reviewed`. A field the skill cannot read is `unknown`.
 - The table keeps the S10 format exactly; never add, drop or reorder a column.
 - A Blocked row shows red until it is unblocked.

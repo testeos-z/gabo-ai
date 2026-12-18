@@ -113,7 +113,7 @@ func (u *UseCase) integrateEngine(engine string, assistants []string, mode, vers
 		}
 	}
 	if engine == engineconfig.Pi {
-		in.PiPackage, in.PiProbeFailed = u.piPackage()
+		in.PiPackage, in.PiProbeFailed, in.PiUnconfirmed = u.piPackage()
 	}
 	if engine == engineconfig.Claude {
 		// The rule only needs to know whether the main session's agent is built (S8).
@@ -182,22 +182,27 @@ func (u *UseCase) guardrailsStep(in *engineconfig.Input) (engineconfig.Result, [
 // when `pi list` ran and exited 0 (S1). It reports found, and separately
 // whether the probe itself failed: a `pi list` that is missing, fails or
 // outlives the deadline, or a missing probe, is a probe failure (issue
-// #905), not a confirmed absence, gentle-shell or not; only an exit-0 run
-// with neither marker is genuinely missing.
-func (u *UseCase) piPackage() (found, probeFailed bool) {
+// #905), not a confirmed absence, gentle-shell or not. An exit-0 run that
+// names a package gabo does not recognize is unconfirmed, not refused
+// (intent 0045 S3, D3). Only an exit-0 run with none of these is genuinely
+// missing.
+func (u *UseCase) piPackage() (found, probeFailed, unconfirmed bool) {
 	if u.s.Pi == nil {
-		return false, true
+		return false, true, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), piListDeadline)
 	defer cancel()
 	out, ok := u.s.Pi.PiList(ctx)
 	if !ok {
-		return false, true
+		return false, true, false
 	}
 	if engineconfig.PiListNamesPackage(out) || u.s.Pi.GentleShellOnPath() {
-		return true, false
+		return true, false, false
 	}
-	return false, false
+	if engineconfig.PiListNamesUnrecognizedPackage(out) {
+		return false, false, true
+	}
+	return false, false, false
 }
 
 // loadOpencodeConfigs reads the OpenCode configs the rule may change

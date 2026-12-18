@@ -18,10 +18,10 @@ gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and on
 go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
 ```
 
-Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.10.0`:
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.18.0`:
 
 ```sh
-go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.10.0
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.18.0
 ```
 
 **With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
@@ -30,10 +30,10 @@ go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.10.0
 curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
 ```
 
-Pin a version with `--version` (or `GABO_VERSION=0.10.0`):
+Pin a version with `--version` (or `GABO_VERSION=0.18.0`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.10.0
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.18.0
 ```
 
 The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
@@ -95,20 +95,20 @@ You don't need to plan everything from zero before you start. Start with an idea
 |---|---|---|---|
 | Claude Code | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.claude/settings.json` | trust the project folder |
 | Codex | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.codex/config.toml` | trust the project and its two hooks |
-| Pi | full | package `@gabo-ai/pi`, added by `gabo init` to `.pi/settings.json` | needs a subagent package, such as [gentle-pi](https://www.npmjs.com/package/gentle-pi) |
-| OpenCode | full | npm package @gabo-ai/opencode@0.10.0, added by `gabo init` to the `plugins` list of the project config (published on npm; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
+| Pi | full | package `@gabo-ai/pi`, added by `gabo init` to `.pi/settings.json` | needs a package that provides subagents |
+| OpenCode | full | npm package @gabo-ai/opencode@0.18.0, added by `gabo init` to the `plugins` list of the project config (publish is an owner step; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
 | any other engine | flexible | gabo skills and configuration only: no plugin, no hooks | `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once `gabo-runtime-builder` has written its runtime skill; `runtimes.reviewer` takes only the four |
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
 
 ### Harness parity matrix
 
-What each Full-tier engine does today, for gabo 0.10.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
+What each Full-tier engine does today, for gabo 0.18.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
 
 | Capability | Claude Code | Codex | Pi | OpenCode |
 |---|---|---|---|---|
-| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a subagent package | 🟡 npm package `@gabo-ai/opencode@0.10.0` (published on npm); file copy as fallback |
-| Subagents | 🟢 native | 🟢 native | 🟡 needs gentle-pi or equivalent | 🟢 native |
+| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.18.0` (publish is an owner step); file copy as fallback |
+| Subagents | 🟢 native | 🟢 native | 🟡 needs a package that provides subagents | 🟢 native |
 | Pre-write hook | 🟢 `Write`, `Edit` | 🟢 `apply_patch` | 🟢 `write`, `edit`, `read` | 🟢 `write`, `edit`, `patch` |
 | Pre-command hook | 🟢 `Bash` | 🟢 `Bash` | 🟢 `bash` | 🟢 shell |
 | Post-write hook | 🟢 `PostToolUse` | 🟢 `PostToolUse` | 🟢 `tool_result` | 🟢 `execute.after` |
@@ -175,15 +175,20 @@ Deeper reading: [architecture](docs/architecture.md), the [PRD](docs/product/PRD
 
 ## Commands
 
-The CLI has five commands. Everything else is done by your agent through the skills.
+The CLI has six commands. Everything else is done by your agent through the skills.
 
 | command | what it does |
 |---|---|
-| `gabo init` | Copies the skill catalog to `.gabo/skills/`, writes `.gabo/VERSION` and `.gabo/CATALOG_HASH` (a content hash, so a changed catalog at the same version is refreshed too), installs the reviewer skill at user level, replacing a copy whose `VERSION` differs or whose content differs at the same version (`REVIEWER_HASH`), and, with a `gabo.yaml`, configures each declared engine at project level, including the main-session key (for OpenCode only `default_agent`; it never writes or edits `experimental.subagent_depth`). Never touches an existing config or your global engine config. |
-| `gabo check` | Validates, read-only, the config, the agents, slot coverage and the catalog version, and `docs/product/DESIGN.md` when present. Exits non-zero on any failure. |
+| `gabo init` | Copies the skill catalog to `.gabo/skills/`, writes `.gabo/VERSION` and `.gabo/CATALOG_HASH` (a content hash, so a changed catalog at the same version is refreshed too), installs the reviewer skill at user level, replacing a copy whose `VERSION` differs or whose content differs at the same version (`REVIEWER_HASH`), and, with a `gabo.yaml`, configures each declared engine at project level, including the main-session key (for OpenCode only `default_agent`; it never writes or edits `experimental.subagent_depth`). At a terminal, when `gabo.yaml` names `repo.name` and the host's delete-branch-on-merge setting is off, it offers once to turn it on (yes by Enter), writes it only after yes and records the answer in `repo.delete_branch_on_merge`. Never touches an existing config or your global engine config. |
+| `gabo check` | Validates, read-only, the config, the agents, slot coverage and the catalog version, warns when a catalog skill copy under `.gabo/skills/` differs from the embedded catalog (`run gabo init`), and validates `docs/product/DESIGN.md` when present. Exits non-zero on any failure. |
 | `gabo config show [key]` | Read-only. Prints one line per user-overridable or personal key, `<key>`, `<value>` and `<source>` separated by tabs, where the source is `local`, `user`, `project` or `default`. Values are the effective ones after the team limits; it never prints a secret and writes nothing. |
 | `gabo version` | Prints the gabo version. |
 | `gabo prompt` | Prints the setup prompt again. |
+| `gabo worker list` | Lists the worker profiles of `.gabo/skills/gabo-agent-templates/agents.yaml`: profile, agent id and skills, tab-separated. Writes nothing. |
+| `gabo worker add <profile>` | Adds the row of a profile whose skill `gabo-profile-<profile>` is in the catalog, edits `agents.yaml` only and prints the next step: `gabo-setup` rebuilds the built agents of every engine (`gabo check` fails until then). |
+| `gabo worker remove <profile>` | Removes the row of a profile from `agents.yaml` only, with the same next step. Refused while a task of an open wave uses the profile; the open-wave check is not connected yet (`por conectar`), so the removal reports that and proceeds. |
+| `gabo outcome new --task <issue>` | Prints the outcome skeleton of one task as TOON (0041/S1): one spec slot per S# the issue links, the commits of `git log <base>..HEAD` and each `review.checks` command with its exit code and the last 20 lines (at most 2 KiB) of its output prefilled; `contract` reads `not run: no task issue` when the issue cannot be read. The worker fills the empty slots, then runs `gabo outcome validate`. |
+| `gabo outcome validate [--spec <S#>]... <file>` | Checks one worker outcome object, written as TOON, against the S7 schema: exit 0 when valid, exit 1 naming each failing field, or the line of a TOON syntax error; each `--spec` also requires a spec entry with that id. |
 
 ## Configuration
 
@@ -243,7 +248,7 @@ limits:
 ## Known limitations
 
 - **Install from a tag.** `gabo init` refuses a pseudo-version, such as the one Go installs from a branch. Release tags are named `apps/cli/vX.Y.Z` because the module lives in `apps/cli`. To build from source, pass the version yourself: `go -C apps/cli install -ldflags "-X main.buildVersion=<x.y.z>" ./cmd/gabo`.
-- **Pi needs a subagent package.** Pi has no subagents of its own; gabo refuses to build agents without one. The recommended setup is the [Gentle AI framework](https://github.com/Gentleman-Programming/gentle-ai) (`gentle-ai install --agent pi`).
+- **Pi needs a package that provides subagents.** Pi has no subagents of its own; gabo refuses to build agents without one. gabo also recommends, but does not require, a memory tool or server that provides `mem_search`, `mem_save`, `mem_update` and `mem_get_observation`; the agent explains it and installs nothing until you accept.
 - **Flexible tier.** `gabo-runtime-builder` adds an engine outside the four full ones without a Go change or a release. `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once its runtime skill exists; `runtimes.reviewer` accepts only the four.
 
 ## Documentation

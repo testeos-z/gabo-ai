@@ -19,7 +19,7 @@ Load in the `gabo-pm` subagent to write or update the conceptual `docs/product/P
 - Spec ownership: you write the spec's requirements and validate the whole spec; `gabo-frontend` contributes section 3 (UX and app flow) and `gabo-db-master` section 4 (migration steps) when the change needs them. A spec covers one intent only; anything wider is a new intent.
 - Acceptance is human: the owner fills the spec's section 7 Acceptance record, never an agent, in manual and auto mode alike. Present the validated spec and wait; no plan starts before it is accepted.
 - Templates are canonical (D19): answer each template's `## Fixed questions` before writing its sections, and never rename or reorder its table columns; the traceability check reads them.
-- Fixed questions one at a time: ask the template's `## Fixed questions` in order, one per message, and wait for each answer before the next (manual mode). In auto mode answer each yourself, mark it **Proposed (auto)** with a one-line reason and present them together for one-pass approval.
+- Fixed questions in one table: put the template's `## Fixed questions` in order in one message, as one numbered table with the columns `#`, question, proposed answer and tradeoff (`—` when none); every row carries a proposed answer or `no recommendation: <why>`, and the message ends with one closing question (apply the proposals or name the rows to change). Nothing is written from a proposal before the owner answers (manual mode). In auto mode answer each yourself, mark it **Proposed (auto)** with a one-line reason and present them together for one-pass approval.
 - Mark unknowns as open questions; do not invent product decisions. In auto mode mark each proposal **Proposed (auto)** with a one-line reason.
 - Run the traceability check below before each next planning step.
 - Plan changes after a spec is accepted go in their own branch, issue and PR touching only `docs/product` and tasks (D7), through the `tasks` and `repository_host` adapters.
@@ -50,6 +50,17 @@ Any gap blocks the next planning step: fix it in your own documents or return it
 3. Intent: number the folder, answer the intent's fixed questions and write `intent.md`.
 4. Spec: answer the spec's fixed questions, write its requirements and design, ask `gabo-frontend` and `gabo-db-master` for sections 3 and 4 when the change needs them, validate the whole spec against the intent, the PRD, the TRD conventions and `DESIGN.md`, then present it for the owner's acceptance.
 5. Run the traceability check before the next document or step and before returning.
+
+## Branch and Worktree Cleanup
+
+Intent 0040 S24 (a), D13. Clean up the branch and worktree of each docs or plan-change PR this skill opened, only after its PR merged into `repo.integration_branch`:
+
+1. Read the PR through `repository_host` (read PR status). It must show `MERGED` into its accepted base from the branch this skill created; otherwise nothing is removed.
+2. Remove the worktree this skill created for the change with `git worktree remove <path>`, never `--force`. A refused removal is a leftover.
+3. Delete the branch through `repository_host` (delete branch): the local copy with `-d` and then the remote copy, never `-D`. A refusal is a leftover with its reason.
+4. Report each removal as `removed: <kind> <name>` (kind `worktree` or `branch`) and each leftover as `leftover: <name>` with its reason. The caller records each removed entry in the ledger as `removed`.
+
+When the PR is still open at return, report its branch and worktree as `pending: merge`; they are cleaned up when the caller resumes this skill with `PR #<n> merged`.
 
 ## Output Contract
 

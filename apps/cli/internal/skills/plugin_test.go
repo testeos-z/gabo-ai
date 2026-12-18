@@ -301,8 +301,8 @@ func TestPluginPreWriteHookScript(t *testing.T) {
 // release while packages/pi changed since its tag (intent 0037 S17; intent 0038
 // T5 and T6 changed it).
 const (
-	releaseVersion = "0.10.0"
-	piVersion      = "0.10.0"
+	releaseVersion = "0.18.0"
+	piVersion      = "0.18.0"
 )
 
 // The Claude Code and Codex plugin manifests read the current release version

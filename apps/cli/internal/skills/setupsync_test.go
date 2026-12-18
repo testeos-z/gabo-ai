@@ -13,7 +13,7 @@ import (
 // reads it fails on its own.
 func syncConfig(t *testing.T) string {
 	t.Helper()
-	_, sec, ok := strings.Cut(setupDoc(t), "\n## Sync config")
+	_, sec, ok := strings.Cut("\n"+refDoc(t, "gabo-setup/references/sync-config.md"), "\n## Sync config")
 	if !ok {
 		t.Errorf("%s: no ## Sync config section", setupSkill)
 		return ""
@@ -733,4 +733,10 @@ func TestSyncSetupSkillMirrorIsIdentical(t *testing.T) {
 	if string(a) != string(b) {
 		t.Errorf("plugins/codex/skills/gabo-setup/SKILL.md differs from apps/cli/internal/skills/gabo-setup/SKILL.md")
 	}
+}
+
+// Intent 0040 S26 (question 31, plan T37): gabo-setup keeps one question at a time.
+func TestSetupKeepsOneQuestionAtATime(t *testing.T) {
+	t.Parallel()
+	requireAll(t, readCatalog(t, "gabo-setup/SKILL.md"), []string{"ask one question at a time"})
 }

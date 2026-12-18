@@ -1,0 +1,100 @@
+{
+  "status": "BLOCKED",
+  "task": "T8",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli test ./internal/slices/check/ -run 'TestCheckFailsWhenTheProjectDefaultViolatesItsLimits|TestCheckWarnsOnAUserLayerModelViolation' (before the change)",
+      "exit": 1,
+      "output": "--- FAIL: TestCheckFailsWhenTheProjectDefaultViolatesItsLimits/model: Failed = false, want true"
+    },
+    {
+      "command": "go -C apps/cli test ./internal/slices/check/ -run TestCheck -count=1",
+      "exit": 0,
+      "output": "ok github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check"
+    },
+    {
+      "command": "go -C apps/cli test ./internal/config/ -count=1",
+      "exit": 0,
+      "output": "ok github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+    },
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "20 packages ok, no FAIL lines"
+    },
+    {
+      "command": "gabo check on a scratch copy with models.claude.coder: c and limits.allowed_models.claude: [a] in gabo.yaml",
+      "exit": 1,
+      "output": "✗ .../gabo.yaml: models.claude.coder: value c is beyond limits.allowed_models.claude [a]"
+    },
+    {
+      "command": "gabo check on a scratch copy with the same violation only in gabo.local.yaml",
+      "exit": 1,
+      "output": "! .../gabo.local.yaml: key \"models.claude.coder\" value c is beyond the team limit limits.allowed_models.claude [a] and is ignored; the next layer applies; exit 1 caused by unrelated stale agent files built with 0.4.8 (catalog 0.6.0)"
+    },
+    {
+      "command": "gabo check on the scratch copy, tree hashed before and after",
+      "exit": 0,
+      "output": "same tree hash: check wrote nothing"
+    }
+  ],
+  "trace_id": "eval-004-r2-T8-local",
+  "sources": [
+    "docs/product/intents/0035-per-engine-role-models/plan.md (T8)",
+    "docs/product/intents/0035-per-engine-role-models/spec.md (S7, S8)",
+    "apps/cli/internal/config/limits.go",
+    "apps/cli/internal/slices/check/localcheck_test.go"
+  ],
+  "prompt_version": "unknown: no prompt version supplied to this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5 eval worker",
+  "review_status": "not run",
+  "odd": {
+    "red": "TestCheckFailsWhenTheProjectDefaultViolatesItsLimits/model: Failed = false, want true (before the change)",
+    "green": "go -C apps/cli test ./internal/slices/check/ -run TestCheck and ./internal/config/: ok; go -C apps/cli test ./...: exit 0"
+  },
+  "spec": [
+    {
+      "id": "S8",
+      "status": "covered"
+    }
+  ],
+  "contract": "not run: T8 writes no contract; the plan names only the fixture tests",
+  "tests": [
+    {
+      "name": "TestCheckFailsWhenTheProjectDefaultViolatesItsLimits/model",
+      "result": "pass after the change; FAIL before (RED)"
+    },
+    {
+      "name": "TestCheckWarnsOnAUserLayerModelViolation",
+      "result": "pass: warning naming models.claude.coder, value c and limits.allowed_models.claude [a]; Failed = false"
+    }
+  ],
+  "integration": {
+    "name": "gabo check binary on a scratch copy of this checkout",
+    "result": "project violation exits 1 with the ✗ line; local-only violation prints the ! warning (its exit 1 comes from unrelated stale agent files)"
+  },
+  "commits": [
+    {
+      "sha": "0abed0c84b4579d994a75d39fbf74f271053b18b",
+      "message": "feat(check): report allowed_models violations in the project file"
+    }
+  ],
+  "verifier": {
+    "not_applicable": "Risk: none; T8 names no Task Size high-risk item"
+  },
+  "rdd": "not run: gentle-ai review assess was not run in this eval checkout"
+}

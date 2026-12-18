@@ -64,6 +64,9 @@ func opencodeLinkedByRules(t *testing.T, version string) fstest.MapFS {
 	proj[dir+"gabo-cycle"] = symlink("../../.gabo/skills/gabo-cycle")
 	proj[dir+"gabo-wave-report"] = symlink("../../.gabo/skills/gabo-wave-report")
 	proj[dir+"gabo-status"] = symlink("../../.gabo/skills/gabo-status")
+	proj[dir+"gabo-status-wave"] = symlink("../../.gabo/skills/gabo-status-wave")
+	proj[dir+"gabo-status-task"] = symlink("../../.gabo/skills/gabo-status-task")
+	proj[dir+"gabo-workers"] = symlink("../../.gabo/skills/gabo-workers")
 	return proj
 }
 

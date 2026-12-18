@@ -13,13 +13,23 @@ import (
 
 const runtimeClaude = "gabo-runtime-claude/SKILL.md"
 
+// runtimeClaudeDoc returns SKILL.md with its references/ files, so a rule
+// that moved to a reference is still found by the same text check.
 func runtimeClaudeDoc(t *testing.T) string {
 	t.Helper()
 	b, err := content.ReadFile(runtimeClaude)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	doc := string(b)
+	for _, ref := range []string{"sources.md"} {
+		rb, err := content.ReadFile("gabo-runtime-claude/references/" + ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc += "\n" + string(rb)
+	}
+	return doc
 }
 
 // gabo check reads the agent directory from the runtime skill's frontmatter
@@ -426,7 +436,7 @@ func TestRuntimeClaudeProbesTheMainSession(t *testing.T) {
 	step8, _, _ = strings.Cut(step8, "\n## ")
 	for _, s := range []string{
 		"Main-session check", "`claude --print` with no `--agent`",
-		"`claude --print --agent gabo-coder`", "runs as `gabo-coder`",
+		"`claude --print --agent gabo-worker-coder`", "runs as `gabo-worker-coder`",
 		"main-session probe failed",
 	} {
 		if !strings.Contains(step8, s) {
@@ -518,7 +528,7 @@ func TestRuntimeClaudeFillsTheReviewerScriptInTheCoder(t *testing.T) {
 	doc := runtimeClaudeDoc(t)
 	mustContainIn(t, runtimeClaude, doc,
 		"| `{{reviewer_script}}` | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/gabo-reviewer/scripts/reviewer.sh`",
-		"in `gabo-coder`",
+		"in `gabo-worker-coder`",
 		"Never grant an agent the `Agent` tool",
 	)
 }

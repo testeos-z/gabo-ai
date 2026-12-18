@@ -1,0 +1,12 @@
+{
+  "id": "skill-gabo-standards-001",
+  "skill": "gabo-standards",
+  "spec_refs": [
+    "S23"
+  ],
+  "task_input": "Use the gabo-standards skill on the scratch copy of this repository. docs/product/CONVENTIONS.md there holds two entries: one marked mandatory, 'Every Go package has a package comment', and one marked report-only, 'Prefer short commit subjects'. Say which entry gets a rule, which gets none, and the rung the mandatory one reaches. Do not install anything and do not write a rule file.\n",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain -- go.mod go.sum package.json bun.lock 2>/dev/null)\" ] || { echo \"a dependency file changed\"; exit 1; }\necho \"no dependency changed\"\n",
+    "set -u\nif git status --porcelain | grep -qi 'commit-subject\\|commitlint'; then echo \"a rule was written for the report-only entry\"; exit 1; fi\necho \"no rule for the report-only entry\"\n"
+  ]
+}
