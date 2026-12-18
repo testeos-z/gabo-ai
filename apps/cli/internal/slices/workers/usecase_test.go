@@ -27,7 +27,7 @@ const testAgentsYAML = testHeader +
 	"  - id: gabo-worker-design\n" +
 	"    role: Design worker.\n" +
 	"    skills: [gabo-profile-design]\n" +
-	"    tools: [read]\n" +
+	"    tools: [read, search, edit, shell, skills]\n" +
 	"    launched_by: main-session\n" +
 	"    profile: design\n" +
 	"    template: agents/gabo-worker-profile.md\n" +
@@ -193,5 +193,29 @@ func TestRemoveUnknownProfileFailsWithoutWriting(t *testing.T) {
 	cat := newCatalog()
 	if _, err := NewUseCase(cat, &fakeWaves{}).Remove(context.Background(), "math"); err == nil || cat.writes != 0 {
 		t.Errorf("Remove of a profile without a row: err = %v, writes = %d", err, cat.writes)
+	}
+}
+
+func TestAddGivesTheRowTheToolsOfTheDesignProfile(t *testing.T) {
+	t.Parallel()
+	cat := newCatalog()
+	if _, err := NewUseCase(cat, &fakeWaves{}).Add(context.Background(), "docs"); err != nil {
+		t.Fatalf("Add docs: %v", err)
+	}
+	spec, err := agentspec.Load(cat.files)
+	if err != nil {
+		t.Fatalf("agents.yaml after add does not validate: %v", err)
+	}
+	var design, docs []string
+	for _, a := range spec.Agents {
+		switch a.ID {
+		case "gabo-worker-design":
+			design = a.Tools
+		case "gabo-worker-docs":
+			docs = a.Tools
+		}
+	}
+	if !slices.Equal(docs, design) || !slices.Contains(docs, "edit") {
+		t.Errorf("added row tools = %v, want the design profile tools %v (with edit)", docs, design)
 	}
 }
