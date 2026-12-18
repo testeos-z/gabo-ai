@@ -13,6 +13,9 @@ type Store interface {
 	WriteFile(name string, data []byte) error
 	// RemoveAll removes dir and everything below it; a missing dir is no error.
 	RemoveAll(dir string) error
+	// ReadTree returns every regular file under dir keyed by its slash-separated
+	// path relative to dir; a missing dir reads as no files.
+	ReadTree(dir string) (map[string][]byte, error)
 	// Lstat returns the mode of name without following a final symlink, or an
 	// error matching fs.ErrNotExist.
 	Lstat(name string) (fs.FileMode, error)

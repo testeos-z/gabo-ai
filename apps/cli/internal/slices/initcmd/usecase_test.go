@@ -85,6 +85,16 @@ func (m *memStore) RemoveAll(dir string) error {
 	return nil
 }
 
+func (m *memStore) ReadTree(dir string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for name, data := range m.Files {
+		if rest, ok := strings.CutPrefix(name, dir+"/"); ok {
+			out[rest] = []byte(data)
+		}
+	}
+	return out, nil
+}
+
 func newStore(files map[string]string) *memStore {
 	return &memStore{FS: kerneltest.FS{Files: files}}
 }

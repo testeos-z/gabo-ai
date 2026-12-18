@@ -2,6 +2,10 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## Unreleased
+
+- Fix: `gabo init` keeps owner worker profiles (`gabo-profile-<p>` skills not in the catalog and their `agents.yaml` rows) on an upgrade refresh, and `gabo check` no longer reports `agents.yaml` as stale because of them (#1431).
+
 ## v0.18.0 - 2026-12-18
 
 This is a draft for owner review; not yet approved for publication. Releases 0.12.0 to 0.16.0 were not published, so 0.18.0 is the first published release since 0.10.0; users of 0.10.0 should also read the 0.14.0 and 0.16.0 notes. This release carries the work merged into `dev` since release 0.16.0 (PR #1389): intent 0045, gabo asks for capabilities and never names a product.

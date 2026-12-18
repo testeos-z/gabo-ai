@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -169,18 +170,27 @@ func (u *UseCase) newerStamp() (want, have string, ok bool) {
 }
 
 // copyCatalog replaces the catalog directory and writes the stamp last, so an
-// interrupted copy keeps the old stamp and the next run repeats it.
+// interrupted copy keeps the old stamp and the next run repeats it. The owner's
+// profile skills and profile rows survive the replacement (ownerCopies).
 func (u *UseCase) copyCatalog(v version) error {
 	if err := u.checkOwnPaths(); err != nil {
 		return err
 	}
 	dir := u.path(CatalogDir)
+	owned, rows, err := u.ownerCopies(dir)
+	if err != nil {
+		return err
+	}
 	if err := u.store.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove %s: %w", dir, err)
 	}
-	for _, f := range u.files {
+	for _, f := range append(slices.Clone(u.files), owned...) {
+		data := f.Data
+		if f.Path == skillcatalog.AgentsFile {
+			data = skillcatalog.WithOwnerRows(data, rows)
+		}
 		target := filepath.Join(dir, filepath.FromSlash(f.Path))
-		if err := u.store.WriteFile(target, f.Data); err != nil {
+		if err := u.store.WriteFile(target, data); err != nil {
 			return fmt.Errorf("write %s: %w", target, err)
 		}
 	}
@@ -193,6 +203,32 @@ func (u *UseCase) copyCatalog(v version) error {
 		return fmt.Errorf("write %s: %w", stamp, err)
 	}
 	return nil
+}
+
+// ownerCopies reads the copy in dir and keeps what only the owner made: every
+// gabo-profile-<p> file whose skill the embedded catalog does not build in, and
+// the agents.yaml rows of such profiles (intent 0041 S22, #1431). It returns the
+// files to write back, sorted by path, and the rows to merge into agents.yaml.
+func (u *UseCase) ownerCopies(dir string) ([]File, []byte, error) {
+	old, err := u.store.ReadTree(dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+	built := map[string]bool{}
+	for _, f := range u.files {
+		skill, _, _ := strings.Cut(f.Path, "/")
+		built[skill] = true
+	}
+	builtIn := func(skill string) bool { return built[skill] }
+	var owned []File
+	for p, data := range old {
+		skill, _, _ := strings.Cut(p, "/")
+		if strings.HasPrefix(skill, skillcatalog.ProfilePrefix) && !builtIn(skill) {
+			owned = append(owned, File{Path: p, Data: data})
+		}
+	}
+	slices.SortFunc(owned, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
+	return owned, skillcatalog.OwnerRows(old[skillcatalog.AgentsFile], builtIn), nil
 }
 
 // contentHash is the digest of the embedded catalog (see digest).
