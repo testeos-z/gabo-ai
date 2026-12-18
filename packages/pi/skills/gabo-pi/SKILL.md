@@ -15,7 +15,7 @@ Load in Pi when the user asks to set up or start gabo-ai in a project, or asks f
 - Work in the project root. Skip a step whose result already holds, so running this skill again is safe.
 - Never write the setup steps from memory or from this skill: `gabo prompt` prints the only setup text, and it matches the installed CLI version.
 - This package ships no catalog skill and no reviewer. The role skills, the slot adapters and `gabo-runtime-pi` come from `.gabo/skills/` after `gabo init`; never run a review from this skill.
-- Building gabo agents for Pi needs a subagent package (gentle-pi); `gabo-runtime-pi` refuses without one and says why. Report its refusal to the user unchanged.
+- Building gabo agents for Pi needs a package that provides subagents; `gabo-runtime-pi` refuses without one and says why. Report its refusal to the user unchanged.
 
 ## Steps
 

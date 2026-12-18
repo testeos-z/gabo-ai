@@ -68,6 +68,10 @@ func NewCommand(factory Factory) *cobra.Command {
 			"  - each agent's gabo-version line, a version x.y.z, against " + StampFile + "; a\n" +
 			"    missing line fails, and without a valid stamp the versions are reported\n" +
 			"    as not compared, never skipped;\n" +
+			"  - each catalog skill copy under " + CatalogDir + "/ whose content differs from the\n" +
+			"    embedded catalog, or that is missing, is a warning naming the skill and\n" +
+			"    \"run gabo init\"; it is checked only when the stamp equals the CLI version\n" +
+			"    and never fails the check;\n" +
 			"  - for a runtime skill declaring metadata.agent_skills, each agent file lists\n" +
 			"    exactly the skills of its spec agent plus the fixed-name links its template\n" +
 			"    names, each once (or the slot adapter's own name for such a link);\n" +

@@ -42,7 +42,6 @@ var runIDFallbackPins = []string{
 	"asking for 20 hits, the tool's maximum",
 	"`gabo/trace/<I####>-<8 digits>T<6 digits>Z`",
 	"`<8 digits>` the UTC date YYYYMMDD, `<6 digits>` the UTC time HHMMSS",
-	"compared case-insensitively because Engram lowercases topic keys",
 	"take the one that sorts last, the latest run",
 	"`gabo/trace/i0001-w8-t001`",
 	"`gabo/trace/i0001-20261113t145700z`",
@@ -56,6 +55,10 @@ func TestRunIDFallbackMatchesOnlyRunIDKeys(t *testing.T) {
 	for _, p := range []string{"gabo-assistant/SKILL.md", "gabo-contract-memory/examples/memory-engram.md"} {
 		requireIn(t, p, assistantDocFor(t, p), runIDFallbackPins)
 	}
+	requireIn(t, "gabo-assistant/SKILL.md", assistantDocFor(t, "gabo-assistant/SKILL.md"),
+		[]string{"compared case-insensitively because Engram lowercases topic keys"})
+	requireIn(t, "gabo-contract-memory/examples/memory-engram.md", assistantDocFor(t, "gabo-contract-memory/examples/memory-engram.md"),
+		[]string{"compared case-insensitively because the memory tool lowercases topic keys"})
 }
 
 func TestWaveRunIDCycleAndReport(t *testing.T) {

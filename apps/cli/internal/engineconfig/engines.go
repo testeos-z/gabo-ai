@@ -83,6 +83,10 @@ type Input struct {
 	// refuses without the install paragraph and names the probe failure.
 	// Unset with PiPackage unset means genuinely missing.
 	PiProbeFailed bool
+	// PiUnconfirmed reports that `pi list` exited 0 and names a package gabo
+	// does not recognize (intent 0045 S3, D3): no refusal, one line asks the
+	// user to confirm its subagents.
+	PiUnconfirmed bool
 }
 
 // assistants returns the listed assistant engines, trimmed, without empty

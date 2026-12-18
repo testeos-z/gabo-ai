@@ -1,6 +1,6 @@
 ---
 name: gabo-runtime-pi
-description: "Trigger: build gabo agents for Pi, rebuild Pi agents, runtimes pi, .pi/agents, .agents/skills, gentle-pi, link reviewer into Pi. Builds every spec agent as a Pi subagent and places skills and links."
+description: "Trigger: build gabo agents for Pi, rebuild Pi agents, runtimes pi, .pi/agents, .agents/skills, subagent package, link reviewer into Pi. Builds every spec agent as a Pi subagent and places skills and links."
 license: Apache-2.0
 metadata:
   author: gabo-ai
@@ -46,13 +46,13 @@ Run in the repository root, read-only:
 
 1. `pi --version` must succeed; else refuse: `Pi is not installed: see https://github.com/earendil-works/pi`.
 2. `pi list` (lists user and project packages, writes nothing). Run it yourself in the repository root and read its exit code and full output; a result another session reports is context, not your probe. Decide exactly one of:
-   - Present: `pi list` exited 0 and the output lists `npm:gentle-pi` (any `@<version>` counts) or a `git:` source whose last path segment is `gentle-pi`, or, with that same exit-0 run, `gentle-shell` is on `PATH` (`npm i -g gentle-pi` ships it with its own Pi). Build.
+   - Present: `pi list` exited 0 and the output lists `npm:gentle-pi` (any `@<version>` counts) or a `git:` source whose last path segment is `gentle-pi`, or, with that same exit-0 run, `gentle-shell` is on `PATH`. Build.
    - Genuinely missing: `pi list` exited 0 and shows neither marker. Refuse with step 4.
    - Probe failed: `pi` is not on `PATH`, `pi list` exits non-zero or times out, or you cannot run it in this session. Report the probe failure (the exact command, its exit or timeout, and its stderr) and stop: print no install paragraph, build nothing, and ask the parent or owner for a `pi list` result. Never report this case as "no subagents".
-3. Another subagent package is acceptable (for example `pi-subagents-j0k3r`) only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers; else treat it as absent.
+3. Another subagent package is acceptable when `pi list` exits 0 and shows a package other than the gabo one, only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers, `subagent_run` and `subagent_continue` among them; else treat it as absent.
 4. None present: refuse, build nothing, install nothing, and say:
 
-   > Pi has no subagents, so gabo cannot work on Pi without a subagent package. For subagents I recommend gentle-pi, installed with `npm i -g gentle-pi` (adds the `gentle-shell` launcher) or `pi install npm:gentle-pi` (inside plain Pi; npm is used only because gentle-pi's postinstall needs it); another subagent package is acceptable. As the recommended setup I recommend the full Gentle AI framework (https://github.com/Gentleman-Programming/gentle-ai): its methodology with RDD and the Engram memory stack, set up for Pi with `gentle-ai install --agent pi`. Then ask me to rebuild.
+   > Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents. gabo builds nothing without it, because its agents run as Pi subagents. To check it, run `pi list` (read-only) and confirm that the package loads its agents from `<cwd>/.pi/agents/`. Install a package that gives Pi subagents. Then ask me to rebuild.
 
    There is no fallback: without a subagent package, gabo does not build on Pi.
 
@@ -77,7 +77,7 @@ Load each file when its step runs; the rules it holds bind that step as the rule
 
 ### Agents
 
-For each spec entry write `.pi/agents/<id>.md` (gentle-pi reads `name`, `description`, `tools` and the body; other keys are ignored):
+For each spec entry write `.pi/agents/<id>.md` (the subagent package reads `name`, `description`, `tools` and the body; other keys are ignored):
 
 ```markdown
 ---
@@ -95,13 +95,13 @@ Skills: before work read `.agents/skills/<name>/SKILL.md` for each of <spec skil
 
 - `description` is the spec `role` in double quotes, so a colon in it stays plain text.
 - The agent file has no turn-limit key: the coder gets no engine key for the turn limit; it travels in the launch input as `turn limit: <n>` and is advisory.
-- The agent file carries no `model` key (nor `thinking`, `effort` or `thinking_level`), and gabo names no model in the agent, this skill or the coder: a Pi coder takes the model of the owner's Pi configuration (intent 0026 S2, D4). `models.pi.<role>`, `effort.pi.<role>` and `provider.pi.<role>` are never applied: this skill never writes a Pi model, never creates or edits `subagents.json` or any subagent-package file, and the row of Pi in the native-key table of the config package is empty on purpose (intent 0035 S6, D5, owner decision on #976, option B). The T4 probe (`docs/product/intents/0035-per-engine-role-models/probes.md`, section Pi, Pi 1.8.0 with gentle-pi 5.1.0) found a frontmatter `model` and `thinking` that gentle-pi reads and no per-launch channel; gabo does not use them, because it cannot assume gentle-pi is installed and the owner's profile outranks a frontmatter line. Report any `models.pi.*` value set as `not applied: set it in your Pi profile`, and tell the owner to set it in your Pi profile.
+- The agent file carries no `model` key (nor `thinking`, `effort` or `thinking_level`), and gabo names no model in the agent, this skill or the coder: a Pi coder takes the model of the owner's Pi configuration (intent 0026 S2, D4). `models.pi.<role>`, `effort.pi.<role>` and `provider.pi.<role>` are never applied: this skill never writes a Pi model, never creates or edits `subagents.json` or any subagent-package file, and the row of Pi in the native-key table of the config package is empty on purpose (intent 0035 S6, D5, owner decision on #976, option B). The T4 probe (`docs/product/intents/0035-per-engine-role-models/probes.md`, section Pi, Pi 1.8.0 with the subagent package 5.1.0) found a frontmatter `model` and `thinking` that the package reads and no per-launch channel; gabo does not use them, because it cannot assume the subagent package is installed and the owner's profile outranks a frontmatter line. Report any `models.pi.*` value set as `not applied: set it in your Pi profile`, and tell the owner to set it in your Pi profile.
 - `gabo-version: <version>` is the template's version line, moved into the frontmatter with the value of `.gabo/VERSION`; `gabo check` compares it with the stamp.
 - `gabo-engine: pi` is the template's engine line, moved into the frontmatter with `pi`, the engine as written in `gabo.yaml`; `gabo check` fails an agent file whose filled engine is not `pi` (intent 0013 S6).
 - The `Skills:` line is the spec's `skills` written where Pi can see it (a Pi agent has no skill-list field; the body is its system prompt). Omit the line when the list is empty.
-- `tools`: map each spec capability, in spec order, dropping duplicates. List only tools the session really has: an unknown name fails the subagent at launch. List every tool the agent needs, extension tools included: gentle-pi starts a subagent as `pi --tools <its tools list>`, and `--tools` with plain names replaces the whole selection, so every tool the list does not name is not declared to the subagent, MCP and extension tools included (intent 0013 S17).
+- `tools`: map each spec capability, in spec order, dropping duplicates. List only tools the session really has: an unknown name fails the subagent at launch. List every tool the agent needs, extension tools included: the subagent package starts a subagent as `pi --tools <its tools list>`, and `--tools` with plain names replaces the whole selection, so every tool the list does not name is not declared to the subagent, MCP and extension tools included (intent 0013 S17).
 - `metadata.agent_tools` above says where an agent file lists its tools (the frontmatter `tools`), and `metadata.agent_tool_requirements` the tools each spec capability requires; `gabo check` reads both (intent 0013 D11). A required `mem_<x>` is also met by `mcp__<server>__mem_<x>` or a `mcp__<server>__*` entry.
-- `metadata.agent_tools_unavailable` the tools a subagent never has (`subagent_*`, a trailing `*` matching a prefix): every `.pi/agents` file runs as a gentle-pi subagent, so `gabo check` fails an agent file that lists one with `✗ <agent file>: tools a subagent never has: <names>` (intent 0013 S20). The prefix covers every `subagent_*` tool gentle-pi 4.7.0 registers, `subagent_parent_message` included. `subagent_parent_message` is allowed in a child: gentle-pi adds it to a child's `--tools` itself, and only when the agent names tools (`lib/agents-runner.ts` lines 313-315), so the frontmatter deny cannot remove it; it only sends a notification or a query to the parent, which starts no task. No gabo agent file names it; the `subagent_*` entry keeps it out of the `tools` frontmatter like every other subagent tool. No capability row of the table below names a `subagent_*` tool.
+- `metadata.agent_tools_unavailable` the tools a subagent never has (`subagent_*`, a trailing `*` matching a prefix): every `.pi/agents` file runs as a subagent of the package, so `gabo check` fails an agent file that lists one with `✗ <agent file>: tools a subagent never has: <names>` (intent 0013 S20). The prefix covers every `subagent_*` tool the package 4.7.0 registers, `subagent_parent_message` included. `subagent_parent_message` is allowed in a child: the package adds it to a child's `--tools` itself, and only when the agent names tools (`lib/agents-runner.ts` lines 313-315), so the frontmatter deny cannot remove it; it only sends a notification or a query to the parent, which starts no task. No gabo agent file names it; the `subagent_*` entry keeps it out of the `tools` frontmatter like every other subagent tool. No capability row of the table below names a `subagent_*` tool.
 
 | capability | Pi tool |
 |---|---|
@@ -109,8 +109,8 @@ Skills: before work read `.agents/skills/<name>/SKILL.md` for each of <spec skil
 | `search` | `grep`, `find`, `ls` |
 | `edit` | `edit`, `write` |
 | `shell`, `git`, `tracker`, `repository-host` | `bash` |
-| `memory` | `bash`, `mem_search`, `mem_save`, `mem_update`, `mem_get_observation` when `pi list` shows `npm:gentle-engram`; else `bash`, `mcp__<server>__mem_search`, `mcp__<server>__mem_save`, `mcp__<server>__mem_update`, `mcp__<server>__mem_get_observation` when Pi's MCP config has an Engram server named `<server>`; neither: `bash` only, omit the memory tools and report it |
-| `web` | the web tools of an installed package (pi-web-access: `web_search`, `fetch_content`); none: omit and report |
+| `memory` | `bash`, `mem_search`, `mem_save`, `mem_update`, `mem_get_observation` when `pi list` shows `npm:gentle-engram`; else `bash`, `mcp__<server>__mem_search`, `mcp__<server>__mem_save`, `mcp__<server>__mem_update`, `mcp__<server>__mem_get_observation` when Pi's MCP config has a memory server named `<server>`; neither: `bash` only, omit the memory tools and report it |
+| `web` | the web tools of an installed package (tools `web_search`, `fetch_content`); none: omit and report |
 
 Slots:
 
@@ -139,7 +139,7 @@ Earlier builds placed the links in `.pi/skills/` (intent 0003). On every build, 
 
 ### Reviewer link (user level)
 
-`gabo init` installs the reviewer at `${XDG_DATA_HOME:-~/.local/share}/gabo/skills/gabo-reviewer`. Link it into the active Pi agent home, detected in this order (gentle-pi resolution): `GENTLE_PI_AGENT_HOME`, then `PI_CODING_AGENT_DIR` (an empty value counts as unset), then `~/.pi/agent`. Standalone `gentle-shell` runs in `~/.gentle-shell/agent` and sets both variables for its Pi, so link there too when the user starts gabo agents from `gentle-shell` without `--link` (`--link` reuses `~/.pi/agent`).
+`gabo init` installs the reviewer at `${XDG_DATA_HOME:-~/.local/share}/gabo/skills/gabo-reviewer`. Link it into the active Pi agent home, detected in this order (the subagent package's resolution): `GENTLE_PI_AGENT_HOME`, then `PI_CODING_AGENT_DIR` (an empty value counts as unset), then `~/.pi/agent`. Standalone `gentle-shell` runs in `~/.gentle-shell/agent` and sets both variables for its Pi, so link there too when the user starts gabo agents from `gentle-shell` without `--link` (`--link` reuses `~/.pi/agent`).
 
 - `<agent-home>/skills/gabo-reviewer` → the user-level copy. An existing link to it is left; anything else at that path: stop and report, never replace it.
 - The scripts resolve their own real path, so they run from the trusted user-level copy through the link.

@@ -497,7 +497,7 @@ func TestRuntimeOpenCodeWriteList(t *testing.T) {
 	for _, want := range []string{
 		"`.opencode/agents/gabo-cycle.md` and `.opencode/agents/gabo-reviewer.md` of build step 3 when the file carries a `gabo-version:` line",
 		"never write or remove a key of a project config",
-		"`gentle-orchestrator`",
+		"another tool's default agent",
 	} {
 		if !strings.Contains(rules, want) {
 			t.Errorf("## Hard Rules: missing %q", want)

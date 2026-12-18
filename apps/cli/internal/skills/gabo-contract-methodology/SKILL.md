@@ -8,7 +8,7 @@ metadata:
 ---
 ## Activation Contract
 
-Load when writing, checking or using the adapter of the `methodology` slot (`slots.methodology.adapter`, TRD 9.1). Every coder loads the adapter under the fixed name `gabo-methodology`. This contract states WHAT a methodology must tell the coder; the adapter states HOW the team builds (D2, D5). Recommended, not required: gentle-ai ODD with RDD as the coder-side review layer.
+Load when writing, checking or using the adapter of the `methodology` slot (`slots.methodology.adapter`, TRD 9.1). Every coder loads the adapter under the fixed name `gabo-methodology`. This contract states WHAT a methodology must tell the coder; the adapter states HOW the team builds (D2, D5). Recommended, not required: an ODD workflow with a coder-side review layer.
 
 ## Hard Rules
 
