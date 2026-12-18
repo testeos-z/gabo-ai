@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "gabo-ai: per-change SDLC flow",
-    "subtitle": "Only the coders run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).",
+    "subtitle": "Only the workers run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).",
     "output": "sdlc-flow.html",
     "quality_profile": "showcase",
     "locale": "en"
@@ -73,12 +73,12 @@
       "tag": "person"
     },
     {
-      "id": "coders",
+      "id": "workers",
       "lane": "sub",
       "col": 2,
       "type": "backend",
-      "label": "Coders x N",
-      "sublabel": "1 per task, test-first, PR",
+      "label": "Workers x N",
+      "sublabel": "gabo-worker-coder, 1 per task",
       "tag": "subagent, parallel"
     },
     {
@@ -149,7 +149,7 @@
     {
       "id": "e6",
       "from": "assistant",
-      "to": "coders",
+      "to": "workers",
       "label": "wave: launches tasks",
       "variant": "emphasis"
     },
@@ -163,7 +163,7 @@
     },
     {
       "id": "e8",
-      "from": "coders",
+      "from": "workers",
       "to": "reviewer",
       "label": "opens PR",
       "variant": "emphasis"
@@ -171,7 +171,7 @@
     {
       "id": "e9",
       "from": "reviewer",
-      "to": "coders",
+      "to": "workers",
       "label": "fix round, max 4",
       "variant": "dashed",
       "role": "branch"
@@ -200,7 +200,7 @@
   "mainPath": [
     "idea",
     "assistant",
-    "coders",
+    "workers",
     "reviewer",
     "intent",
     "merges",

@@ -17,7 +17,7 @@ flowchart TD
   subgraph sub["Subagents"]
     planrev["Plan reviewer: fresh context, owner absent"]
     directiva["Directiva: gabo-pm, gabo-dev-lead"]
-    coders["Coders x N: one per task, parallel, PR"]
+    workers["Workers x N: gabo-worker-coder, 1 per task, PR"]
   end
 
   subgraph ci["Script, GitHub and CI"]
@@ -30,10 +30,10 @@ flowchart TD
   assistant -->|new change| directiva
   directiva -->|spec.md| accept
   accept -->|plan, tasks| directiva
-  assistant -->|wave: launches tasks| coders
+  assistant -->|wave: launches tasks| workers
   assistant -.->|critical question| planrev
-  coders -->|opens PR| reviewer
-  reviewer -.->|fix round, max 4| coders
+  workers -->|opens PR| reviewer
+  reviewer -.->|fix round, max 4| workers
   reviewer -->|clean merge| intent
   intent -->|intent PR| merges
   merges -->|release| release
@@ -41,6 +41,6 @@ flowchart TD
 
 ## Reading the graph
 
-- Runs as: the Assistant runs in the main session with skills and no subagent. Directiva (gabo-pm, gabo-dev-lead), the Plan reviewer and the Coders are subagents. The Reviewer script is a separate process, not an agent. Tracker, GitHub and CI items are not agents.
-- Only the coders run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).
+- Runs as: the Assistant runs in the main session with skills and no subagent. Directiva (gabo-pm, gabo-dev-lead), the Plan reviewer and the Workers are subagents. The Reviewer script is a separate process, not an agent. Tracker, GitHub and CI items are not agents.
+- Only the workers run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).
 - Management reviews texts that leave the company before merge. Human-only paths merge only with the owner.
