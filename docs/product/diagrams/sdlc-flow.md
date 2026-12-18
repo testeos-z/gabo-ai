@@ -1,80 +1,47 @@
 # Per-change SDLC flow
 
-Each change is one intent. The tracker is the global view. This chart shows who does what from the idea to production, with one subagent layer in the wave (intent 0015, on `dev`): the main session runs the `gabo-cycle` skill and launches the coders; each coder starts the reviewer script as a separate process in a clean clone.
+Each change is one intent. The tracker is the global view. This chart is the simplified flow: four lanes, from the owner idea to the release.
 
 ```mermaid
 flowchart TD
-  subgraph spec["Context and spec per change"]
-    idea([Owner: product idea])
-    ctx["Assistant: short context and stack<br/>PRD, TRD"]
-    pm["gabo-pm: intent.md to spec.md"]
-    contrib["gabo-frontend + gabo-db-master<br/>UX flow and migrations"]
-    accept{{"Owner answers and accepts spec.md<br/>gate before the plan"}}
+  subgraph owner["Owner (person)"]
+    idea(["Idea"])
+    accept{{"Accepts spec"}}
+    merges["Merges and releases"]
   end
 
-  subgraph plan["Plan"]
-    lead["gabo-dev-lead: writes plan.md"]
-    card[("Product card")]
-    tasks[("Task issues T###<br/>children of the intent, blocked-by")]
+  subgraph main["Main session (skills)"]
+    assistant["Assistant: single contact, wave report"]
   end
 
-  subgraph wave["Wave (repeats): main session runs the gabo-cycle skill"]
-    launch["Assistant: launches the wave, does not block"]
-    cycle["gabo-cycle skill: claims unblocked tasks<br/>launches one coder per task"]
-    coder["gabo-coder x N: own worktree<br/>methodology from gabo.yaml"]
-    script["Reviewer script: separate process<br/>clean clone, checks and agent review of spec.md and plan.md"]
-    report["Assistant: receives the wave report"]
-    memory[("Memory: decisions, reports, ledger")]
+  subgraph sub["Subagents"]
+    planrev["Plan reviewer: fresh context, owner absent"]
+    directiva["Directiva: gabo-pm, gabo-dev-lead"]
+    workers["Workers x N: profile per task: built-in or custom; 1 per task, PR"]
   end
 
-  subgraph ship["Review, production and questions"]
-    merge["PR to dev, merge<br/>CI/CD and deterministic hooks"]
-    gate{{"Production gate<br/>only the owner crosses it"}}
-    prod([Ready for production])
+  subgraph ci["Script, GitHub and CI"]
+    reviewer["Reviewer script: checks, code read"]
+    intent["Intent branch: clean PRs merge into dev"]
+    release["Release: npm packages, signed CLI"]
   end
 
-  subgraph float["Floating questions"]
-    qlead["gabo-dev-lead receives the question"]
-    qpm["gabo-pm: product question"]
-    qowner(["Owner answers or debates"])
-    block["Critical question: plan change<br/>1 issue + 1 PR, only that T### BLOCKED"]
-    planrev["gabo-plan-reviewer<br/>agrees or counter-proposes, owner absent only"]
-  end
-
-  idea -->|idea| ctx
-  ctx -->|new change| pm
-  pm -->|asks for input| contrib
-  pm -->|questions and spec.md| accept
-  accept -->|spec accepted| lead
-  lead -->|creates T###| tasks
-  card -->|children of the intent| tasks
-  tasks -->|unblocked| cycle
-  launch -->|starts the wave| cycle
-  cycle -->|launches| coder
-  coder -->|opens PR, runs bash| script
-  script -->|VERDICT| coder
-  script -->|VERDICT approved| merge
-  coder -->|outcome| cycle
-  cycle -->|wave report| report
-  report -->|records| memory
-  merge -->|ready for prod| gate
-  gate --> prod
-  prod -->|prod signal: new intent.md| idea
-
-  coder -.->|1. question, in its outcome| cycle
-  cycle -.->|relays| qlead
-  qlead -.->|2. touches product| qpm
-  qpm -.->|2. to the owner| qowner
-  qlead -.->|3. critical| block
-  block -.->|4. owner present| qpm
-  block -.->|4. owner absent| planrev
-  planrev -.->|5. adjusts the plan| qlead
-  qlead -.->|5. task unblocks| cycle
+  idea -->|idea| assistant
+  assistant -->|new change| directiva
+  directiva -->|spec.md| accept
+  accept -->|plan, tasks| directiva
+  assistant -->|wave: launches tasks| workers
+  assistant -.->|critical question| planrev
+  workers -->|opens PR| reviewer
+  reviewer -.->|fix round, max 4| workers
+  reviewer -->|clean merge| intent
+  intent -->|intent PR| merges
+  merges -->|release| release
 ```
 
 ## Reading the graph
 
-- The only subagents are `gabo-pm`, `gabo-dev-lead`, `gabo-db-master`, `gabo-frontend`, `gabo-plan-reviewer` and one `gabo-coder` per task. `gabo-cycle` is a skill run by the main session, and the reviewer is a script, not an agent.
-- No edge goes from one gabo agent to another. A coder question travels in its outcome to the main session, which relays it (dotted path).
-- Floating questions never stop the wave: only the task that depends on the answer is BLOCKED.
-- The production gate belongs to the owner; the agent never crosses it.
+- Each worker is gabo-worker-<profile>, one per task; built-in profiles are coder, docs, design and math, and the assistant can propose a custom profile, which the owner approves before it is built (gabo-workers skill).
+- Runs as: the Assistant runs in the main session with skills and no subagent. Directiva (gabo-pm, gabo-dev-lead), the Plan reviewer and the Workers are subagents. The Reviewer script is a separate process, not an agent. Tracker, GitHub and CI items are not agents.
+- Only the workers run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).
+- Management reviews texts that leave the company before merge. Human-only paths merge only with the owner.
