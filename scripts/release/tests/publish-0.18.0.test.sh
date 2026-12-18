@@ -83,7 +83,7 @@ only_reads() {
 }
 
 common_markers() {
-  printf '%s\n' "1. Delete the two stale rulesets" "2. Open the release PR" "3. Merge that PR" "4. Check the binaries"
+  printf '%s\n' "1. Delete the five stale rulesets" "2. Open the release PR" "3. Merge that PR" "4. Check the binaries"
   printf '%s\n' "$1"
   printf '%s\n' "6. Repository metadata" "7. Social preview" "8. Star check"
 }
@@ -96,10 +96,12 @@ if [ "$rc" -eq 0 ]; then pass "changed fixture exits 0"; else fail "changed fixt
 common_markers "5. @gabo-ai/pi (S17): changed: publish" > "$work/m.changed"
 if msg=$(in_order "$out_c" "$work/m.changed"); then pass "changed: ordered owner steps"; else fail "changed: ordered owner steps" "$msg"; fi
 
-if grep -q 'gabo-protect-0034-per-user-configuration-layers' "$out_c" && grep -q 'gabo-protect-0035-per-engine-role-models' "$out_c" && grep -q 'gh api repos/testeos-z/gabo-ai/rulesets --jq' "$out_c"; then
-  pass "changed: both stale rulesets named with a read-back"
+stale_ok=1
+for n in gabo-protect-0034-per-user-configuration-layers gabo-protect-0035-per-engine-role-models gabo-protect-0038-harness-parity-for-the-full-tier-engines gabo-protect-0040-profile-workers-human-like-review-and-measured-skills gabo-protect-0041-profile-workers-human-like-review-and-measured-skills-follow-up; do grep -q "$n" "$out_c" || stale_ok=0; done
+if [ "$stale_ok" = 1 ] && grep -q 'gh api repos/testeos-z/gabo-ai/rulesets --jq' "$out_c"; then
+  pass "changed: all five stale rulesets named with a read-back"
 else
-  fail "changed: both stale rulesets named with a read-back" "missing ruleset names or read-back"
+  fail "changed: all five stale rulesets named with a read-back" "missing ruleset names or read-back"
 fi
 if grep -q -- '--base main --head dev' "$out_c" && grep -q 'git tag -a apps/cli/v0.18.0' "$out_c"; then
   pass "changed: PR dev to main and tag printed"

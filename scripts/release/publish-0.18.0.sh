@@ -29,10 +29,10 @@ cat <<OUT
 publish-0.18.0: dry run. Nothing is pushed, tagged, published, merged or changed.
 Run each command below yourself, in order, after reading it.
 
-1. Delete the two stale rulesets (S18). Read them first, then delete each id listed:
-   gh api repos/$REPO/rulesets --jq '.[] | select(.name == "gabo-protect-0034-per-user-configuration-layers" or .name == "gabo-protect-0035-per-engine-role-models") | {id, name}'
+1. Delete the five stale rulesets (S18), all of intents closed. Read them first, then delete each id listed:
+   gh api repos/$REPO/rulesets --jq '.[] | select(.name == "gabo-protect-0034-per-user-configuration-layers" or .name == "gabo-protect-0035-per-engine-role-models" or .name == "gabo-protect-0038-harness-parity-for-the-full-tier-engines" or .name == "gabo-protect-0040-profile-workers-human-like-review-and-measured-skills" or .name == "gabo-protect-0041-profile-workers-human-like-review-and-measured-skills-follow-up") | {id, name}'
    gh api -X DELETE repos/$REPO/rulesets/<id>      (once per id listed above)
-   gh api repos/$REPO/rulesets --jq '[.[].name]'   (read-back: neither name is listed)
+   gh api repos/$REPO/rulesets --jq '[.[].name]'   (read-back: none of the five names is listed)
 2. Open the release PR from dev into main (D10):
    gh pr create -R $REPO --base main --head dev --title "release: 0.18.0" --body "Release 0.18.0 (0.12.0 to 0.16.0 not published), notes in docs/releases/v0.18.0.md."
 3. Merge that PR after its review:

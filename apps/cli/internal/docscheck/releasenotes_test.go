@@ -125,6 +125,11 @@ func TestReleaseNotes0180SayWhatChangedSince0160AndStayADraft(t *testing.T) {
 			t.Errorf("%s: missing %q", note, want)
 		}
 	}
+	for _, banned := range []string{"tracks it", "T7", "T8", "T9", "T10"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("%s: claims an intent 0044 tracking task %q; state only that no engine run is recorded", note, banned)
+		}
+	}
 	changelog := read(t, "CHANGELOG.md")
 	_, rest, ok := strings.Cut(changelog, "## v0.18.0 ")
 	if !ok {
