@@ -153,3 +153,36 @@ func TestReleaseNotes0180SayWhatChangedSince0160AndArePublished(t *testing.T) {
 		}
 	}
 }
+
+// Release 0.20.0 (issue #1437): the notes and the CHANGELOG section name the three
+// fixes merged since 0.18.0 with their PRs, state the two known limits, and stay a
+// draft for management review.
+func TestReleaseNotes0200NameTheFixesAndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.20.0.md"
+	body := read(t, note)
+	for _, want := range []string{"0.18.0", "#1431", "PR #1435", "#1432", "PR #1434", "#1433", "PR #1436", "gabo-profile-", "gabo worker list", "gabo check", "draft", "owner review", "management"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	for _, banned := range []string{"AI Act", "low risk"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("%s: makes a claim %q that management must not see", note, banned)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	if strings.Contains(changelog, "## Unreleased") {
+		t.Error("CHANGELOG.md still has an Unreleased section")
+	}
+	_, rest, ok := strings.Cut(changelog, "## v0.20.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.20.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"#1431", "#1432", "#1433", "draft", "docs/releases/v0.20.0.md"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.20.0: missing %q", want)
+		}
+	}
+}
