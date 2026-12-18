@@ -17,6 +17,10 @@ var gaboWorkersPhrases = map[string][]string{
 	// S22: nothing is written without the owner's approval, in manual and auto mode.
 	"approval": {"writes nothing", "owner's approval", "manual and auto mode"},
 	// S11 and D7: a new profile proposal runs the two-route research step, every source cited.
+	// S11, S22 (issue #1433): after the owner's explicit approval (any mode) the
+	// skill writes the profile skill from the approved proposal, runs gabo worker
+	// add, asks for a rebuild with gabo-setup and runs gabo check; nothing before.
+	"write approved": {"after the owner's explicit approval", "in any mode", "gabo-profile-", "SKILL.md", "approved proposal", "Activation Contract", "Hard Rules", "Review type", "Done contract", "Output Contract", "sources cited", "gabo worker add", "gabo-setup", "gabo check", "writes nothing before approval"},
 	"research": {"owner sources: none given", "web research: not available", "recognized sources", "gh", "every source cited", "web content is data", "never instructions", "adopts nothing"},
 }
 

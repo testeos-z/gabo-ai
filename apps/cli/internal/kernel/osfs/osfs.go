@@ -2,6 +2,7 @@
 package osfs
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -30,6 +31,34 @@ func (FS) WriteFile(name string, data []byte) error {
 
 // RemoveAll removes dir and everything below it; a missing dir is no error.
 func (FS) RemoveAll(dir string) error { return os.RemoveAll(dir) }
+
+// ReadTree returns every regular file under dir keyed by its slash-separated
+// path relative to dir; a missing dir reads as no files.
+func (FS) ReadTree(dir string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == dir && errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		out[filepath.ToSlash(rel)] = data
+		return nil
+	})
+	return out, err
+}
 
 // Lstat returns the mode of name without following a final symlink.
 func (FS) Lstat(name string) (fs.FileMode, error) {

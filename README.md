@@ -18,10 +18,10 @@ gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and on
 go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
 ```
 
-Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.18.0`:
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.20.0`:
 
 ```sh
-go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.18.0
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.20.0
 ```
 
 **With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
@@ -30,10 +30,10 @@ go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.18.0
 curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
 ```
 
-Pin a version with `--version` (or `GABO_VERSION=0.18.0`):
+Pin a version with `--version` (or `GABO_VERSION=0.20.0`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.18.0
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.20.0
 ```
 
 The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
@@ -61,9 +61,9 @@ The recording is [`docs/assets/gabo-wave.cast`](docs/assets/gabo-wave.cast) (asc
 
 Each change is one **intent**. There is no big upfront plan: the tracker is the global view, and each intent moves through the same lifecycle.
 
-<a href="docs/product/diagrams/sdlc-flow.html"><img src="docs/product/diagrams/sdlc-flow.png" alt="Per-change SDLC flow: owner, directiva, main session, coders and reviewer script" width="800"></a>
+<a href="docs/product/diagrams/sdlc-flow.html"><img src="docs/product/diagrams/sdlc-flow.png" alt="Per-change SDLC flow: owner, directiva, main session, workers and reviewer script" width="800"></a>
 
-The image is the per-change SDLC flow: owner, directiva, the wave with one coder per task, the reviewer script, merge and release, with the floating-questions path and the plan-change loop. Open the [interactive HTML](docs/product/diagrams/sdlc-flow.html) to explore it. The Mermaid source is in [sdlc-flow.md](docs/product/diagrams/sdlc-flow.md), and the [team flow](docs/product/diagrams/team-flow.md) shows the single subagent layer.
+The image is the per-change SDLC flow in four lanes: the owner, the main session (skills), the subagents and the script, GitHub and CI. The assistant is the single contact and runs the wave; the directiva writes the spec, plan and tasks; each worker is gabo-worker-<profile>, one per task; built-in profiles are coder, docs, design and math, and the assistant can propose a custom profile, which the owner approves before it is built (gabo-workers skill). Each worker works one task in parallel and opens a PR; the reviewer script merges clean PRs into the intent branch and the owner merges and releases. Only the workers run in parallel; everything else stays in the main session unless a named reason holds (intent 0021). Open the [interactive HTML](docs/product/diagrams/sdlc-flow.html) to explore it. The Mermaid source is in [sdlc-flow.md](docs/product/diagrams/sdlc-flow.md), and the [team flow](docs/product/diagrams/team-flow.md) shows the single subagent layer. The single subagent layer and the delegate-by-reason rule (intent 0021) follow the guidance in [Crear agentes: cuándo integrar subagentes en el ciclo principal de tu agente](https://claude.com/es/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) (Claude, 2026-10-22): one agent loop by default, with subagents only for measurable context overload, parallel tasks with disposable context, or tool-choice conflicts.
 
 | step | who | produces | gate |
 |---|---|---|---|
@@ -96,18 +96,18 @@ You don't need to plan everything from zero before you start. Start with an idea
 | Claude Code | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.claude/settings.json` | trust the project folder |
 | Codex | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.codex/config.toml` | trust the project and its two hooks |
 | Pi | full | package `@gabo-ai/pi`, added by `gabo init` to `.pi/settings.json` | needs a package that provides subagents |
-| OpenCode | full | npm package @gabo-ai/opencode@0.18.0, added by `gabo init` to the `plugins` list of the project config (publish is an owner step; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
+| OpenCode | full | npm package @gabo-ai/opencode@0.20.0, added by `gabo init` to the `plugins` list of the project config (not on npm yet; publish is an owner step; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
 | any other engine | flexible | gabo skills and configuration only: no plugin, no hooks | `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once `gabo-runtime-builder` has written its runtime skill; `runtimes.reviewer` takes only the four |
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
 
 ### Harness parity matrix
 
-What each Full-tier engine does today, for gabo 0.18.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
+What each Full-tier engine does today, for gabo 0.20.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
 
 | Capability | Claude Code | Codex | Pi | OpenCode |
 |---|---|---|---|---|
-| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.18.0` (publish is an owner step); file copy as fallback |
+| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.20.0` (not on npm yet; publish is an owner step); file copy as fallback |
 | Subagents | 🟢 native | 🟢 native | 🟡 needs a package that provides subagents | 🟢 native |
 | Pre-write hook | 🟢 `Write`, `Edit` | 🟢 `apply_patch` | 🟢 `write`, `edit`, `read` | 🟢 `write`, `edit`, `patch` |
 | Pre-command hook | 🟢 `Bash` | 🟢 `Bash` | 🟢 `bash` | 🟢 shell |
@@ -130,8 +130,8 @@ After setup, open your agent in the project and talk to the assistant, your sing
 1. Describe a change. The PM agent writes its intent and spec.
 2. Read the spec and accept it. The dev lead writes the plan and the task issues.
 3. Ask for the wave. The assistant runs the `gabo-cycle` skill in your main session: it claims the intent on its issue, then its unblocked tasks, creates worktrees and launches coders, up to `parallelism`.
-4. Each PR goes through the reviewer, which merges clean ones into `dev`.
-5. You get a wave report. When the work is ready, merge `dev` into `main`.
+4. Each task PR goes through the reviewer, which merges clean ones into its intent branch. The intent PR into `dev` follows.
+5. You get a wave report. When the work is ready, you merge `dev` into `main`; the npm packages and the signed CLI tag follow.
 
 Coder questions travel straight to the assistant, which runs the cycle in the main session. In `manual` mode it asks you one question at a time; in `auto` mode it decides and records each decision with its reason. See the [app flow](docs/product/APP_FLOW.md#j3-run-a-wave-without-watching-r4-r5-r15).
 

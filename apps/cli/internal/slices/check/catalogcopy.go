@@ -22,7 +22,7 @@ func (u *UseCase) checkCatalogCopies(r *Report, stamp string, hasStamp bool) {
 		return
 	}
 	want := bySkill(u.s.Catalog)
-	have := bySkill(readCopies(u.project))
+	have := bySkill(withoutOwnerRows(readCopies(u.project), want))
 	names := make([]string, 0, len(want))
 	for name := range want {
 		names = append(names, name)
@@ -33,6 +33,19 @@ func (u *UseCase) checkCatalogCopies(r *Report, stamp string, hasStamp bool) {
 			r.warn(CatalogDir + "/" + name + " differs from the embedded catalog; next: run gabo init")
 		}
 	}
+}
+
+// withoutOwnerRows drops the owner's profile rows from the copy of agents.yaml:
+// gabo init keeps them on refresh, so they never make the copy differ (intent
+// 0041 S22, #1431). builtIn is the set of skills of the embedded catalog.
+func withoutOwnerRows(files []catalog.File, builtIn map[string][]catalog.File) []catalog.File {
+	known := func(skill string) bool { _, ok := builtIn[skill]; return ok }
+	for i, f := range files {
+		if f.Path == catalog.AgentsFile {
+			files[i].Data = catalog.WithoutOwnerRows(f.Data, known)
+		}
+	}
+	return files
 }
 
 // readCopies reads the files under CatalogDir, with paths relative to it. An
