@@ -16,5 +16,4 @@ lib/gentle-shell-launcher.ts	source path of the Pi package, cited as a source (s
 extensions/gentle-agents.ts	source path of the Pi package, cited as a source (sources reference)
 gentleAgents	identifier in the Pi package source, cited as a source (sources reference)
 ENGRAM_TOOLS	identifier in the memory package source, cited as a source (sources reference)
-Engram lowercases topic keys	fact about the memory tool in gabo-assistant/references/wave-start.md, outside this change (its reference is not an edit surface of T7)
 memory-engram	file name of the memory example, kept: renaming it changes tests and the e2e script outside this change; its text names no product

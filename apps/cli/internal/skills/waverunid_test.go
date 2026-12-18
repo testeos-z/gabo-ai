@@ -56,7 +56,7 @@ func TestRunIDFallbackMatchesOnlyRunIDKeys(t *testing.T) {
 		requireIn(t, p, assistantDocFor(t, p), runIDFallbackPins)
 	}
 	requireIn(t, "gabo-assistant/SKILL.md", assistantDocFor(t, "gabo-assistant/SKILL.md"),
-		[]string{"compared case-insensitively because Engram lowercases topic keys"})
+		[]string{"compared case-insensitively because the memory adapter may lowercase topic keys"})
 	requireIn(t, "gabo-contract-memory/examples/memory-engram.md", assistantDocFor(t, "gabo-contract-memory/examples/memory-engram.md"),
 		[]string{"compared case-insensitively because the memory tool lowercases topic keys"})
 }
