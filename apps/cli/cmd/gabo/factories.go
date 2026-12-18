@@ -122,11 +122,16 @@ func checkFactory(runner kernel.Runner, version string, getenv func(string) stri
 		if err != nil {
 			return nil, err
 		}
+		embedded, err := skills.Files()
+		if err != nil {
+			return nil, err
+		}
 		project := config.ProjectRoot(ctx, runner, wd)
 		// An unknown reviewer dir is reported by the check, not here.
 		reviewerDir, _ := reviewerSkillDir(getenv)
 		return check.NewUseCase(os.DirFS(project), osfs.FS{}, osfs.FS{}, check.Settings{
 			Version:      version,
+			Catalog:      toFiles(embedded, ""),
 			Layers:       config.LayerPaths(getenv, project),
 			UpgradePR:    getenv("GABO_UPGRADE_PR") == "1",
 			Former:       config.FormerNames(getenv, project),
