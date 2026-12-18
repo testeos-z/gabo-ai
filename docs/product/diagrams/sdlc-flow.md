@@ -17,7 +17,7 @@ flowchart TD
   subgraph sub["Subagents"]
     planrev["Plan reviewer: fresh context, owner absent"]
     directiva["Directiva: gabo-pm, gabo-dev-lead"]
-    workers["Workers x N: gabo-worker-coder, 1 per task, PR"]
+    workers["Workers x N: coder, docs, design, math; 1 per task, PR"]
   end
 
   subgraph ci["Script, GitHub and CI"]

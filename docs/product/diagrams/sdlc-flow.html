@@ -5204,7 +5204,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / PLATE 04">
-      <svg viewBox="0 0 961 660" data-reader-fit="width-first" data-layout-contract="readable-v2" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="">
+      <svg viewBox="0 0 985 660" data-reader-fit="width-first" data-layout-contract="readable-v2" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="">
         <title id="archify-diagram-title">gabo-ai: per-change SDLC flow</title>
         <desc id="archify-diagram-description">Only the workers run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).</desc>
         <!-- Definitions -->
@@ -5251,16 +5251,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Swimlanes -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="40" y="52" width="905" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-0" x="40" y="52" width="929" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="74" class="t-muted" font-size="10" font-weight="600">01 / Owner</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="40" y="178" width="905" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-1" x="40" y="178" width="929" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="200" class="t-muted" font-size="10" font-weight="600">02 / Main session (skills)</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="40" y="304" width="905" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-2" x="40" y="304" width="929" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="326" class="t-muted" font-size="10" font-weight="600">03 / Subagents</text>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="40" y="430" width="905" height="106" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="lane" data-composition-frame-id="lane-3" x="40" y="430" width="929" height="106" rx="10" class="c-lane" stroke-width="1"/>
         <text x="54" y="452" class="t-muted" font-size="10" font-weight="600">04 / Script, GitHub and CI</text>
 
         <!-- Phase headers -->
@@ -5271,16 +5271,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Edge paths -->
         <path data-edge-from="idea" data-edge-to="assistant" data-edge-label="idea" data-edge-key="0" data-edge-id="e1" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="72,120;20,120;20,246;48,246" d="M 72 120 L 28 120 Q 20 120 20 128 L 20 238 Q 20 246 28 246 L 48 246" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.4" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="reviewer" data-edge-to="intent" data-edge-label="clean merge" data-edge-key="1" data-edge-id="e10" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="586,498;656.8,498" d="M 586 498 L 656.8 498" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="intent" data-edge-to="merges" data-edge-label="intent PR" data-edge-key="2" data-edge-id="e11" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="718.8,464;718.8,154" d="M 718.8 464 L 718.8 154" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.4" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="merges" data-edge-to="release" data-edge-label="release" data-edge-key="3" data-edge-id="e12" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="780.8,120;874.8,120;874.8,464" d="M 780.8 120 L 866.8 120 Q 874.8 120 874.8 128 L 874.8 464" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="assistant" data-edge-to="directiva" data-edge-label="new change" data-edge-key="4" data-edge-id="e2" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="188,239;252,239;252,338" d="M 188 239 L 244 239 Q 252 239 252 247 L 252 338" class="a-emphasis" data-animate="edge" style="--step:11" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="directiva" data-edge-to="accept" data-edge-label="spec.md" data-edge-key="5" data-edge-id="e3" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="290,338;290,113;372,113" d="M 290 338 L 290 121 Q 290 113 298 113 L 372 113" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="accept" data-edge-to="directiva" data-edge-label="plan, tasks" data-edge-key="6" data-edge-id="e4" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="372,132;330,132;330,372;312,372" d="M 372 132 L 338 132 Q 330 132 330 140 L 330 364 Q 330 372 322 372 L 312 372" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="assistant" data-edge-to="workers" data-edge-label="wave: launches tasks" data-edge-key="7" data-edge-id="e6" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="188,258;204,258;204,426;418,426;418,406" d="M 188 258 L 196 258 Q 204 258 204 266 L 204 418 Q 204 426 212 426 L 410 426 Q 418 426 418 418 L 418 406" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="reviewer" data-edge-to="intent" data-edge-label="clean merge" data-edge-key="1" data-edge-id="e10" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="610,498;680.8,498" d="M 610 498 L 680.8 498" class="a-emphasis" data-animate="edge" style="--step:3" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="intent" data-edge-to="merges" data-edge-label="intent PR" data-edge-key="2" data-edge-id="e11" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="742.8,464;742.8,154" d="M 742.8 464 L 742.8 154" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="merges" data-edge-to="release" data-edge-label="release" data-edge-key="3" data-edge-id="e12" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="804.8,120;898.8,120;898.8,464" d="M 804.8 120 L 890.8 120 Q 898.8 120 898.8 128 L 898.8 464" class="a-emphasis" data-animate="edge" style="--step:5" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="assistant" data-edge-to="directiva" data-edge-label="new change" data-edge-key="4" data-edge-id="e2" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="188,239;254,239;254,338" d="M 188 239 L 246 239 Q 254 239 254 247 L 254 338" class="a-emphasis" data-animate="edge" style="--step:11" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="directiva" data-edge-to="accept" data-edge-label="spec.md" data-edge-key="5" data-edge-id="e3" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="292,338;292,113;396,113" d="M 292 338 L 292 121 Q 292 113 300 113 L 396 113" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="accept" data-edge-to="directiva" data-edge-label="plan, tasks" data-edge-key="6" data-edge-id="e4" data-composition-routing="workflow-v2-auto" data-edge-role="return" data-composition-points="396,132;344,132;344,372;316,372" d="M 396 132 L 352 132 Q 344 132 344 140 L 344 364 Q 344 372 336 372 L 316 372" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="assistant" data-edge-to="workers" data-edge-label="wave: launches tasks" data-edge-key="7" data-edge-id="e6" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="188,258;204,258;204,426;442,426;442,406" d="M 188 258 L 196 258 Q 204 258 204 266 L 204 418 Q 204 426 212 426 L 434 426 Q 442 426 442 418 L 442 406" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="assistant" data-edge-to="planrev" data-edge-label="critical question" data-edge-key="8" data-edge-id="e7" data-composition-routing="workflow-v2-auto" data-edge-role="async" data-composition-points="118,280;118,306;32,306;32,372;48,372" d="M 118 280 L 118 298 Q 118 306 110 306 L 40 306 Q 32 306 32 314 L 32 364 Q 32 372 40 372 L 48 372" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
-        <path data-edge-from="workers" data-edge-to="reviewer" data-edge-label="opens PR" data-edge-key="9" data-edge-id="e8" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="492,372;538,372;538,464" d="M 492 372 L 530 372 Q 538 372 538 380 L 538 464" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="reviewer" data-edge-to="workers" data-edge-label="fix round, max 4" data-edge-key="10" data-edge-id="e9" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="490,498;442,498;442,406" d="M 490 498 L 450 498 Q 442 498 442 490 L 442 406" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="workers" data-edge-to="reviewer" data-edge-label="opens PR" data-edge-key="9" data-edge-id="e8" data-composition-routing="workflow-v2-auto" data-edge-role="" data-composition-points="466,406;466,498;514,498" d="M 466 406 L 466 490 Q 466 498 474 498 L 514 498" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="reviewer" data-edge-to="workers" data-edge-label="fix round, max 4" data-edge-key="10" data-edge-id="e9" data-composition-routing="workflow-v2-auto" data-edge-role="branch" data-composition-points="562,464;562,288;442,288;442,338" d="M 562 464 L 562 296 Q 562 288 554 288 L 450 288 Q 442 288 442 296 L 442 338" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
 
         <!-- Nodes -->
         <g id="node-idea" data-node-id="idea" data-node-label="Idea" tabindex="0" role="button" aria-label="Focus Idea, product idea, Owner" aria-pressed="false" data-node-kind="external" data-node-sublabel="product idea" data-node-tag="person" data-node-context="Owner">
@@ -5298,28 +5298,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-accept" data-node-id="accept" data-node-label="Accepts spec" tabindex="0" role="button" aria-label="Focus Accepts spec, spec.md gate, Owner" aria-pressed="false" data-node-kind="security" data-node-sublabel="spec.md gate" data-node-tag="person" data-node-context="Owner">
           <title>Accepts spec · spec.md gate · Owner · person</title>
-          <rect x="372" y="86" width="92" height="68" rx="8" class="c-mask"/>
-          <rect x="372" y="86" width="92" height="68" rx="8" class="c-security" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(378 92) scale(0.6875)">
+          <rect x="396" y="86" width="92" height="68" rx="8" class="c-mask"/>
+          <rect x="396" y="86" width="92" height="68" rx="8" class="c-security" data-animate="node" style="--step:8" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(402 92) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="418" y="118.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Accepts spec</text>
-          <text data-detail="context" x="418" y="133.1" class="t-muted" font-size="8" text-anchor="middle">spec.md gate</text>
-        <text data-detail="fine" x="418" y="145.9" class="t-security" font-size="7" text-anchor="middle">person</text>
+          <text data-node-label="" data-detail-anchor="" x="442" y="118.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Accepts spec</text>
+          <text data-detail="context" x="442" y="133.1" class="t-muted" font-size="8" text-anchor="middle">spec.md gate</text>
+        <text data-detail="fine" x="442" y="145.9" class="t-security" font-size="7" text-anchor="middle">person</text>
         </g>
 
         <g id="node-merges" data-node-id="merges" data-node-label="Merges and releases" tabindex="0" role="button" aria-label="Focus Merges and releases, intent PR, release, Owner" aria-pressed="false" data-node-kind="security" data-node-sublabel="intent PR, release" data-node-tag="person" data-node-context="Owner">
           <title>Merges and releases · intent PR, release · Owner · person</title>
-          <rect x="656.8" y="86" width="124" height="68" rx="8" class="c-mask"/>
-          <rect x="656.8" y="86" width="124" height="68" rx="8" class="c-security" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(662.8 92) scale(0.6875)">
+          <rect x="680.8" y="86" width="124" height="68" rx="8" class="c-mask"/>
+          <rect x="680.8" y="86" width="124" height="68" rx="8" class="c-security" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(686.8 92) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="718.8" y="117.2" class="t-primary" font-size="10.1" font-weight="600" text-anchor="middle">Merges and releases</text>
-          <text data-detail="context" x="718.8" y="131.9" class="t-muted" font-size="8" text-anchor="middle">intent PR, release</text>
-        <text data-detail="fine" x="718.8" y="144.7" class="t-security" font-size="7" text-anchor="middle">person</text>
+          <text data-node-label="" data-detail-anchor="" x="742.8" y="117.2" class="t-primary" font-size="10.1" font-weight="600" text-anchor="middle">Merges and releases</text>
+          <text data-detail="context" x="742.8" y="131.9" class="t-muted" font-size="8" text-anchor="middle">intent PR, release</text>
+        <text data-detail="fine" x="742.8" y="144.7" class="t-security" font-size="7" text-anchor="middle">person</text>
         </g>
 
         <g id="node-assistant" data-node-id="assistant" data-node-label="Assistant" tabindex="0" role="button" aria-label="Focus Assistant, single contact, wave report, Main session (skills)" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="single contact, wave report" data-node-tag="main session" data-node-context="Main session (skills)">
@@ -5351,63 +5351,63 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-directiva" data-node-id="directiva" data-node-label="Directiva" tabindex="0" role="button" aria-label="Focus Directiva, gabo-pm, gabo-dev-lead, Subagents" aria-pressed="false" data-node-kind="backend" data-node-sublabel="gabo-pm, gabo-dev-lead" data-node-tag="subagent" data-node-context="Subagents">
           <title>Directiva · gabo-pm, gabo-dev-lead · Subagents · subagent</title>
-          <rect x="220" y="338" width="92" height="68" rx="8" class="c-mask"/>
-          <rect x="220" y="338" width="92" height="68" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <rect x="220" y="338" width="96" height="68" rx="8" class="c-mask"/>
+          <rect x="220" y="338" width="96" height="68" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(226 344) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="268.7" y="359" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Directiva</text>
-          <text data-detail="context" x="266" y="376" class="t-muted" font-size="6.3" text-anchor="middle">gabo-pm, gabo-dev-lead</text>
-        <text data-detail="fine" x="266" y="394" class="t-backend" font-size="7" text-anchor="middle">subagent</text>
+          <text data-detail="context" x="268" y="376" class="t-muted" font-size="6.6" text-anchor="middle">gabo-pm, gabo-dev-lead</text>
+        <text data-detail="fine" x="268" y="394" class="t-backend" font-size="7" text-anchor="middle">subagent</text>
         </g>
 
-        <g id="node-workers" data-node-id="workers" data-node-label="Workers x N" tabindex="0" role="button" aria-label="Focus Workers x N, gabo-worker-coder, 1 per task, Subagents" aria-pressed="false" data-node-kind="backend" data-node-sublabel="gabo-worker-coder, 1 per task" data-node-tag="subagent, parallel" data-node-context="Subagents">
-          <title>Workers x N · gabo-worker-coder, 1 per task · Subagents · subagent, parallel</title>
-          <rect x="344" y="338" width="148" height="68" rx="8" class="c-mask"/>
-          <rect x="344" y="338" width="148" height="68" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(350 344) scale(0.6875)">
+        <g id="node-workers" data-node-id="workers" data-node-label="Workers x N" tabindex="0" role="button" aria-label="Focus Workers x N, coder, docs, design, math; 1 per task, Subagents" aria-pressed="false" data-node-kind="backend" data-node-sublabel="coder, docs, design, math; 1 per task" data-node-tag="subagent, parallel" data-node-context="Subagents">
+          <title>Workers x N · coder, docs, design, math; 1 per task · Subagents · subagent, parallel</title>
+          <rect x="348" y="338" width="188" height="68" rx="8" class="c-mask"/>
+          <rect x="348" y="338" width="188" height="68" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(354 344) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="418" y="359" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Workers x N</text>
-          <text data-detail="context" x="418" y="376" class="t-muted" font-size="8" text-anchor="middle">gabo-worker-coder, 1 per task</text>
-        <text data-detail="fine" x="418" y="394" class="t-backend" font-size="7" text-anchor="middle">subagent, parallel</text>
+          <text data-node-label="" data-detail-anchor="" x="442" y="359" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Workers x N</text>
+          <text data-detail="context" x="442" y="376" class="t-muted" font-size="8" text-anchor="middle">coder, docs, design, math; 1 per task</text>
+        <text data-detail="fine" x="442" y="394" class="t-backend" font-size="7" text-anchor="middle">subagent, parallel</text>
         </g>
 
         <g id="node-reviewer" data-node-id="reviewer" data-node-label="Reviewer script" tabindex="0" role="button" aria-label="Focus Reviewer script, checks, code read, Script, GitHub and CI" aria-pressed="false" data-node-kind="security" data-node-sublabel="checks, code read" data-node-tag="script" data-node-context="Script, GitHub and CI">
           <title>Reviewer script · checks, code read · Script, GitHub and CI · script</title>
-          <rect x="490" y="464" width="96" height="68" rx="8" class="c-mask"/>
-          <rect x="490" y="464" width="96" height="68" rx="8" class="c-security" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(496 470) scale(0.6875)">
+          <rect x="514" y="464" width="96" height="68" rx="8" class="c-mask"/>
+          <rect x="514" y="464" width="96" height="68" rx="8" class="c-security" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(520 470) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="538" y="494.7" class="t-primary" font-size="9.7" font-weight="600" text-anchor="middle">Reviewer script</text>
-          <text data-detail="context" x="538" y="509.3" class="t-muted" font-size="8" text-anchor="middle">checks, code read</text>
-        <text data-detail="fine" x="538" y="522.1" class="t-security" font-size="7" text-anchor="middle">script</text>
+          <text data-node-label="" data-detail-anchor="" x="562" y="494.7" class="t-primary" font-size="9.7" font-weight="600" text-anchor="middle">Reviewer script</text>
+          <text data-detail="context" x="562" y="509.3" class="t-muted" font-size="8" text-anchor="middle">checks, code read</text>
+        <text data-detail="fine" x="562" y="522.1" class="t-security" font-size="7" text-anchor="middle">script</text>
         </g>
 
         <g id="node-intent" data-node-id="intent" data-node-label="Intent branch" tabindex="0" role="button" aria-label="Focus Intent branch, clean PRs merge into dev, Script, GitHub and CI" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="clean PRs merge into dev" data-node-tag="GitHub/CI" data-node-context="Script, GitHub and CI">
           <title>Intent branch · clean PRs merge into dev · Script, GitHub and CI · GitHub/CI</title>
-          <rect x="656.8" y="464" width="124" height="68" rx="8" class="c-mask"/>
-          <rect x="656.8" y="464" width="124" height="68" rx="8" class="c-cloud" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(662.8 470) scale(0.6875)">
+          <rect x="680.8" y="464" width="124" height="68" rx="8" class="c-mask"/>
+          <rect x="680.8" y="464" width="124" height="68" rx="8" class="c-cloud" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(686.8 470) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="718.8" y="485" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Intent branch</text>
-          <text data-detail="context" x="718.8" y="502" class="t-muted" font-size="8" text-anchor="middle">clean PRs merge into dev</text>
-        <text data-detail="fine" x="718.8" y="520" class="t-cloud" font-size="7" text-anchor="middle">GitHub/CI</text>
+          <text data-node-label="" data-detail-anchor="" x="742.8" y="485" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Intent branch</text>
+          <text data-detail="context" x="742.8" y="502" class="t-muted" font-size="8" text-anchor="middle">clean PRs merge into dev</text>
+        <text data-detail="fine" x="742.8" y="520" class="t-cloud" font-size="7" text-anchor="middle">GitHub/CI</text>
         </g>
 
         <g id="node-release" data-node-id="release" data-node-label="Release" tabindex="0" role="button" aria-label="Focus Release, npm packages, signed CLI, Script, GitHub and CI" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="npm packages, signed CLI" data-node-tag="GitHub/CI" data-node-context="Script, GitHub and CI">
           <title>Release · npm packages, signed CLI · Script, GitHub and CI · GitHub/CI</title>
-          <rect x="812.8" y="464" width="124" height="68" rx="8" class="c-mask"/>
-          <rect x="812.8" y="464" width="124" height="68" rx="8" class="c-cloud" data-animate="node" style="--step:6" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(818.8 470) scale(0.6875)">
+          <rect x="836.8" y="464" width="124" height="68" rx="8" class="c-mask"/>
+          <rect x="836.8" y="464" width="124" height="68" rx="8" class="c-cloud" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(842.8 470) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="874.8" y="485" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Release</text>
-          <text data-detail="context" x="874.8" y="502" class="t-muted" font-size="8" text-anchor="middle">npm packages, signed CLI</text>
-        <text data-detail="fine" x="874.8" y="520" class="t-cloud" font-size="7" text-anchor="middle">GitHub/CI</text>
+          <text data-node-label="" data-detail-anchor="" x="898.8" y="485" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Release</text>
+          <text data-detail="context" x="898.8" y="502" class="t-muted" font-size="8" text-anchor="middle">npm packages, signed CLI</text>
+        <text data-detail="fine" x="898.8" y="520" class="t-cloud" font-size="7" text-anchor="middle">GitHub/CI</text>
         </g>
 
         <!-- Edge labels -->
@@ -5416,44 +5416,44 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <text x="46" y="110" class="t-muted" font-size="8" text-anchor="middle">idea</text>
         </g>
         <g data-detail="context" data-edge-from="reviewer" data-edge-to="intent" data-edge-label="clean merge" data-edge-key="1" data-edge-id="e10">
-          <rect x="590" y="478" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="621.4" y="488" class="t-edge-emphasis" font-size="8" text-anchor="middle">clean merge</text>
+          <rect x="614" y="478" width="62.8" height="14" rx="3" class="c-mask"/>
+          <text x="645.4" y="488" class="t-edge-emphasis" font-size="8" text-anchor="middle">clean merge</text>
         </g>
         <g data-detail="context" data-edge-from="intent" data-edge-to="merges" data-edge-label="intent PR" data-edge-key="2" data-edge-id="e11">
-          <rect x="692.1999999999999" y="299" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="718.8" y="309" class="t-muted" font-size="8" text-anchor="middle">intent PR</text>
+          <rect x="716.1999999999999" y="299" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="742.8" y="309" class="t-muted" font-size="8" text-anchor="middle">intent PR</text>
         </g>
         <g data-detail="context" data-edge-from="merges" data-edge-to="release" data-edge-label="release" data-edge-key="3" data-edge-id="e12">
-          <rect x="806" y="100" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="827.8" y="110" class="t-edge-emphasis" font-size="8" text-anchor="middle">release</text>
+          <rect x="830" y="100" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="851.8" y="110" class="t-edge-emphasis" font-size="8" text-anchor="middle">release</text>
         </g>
         <g data-detail="context" data-edge-from="assistant" data-edge-to="directiva" data-edge-label="new change" data-edge-key="4" data-edge-id="e2">
-          <rect x="191" y="219" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="220" y="229" class="t-edge-emphasis" font-size="8" text-anchor="middle">new change</text>
+          <rect x="192" y="219" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="221" y="229" class="t-edge-emphasis" font-size="8" text-anchor="middle">new change</text>
         </g>
         <g data-detail="context" data-edge-from="directiva" data-edge-to="accept" data-edge-label="spec.md" data-edge-key="5" data-edge-id="e3">
-          <rect x="309.2" y="93" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="331" y="103" class="t-edge-emphasis" font-size="8" text-anchor="middle">spec.md</text>
+          <rect x="322.2" y="93" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="344" y="103" class="t-edge-emphasis" font-size="8" text-anchor="middle">spec.md</text>
         </g>
         <g data-detail="context" data-edge-from="accept" data-edge-to="directiva" data-edge-label="plan, tasks" data-edge-key="6" data-edge-id="e4">
-          <rect x="298.6" y="242" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="330" y="252" class="t-muted" font-size="8" text-anchor="middle">plan, tasks</text>
+          <rect x="312.6" y="242" width="62.8" height="14" rx="3" class="c-mask"/>
+          <text x="344" y="252" class="t-muted" font-size="8" text-anchor="middle">plan, tasks</text>
         </g>
         <g data-detail="context" data-edge-from="assistant" data-edge-to="workers" data-edge-label="wave: launches tasks" data-edge-key="7" data-edge-id="e6">
-          <rect x="258" y="406" width="106" height="14" rx="3" class="c-mask"/>
-          <text x="311" y="416" class="t-edge-emphasis" font-size="8" text-anchor="middle">wave: launches tasks</text>
+          <rect x="270" y="406" width="106" height="14" rx="3" class="c-mask"/>
+          <text x="323" y="416" class="t-edge-emphasis" font-size="8" text-anchor="middle">wave: launches tasks</text>
         </g>
         <g data-detail="context" data-edge-from="assistant" data-edge-to="planrev" data-edge-label="critical question" data-edge-key="8" data-edge-id="e7">
           <rect x="29.200000000000003" y="286" width="91.6" height="14" rx="3" class="c-mask"/>
           <text x="75" y="296" class="t-edge-dashed" font-size="8" text-anchor="middle">critical question</text>
         </g>
         <g data-detail="context" data-edge-from="workers" data-edge-to="reviewer" data-edge-label="opens PR" data-edge-key="9" data-edge-id="e8">
-          <rect x="490.8" y="352" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="515" y="362" class="t-edge-emphasis" font-size="8" text-anchor="middle">opens PR</text>
+          <rect x="465.8" y="478" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="490" y="488" class="t-edge-emphasis" font-size="8" text-anchor="middle">opens PR</text>
         </g>
         <g data-detail="context" data-edge-from="reviewer" data-edge-to="workers" data-edge-label="fix round, max 4" data-edge-key="10" data-edge-id="e9">
-          <rect x="398.6" y="442" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="442" y="452" class="t-edge-dashed" font-size="8" text-anchor="middle">fix round, max 4</text>
+          <rect x="458.6" y="268" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="502" y="278" class="t-edge-dashed" font-size="8" text-anchor="middle">fix round, max 4</text>
         </g>
 
         <!-- Legend -->

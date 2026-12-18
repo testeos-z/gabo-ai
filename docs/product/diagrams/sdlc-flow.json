@@ -78,7 +78,7 @@
       "col": 2,
       "type": "backend",
       "label": "Workers x N",
-      "sublabel": "gabo-worker-coder, 1 per task",
+      "sublabel": "coder, docs, design, math; 1 per task",
       "tag": "subagent, parallel"
     },
     {
