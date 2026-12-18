@@ -174,9 +174,9 @@ flowchart TD
   trace -- ok --> wave[Assistant starts the wave of this intent]
   wave --> cycle[Cycle: this intent's unblocked tasks, launch coders]
   cycle --> coders[Coders: implement, open PR]
-  coders --> review[Reviewer: checks + agent review, VERDICT]
+  coders --> review[Reviewer: checks + code read, VERDICT]
   review -- changes --> coders
-  review -- approve --> taskclose[Merge; coder closes its task and cleans up]
+  review -- approve --> taskclose[Auto-merge into the intent branch; coder closes its task and cleans up]
   taskclose --> report[Cycle: wave-close sweep, wave report]
   coders -- question --> q{Critical?}
   q -- no --> mode{Mode}

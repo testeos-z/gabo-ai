@@ -130,8 +130,8 @@ After setup, open your agent in the project and talk to the assistant, your sing
 1. Describe a change. The PM agent writes its intent and spec.
 2. Read the spec and accept it. The dev lead writes the plan and the task issues.
 3. Ask for the wave. The assistant runs the `gabo-cycle` skill in your main session: it claims the intent on its issue, then its unblocked tasks, creates worktrees and launches coders, up to `parallelism`.
-4. Each PR goes through the reviewer, which merges clean ones into `dev`.
-5. You get a wave report. When the work is ready, merge `dev` into `main`.
+4. Each task PR goes through the reviewer, which merges clean ones into its intent branch. The intent PR into `dev` follows.
+5. You get a wave report. When the work is ready, you merge `dev` into `main`; the npm packages and the signed CLI tag follow.
 
 Coder questions travel straight to the assistant, which runs the cycle in the main session. In `manual` mode it asks you one question at a time; in `auto` mode it decides and records each decision with its reason. See the [app flow](docs/product/APP_FLOW.md#j3-run-a-wave-without-watching-r4-r5-r15).
 

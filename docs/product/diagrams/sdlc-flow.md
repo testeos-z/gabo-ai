@@ -21,16 +21,16 @@ flowchart TD
   subgraph wave["Wave (repeats): main session runs the gabo-cycle skill"]
     launch["Assistant: launches the wave, does not block"]
     cycle["gabo-cycle skill: claims unblocked tasks<br/>launches one coder per task"]
-    coder["gabo-coder x N: own worktree<br/>methodology from gabo.yaml"]
-    script["Reviewer script: separate process<br/>clean clone, checks and agent review of spec.md and plan.md"]
+    coder["gabo-coder x N: own worktree<br/>engine from runtimes.coder, test-first"]
+    script["Reviewer script: separate process<br/>clean clone, checks and code read against spec.md and plan.md"]
     report["Assistant: receives the wave report"]
     memory[("Memory: decisions, reports, ledger")]
   end
 
-  subgraph ship["Review, production and questions"]
-    merge["PR to dev, merge<br/>CI/CD and deterministic hooks"]
-    gate{{"Production gate<br/>only the owner crosses it"}}
-    prod([Ready for production])
+  subgraph ship["Review, release and questions"]
+    merge["Intent branch: task PRs auto-merge when clean<br/>human-only paths wait for the owner"]
+    gate{{"Release gate<br/>owner: intent PR to dev, then release"}}
+    prod([Released: npm packages, signed CLI tag])
   end
 
   subgraph float["Floating questions"]
@@ -57,7 +57,7 @@ flowchart TD
   coder -->|outcome| cycle
   cycle -->|wave report| report
   report -->|records| memory
-  merge -->|ready for prod| gate
+  merge -->|intent PR to dev| gate
   gate --> prod
   prod -->|prod signal: new intent.md| idea
 
@@ -77,4 +77,5 @@ flowchart TD
 - The only subagents are `gabo-pm`, `gabo-dev-lead`, `gabo-db-master`, `gabo-frontend`, `gabo-plan-reviewer` and one `gabo-coder` per task. `gabo-cycle` is a skill run by the main session, and the reviewer is a script, not an agent.
 - No edge goes from one gabo agent to another. A coder question travels in its outcome to the main session, which relays it (dotted path).
 - Floating questions never stop the wave: only the task that depends on the answer is BLOCKED.
+- Task PRs target the intent branch; only the intent PR goes to `dev`, and the release from `dev` to `main` is the owner's.
 - The production gate belongs to the owner; the agent never crosses it.

@@ -3,8 +3,8 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "gabo-ai: per-change SDLC flow",
-    "subtitle": "One intent, from the owner idea to production. The main session runs the wave; each coder is one subagent.",
-    "output": ".archify/workflow-sdlc-flow-20261113-183046/sdlc-flow.html",
+    "subtitle": "One intent, from the owner idea to release. The main session runs the wave; each coder is one subagent, on any of the four engines.",
+    "output": "sdlc-flow.html",
     "quality_profile": "showcase",
     "locale": "en"
   },
@@ -178,7 +178,7 @@
       "type": "security",
       "width": 120,
       "label": "Reviewer script",
-      "sublabel": "clean clone, checks",
+      "sublabel": "checks, code read",
       "tag": "VERDICT line"
     },
     {
@@ -187,8 +187,9 @@
       "col": 5,
       "type": "cloud",
       "width": 120,
-      "label": "Merge to dev",
-      "sublabel": "clean or human merge"
+      "label": "Intent branch",
+      "sublabel": "clean PRs merge",
+      "tag": "human-only paths wait"
     },
     {
       "id": "report",
@@ -205,8 +206,8 @@
       "col": 5,
       "type": "security",
       "width": 120,
-      "label": "Production gate",
-      "sublabel": "owner: dev to main",
+      "label": "Release gate",
+      "sublabel": "owner releases",
       "tag": "agent never crosses"
     }
   ],
@@ -301,7 +302,7 @@
       "from": "merge",
       "to": "gate",
       "variant": "emphasis",
-      "label": "ready for production"
+      "label": "intent PR to dev, then release"
     },
     {
       "id": "launch-lead",
@@ -342,7 +343,7 @@
       "title": "Owner gates",
       "items": [
         "Spec acceptance is the owner's; no agent accepts a spec",
-        "Production: the owner releases dev to main"
+        "Human-only paths (.claude/, .github/, AGENTS.md, gabo.yaml) merge only with the owner"
       ]
     },
     {
@@ -359,6 +360,15 @@
       "items": [
         "Coder questions return in its outcome; the main session relays them to gabo-dev-lead, then gabo-pm and the owner",
         "Only the task that depends on an answer is BLOCKED"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Release",
+      "items": [
+        "Owner merges dev to main; versions follow STABLE.FEAT.FIX in steps of two",
+        "Push to main syncs opencode/pkg-up and pi/pkg-up; their workflows publish to npm",
+        "Tag apps/cli/vX.Y.Z builds the CLI and signs its archives"
       ]
     }
   ]
