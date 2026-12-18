@@ -1,6 +1,6 @@
 # Team flow: one subagent layer
 
-The assistant runs the wave in the main session. Its only subagents are the directiva agents, the plan reviewer and one `gabo-coder` per task. No gabo agent launches another agent. Each coder starts the user-level reviewer script as a separate process in a clean clone of the repository. Intent 0015 (spec in PR #475, not yet on `dev`) defines this graph.
+The assistant runs the wave in the main session. Its only subagents are the directiva agents, the plan reviewer and one `gabo-coder` per task. No gabo agent launches another agent. Each coder starts the user-level reviewer script as a separate process in a clean clone of the repository. Intent 0015 (spec in PR #475, not yet on `dev`) defines this graph. The single subagent layer and the delegate-by-reason rule (intent 0021) follow the guidance in [Crear agentes: cuándo integrar subagentes en el ciclo principal de tu agente](https://claude.com/es/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) (Claude, 2026-10-22): one agent loop by default, with subagents only for measurable context overload, parallel tasks with disposable context, or tool-choice conflicts.
 
 ```mermaid
 flowchart TD
