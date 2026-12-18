@@ -78,7 +78,7 @@
       "col": 2,
       "type": "backend",
       "label": "Workers x N",
-      "sublabel": "coder, docs, design, math; 1 per task",
+      "sublabel": "profile per task: built-in or custom",
       "tag": "subagent, parallel"
     },
     {

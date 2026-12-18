@@ -1,6 +1,6 @@
 # Team flow: one subagent layer
 
-The assistant runs the wave in the main session. Its only subagents are the directiva agents, the plan reviewer and one `gabo-worker-<profile>` per task (coder, docs, design or math; the assistant proposes the profile before the wave). No gabo agent launches another agent. Each worker starts the user-level reviewer script as a separate process in a clean clone of the repository. Intent 0015 (spec in PR #475, not yet on `dev`) defines this graph. The single subagent layer and the delegate-by-reason rule (intent 0021) follow the guidance in [Crear agentes: cuándo integrar subagentes en el ciclo principal de tu agente](https://claude.com/es/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) (Claude, 2026-10-22): one agent loop by default, with subagents only for measurable context overload, parallel tasks with disposable context, or tool-choice conflicts.
+The assistant runs the wave in the main session. Its only subagents are the directiva agents, the plan reviewer and each worker is `gabo-worker-<profile>`, one per task; built-in profiles are coder, docs, design and math, and the assistant can propose a custom profile, which the owner approves before it is built (gabo-workers skill). No gabo agent launches another agent. Each worker starts the user-level reviewer script as a separate process in a clean clone of the repository. Intent 0015 (spec in PR #475, not yet on `dev`) defines this graph. The single subagent layer and the delegate-by-reason rule (intent 0021) follow the guidance in [Crear agentes: cuándo integrar subagentes en el ciclo principal de tu agente](https://claude.com/es/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) (Claude, 2026-10-22): one agent loop by default, with subagents only for measurable context overload, parallel tasks with disposable context, or tool-choice conflicts.
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
   end
 
   subgraph wave["Wave subagents: one per task, in its worktree"]
-    worker["gabo-worker x N: coder, docs, design, math"]
+    worker["gabo-worker x N: built-in or custom profile"]
   end
 
   script["Reviewer script<br/>separate process, clean clone"]
