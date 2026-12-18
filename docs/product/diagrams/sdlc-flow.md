@@ -68,6 +68,7 @@ flowchart TD
 
 ## Reading the graph
 
+- Runs as: the Assistant, gabo-cycle and Wave report run in the main session with skills and no subagent; gabo-pm, gabo-dev-lead, gabo-plan-reviewer and one gabo-coder per task are subagents; the Reviewer script is a separate process, not an agent; tracker, GitHub and CI items are not agents. Only the coders run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).
 - The subagents are `gabo-pm`, `gabo-dev-lead`, `gabo-plan-reviewer` and one `gabo-coder` per task. `gabo-cycle` is a skill run by the main session, and the reviewer is a script, not an agent.
 - A coder question travels in its outcome to the main session, which relays it (dotted path). Only the task that depends on the answer is BLOCKED.
 - Task PRs target the intent branch; only the intent PR goes to `dev`. The release from `dev` to `main` and the tag are the owner's decisions.

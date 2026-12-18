@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "gabo-ai: per-change SDLC flow",
-    "subtitle": "One intent, from owner idea to release. The main session runs the wave; each coder is one subagent on one of the four engines.",
+    "subtitle": "One intent, from owner idea to release. Only the coders run in parallel; everything else stays in the main session unless a named reason holds (intent 0021).",
     "output": "sdlc-flow.html",
     "quality_profile": "showcase",
     "locale": "en"
@@ -96,7 +96,7 @@
       "col": 0,
       "type": "external",
       "label": "Owner",
-      "sublabel": "product idea"
+      "sublabel": "person"
     },
     {
       "id": "ctx",
@@ -104,7 +104,7 @@
       "col": 0,
       "type": "frontend",
       "label": "Assistant",
-      "sublabel": "context, PRD, TRD"
+      "sublabel": "main session"
     },
     {
       "id": "pm",
@@ -112,7 +112,7 @@
       "col": 1,
       "type": "backend",
       "label": "gabo-pm",
-      "sublabel": "writes intent and spec",
+      "sublabel": "subagent: intent, spec",
       "tag": "UX, DB when needed"
     },
     {
@@ -121,7 +121,7 @@
       "col": 1,
       "type": "security",
       "label": "Owner accepts",
-      "sublabel": "spec.md gate"
+      "sublabel": "person: spec gate"
     },
     {
       "id": "lead",
@@ -129,7 +129,7 @@
       "col": 2,
       "type": "backend",
       "label": "gabo-dev-lead",
-      "sublabel": "writes plan.md"
+      "sublabel": "subagent: plan"
     },
     {
       "id": "tasks",
@@ -137,7 +137,7 @@
       "col": 2,
       "type": "database",
       "label": "Task issues T###",
-      "sublabel": "blocked-by links"
+      "sublabel": "tracker: T### links"
     },
     {
       "id": "block",
@@ -145,7 +145,7 @@
       "col": 3,
       "type": "database",
       "label": "Plan change",
-      "sublabel": "issue and PR",
+      "sublabel": "tracker: issue, PR",
       "tag": "owner present: debate"
     },
     {
@@ -154,7 +154,7 @@
       "col": 3,
       "type": "backend",
       "label": "gabo-plan-reviewer",
-      "sublabel": "owner absent only"
+      "sublabel": "subagent: fresh"
     },
     {
       "id": "launch",
@@ -162,7 +162,7 @@
       "col": 3,
       "type": "frontend",
       "label": "gabo-cycle",
-      "sublabel": "claims intent, tasks"
+      "sublabel": "main session"
     },
     {
       "id": "coder",
@@ -170,7 +170,7 @@
       "col": 4,
       "type": "backend",
       "label": "gabo-coder x N",
-      "sublabel": "worktree, test-first, PR"
+      "sublabel": "subagent: 1 per task"
     },
     {
       "id": "script",
@@ -178,7 +178,7 @@
       "col": 5,
       "type": "security",
       "label": "Reviewer script",
-      "sublabel": "checks, code read",
+      "sublabel": "script: not an agent",
       "tag": "VERDICT line"
     },
     {
@@ -187,7 +187,7 @@
       "col": 5,
       "type": "cloud",
       "label": "Intent branch",
-      "sublabel": "clean PRs merge",
+      "sublabel": "GitHub/CI: clean PRs",
       "tag": "human-only paths: owner merges"
     },
     {
@@ -196,7 +196,7 @@
       "col": 5,
       "type": "frontend",
       "label": "Wave report",
-      "sublabel": "measures, questions"
+      "sublabel": "main session"
     },
     {
       "id": "intentpr",
@@ -204,7 +204,7 @@
       "col": 0,
       "type": "cloud",
       "label": "Intent PR",
-      "sublabel": "intent branch to dev",
+      "sublabel": "GitHub/CI: to dev",
       "tag": "owner merges"
     },
     {
@@ -213,7 +213,7 @@
       "col": 0,
       "type": "security",
       "label": "Release decision",
-      "sublabel": "owner starts release",
+      "sublabel": "person: decides",
       "tag": "steps of two"
     },
     {
@@ -222,7 +222,7 @@
       "col": 1,
       "type": "cloud",
       "label": "Version bump on dev",
-      "sublabel": "STABLE.FEAT.FIX, notes",
+      "sublabel": "GitHub/CI: version",
       "tag": "management review"
     },
     {
@@ -231,7 +231,7 @@
       "col": 2,
       "type": "cloud",
       "label": "Release PR",
-      "sublabel": "dev into main",
+      "sublabel": "GitHub/CI: to main",
       "tag": "owner merges"
     },
     {
@@ -240,7 +240,7 @@
       "col": 3,
       "type": "backend",
       "label": "Sync workflows",
-      "sublabel": "main into pkg-up branches"
+      "sublabel": "GitHub/CI: sync"
     },
     {
       "id": "publish",
@@ -248,7 +248,7 @@
       "col": 4,
       "type": "backend",
       "label": "Publish workflows",
-      "sublabel": "npm: opencode and pi"
+      "sublabel": "GitHub/CI: npm"
     },
     {
       "id": "tag",
@@ -256,7 +256,7 @@
       "col": 5,
       "type": "security",
       "label": "Owner tags",
-      "sublabel": "apps/cli/vX.Y.Z on main"
+      "sublabel": "person: tag"
     },
     {
       "id": "relcli",
@@ -264,7 +264,7 @@
       "col": 5,
       "type": "cloud",
       "label": "Release CLI workflow",
-      "sublabel": "signed archives, checksums",
+      "sublabel": "GitHub/CI: release",
       "tag": "GitHub release"
     }
   ],
@@ -439,6 +439,16 @@
     }
   ],
   "cards": [
+    {
+      "dot": "cyan",
+      "title": "Runs as",
+      "items": [
+        "main session, skills and no subagent: Assistant, gabo-cycle, Wave report",
+        "subagent: gabo-pm and gabo-dev-lead (role ownership), gabo-plan-reviewer (fresh context), gabo-coder xN (parallel, one per task)",
+        "script, a separate process and not an agent: Reviewer script",
+        "GitHub/CI and tracker: issues, branches, PRs, workflows; person: Owner boxes"
+      ]
+    },
     {
       "dot": "cyan",
       "title": "Owner gates",
