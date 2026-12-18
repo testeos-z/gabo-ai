@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# publish-0.16.0.test.sh: offline tests of scripts/release/publish-0.16.0.sh (I0037 T14, S17, S18, S20).
+# publish-0.18.0.test.sh: offline tests of scripts/release/publish-0.18.0.sh (I0037 T14, S17, S18, S20).
 # The script must only print. Stub gh and npm and a git wrapper log every call to CALL_LOG;
 # the Pi change detection runs over fixture repositories with an apps/cli/v0.10.0 tag.
-# usage: bash scripts/release/tests/publish-0.16.0.test.sh
+# usage: bash scripts/release/tests/publish-0.18.0.test.sh
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-script="$root/scripts/release/publish-0.16.0.sh"
+script="$root/scripts/release/publish-0.18.0.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -83,7 +83,7 @@ only_reads() {
 }
 
 common_markers() {
-  printf '%s\n' "1. Delete the two stale rulesets" "2. Open the release PR" "3. Merge that PR" "4. Check the binaries"
+  printf '%s\n' "1. Delete the five stale rulesets" "2. Open the release PR" "3. Merge that PR" "4. Check the binaries"
   printf '%s\n' "$1"
   printf '%s\n' "6. Repository metadata" "7. Social preview" "8. Star check"
 }
@@ -96,12 +96,14 @@ if [ "$rc" -eq 0 ]; then pass "changed fixture exits 0"; else fail "changed fixt
 common_markers "5. @gabo-ai/pi (S17): changed: publish" > "$work/m.changed"
 if msg=$(in_order "$out_c" "$work/m.changed"); then pass "changed: ordered owner steps"; else fail "changed: ordered owner steps" "$msg"; fi
 
-if grep -q 'gabo-protect-0034-per-user-configuration-layers' "$out_c" && grep -q 'gabo-protect-0035-per-engine-role-models' "$out_c" && grep -q 'gh api repos/testeos-z/gabo-ai/rulesets --jq' "$out_c"; then
-  pass "changed: both stale rulesets named with a read-back"
+stale_ok=1
+for n in gabo-protect-0034-per-user-configuration-layers gabo-protect-0035-per-engine-role-models gabo-protect-0038-harness-parity-for-the-full-tier-engines gabo-protect-0040-profile-workers-human-like-review-and-measured-skills gabo-protect-0041-profile-workers-human-like-review-and-measured-skills-follow-up; do grep -q "$n" "$out_c" || stale_ok=0; done
+if [ "$stale_ok" = 1 ] && grep -q 'gh api repos/testeos-z/gabo-ai/rulesets --jq' "$out_c"; then
+  pass "changed: all five stale rulesets named with a read-back"
 else
-  fail "changed: both stale rulesets named with a read-back" "missing ruleset names or read-back"
+  fail "changed: all five stale rulesets named with a read-back" "missing ruleset names or read-back"
 fi
-if grep -q -- '--base main --head dev' "$out_c" && grep -q 'git tag -a apps/cli/v0.16.0' "$out_c"; then
+if grep -q -- '--base main --head dev' "$out_c" && grep -q 'git tag -a apps/cli/v0.18.0' "$out_c"; then
   pass "changed: PR dev to main and tag printed"
 else
   fail "changed: PR dev to main and tag printed" "missing PR or tag command"
@@ -116,9 +118,9 @@ common_markers "5. @gabo-ai/pi (S17): unchanged: skip" > "$work/m.same"
 if msg=$(in_order "$out_u" "$work/m.same"); then pass "unchanged: ordered owner steps"; else fail "unchanged: ordered owner steps" "$msg"; fi
 if grep -v 'packages/opencode' "$out_u" | grep -q 'npm publish'; then fail "unchanged: no npm command" "npm publish printed"; else pass "unchanged: no npm command"; fi
 # S13: the package goes out through its workflow on opencode/pkg-up, before the tag (3a before 3b)
-printf '%s\n' "3. Merge that PR" "3a. @gabo-ai/opencode 0.16.0 (S13)" "3b. Tag" "4. Check the binaries" > "$work/m.opencode"
+printf '%s\n' "3. Merge that PR" "3a. @gabo-ai/opencode 0.18.0 (S13)" "3b. Tag" "4. Check the binaries" > "$work/m.opencode"
 if msg=$(in_order "$out_c" "$work/m.opencode"); then pass "opencode package steps run before the tag"; else fail "opencode package steps run before the tag" "$msg"; fi
-if grep -q 'opencode/pkg-up' "$out_c" && grep -q 'publish-opencode.yml' "$out_c" && grep -q 'npm view @gabo-ai/opencode@0.16.0' "$out_c" && grep -q 'opencode plugin add @gabo-ai/opencode@0.16.0' "$out_c"; then pass "opencode package owner steps named"; else fail "opencode package owner steps named" "missing workflow, npm view or install check"; fi
+if grep -q 'opencode/pkg-up' "$out_c" && grep -q 'publish-opencode.yml' "$out_c" && grep -q 'npm view @gabo-ai/opencode@0.18.0' "$out_c" && grep -q 'opencode plugin add @gabo-ai/opencode@0.18.0' "$out_c"; then pass "opencode package owner steps named"; else fail "opencode package owner steps named" "missing workflow, npm view or install check"; fi
 if grep -q 'packages/opencode && npm publish' "$out_c" "$out_u"; then fail "opencode package is not published by npm publish" "npm publish line for packages/opencode printed"; else pass "opencode package is not published by npm publish"; fi
 
 # S20: no remote write, on either fixture

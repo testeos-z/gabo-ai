@@ -112,3 +112,33 @@ func TestReleaseNotes0160NameThePackageAndStayADraft(t *testing.T) {
 		}
 	}
 }
+
+// Release 0.18.0 (issue #1426): the notes and the CHANGELOG section say that
+// releases 0.12.0 to 0.16.0 were not published, point users of 0.10.0 to the
+// notes that exist, list intent 0045 and stay a draft for management review.
+func TestReleaseNotes0180SayWhatChangedSince0160AndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.18.0.md"
+	body := read(t, note)
+	for _, want := range []string{"0.12.0", "0.16.0", "not published", "0.10.0", "intent 0045", "draft", "owner review", "management"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	for _, banned := range []string{"tracks it", "T7", "T8", "T9", "T10"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("%s: claims an intent 0044 tracking task %q; state only that no engine run is recorded", note, banned)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.18.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.18.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"0.12.0 to 0.16.0", "not published", "intent 0045", "draft", "docs/releases/v0.18.0.md"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.18.0: missing %q", want)
+		}
+	}
+}

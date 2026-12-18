@@ -15,7 +15,7 @@
     },
     "packages/opencode": {
       "name": "@gabo-ai/opencode",
-      "version": "0.16.0",
+      "version": "0.18.0",
       "peerDependencies": {
         "@opencode/plugin": "2.4.5",
       },
@@ -25,7 +25,7 @@
     },
     "packages/pi": {
       "name": "@gabo-ai/pi",
-      "version": "0.16.0",
+      "version": "0.18.0",
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": "*",
       },
