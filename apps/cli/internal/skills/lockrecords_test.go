@@ -10,7 +10,7 @@ import (
 // scratch directory per wave outside the project tree.
 func TestCycleGivesEachCoderTheLockRecordEnvironment(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle lock record environment", doc, []string{
 		"`mktemp -d`",
 		"outside the project tree",
@@ -28,7 +28,7 @@ func TestCycleGivesEachCoderTheLockRecordEnvironment(t *testing.T) {
 // and no task is stopped for it.
 func TestCycleWritesNotRunFromTheProbeRecord(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle not run lines", doc, []string{
 		"`probe.md` in `docs/product/intents/<NNNN>-<slug>/`",
 		"item (a) `no` or `not testable`",
@@ -45,7 +45,7 @@ func TestCycleWritesNotRunFromTheProbeRecord(t *testing.T) {
 // `none`.
 func TestCycleCopiesTheLockRecordsAtTheReport(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle lock record entry", doc, []string{
 		"`outcomes` for the lock records entry",
 		"wave-record.sh --wave <run id> outcomes <outcome file>",

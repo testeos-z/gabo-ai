@@ -28,9 +28,9 @@
 # --output-last-message file.
 # Fake opencode: `--version` prints $OPENCODE_VERSION (default 1.0.0); `run`
 # records its argv, cwd, environment (the variable names too), the config in
-# its XDG_CONFIG_HOME, whether that home holds the owner's auth.json, the
-# attached --file and whether a project opencode.json or .opencode/ exists in
-# its cwd or above (which real opencode would load), then prints a JSON event
+# its XDG_CONFIG_HOME, whether that home holds an auth.json, the
+# OPENCODE_API_KEY it got, the attached --file and whether a project
+# opencode.json or .opencode/ exists in its cwd or above (which real opencode would load), then prints a JSON event
 # stream per $OPENCODE_MODE (pass | fail | error | silent | error0, an error
 # event with exit 0 | crash, a verdict with exit 1 and no error event).
 # Fake go and gabo: fail when their args match $FAIL_CHECK and record their
@@ -191,6 +191,7 @@ echo "opencode $* cwd=$PWD" >>"$STUB_LOG"
 echo "opencode-env GH_TOKEN=${GH_TOKEN:-unset} REVIEWER_GH_TOKEN=${REVIEWER_GH_TOKEN:-unset} CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-unset} HOME=$HOME XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-unset} XDG_DATA_HOME=${XDG_DATA_HOME:-unset} XDG_STATE_HOME=${XDG_STATE_HOME:-unset} XDG_CACHE_HOME=${XDG_CACHE_HOME:-unset}" >>"$STUB_LOG"
 echo "opencode-vars $(env | cut -d= -f1 | grep -vxE 'PWD|SHLVL|_|OLDPWD' | sort | paste -sd, -)" >>"$STUB_LOG"
 echo "opencode-files auth=$([[ -f "${XDG_DATA_HOME:-/nonexistent}/opencode/auth.json" ]] && echo yes || echo no)" >>"$STUB_LOG"
+echo "opencode-key=${OPENCODE_API_KEY:-unset}" >>"$STUB_LOG"
 cp "${XDG_CONFIG_HOME:-/nonexistent}/opencode/opencode.json" "$FIXTURE/opencode_config.json" 2>/dev/null
 project=none d="$PWD"
 while :; do

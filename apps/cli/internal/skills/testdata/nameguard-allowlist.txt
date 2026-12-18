@@ -1,0 +1,19 @@
+# Exceptions to the S9 name guard (intent 0045, plan T7).
+# identifier<TAB>reason. Each identifier is a path, variable, command, package source or
+# source name that a third party defines; each must still match a surface line.
+.pi/gentle-ai/runtime-guardrails.json	path the Pi package reads for autonomous mode; gabo writes it (intent 0045 S4, D2)
+GENTLE_PI_AUTONOMOUS_MODE	variable the Pi package reads for autonomous mode (S4, D2)
+GENTLE_PI_AGENT_HOME	variable of the Pi package agent home, named in the Pi skill rule (S4, D2)
+GENTLE_PI_AGENTS_CHILD	variable of the Pi package child agents, cited from its source (sources reference)
+/gentle:mode	command of the Pi package mode switch, named where a user changes its autonomy (D2)
+npm:gentle-pi	package source the detection matches today (S4, D3)
+npm:gentle-engram	memory package source the Pi memory tool row matches (S2, S4)
+gentle-pi	package name of the git source rule the detection matches (S4)
+gentle-shell	launcher name on PATH that detection checks (S4, D2)
+~/.gentle-shell/agent	launcher home path the Pi package defines (sources reference)
+docs/gentle-shell.md	documentation path of the Pi package, cited as a source (sources reference)
+lib/gentle-shell-launcher.ts	source path of the Pi package, cited as a source (sources reference)
+extensions/gentle-agents.ts	source path of the Pi package, cited as a source (sources reference)
+gentleAgents	identifier in the Pi package source, cited as a source (sources reference)
+ENGRAM_TOOLS	identifier in the memory package source, cited as a source (sources reference)
+memory-engram	file name of the memory example, kept: renaming it changes tests and the e2e script outside this change; its text names no product

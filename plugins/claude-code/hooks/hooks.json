@@ -1,5 +1,5 @@
 {
-  "description": "gabo checks: before Claude runs a shell command or writes or edits a file, gabo check --pre-command or --pre-write judges the call and can block it; after a write, gabo check runs (all off with the checks option).",
+  "description": "gabo checks: before Claude runs a shell command or writes or edits a file, gabo check --pre-command or --pre-write judges the call and can block it; after a write, gabo check runs (all off with the checks option); when a gabo coder's stop comes, gabo outcome stop checks its final report's outcome object (S27 point 4).",
   "hooks": {
     "PreToolUse": [
       {
@@ -28,6 +28,16 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/gabo-check.sh\""
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/gabo-outcome-stop.sh\""
           }
         ]
       }

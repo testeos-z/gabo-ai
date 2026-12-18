@@ -62,7 +62,7 @@ func TestAssistantActivationNamesGaboInitAsKeyWriter(t *testing.T) {
 // request and posts the owner's release only on the owner's instruction.
 func TestAssistantStartsWavesOnlyOnUnclaimedIntents(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		// its engine (the heading and sources: TestAssistantResolvesItsEngineOnEveryEntry).
 		"`gabo-engine:`", "`{{engine}}`",
@@ -108,7 +108,7 @@ func TestAssistantStartsWavesOnlyOnUnclaimedIntents(t *testing.T) {
 // fixed line; a session with neither refuses.
 func TestAssistantResolvesItsEngineOnEveryEntry(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"Session engine (intent 0013 S6, S12, S16)",
 		"Claude Code and OpenCode: the `gabo-engine:` line of your built agent file (`{{engine}}`)",
@@ -167,7 +167,7 @@ func TestCompatibilityPiNamesTheUserFilePermission(t *testing.T) {
 	}
 	pi, _, _ = strings.Cut(pi, "\n## ")
 	for _, s := range []string{
-		"`~/.config/gabo/config.yaml`", "gentle-pi",
+		"`~/.config/gabo/config.yaml`", "subagent package",
 		"approve that read once in an interactive session",
 		"unattended Pi waves", "`/gentle:mode`",
 		"user config unreadable (<reason>): continuing without alias, language, tone and interaction level",
@@ -184,7 +184,7 @@ func TestCompatibilityPiNamesTheUserFilePermission(t *testing.T) {
 // names no engine.
 func TestAssistantRunsTheWaveInItsOwnSession(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/wave-start.md")
 	_, start, ok := strings.Cut(doc, "## Wave Start (J3)")
 	if !ok {
 		t.Fatal("gabo-assistant/SKILL.md: no Wave Start section")
@@ -205,29 +205,30 @@ func TestAssistantRunsTheWaveInItsOwnSession(t *testing.T) {
 			t.Errorf("gabo-assistant/SKILL.md: must not say %q", s)
 		}
 	}
-	_, gates, _ := strings.Cut(doc, "## Decision Gates")
+	skill := readCatalog(t, "gabo-assistant/SKILL.md")
+	_, gates, _ := strings.Cut(skill, "## Decision Gates")
 	gates, _, _ = strings.Cut(gates, "\n## ")
 	if strings.Contains(gates, "resume a wave | `gabo-cycle`") {
 		t.Error("gabo-assistant Decision Gates: a row still delegates the wave to `gabo-cycle`")
 	}
-	_, act, _ := strings.Cut(doc, "## Activation Contract")
+	_, act, _ := strings.Cut(skill, "## Activation Contract")
 	act, _, _ = strings.Cut(act, "\n## ")
 	requireIn(t, "gabo-assistant Activation Contract", act, []string{
 		"directiva (`gabo-pm`, `gabo-dev-lead`), `gabo-plan-reviewer` and the coders are your native subagents",
 		"you run the wave yourself with the `gabo-cycle` skill",
 		"the cycle runs in your session and its session engine is the engine of your main-session entry",
 	})
-	_, hard, _ := strings.Cut(doc, "## Hard Rules")
+	_, hard, _ := strings.Cut(skill, "## Hard Rules")
 	hard, _, _ = strings.Cut(hard, "\n## ")
 	requireIn(t, "gabo-assistant Hard Rules", hard, []string{
 		"One exception to doing the work yourself: you run the `gabo-cycle` steps yourself; other work follows the reasons above",
 		"the session holds the wave's context",
 		"the trace lets it compact or be resumed",
 	})
-	_, qs, _ := strings.Cut(doc, "## Questions by Mode (J4)")
+	_, qs, _ := strings.Cut(skill, "## Questions by Mode (J4)")
 	qs, _, _ = strings.Cut(qs, "\n## ")
 	requireIn(t, "gabo-assistant Questions by Mode", qs, []string{"travels coder → assistant"})
-	_, inter, _ := strings.Cut(doc, "## Intervene in a Task (J5)")
+	_, inter, _ := strings.Cut(readCatalog(t, "gabo-assistant/references/intervene-in-a-task.md"), "## Intervene in a Task (J5)")
 	inter, _, _ = strings.Cut(inter, "\n## ")
 	requireIn(t, "gabo-assistant Intervene", inter, []string{
 		"pass the owner's instruction straight to the running coder, or resume it by its ledger handle once it is HANDED",
@@ -239,7 +240,7 @@ func TestAssistantRunsTheWaveInItsOwnSession(t *testing.T) {
 // resumed and otherwise runs the cycle's new-coder rule; no task is left open.
 func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	merge := lineWith(t, doc, "After every merge the coder did not see itself")
 	requireIn(t, "gabo-assistant merge rule", merge, []string{
 		"resume the owning coder by its handle (wave report or ledger) with `PR #<n> merged` so it closes its task (D23)",
@@ -249,7 +250,7 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 	if strings.Contains(merge, "the task stays open") || strings.Contains(merge, "leave its resources to the `gabo-cycle` fallback sweep") {
 		t.Errorf("gabo-assistant merge rule still leaves the task open: %q", merge)
 	}
-	resume := lineWith(t, doc, "5. **Resume from the traces.**")
+	resume := lineWith(t, readCatalog(t, "gabo-assistant/references/intervene-in-a-task.md"), "5. **Resume from the traces.**")
 	requireIn(t, "gabo-assistant Intervene resume", resume, []string{
 		"A coder that cannot be resumed is replaced by a new `gabo-coder` as in Hard Rules, under the same holder condition",
 	})
@@ -270,10 +271,10 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 // is unblocked, and works without gabo-status.
 func TestAssistantKeepsTheStatusTableCurrent(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/intent-status-table.md")
 	_, sec, ok := strings.Cut(doc, "## Intent Status Table")
 	if !ok {
-		t.Fatal("gabo-assistant/SKILL.md: no ## Intent Status Table section")
+		t.Fatal("gabo-assistant/references/intent-status-table.md: no ## Intent Status Table section")
 	}
 	sec, _, _ = strings.Cut(sec, "\n## ")
 	requireIn(t, "gabo-assistant Intent Status Table (keeps it current)", sec, []string{
@@ -289,4 +290,24 @@ func TestAssistantKeepsTheStatusTableCurrent(t *testing.T) {
 		"a Blocked row shows red until it is unblocked",
 		"works without `gabo-status`",
 	})
+}
+
+// Intent 0040 S26 (plan T37): every question open for the owner goes in one
+// message as one table with recommendations and one closing question; nothing
+// is applied before the owner answers.
+func TestAssistantAsksOwnerQuestionsAsOneTable(t *testing.T) {
+	t.Parallel()
+	doc := assistantDoc(t)
+	_, qs, _ := strings.Cut(doc, "## Questions by Mode (J4)")
+	qs, _, _ = strings.Cut(qs, "\n## ")
+	requireIn(t, "gabo-assistant Questions by Mode table", qs, []string{
+		"one message", "one numbered table", "`#`", "recommended answer", "tradeoff", "`—`",
+		"`no recommendation: <why>`", "exactly one closing question", "what stays blocked",
+		"never a preselected default (R12)", "one decision per row", "`resolver: owner`",
+		"depends on another row", "critical question", "plan-change proposal",
+		"never prompt the owner while a wave runs",
+	})
+	if strings.Contains(qs, "one question at a time") {
+		t.Error("gabo-assistant Questions by Mode still says \"one question at a time\"")
+	}
 }

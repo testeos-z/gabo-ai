@@ -68,7 +68,7 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 		}
 	}
 	for p, f := range base {
-		if p != ".codex/agents/gabo-coder.toml" && string(got[p].Data) != string(f.Data) {
+		if p != ".codex/agents/gabo-coder.toml" && p != ".codex/agents/gabo-worker-coder.toml" && string(got[p].Data) != string(f.Data) {
 			t.Errorf("%s changed by a coder-only value", p)
 		}
 	}

@@ -100,6 +100,15 @@ func TestGuardrailsCheckGolden(t *testing.T) {
 	for _, c := range cases {
 		got[c.name] = renderGuard(t, c)
 	}
+	for name, out := range got {
+		for _, line := range strings.Split(out, "\n") {
+			rest := strings.ReplaceAll(line, guardFile, "")
+			rest = strings.ReplaceAll(rest, "GENTLE_PI_AUTONOMOUS_MODE", "")
+			if strings.Contains(strings.ToLower(rest), "gentle") {
+				t.Errorf("%s: line names a product: %q", name, line)
+			}
+		}
+	}
 	file := path.Join("testdata", "guardrails", "guardrails.golden")
 	if *update {
 		var b strings.Builder

@@ -24,6 +24,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
@@ -102,6 +103,9 @@ type Settings struct {
 	// Base reads whether a test file is tracked at the worktree's base commit
 	// (intent 0028 D6); nil reads nothing, so no test file is recorded.
 	Base BaseTracker
+	// Catalog is the embedded skill catalog; nil skips the comparison of the
+	// project's copy under CatalogDir with it (checkCatalogCopies).
+	Catalog []catalog.File
 	// Index reads whether gabo.local.yaml is tracked by git (intent 0034 S6);
 	// nil reads nothing, so no file counts as tracked.
 	Index IndexTracker
@@ -146,6 +150,7 @@ func (u *UseCase) Run() (Report, error) {
 		return r, nil
 	}
 	stamp, hasStamp := u.checkStamp(&r)
+	u.checkCatalogCopies(&r, stamp, hasStamp)
 	if ok {
 		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
 			return Report{}, err
@@ -176,6 +181,7 @@ func (u *UseCase) Run() (Report, error) {
 	if err := u.checkDesign(&r); err != nil {
 		return Report{}, err
 	}
+	u.checkSkillDRI(&r)
 	if !r.Failed {
 		r.Lines = append(r.Lines, PassedLine)
 	}
@@ -371,6 +377,9 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 			return err
 		}
 		for _, id := range spec.IDs() {
+			if target := spec.AliasOf(id); target != "" {
+				r.warn(fmt.Sprintf("agent %s is an alias of %s (runtime %s); the alias is removed in the next minor release (intent 0041 S9)", id, target, rt))
+			}
 			names := files[id]
 			if len(names) == 0 {
 				r.fail("✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)

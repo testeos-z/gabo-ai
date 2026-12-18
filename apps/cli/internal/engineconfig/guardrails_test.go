@@ -7,7 +7,32 @@ import (
 	"testing"
 )
 
-const wantWroteLine = "wrote .pi/gentle-ai/runtime-guardrails.json: autonomousMode true (mode auto; gentle-pi will not ask before git push; the file is project config, commit it or set GENTLE_PI_AUTONOMOUS_MODE=1 for the session instead)"
+// namesNoProduct reports whether a guardrails line names no product: the file
+// path and the GENTLE_PI_AUTONOMOUS_MODE variable are identifiers a third party
+// defines and may stay (intent 0045 S5, D2).
+func namesNoProduct(line string) bool {
+	rest := strings.ReplaceAll(line, GuardrailsFile, "")
+	rest = strings.ReplaceAll(rest, "GENTLE_PI_AUTONOMOUS_MODE", "")
+	return !strings.Contains(strings.ToLower(rest), "gentle")
+}
+
+// The report line and the check line name the file, autonomousMode and the
+// effect, and no product (intent 0045 S5).
+func TestGuardrailsLinesNameNoProduct(t *testing.T) {
+	t.Parallel()
+	for _, line := range []string{guardWrote, guardCheckLine} {
+		if !namesNoProduct(line) {
+			t.Errorf("line names a product: %q", line)
+		}
+		for _, want := range []string{GuardrailsFile, "autonomousMode", "git push"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("line lacks %q: %q", want, line)
+			}
+		}
+	}
+}
+
+const wantWroteLine = "wrote .pi/gentle-ai/runtime-guardrails.json: autonomousMode true (mode auto; the Pi package that gives subagents does not ask before git push, so an unattended wave does not stop at push; the file is project config, commit it or set GENTLE_PI_AUTONOMOUS_MODE=1 for the session instead)"
 
 // S5 examples of the guardrails rule, one case per example. The file bytes
 // are the input; want is the new file (nil: no write) and the report lines.

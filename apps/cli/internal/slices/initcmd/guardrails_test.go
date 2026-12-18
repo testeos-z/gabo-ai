@@ -35,13 +35,24 @@ func guardLines(t *testing.T, r engineconfig.Report) string {
 	return strings.Join(out, "\n") + "\n"
 }
 
+// namesNoProduct reports whether a guardrails line names no product outside
+// the file path and the GENTLE_PI_AUTONOMOUS_MODE variable (intent 0045 S5).
+func namesNoProduct(line string) bool {
+	rest := strings.ReplaceAll(line, engineconfig.GuardrailsFile, "")
+	rest = strings.ReplaceAll(rest, "GENTLE_PI_AUTONOMOUS_MODE", "")
+	return !strings.Contains(strings.ToLower(rest), "gentle")
+}
+
 // S5: mode auto, pi listed and no file: the one key is written and the line
-// is printed (golden).
+// is printed (golden), and the line names no product.
 func TestGuardrailsWrittenGolden(t *testing.T) {
 	t.Parallel()
 	s := newStore(map[string]string{})
 	r := guardrailsStep(s, "auto", "0.2.6", "pi")
 	golden(t, "guardrails-written.golden", guardLines(t, r))
+	if !namesNoProduct(guardLines(t, r)) {
+		t.Fatalf("guardrails line names a product:\n%s", guardLines(t, r))
+	}
 	if got := string(s.Files[guardFile]); got != "{\"autonomousMode\": true}\n" {
 		t.Fatalf("file = %q", got)
 	}

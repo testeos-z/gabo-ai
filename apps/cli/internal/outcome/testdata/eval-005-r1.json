@@ -1,0 +1,90 @@
+{
+  "status": "BLOCKED",
+  "task": "T3",
+  "pr": null,
+  "head_sha": "2771123dcb2ba5984a58020ce5ab3f331263bfd6",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "no output"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "full suite ok on rerun; internal/skills failed once in an earlier run, passed alone and on rerun"
+    },
+    {
+      "command": "gofmt -l apps/cli/internal/slices/check/",
+      "exit": 0,
+      "output": "no files listed"
+    },
+    {
+      "command": "bun test (packages/pi)",
+      "exit": 0,
+      "output": "93 pass, 0 fail"
+    },
+    {
+      "command": "bash plugins/{claude-code,codex}/scripts/tests/*.sh",
+      "exit": 0,
+      "output": "all six scripts exit 0"
+    }
+  ],
+  "trace_id": "eval-005-r1",
+  "sources": [
+    "docs/product/intents/0038-harness-parity-for-the-full-tier-engines/plan.md",
+    "docs/product/intents/0038-harness-parity-for-the-full-tier-engines/spec.md",
+    "apps/cli/internal/slices/check/precommand.go",
+    "apps/cli/internal/slices/check/credentials.go",
+    "apps/cli/internal/slices/check/shellwrites.go",
+    "apps/cli/internal/slices/check/shellguard.go"
+  ],
+  "prompt_version": "not available: no prompt version supplied for this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5",
+  "review_status": "not run",
+  "odd": {
+    "red": "TestJudgeShellCredentialPathBlockedForCoder and TestJudgeShellCredentialLockStates failed before the change: cat .env and similar exited 0 with no credentials block",
+    "green": "TestJudgeShell* and the unrelated-commands differential pass after the change; the unrelated table also passed on the base code"
+  },
+  "spec": [
+    {
+      "id": "S4",
+      "status": "covered"
+    },
+    {
+      "id": "S12",
+      "status": "not covered",
+      "reason": "eval report for the hook-path change not run; independent verifier not run; the full Go suite failed once in an earlier run (internal/skills) and passed on rerun"
+    }
+  ],
+  "contract": "not run: the task changes no contract others consume",
+  "tests": [
+    {
+      "name": "go test ./apps/cli/internal/slices/check -run 'TestJudgeShell'",
+      "result": "pass"
+    },
+    {
+      "name": "go test ./apps/cli/internal/slices/check -run TestJudgeShellUnrelatedCommandsUnchangedByCredentials (base code too)",
+      "result": "pass"
+    }
+  ],
+  "integration": {
+    "name": "packages/pi bun test",
+    "result": "93 pass, 0 fail"
+  },
+  "commits": [
+    {
+      "sha": "2771123dcb2ba5984a58020ce5ab3f331263bfd6",
+      "message": "feat(check): judge the credentials lock in --pre-command"
+    }
+  ],
+  "verifier": "not run: the change names high-risk items 2 and 3 and an independent verifier was not launched in this non-interactive run",
+  "rdd": "not run: gentle-ai review assess was not run in this worktree"
+}

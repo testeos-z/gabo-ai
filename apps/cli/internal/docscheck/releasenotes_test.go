@@ -61,3 +61,84 @@ func TestReleaseNotes0100CoverTheOpenCodePackage(t *testing.T) {
 		}
 	}
 }
+
+// Intent 0040 S25 (plan T35): the 0.14.0 notes and the CHANGELOG name the
+// @gabo-ai/opencode package at 0.14.0, the gabo init plugins entry and the
+// file-copy fallback, and say which tasks were left for the follow-up intent.
+func TestReleaseNotes0140CoverTheOpenCodePackageAndTheDeferredTasks(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.14.0.md"
+	body := read(t, note)
+	for _, want := range []string{"@gabo-ai/opencode@0.14.0", "`plugins`", "`gabo init`", "fallback", "intent 0040", "intent 0041 (follow-up)", "T33", "#1266", "#1274"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.14.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.14.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"@gabo-ai/opencode@0.14.0", "`gabo init`", "fallback", "0.11.0 to 0.13.0"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.14.0: missing %q", want)
+		}
+	}
+}
+
+// Release 0.16.0 (intent 0044 prerequisite, issue #1387): the notes and the
+// CHANGELOG section name the @gabo-ai/opencode package at 0.16.0 with the
+// gabo init plugins entry and the file-copy fallback, mark the engine proofs as
+// not verified, and stay a draft for owner review.
+func TestReleaseNotes0160NameThePackageAndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.16.0.md"
+	body := read(t, note)
+	for _, want := range []string{"@gabo-ai/opencode@0.16.0", "`plugins`", "`gabo init`", "fallback", "not verified", "intent 0044", "draft", "owner review", "0.15.0"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.16.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.16.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"@gabo-ai/opencode@0.16.0", "`gabo init`", "fallback", "0.15.0 was skipped", "draft"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.16.0: missing %q", want)
+		}
+	}
+}
+
+// Release 0.18.0 (issue #1426): the notes and the CHANGELOG section say that
+// releases 0.12.0 to 0.16.0 were not published, point users of 0.10.0 to the
+// notes that exist, list intent 0045 and stay a draft for management review.
+func TestReleaseNotes0180SayWhatChangedSince0160AndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.18.0.md"
+	body := read(t, note)
+	for _, want := range []string{"0.12.0", "0.16.0", "not published", "0.10.0", "intent 0045", "draft", "owner review", "management"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	for _, banned := range []string{"tracks it", "T7", "T8", "T9", "T10"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("%s: claims an intent 0044 tracking task %q; state only that no engine run is recorded", note, banned)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.18.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.18.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"0.12.0 to 0.16.0", "not published", "intent 0045", "draft", "docs/releases/v0.18.0.md"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.18.0: missing %q", want)
+		}
+	}
+}

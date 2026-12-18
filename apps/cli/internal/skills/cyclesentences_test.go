@@ -35,13 +35,13 @@ func sentences(doc string) []string {
 // characters appears once; the first repeat is named in the failure.
 func TestCycleSentencesAppearOnce(t *testing.T) {
 	t.Parallel()
-	catalog := readCatalog(t, "gabo-cycle/SKILL.md")
+	catalog := readCycleSkill(t)
 	b, err := os.ReadFile(filepath.Join(repoRoot, "plugins/codex/skills/gabo-cycle/SKILL.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	codex := string(b)
-	if catalog != codex {
+	if readCatalog(t, "gabo-cycle/SKILL.md") != codex {
 		t.Fatal("plugins/codex/skills/gabo-cycle/SKILL.md differs from the catalog file")
 	}
 	for _, doc := range []string{catalog, codex} {
@@ -62,7 +62,7 @@ func TestCycleSentencesAppearOnce(t *testing.T) {
 // them (intent 0025 S5: no rule changes).
 func TestCycleKeepsTheOnceSentencesInTheirStep(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"The entry saved to `gabo/trace/<run id>` at the report step holds the whole output of `cat` of the stamps file",
 		"Each coder's `session started <agent> <task id> <UTC time>` line is saved to the trace in the same step as its `stamp session-started`",

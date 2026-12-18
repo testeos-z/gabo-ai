@@ -10,7 +10,7 @@ import (
 // four observable actions only; tone and style stay preferences.
 func TestConventionThresholdsAndWatchedActions(t *testing.T) {
 	t.Parallel()
-	b, err := content.ReadFile("gabo-assistant/SKILL.md")
+	b, err := content.ReadFile("gabo-assistant/references/personalization.md")
 	if err != nil {
 		t.Fatal(err)
 	}

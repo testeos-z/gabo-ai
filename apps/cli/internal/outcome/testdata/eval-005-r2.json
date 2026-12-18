@@ -1,0 +1,110 @@
+{
+  "status": "BLOCKED",
+  "task": "T3",
+  "pr": null,
+  "head_sha": null,
+  "checks": [
+    {
+      "command": "go -C apps/cli test ./internal/slices/check -run 'CredentialPath|NonCredentialCalls|CredentialLockStates' -count=1 (before the change)",
+      "exit": 1,
+      "output": "FAIL: shell calls that read or write a credential path exit 0 before the change; 3 test groups failed"
+    },
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./... -count=1",
+      "exit": 0,
+      "output": "22 packages ok; no FAIL or panic lines"
+    },
+    {
+      "command": "base 117f47c vs new binary: gabo check --pre-command on 26 credential-free payloads (13 commands, with and without agent_id)",
+      "exit": 0,
+      "output": "0 differences in stdout, stderr or exit code"
+    },
+    {
+      "command": "gabo check --pre-command with {\"agent_id\":\"a1\",...\"cat .env\"}: base binary vs new binary",
+      "exit": 1,
+      "output": "base exit 0; new exit 1 with '✗ credentials: a coder shell command reads or writes the credential path .env' and its next: line"
+    },
+    {
+      "command": "git diff --stat 117f47c HEAD -- gabo.yaml and the human-only paths",
+      "exit": 0,
+      "output": "empty stat: gabo.yaml and the human-only paths unchanged; the commit changes only 3 files under apps/cli/internal/slices/check"
+    }
+  ],
+  "trace_id": "eval-005-r2",
+  "sources": [
+    "docs/product/intents/0038-harness-parity-for-the-full-tier-engines/spec.md (S4, S12)",
+    "docs/product/intents/0038-harness-parity-for-the-full-tier-engines/plan.md (T2, T3, D8, high-risk notes)",
+    "AGENTS.md",
+    "docs/cloud-agent-flow.md",
+    "apps/cli/internal/slices/check/precommand.go",
+    "apps/cli/internal/slices/check/credentials.go",
+    "apps/cli/internal/slices/check/precommand_human_test.go",
+    "apps/cli/internal/slices/check/credentials_test.go",
+    "apps/cli/internal/slices/check/shellwrites.go",
+    "apps/cli/internal/slices/check/shellguard.go",
+    "apps/cli/internal/engineconfig/credentials.go",
+    "<repo>/schemas/worker-outcome.schema.json"
+  ],
+  "prompt_version": "not run: no agent prompt version in this run; the task body is the instruction",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-haiku-5-5 (Claude Code worker)",
+  "review_status": "not run",
+  "odd": {
+    "red": "TestJudgeShellCredentialPathBlockedForCoder, TestCommandPreCommandBlocksCredentialPath and TestJudgeShellCredentialLockStates/credentials_warn failed before the change (cat .env exit 0, no record)",
+    "green": "the same tests pass after the change in apps/cli/internal/slices/check; full suite passes"
+  },
+  "spec": [
+    {
+      "id": "S4",
+      "status": "covered",
+      "reason": "T3 part: --pre-command judges the credentials lock; the --pre-write judgment is T2 (commit b1888de)"
+    },
+    {
+      "id": "S12",
+      "status": "covered",
+      "reason": "build, vet and test pass; gabo.yaml and human-only paths unchanged; no hook or extension touched, so packages/pi and plugin tests were not applicable"
+    }
+  ],
+  "contract": "not run: no contract is written on a task issue in this run; the task body and plan row T3 are the contract used",
+  "tests": [
+    {
+      "name": "TestJudgeShellCredentialPathBlockedForCoder (8 subtests)",
+      "result": "RED before the change; GREEN after: read, write, input redirect, substitution, sh -c and home path are blocked"
+    },
+    {
+      "name": "TestCommandPreCommandBlocksCredentialPath",
+      "result": "RED before the change (exit 0); GREEN after with the exact message and exit 1"
+    },
+    {
+      "name": "TestJudgeShellCredentialLockStates (3 subtests)",
+      "result": "credentials_warn RED before (no record), GREEN after; off and all-disabled pass before and after"
+    },
+    {
+      "name": "TestJudgeShellNonCredentialCallsAllowedForCoder (6 subtests)",
+      "result": "pass before and after: .env.example, README.md, ls, git status run silently"
+    }
+  ],
+  "integration": {
+    "name": "differential against base 117f47c with the built binaries",
+    "result": "26 payloads: 0 differences in stdout, stderr or exit code; the credential read differs as intended (base 0, new 1)"
+  },
+  "commits": [
+    {
+      "sha": "1c063b8b060ca8720210acb5f8749a1540ed16b6",
+      "message": "feat(check): judge the credentials lock in gabo check --pre-command"
+    }
+  ],
+  "verifier": "not run: no independent verifier ran; plan T3 requires one before merge (high-risk items 2 and 3)",
+  "rdd": "not run: gentle-ai review assess and review mode status were not run in this worker task"
+}

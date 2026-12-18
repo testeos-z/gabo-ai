@@ -153,10 +153,14 @@ func TestIntentsIndexHasRowsForPinnedIntents(t *testing.T) {
 		if !specRe.MatchString(spec) {
 			t.Errorf("row %s spec cell %q has no spec link with its acceptance", id, spec)
 		}
-		// Rows 0033 to 0037 shipped in release 0.8.0; intent 0038 ships in 0.10.0 (T13, S12).
+		// Rows 0033 to 0037 shipped in release 0.8.0; intent 0038 ships in 0.10.0 (T13, S12);
+		// intent 0040 ships in 0.14.0 (T35, S25).
 		want := "0.8.0"
 		if id == "0038" {
 			want = "0.10.0"
+		}
+		if id == "0040" {
+			want = "0.14.0"
 		}
 		if release != want {
 			t.Errorf("row %s release cell = %q, want %s", id, release, want)

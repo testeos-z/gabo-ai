@@ -1,0 +1,116 @@
+{
+  "status": "BLOCKED",
+  "task": "T2",
+  "pr": null,
+  "head_sha": "8ba5a401df7825a6861ed53f12df8aeae6c0c8fa",
+  "checks": [
+    {
+      "command": "go -C apps/cli build ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli vet ./...",
+      "exit": 0,
+      "output": "(no output)"
+    },
+    {
+      "command": "go -C apps/cli test ./...",
+      "exit": 0,
+      "output": "every package ok, no FAIL lines (config and slices/check among them)"
+    },
+    {
+      "command": "gabo check (scratch build of this checkout, run from the repository root)",
+      "exit": 0,
+      "output": "check passed: config, agents, slot coverage and catalog version; the scratch build has no version stamp, so one warning line"
+    },
+    {
+      "command": "gabo check on a scratch copy with locks.shel_guard (typo), locks.shell_guard: maybe, locks.test_files: ask",
+      "exit": 1,
+      "output": "one ✗ line each with next: line; exits 1, 1, 1"
+    }
+  ],
+  "trace_id": "not run: no trace_id was supplied to this run",
+  "sources": [
+    "docs/product/intents/0028-deterministic-hooks-as-locks/spec.md (S10 to S13, D2, D3, questions 1 and 2)",
+    "docs/product/intents/0028-deterministic-hooks-as-locks/plan.md (T2 row)",
+    "apps/cli/internal/config/config.go, locks.go, schema_test.go",
+    "apps/cli/internal/slices/check/locks.go, locks_test.go",
+    "schemas/gabo.project.schema.json and apps/cli/internal/config/schemas/gabo.project.schema.json"
+  ],
+  "prompt_version": "not run: no prompt version was supplied to this run",
+  "model": "claude-haiku-5-5",
+  "cost": "unknown",
+  "author": "claude-code agent (claude-haiku-5-5)",
+  "review_status": "not run",
+  "odd": {
+    "red": "go test ./internal/config/ ./internal/slices/check/ failed to build before the change: undefined LockState, LockShellGuard, LockDecision, DecideLock, LockMessage and the other new symbols",
+    "green": "after the change: config and slices/check tests pass; full apps/cli test suite, build and vet exit 0"
+  },
+  "spec": [
+    {
+      "id": "S10",
+      "status": "covered"
+    },
+    {
+      "id": "S11",
+      "status": "not covered",
+      "reason": "LockMessage gives the lock, the rule and one next: line (TestLockMessageShape), but it is a string test, not a golden file, and no hook output uses it yet: wiring is T4 and T7"
+    },
+    {
+      "id": "S12",
+      "status": "covered"
+    },
+    {
+      "id": "S13",
+      "status": "covered"
+    }
+  ],
+  "contract": "not run: this run had no task issue to read the contract from",
+  "tests": [
+    {
+      "name": "TestLockDefaultsWhenBlockAbsent",
+      "result": "pass"
+    },
+    {
+      "name": "TestLockEnabledFalseTurnsAllOff",
+      "result": "pass"
+    },
+    {
+      "name": "TestLockKeyTurnsOnlyThatOneOff",
+      "result": "pass"
+    },
+    {
+      "name": "TestParseLockStates",
+      "result": "pass"
+    },
+    {
+      "name": "TestParseRejectsBadLockKeys",
+      "result": "pass"
+    },
+    {
+      "name": "TestDecideLock",
+      "result": "pass"
+    },
+    {
+      "name": "TestLockMessageShape",
+      "result": "pass"
+    },
+    {
+      "name": "TestSchemasHaveNoSecretValueFields (exemption for the lock switch names added)",
+      "result": "pass"
+    }
+  ],
+  "integration": {
+    "name": "gabo check on this checkout and on a scratch copy with bad lock keys",
+    "result": "checkout: exit 0; scratch copy: each bad key gives one ✗ line and one next: line"
+  },
+  "commits": [
+    {
+      "sha": "8ba5a401df7825a6861ed53f12df8aeae6c0c8fa",
+      "message": "feat(check): add lock states and locks keys to gabo.yaml"
+    }
+  ],
+  "verifier": "not run: no independent verifier was delegated in this run",
+  "rdd": "not run: gentle-ai review assess was not run in this run"
+}

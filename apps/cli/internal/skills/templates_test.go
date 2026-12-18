@@ -597,7 +597,7 @@ func TestDirectivaSkillsAskFixedQuestionsAndRunTheTraceabilityCheck(t *testing.T
 	} {
 		doc := byPath[skill]
 		for _, s := range slices.Concat([]string{
-			"one at a time", "**Proposed (auto)**", "## Traceability check", "before each next planning step",
+			"in one table", "**Proposed (auto)**", "## Traceability check", "before each next planning step",
 		}, traceabilityGaps) {
 			if !strings.Contains(doc, s) {
 				t.Errorf("%s: missing %q", skill, s)

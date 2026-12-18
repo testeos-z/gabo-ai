@@ -7,53 +7,27 @@ import (
 	"testing"
 )
 
-// Intent 0030 S5 (plan T4): the runner judges a coder's method evidence with
-// the field list of the 0027 report gate (S19), read from the gate text in
-// gabo-cycle step 6. The fields, in the gate's order, are pinned on both sides
-// so the runner and the gate cannot drift apart.
-var reportGateFields = []string{
-	"`odd:`",
-	"`spec S<n>:`",
-	"`RDD:`",
-	"`contract:`",
-	"`tests:`",
-	"`integration:`",
-	"`commits:`",
-	"`verifier:`",
-}
-
-// The runner's script names each gate field with the same token.
-var runnerReportFields = []string{
-	"odd:", "spec S", "RDD:", "contract:", "tests:", "integration:", "commits:", "verifier:",
-}
-
-func TestEvalRunnerFieldListMatchesTheReportGate(t *testing.T) {
+// Intent 0040 S27 point 3 (plan T44): the runner's report gate reads the
+// coder's outcome object only through gabo outcome validate, the validator the
+// cycle gates and the reviewer use; no other parser of the outcome remains in
+// the script. The methodology fields the gate needs are in the S7 schema.
+func TestEvalRunnerGateCallsOnlyTheOutcomeValidator(t *testing.T) {
 	t.Parallel()
-	gate := readCatalog(t, "gabo-cycle/SKILL.md")
-	requireIn(t, "gabo-cycle/SKILL.md (report gate, S19)", gate, reportGateFields)
-	// The gate's wording: the missing-field refusal and the not-run rule.
-	requireIn(t, "gabo-cycle/SKILL.md (report gate, S19)", gate, []string{
-		"`refused: RDD line missing`",
-		"(the same form `refused: <field> line missing` for any other field)",
-		"a field present as `not run: <reason>` passes the gate",
-	})
-
 	script, err := os.ReadFile(filepath.Join(evalRunnerSkill, "scripts", "eval-run.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each field is named in the script, in the gate's order.
 	text := string(script)
-	last := -1
-	for _, field := range runnerReportFields {
-		i := strings.Index(text, field)
-		if i < 0 {
-			t.Fatalf("eval-run.sh: the report gate field %q is missing", field)
+	requireIn(t, "eval-run.sh", text, []string{
+		`outcome validate ${specs[@]+"${specs[@]}"} "$f"`,
+		"gabo-outcome.toon",
+		`--spec "$s"`,
+	})
+	// The former prose parser and its field list are gone.
+	for _, gone := range []string{"report_gap", "gate_fields", "line missing", `"odd:" "spec S"`, "start with its label"} {
+		if strings.Contains(text, gone) {
+			t.Errorf("eval-run.sh still parses the prose outcome: %q", gone)
 		}
-		if i <= last {
-			t.Fatalf("eval-run.sh: report gate field %q is out of the gate's order", field)
-		}
-		last = i
 	}
 }
 
@@ -66,10 +40,14 @@ func TestEvalRunnerSkillStatesTheMethodEvidence(t *testing.T) {
 	}
 	requireIn(t, "gabo-eval-runner/SKILL.md", string(b), []string{
 		"## Method evidence",
-		"`fail: <field> line missing`",
-		"`spec S<n>:`",
+		"`gabo outcome validate`",
+		"`gabo-outcome.toon`",
+		"`fail: outcome object missing (gabo-outcome.toon)`",
+		"`fail: outcome invalid: <first failing field>`",
+		"`fail: outcome validator not available (<gabo> outcome validate)`",
+		"`--spec`",
 		"`not run: <reason>`",
 		"`fail: check <cmd> failed (exit <n>)`",
-		"gabo-cycle",
+		"`GABO_EVAL_GABO`",
 	})
 }

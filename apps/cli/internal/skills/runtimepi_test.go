@@ -17,7 +17,7 @@ func TestRuntimePiSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := string(b)
+	doc := runtimePiDoc(t)
 
 	rest, _ := bytes.CutPrefix(b, []byte("---\n"))
 	front, _, ok := bytes.Cut(rest, []byte("\n---\n"))
@@ -48,12 +48,10 @@ func TestRuntimePiSkill(t *testing.T) {
 
 	for _, s := range []string{
 		// prerequisite: a subagent package, checked read-only, never configured.
-		"`pi list`", "`npm i -g gentle-pi`", "`pi install npm:gentle-pi`", "npm is used only because gentle-pi's postinstall needs it", "another subagent package",
-		"Never edit", "`subagents.json`", "refuse",
-		// refusal without a subagent package: no fallback, recommends gentle-pi and the full Gentle AI framework (S15).
-		"Pi has no subagents, so gabo cannot work on Pi without a subagent package",
-		"the full Gentle AI framework", "https://github.com/Gentleman-Programming/gentle-ai",
-		"`gentle-ai install --agent pi`", "Then ask me to rebuild",
+		"`pi list`", "Never edit", "`subagents.json`", "refuse",
+		// refusal without a subagent package: asks for the capability, names no product (intent 0045 S1).
+		"Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents",
+		"gabo builds nothing without it", "`<cwd>/.pi/agents/`", "Then ask me to rebuild.",
 		// inputs read from the project copy.
 		"`.gabo/skills/gabo-agent-templates/agents.yaml`", "`.gabo/VERSION`", "`runtimes.*`", "`slots.<slot>.adapter`",
 		// agents: one file per spec id, version line in the frontmatter.
@@ -71,7 +69,7 @@ func TestRuntimePiSkill(t *testing.T) {
 		// sources and versions (former TRD 9.6 rows), and the confirmed git clone path.
 		"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md",
 		"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md",
-		"Pi 1.5.2", "gentle-pi 4.7.0", "`<agent-home>/git/<host>/<path>`", "`.pi/git/<host>/<path>`",
+		"Pi 1.5.2", "the subagent package 4.7.0", "`<agent-home>/git/<host>/<path>`", "`.pi/git/<host>/<path>`",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("gabo-runtime-pi/SKILL.md: missing %q", s)
@@ -87,11 +85,7 @@ func TestRuntimePiSkill(t *testing.T) {
 // limits.
 func TestRuntimePiNarrowsTheEngineConfigRule(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
+	doc := runtimePiDoc(t)
 	assertEngineConfigRule(t, "gabo-runtime-pi/SKILL.md", doc,
 		"Never edit Pi's or the subagent package's own configuration",
 		"Pi needs no engine key today, so this skill writes no Pi config",
@@ -123,11 +117,7 @@ func TestRuntimePiDeclaresAgentPlaces(t *testing.T) {
 // anything else.
 func TestRuntimePiMovesToAgentsSkills(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
+	doc := runtimePiDoc(t)
 	for _, s := range []string{
 		"Skills: before work read `.agents/skills/<name>/SKILL.md` for each of",
 		"relative to `.agents/skills/`",
@@ -153,22 +143,28 @@ func TestRuntimePiMovesToAgentsSkills(t *testing.T) {
 // every link a declared engine needs, the assistant link included.
 func TestRuntimePiKeepsSharedLinks(t *testing.T) {
 	t.Parallel()
-	b, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertSharedRemovalRule(t, "gabo-runtime-pi/SKILL.md", string(b))
+	assertSharedRemovalRule(t, "gabo-runtime-pi/SKILL.md", runtimePiDoc(t))
 }
 
 const runtimePi = "gabo-runtime-pi/SKILL.md"
 
+// runtimePiDoc returns SKILL.md with its references/ files, so a rule that
+// moved to a reference is still found by the same text check.
 func runtimePiDoc(t *testing.T) string {
 	t.Helper()
 	b, err := fs.ReadFile(Catalog(), runtimePi)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	doc := string(b)
+	for _, ref := range []string{"grants.md", "main-session-entry.md", "sources.md"} {
+		rb, err := fs.ReadFile(Catalog(), "gabo-runtime-pi/references/"+ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc += "\n" + string(rb)
+	}
+	return doc
 }
 
 // piSection returns the body of the heading line head up to the next "## "
@@ -368,12 +364,12 @@ func TestRuntimePiListsTheMemoryToolsExplicitly(t *testing.T) {
 	row := piCapabilityRow(t, doc, "`memory`")
 	mustContainIn(t, "memory row", row,
 		"`bash`, `mem_search`, `mem_save`, `mem_update`, `mem_get_observation` when `pi list` shows `npm:gentle-engram`",
-		"`mcp__<server>__mem_search`, `mcp__<server>__mem_save`, `mcp__<server>__mem_update`, `mcp__<server>__mem_get_observation` when Pi's MCP config has an Engram server named `<server>`",
+		"`mcp__<server>__mem_search`, `mcp__<server>__mem_save`, `mcp__<server>__mem_update`, `mcp__<server>__mem_get_observation` when Pi's MCP config has a memory server named `<server>`",
 		"neither: `bash` only, omit the memory tools and report it",
 	)
 	mustLackIn(t, runtimePi, doc, "need no entry", "Pi keeps MCP tools whatever `--tools` lists")
 	mustContainIn(t, "## Build", doc,
-		"gentle-pi starts a subagent as `pi --tools <its tools list>`",
+		"the subagent package starts a subagent as `pi --tools <its tools list>`",
 		"every tool the list does not name is not declared to the subagent, MCP and extension tools included",
 	)
 }
@@ -387,7 +383,7 @@ func TestRuntimePiHasNoSubagentsCapability(t *testing.T) {
 	mustLackIn(t, runtimePi, doc, "| `subagents` |", "    subagents: []")
 	mustContainIn(t, "## Build", doc,
 		"`metadata.agent_tools_unavailable` the tools a subagent never has",
-		"every `.pi/agents` file runs as a gentle-pi subagent",
+		"every `.pi/agents` file runs as a subagent of the package",
 	)
 }
 
@@ -454,9 +450,9 @@ func TestRuntimePiDeclaresToolRequirements(t *testing.T) {
 func TestRuntimePiNamesTheToolSources(t *testing.T) {
 	t.Parallel()
 	mustContainIn(t, "## Sources", piSection(t, runtimePiDoc(t), "## Sources"),
-		"gentle-engram 0.7.0 `index.ts` `ENGRAM_TOOLS`",
+		"memory package 0.7.0 `index.ts` `ENGRAM_TOOLS`",
 		"Pi 1.5.2 `docs/cli.md` (Tools)",
-		"gentle-pi 4.7.0 `lib/agents-runner.ts` `childArguments`",
+		"the subagent package 4.7.0 `lib/agents-runner.ts` `childArguments`",
 		"`extensions/gentle-agents.ts`",
 	)
 }
@@ -475,14 +471,14 @@ func TestRuntimePiHasNoPiOnlyWaveRule(t *testing.T) {
 }
 
 // Owner order 2026-11-11 (plan T9): on Pi the main session launches each coder
-// as one first-level `subagent_run` of `gabo-coder` and resumes it with
+// as one first-level `subagent_run` of `gabo-worker-coder` and its alias `gabo-coder` and resumes it with
 // `subagent_continue`; the run id is the handle. No depth concept.
 func TestRuntimePiSaysHowTheMainSessionLaunchesAndResumesCoders(t *testing.T) {
 	t.Parallel()
 	doc := runtimePiDoc(t)
 	sec := piSection(t, doc, "## Launching Agents")
 	mustContainIn(t, "## Launching Agents", sec,
-		"the main session launches each coder as one first-level `subagent_run` of `gabo-coder`",
+		"the main session launches each coder as one first-level `subagent_run` of `gabo-worker-coder` and its alias `gabo-coder`",
 		"resumes it with `subagent_continue`",
 		"the run id is the handle",
 	)
@@ -535,7 +531,7 @@ func TestRuntimePiDoesNotRewriteTheCoderReviewBullet(t *testing.T) {
 	t.Parallel()
 	doc := runtimePiDoc(t)
 	mustLackIn(t, runtimePi, doc, "### Coder review", "in place of the template's bullet", "The only agent you launch is")
-	mustContainIn(t, "Slots table", doc, "`{{reviewer_script}}`", "the Pi coder body is the template", "filled in `gabo-coder`, the only template that carries the slot")
+	mustContainIn(t, "Slots table", doc, "`{{reviewer_script}}`", "the Pi coder body is the template", "filled in `gabo-worker-coder` and its alias `gabo-coder`, the only templates that carry the slot")
 }
 
 // T10 (I0026): gentle-pi 4.7.0 registers nine subagent_* tools in the primary
@@ -599,9 +595,9 @@ func TestRuntimePiDenyCoversEveryGentlePiSubagentTool(t *testing.T) {
 		}
 	}
 	mustContainIn(t, "## Build", doc,
-		"The prefix covers every `subagent_*` tool gentle-pi 4.7.0 registers, `subagent_parent_message` included",
+		"The prefix covers every `subagent_*` tool the package 4.7.0 registers, `subagent_parent_message` included",
 		"`subagent_parent_message` is allowed in a child",
-		"gentle-pi adds it to a child's `--tools` itself, and only when the agent names tools (`lib/agents-runner.ts` lines 313-315)",
+		"the package adds it to a child's `--tools` itself, and only when the agent names tools (`lib/agents-runner.ts` lines 313-315)",
 		"the frontmatter deny cannot remove it",
 		"it only sends a notification or a query to the parent, which starts no task",
 		"No gabo agent file names it",
@@ -642,4 +638,18 @@ func TestRuntimePiProbeFailureNamesItsCause(t *testing.T) {
 		"Never report this case as \"no subagents\"",
 	)
 	mustLackIn(t, runtimePi+" ## Prerequisite", sec, "counts as no package")
+}
+
+// Intent 0045 S3, D3: step 3 accepts any subagent package once the agent
+// confirms its agent folder and tool names from its docs, and names no product.
+func TestRuntimePiStepThreeAcceptsAConfirmedPackage(t *testing.T) {
+	t.Parallel()
+	doc := runtimePiDoc(t)
+	sec := piSection(t, doc, "## Prerequisite")
+	mustContainIn(t, "## Prerequisite", sec,
+		"Another subagent package is acceptable when `pi list` exits 0 and shows a package other than the gabo one",
+		"only after you confirm from its docs that it discovers project agents in `<cwd>/.pi/agents/` and the tool names it registers",
+		"else treat it as absent",
+	)
+	mustLackIn(t, runtimePi+" ## Prerequisite", sec, "pi-subagents", "j0k3r")
 }

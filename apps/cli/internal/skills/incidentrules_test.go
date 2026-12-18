@@ -14,10 +14,10 @@ import (
 // TestAssistantIncidentMirrorsAreIdentical).
 func incidentRulesSection(t *testing.T) string {
 	t.Helper()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/incidents-and-repeated-mistakes.md")
 	_, section, ok := strings.Cut(doc, "## Incidents and Repeated Mistakes (intent 0030 S13, S15, S17, S18; D9)")
 	if !ok {
-		t.Fatal("gabo-assistant/SKILL.md: no ## Incidents and Repeated Mistakes section")
+		t.Fatal("gabo-assistant/references/incidents-and-repeated-mistakes.md: no ## Incidents and Repeated Mistakes section")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
 	return section

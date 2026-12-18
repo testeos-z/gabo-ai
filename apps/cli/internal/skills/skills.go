@@ -7,7 +7,8 @@
 // gabo-reviewer-config holds the codex and opencode isolation-test script and
 // its shell test under scripts/ (intent 0001 plan T5).
 // gabo-runtime-opencode holds the OpenCode stage-gate plugin under plugins/
-// (intent 0004 plan T6).
+// (intent 0004 plan T6). gabo-assistant holds the session-start sweep under scripts/
+// (intent 0040 plan T40).
 package skills
 
 import (
@@ -23,12 +24,23 @@ import (
 
 //go:embed */SKILL.md */examples/*.md */templates/*.md
 //go:embed gabo-setup/instruction-blocks.md
+//go:embed gabo-setup/references/*.md
 //go:embed gabo-agent-templates/agents.yaml gabo-agent-templates/agents/*.md
 //go:embed gabo-runtime-opencode/plugins/*.js
+//go:embed gabo-runtime-opencode/references/*.md
 //go:embed gabo-reviewer-config/scripts/*.sh gabo-reviewer-config/scripts/tests/*.sh
 //go:embed gabo-reviewer/README.md gabo-reviewer/scripts/*.sh gabo-reviewer/scripts/config.env gabo-reviewer/scripts/tests/*.sh
 //go:embed gabo-wave-report/scripts/*.sh gabo-wave-report/scripts/tests/*.sh
 //go:embed gabo-eval-runner/scripts/*.sh gabo-eval-runner/scripts/tests/*.sh
+//go:embed gabo-eval-runner/references/*.md
+//go:embed gabo-assistant/scripts/*.sh gabo-assistant/references/*.md
+//go:embed gabo-cycle/references/*.md
+//go:embed gabo-coder/references/*.md
+//go:embed gabo-runtime-codex/references/*.md
+//go:embed gabo-runtime-pi/references/*.md
+//go:embed gabo-runtime-claude/references/*.md
+//go:embed gabo-standards/references/*.md
+//go:embed gabo-standards/scripts/*.sh gabo-standards/scripts/rules/*.sh gabo-standards/scripts/tests/*.sh
 var content embed.FS
 
 // File is one embedded file; Path is relative, like gabo-setup/SKILL.md or

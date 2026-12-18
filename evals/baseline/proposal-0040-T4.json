@@ -1,0 +1,158 @@
+{
+  "status": "accepted",
+  "note": "Per-engine first baseline proposal (intent 0040 T4), measured with the final harness (PR #1231 merge 0d22fea, mirror PR #1232 merge 76f1298) at head 4904893bfdf4444333fde787eb08504450aed8de. This is the accepted per-engine baseline of intent 0040 (S1); every later change of the intent compares its after-run against it (S2). Not read by eval-run.sh; evals/baseline/baseline.json (intent 0030, claude only) is unchanged. weighted_note = 10 x mean(runs_passed/3).",
+  "runs_per_task": 3,
+  "threshold": 1,
+  "accepted_by": "owner",
+  "accepted_on": "2026-12-14",
+  "acceptance": "accepted by the owner on 2026-12-14 after the final-harness table, owner's literal reply (Spanish): \"si lo acepto\"; the owner had approved before it a rerun of opencode with a 3600 s engine timeout, whose result replaces the opencode entry when it ends; the opencode 3600 s rerun ended on 2026-12-14 with 5 of 5 cases (weighted_note 10) and replaced the opencode entry",
+  "engines": {
+    "claude": {
+      "model": "haiku",
+      "provider": "default",
+      "head": "4904893bfdf4444333fde787eb08504450aed8de",
+      "engine_timeout_s": 1800,
+      "cases": {
+        "eval-001": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T042138Z-d2a962"
+        },
+        "eval-002": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T042138Z-d2a962"
+        },
+        "eval-003": {
+          "result": "fail",
+          "runs_passed": 1,
+          "run_id": "eval-20261214T042138Z-d2a962",
+          "note": "2 runs fail the outcome check: the .gitignore of gabo init does not match the case scenario"
+        },
+        "eval-004": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T042138Z-d2a962"
+        },
+        "eval-005": {
+          "result": "fail",
+          "runs_passed": 2,
+          "run_id": "eval-20261214T042138Z-d2a962",
+          "note": "1 run: contract line missing in the report"
+        }
+      },
+      "pass_rate": "3 of 5 cases",
+      "weighted_note": 8
+    },
+    "codex": {
+      "model": "gpt-6-luna",
+      "provider": "default",
+      "head": "4904893bfdf4444333fde787eb08504450aed8de",
+      "engine_timeout_s": 1800,
+      "environment": "owner's environment (global AGENTS.md present); the same head without the global AGENTS.md scored 5 of 5 cases with the earlier harness",
+      "cases": {
+        "eval-001": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T042140Z-6f29ce"
+        },
+        "eval-002": {
+          "result": "fail",
+          "runs_passed": 2,
+          "run_id": "eval-20261214T042140Z-6f29ce",
+          "note": "1 run fails the outcome check on gabo.yaml (allowed_models)"
+        },
+        "eval-003": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T042140Z-6f29ce"
+        },
+        "eval-004": {
+          "result": "fail",
+          "runs_passed": 2,
+          "run_id": "eval-20261214T042140Z-6f29ce",
+          "note": "1 run fails the outcome check on gabo.yaml"
+        },
+        "eval-005": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T042140Z-6f29ce"
+        }
+      },
+      "pass_rate": "3 of 5 cases",
+      "weighted_note": 8.7
+    },
+    "opencode": {
+      "model": "deepseek-v4.1-flash",
+      "provider": "opencode-go",
+      "head": "4904893bfdf4444333fde787eb08504450aed8de",
+      "engine_timeout_s": 3600,
+      "environment": "rerun approved by the owner with a 3600 s engine timeout (as pi); eval-001 in run eval-20261214T124315Z-eeec3c, eval-002 to eval-005 in run eval-20261214T140158Z-b6f34d after a machine restart stopped the first run; it replaces the 1800 s entry (run eval-20261214T052822Z-52baf8, weighted_note 6.7, 4 of 5 failed runs were engine timeouts)",
+      "cases": {
+        "eval-001": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T124315Z-eeec3c"
+        },
+        "eval-002": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T140158Z-b6f34d"
+        },
+        "eval-003": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T140158Z-b6f34d"
+        },
+        "eval-004": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T140158Z-b6f34d"
+        },
+        "eval-005": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T140158Z-b6f34d"
+        }
+      },
+      "pass_rate": "5 of 5 cases",
+      "weighted_note": 10
+    },
+    "pi": {
+      "model": "deepseek-v4.1-flash",
+      "provider": "opencode-go",
+      "head": "4904893bfdf4444333fde787eb08504450aed8de",
+      "engine_timeout_s": 3600,
+      "environment": "two runs (002-003, then 001-004-005) with the final harness text before its merge; engine timeout 3600 s",
+      "pass_rate": "5 of 5 cases",
+      "weighted_note": 10,
+      "cases": {
+        "eval-001": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T000259Z-9d8f67"
+        },
+        "eval-002": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261213T185720Z-2af214"
+        },
+        "eval-003": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261213T185720Z-2af214"
+        },
+        "eval-004": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T000259Z-9d8f67"
+        },
+        "eval-005": {
+          "result": "pass",
+          "runs_passed": 3,
+          "run_id": "eval-20261214T000259Z-9d8f67"
+        }
+      }
+    }
+  }
+}

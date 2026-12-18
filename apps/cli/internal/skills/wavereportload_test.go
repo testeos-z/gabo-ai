@@ -9,7 +9,7 @@ import (
 // trace saves are mandatory and read back before the final answer.
 func TestCycleReportStepReadsTheWaveReportSkillFirst(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle", doc, []string{
 		"read `.gabo/skills/gabo-wave-report/SKILL.md` first and build the wave report from it",
 	})
@@ -22,7 +22,7 @@ func TestCycleReportStepReadsTheWaveReportSkillFirst(t *testing.T) {
 
 func TestCycleTraceSavesAreMandatoryBeforeTheFinalAnswer(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	i := strings.Index(doc, "- Trace (D17):")
 	if i < 0 {
 		t.Fatal("gabo-cycle: missing the Trace (D17) rule")
@@ -38,7 +38,7 @@ func TestCycleTraceSavesAreMandatoryBeforeTheFinalAnswer(t *testing.T) {
 
 func TestAssistantWaveCloseReadsTheWaveReportSkillAndSavesFirst(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := readCatalog(t, "gabo-assistant/references/wave-close.md")
 	i := strings.Index(doc, "## Wave Close")
 	if i < 0 {
 		t.Fatal("gabo-assistant: missing Wave Close")

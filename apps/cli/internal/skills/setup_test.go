@@ -7,9 +7,26 @@ import (
 
 const setupSkill = "gabo-setup/SKILL.md"
 
+// setupDoc returns the setup skill's text: SKILL.md, then its reference files
+// (references/), so a rule served from a reference is still found by name. The
+// structure tests cut SKILL.md itself; the references come after it.
 func setupDoc(t *testing.T) string {
 	t.Helper()
-	b, err := content.ReadFile(setupSkill)
+	doc := refDoc(t, setupSkill)
+	entries, err := content.ReadDir("gabo-setup/references")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		doc += "\n" + refDoc(t, "gabo-setup/references/"+e.Name())
+	}
+	return doc
+}
+
+// refDoc returns one embedded reference file of the setup skill.
+func refDoc(t *testing.T, path string) string {
+	t.Helper()
+	b, err := content.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +91,7 @@ func TestSetupAsksTheTeamQuestions(t *testing.T) {
 func TestSetupOffersRecommendedNotRequired(t *testing.T) {
 	t.Parallel()
 	requireAll(t, setupDoc(t), []string{
-		"gentle-ai", "gentle-pi", "recommended, not required", "only if the owner accepts",
+		"a package that provides subagents", "a memory tool or server", "recommended, not required", "only if the owner accepts",
 	})
 }
 
@@ -166,18 +183,18 @@ func TestSetupExplainsSharedMemoryBeforeTheMemorySlot(t *testing.T) {
 	}
 }
 
-// Engram with Engram Cloud sync comes first with its reason; claude-mem and
-// Mem0 are listed with their sharing capability as user-supplied adapters
+// The memory option with sync comes first with its reason; the paid-sync tool and
+// the hosted server are listed with their sharing capability as user-supplied adapters
 // (PRD "Memory backends researched", open question 13); nothing is applied
 // without the owner's answer (R12).
-func TestSetupOffersEngramCloudFirstAndListsTheOthers(t *testing.T) {
+func TestSetupOffersASyncedMemoryFirstAndListsTheOthers(t *testing.T) {
 	t.Parallel()
 	sec := sharedMemory(t)
-	engram := strings.Index(sec, "Engram with Engram Cloud sync")
-	claudeMem := strings.Index(sec, "claude-mem")
-	mem0 := strings.Index(sec, "Mem0")
-	if engram < 0 || claudeMem < 0 || mem0 < 0 || engram > claudeMem || engram > mem0 {
-		t.Fatalf("%s ## Shared memory: Engram with Engram Cloud sync must come before claude-mem and Mem0", setupSkill)
+	first := strings.Index(sec, "Offer first, as recommended: a memory tool or server with sync")
+	paid := strings.Index(sec, "a memory tool with paid cloud sync")
+	hosted := strings.Index(sec, "a hosted memory server")
+	if first < 0 || paid < 0 || hosted < 0 || first > paid || first > hosted {
+		t.Fatalf("%s ## Shared memory: the memory option with sync must come before the others", setupSkill)
 	}
 	for _, s := range []string{
 		"recommended", "because", "only use Claude Code", "across machines", "across developers",
@@ -263,20 +280,11 @@ func TestSetupCopiesACatalogMemoryAdapterBeforeWriting(t *testing.T) {
 	}
 }
 
-// productModel returns the **Product model.** step of the setup skill.
+// productModel returns the **Product model.** step of the setup skill, which
+// lives in its reference file.
 func productModel(t *testing.T) string {
 	t.Helper()
-	_, steps, ok := strings.Cut(setupDoc(t), "## Steps")
-	if !ok {
-		t.Fatalf("%s: no ## Steps section", setupSkill)
-	}
-	steps, _, _ = strings.Cut(steps, "\n## ")
-	_, step, ok := strings.Cut(steps, "**Product model.**")
-	if !ok {
-		t.Fatalf("%s: no **Product model.** step", setupSkill)
-	}
-	step, _, _ = strings.Cut(step, "\n10. Tell the owner")
-	return step
+	return setupStep(t, "**Product model.**", "\n10. Tell the owner") + "\n" + refDoc(t, "gabo-setup/references/product-model.md")
 }
 
 // Setup guides the project into the per-change model (S13): the owner

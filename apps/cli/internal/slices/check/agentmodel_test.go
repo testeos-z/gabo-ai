@@ -50,9 +50,9 @@ func TestCheckReportsClaudeModelDrift(t *testing.T) {
 	changed := validConfig + "models:\n  claude:\n    coder: m2\n"
 
 	rep := runModels(t, built, goodUser(), changed, "")
-	wantFailed(t, rep, driftLine("gabo-coder"))
-	if n := strings.Count(joined(rep), "model differs"); n != 1 {
-		t.Errorf("drift lines = %d, want 1 (only gabo-coder)", n)
+	wantFailed(t, rep, driftLine("gabo-coder"), driftLine("gabo-worker-coder"))
+	if n := strings.Count(joined(rep), "model differs"); n != 2 {
+		t.Errorf("drift lines = %d, want 2 (gabo-coder and its worker)", n)
 	}
 
 	wantPassed(t, runModels(t, built, goodUser(), same, ""), PassedLine)

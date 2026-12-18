@@ -7,7 +7,7 @@ import "testing"
 // the cap lines in its existing Wave section (PD3, PD8, PD9, PD10, PD11).
 func TestCycleLaunchCapsPauseTheWave(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		// coder count cap (S3, PD9).
 		"`wave.max_coders`", "no more than that many coders in the wave in total",
@@ -23,7 +23,7 @@ func TestCycleLaunchCapsPauseTheWave(t *testing.T) {
 
 func TestCycleTurnStoppedCoderPausesTheWave(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"partial output", "no outcome status after a wrap-up summary", "`STOPPED at turn limit`",
 		"stopped at the turn cap", "its task stays claimed with its ledger handle",
@@ -35,7 +35,7 @@ func TestCycleTurnStoppedCoderPausesTheWave(t *testing.T) {
 
 func TestCyclePauseAndContinue(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	doc := readCycleSkill(t)
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		"A pause launches nothing new", "lets the running coders return",
 		"saves the state in the tracker, the ledger and the trace", "paused report",
@@ -46,7 +46,7 @@ func TestCyclePauseAndContinue(t *testing.T) {
 
 func TestAssistantWaveClosePresentsThePausedReport(t *testing.T) {
 	t.Parallel()
-	doc := readCatalog(t, "gabo-assistant/SKILL.md")
+	doc := assistantDoc(t)
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"paused report", "final answer of the wave in auto mode", "continue or stop",
 		"`resume <session id>`", "under its Resume rule",
@@ -65,14 +65,14 @@ func TestWaveReportCarriesTheCapLines(t *testing.T) {
 
 func TestWaveReportEnforcementReadsTheBuiltAgent(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"The one exception is a paused wave the owner stops", "unfinished tasks left as they are",
 	})
 }
 
 func TestCycleMaxCodersCountRestartsOnContinue(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"counted from the wave start or from the last `cap max_coders reset` line of the trace",
 		"returns without an outcome status (`HANDED`, `DONE` or `BLOCKED`)",
 	})
@@ -80,10 +80,10 @@ func TestCycleMaxCodersCountRestartsOnContinue(t *testing.T) {
 
 func TestWaveCapReviewFixes(t *testing.T) {
 	t.Parallel()
-	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+	requireIn(t, "gabo-cycle/SKILL.md", readCycleSkill(t), []string{
 		"With `wave.max_coder_turns` set only", "unset keeps today's handling of a coder without a status",
 		"stays claimed with no worktree and no PR; on resume the cycle launches it as a first launch",
 	})
 	requireIn(t, "gabo-wave-report/SKILL.md", readCatalog(t, "gabo-wave-report/SKILL.md"), []string{"`<cap>: <label>`", "the labels belong to the script"})
-	requireIn(t, "gabo-assistant/SKILL.md", readCatalog(t, "gabo-assistant/SKILL.md"), []string{"In manual mode the paused report is shown the same way"})
+	requireIn(t, "gabo-assistant/SKILL.md", assistantDoc(t), []string{"In manual mode the paused report is shown the same way"})
 }
