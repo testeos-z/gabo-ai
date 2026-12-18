@@ -10,6 +10,9 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 )
 
+// designRowID is the built-in profile row whose tools a new profile row copies.
+const designRowID = "gabo-worker-design"
+
 // profileName is a lowercase name that fits a skill and an agent id.
 var profileName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
@@ -74,13 +77,29 @@ func (u *UseCase) Add(_ context.Context, profile string) (Change, error) {
 	if _, err := fs.Stat(u.cat.FS(), skill+"/SKILL.md"); err != nil {
 		return Change{}, fmt.Errorf("no catalog skill %s: a new profile needs its skill first (gabo-workers propose, with the owner's approval)", skill)
 	}
+	tools, err := profileTools(spec)
+	if err != nil {
+		return Change{}, err
+	}
 	lines, err := u.lines()
 	if err != nil {
 		return Change{}, err
 	}
 	at := insertAt(lines)
-	edited := append(append(append([]string{}, lines[:at]...), profileRow(profile)...), lines[at:]...)
+	edited := append(append(append([]string{}, lines[:at]...), profileRow(profile, tools)...), lines[at:]...)
 	return u.commit(edited, Change{ID: id})
+}
+
+// profileTools returns the tools of the built-in design profile row, the model
+// every added profile row copies, so an added worker can change files as the
+// built-in ones do.
+func profileTools(spec agentspec.Spec) ([]string, error) {
+	for _, a := range spec.Agents {
+		if a.ID == designRowID {
+			return a.Tools, nil
+		}
+	}
+	return nil, fmt.Errorf("no %s row in agents.yaml to take the profile tools from", designRowID)
 }
 
 // Remove deletes the row of a profile. It is refused, and writes nothing, when
