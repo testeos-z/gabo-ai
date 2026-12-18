@@ -51,13 +51,10 @@ func TestCoderTaskCloseForbidsAnyOtherRemoteBranch(t *testing.T) {
 // observed behavior (I0023 T15, #599), in the runtime skill and in the Pi
 // section of docs/compatibility.md.
 const (
-	observedDelete = "gentle-pi deleted a remote branch without asking under `autonomousMode: true`"
-	observedSource = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
-	oldDeleteLine  = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
-
-	// observedDeleteByPackage is the same observed fact in the Pi section of
-	// docs/compatibility.md, which names no third-party product (intent 0045 S6).
+	observedDeleteSkill     = "The subagent package deleted a remote branch without asking under `autonomousMode: true`"
 	observedDeleteByPackage = "the Pi subagent package deleted a remote branch without asking under `autonomousMode: true`"
+	observedSource          = "https://github.com/testeos-z/gabo-ai/issues/599#issuecomment-6841235718"
+	oldDeleteLine           = "gentle-pi asks before deleting a remote branch, even in autonomous mode"
 )
 
 func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
@@ -75,7 +72,7 @@ func TestRuntimePiStatesTheObservedRemoteBranchDelete(t *testing.T) {
 		t.Fatalf("%s: no ## Grants for an unattended Pi wave section", runtimePi)
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
-	requireIn(t, runtimePi+" Pi notes", section, []string{observedDelete, observedSource})
+	requireIn(t, runtimePi+" Pi notes", section, []string{observedDeleteSkill, observedSource})
 	if strings.Contains(section, oldDeleteLine) {
 		t.Errorf("%s: still states the 0023 S9 sentence %q (S4)", runtimePi, oldDeleteLine)
 	}
@@ -158,8 +155,8 @@ func TestCompatibilityPiSectionGrantsNameTheFourOutsidePaths(t *testing.T) {
 func TestRuntimePiSourcesAreCheckedAgainstTheInstalledVersions(t *testing.T) {
 	t.Parallel()
 	requireIn(t, runtimePi+" Sources", piSectionOf(t, runtimePiDoc(t), "## Sources"), []string{
-		"Checked 2026-11-13 against Pi 1.5.2 and gentle-pi 4.7.0",
-		"gentle-engram 0.7.0 `index.ts` `ENGRAM_TOOLS`",
+		"Checked 2026-11-13 against Pi 1.5.2 and the subagent package 4.7.0",
+		"memory package 0.7.0 `index.ts` `ENGRAM_TOOLS`",
 		"Pi 1.5.2 `dist/core/resource-loader.js` (line 130)",
 	})
 }

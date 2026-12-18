@@ -48,7 +48,7 @@ func TestRuntimePiSkill(t *testing.T) {
 
 	for _, s := range []string{
 		// prerequisite: a subagent package, checked read-only, never configured.
-		"`pi list`", "`npm i -g gentle-pi`", "Never edit", "`subagents.json`", "refuse",
+		"`pi list`", "Never edit", "`subagents.json`", "refuse",
 		// refusal without a subagent package: asks for the capability, names no product (intent 0045 S1).
 		"Pi has no subagents, so gabo cannot work on Pi without a package that gives Pi subagents",
 		"gabo builds nothing without it", "`<cwd>/.pi/agents/`", "Then ask me to rebuild.",
@@ -69,7 +69,7 @@ func TestRuntimePiSkill(t *testing.T) {
 		// sources and versions (former TRD 9.6 rows), and the confirmed git clone path.
 		"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md",
 		"https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md",
-		"Pi 1.5.2", "gentle-pi 4.7.0", "`<agent-home>/git/<host>/<path>`", "`.pi/git/<host>/<path>`",
+		"Pi 1.5.2", "the subagent package 4.7.0", "`<agent-home>/git/<host>/<path>`", "`.pi/git/<host>/<path>`",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("gabo-runtime-pi/SKILL.md: missing %q", s)
@@ -364,12 +364,12 @@ func TestRuntimePiListsTheMemoryToolsExplicitly(t *testing.T) {
 	row := piCapabilityRow(t, doc, "`memory`")
 	mustContainIn(t, "memory row", row,
 		"`bash`, `mem_search`, `mem_save`, `mem_update`, `mem_get_observation` when `pi list` shows `npm:gentle-engram`",
-		"`mcp__<server>__mem_search`, `mcp__<server>__mem_save`, `mcp__<server>__mem_update`, `mcp__<server>__mem_get_observation` when Pi's MCP config has an Engram server named `<server>`",
+		"`mcp__<server>__mem_search`, `mcp__<server>__mem_save`, `mcp__<server>__mem_update`, `mcp__<server>__mem_get_observation` when Pi's MCP config has a memory server named `<server>`",
 		"neither: `bash` only, omit the memory tools and report it",
 	)
 	mustLackIn(t, runtimePi, doc, "need no entry", "Pi keeps MCP tools whatever `--tools` lists")
 	mustContainIn(t, "## Build", doc,
-		"gentle-pi starts a subagent as `pi --tools <its tools list>`",
+		"the subagent package starts a subagent as `pi --tools <its tools list>`",
 		"every tool the list does not name is not declared to the subagent, MCP and extension tools included",
 	)
 }
@@ -383,7 +383,7 @@ func TestRuntimePiHasNoSubagentsCapability(t *testing.T) {
 	mustLackIn(t, runtimePi, doc, "| `subagents` |", "    subagents: []")
 	mustContainIn(t, "## Build", doc,
 		"`metadata.agent_tools_unavailable` the tools a subagent never has",
-		"every `.pi/agents` file runs as a gentle-pi subagent",
+		"every `.pi/agents` file runs as a subagent of the package",
 	)
 }
 
@@ -450,9 +450,9 @@ func TestRuntimePiDeclaresToolRequirements(t *testing.T) {
 func TestRuntimePiNamesTheToolSources(t *testing.T) {
 	t.Parallel()
 	mustContainIn(t, "## Sources", piSection(t, runtimePiDoc(t), "## Sources"),
-		"gentle-engram 0.7.0 `index.ts` `ENGRAM_TOOLS`",
+		"memory package 0.7.0 `index.ts` `ENGRAM_TOOLS`",
 		"Pi 1.5.2 `docs/cli.md` (Tools)",
-		"gentle-pi 4.7.0 `lib/agents-runner.ts` `childArguments`",
+		"the subagent package 4.7.0 `lib/agents-runner.ts` `childArguments`",
 		"`extensions/gentle-agents.ts`",
 	)
 }
@@ -595,9 +595,9 @@ func TestRuntimePiDenyCoversEveryGentlePiSubagentTool(t *testing.T) {
 		}
 	}
 	mustContainIn(t, "## Build", doc,
-		"The prefix covers every `subagent_*` tool gentle-pi 4.7.0 registers, `subagent_parent_message` included",
+		"The prefix covers every `subagent_*` tool the package 4.7.0 registers, `subagent_parent_message` included",
 		"`subagent_parent_message` is allowed in a child",
-		"gentle-pi adds it to a child's `--tools` itself, and only when the agent names tools (`lib/agents-runner.ts` lines 313-315)",
+		"the package adds it to a child's `--tools` itself, and only when the agent names tools (`lib/agents-runner.ts` lines 313-315)",
 		"the frontmatter deny cannot remove it",
 		"it only sends a notification or a query to the parent, which starts no task",
 		"No gabo agent file names it",
