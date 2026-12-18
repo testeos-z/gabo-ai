@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "gabo-ai: per-change SDLC flow",
-    "subtitle": "One intent, from the owner idea to release. The main session runs the wave; each coder is one subagent, on any of the four engines.",
+    "subtitle": "One intent, from owner idea to release. The main session runs the wave; each coder is one subagent on one of the four engines.",
     "output": "sdlc-flow.html",
     "quality_profile": "showcase",
     "locale": "en"
@@ -28,6 +28,18 @@
     {
       "id": "coder",
       "label": "Coder + reviewer"
+    },
+    {
+      "id": "ci",
+      "label": "GitHub and CI"
+    },
+    {
+      "id": "ownerR",
+      "label": "Owner, release"
+    },
+    {
+      "id": "ciR",
+      "label": "GitHub and CI, release"
     }
   ],
   "phases": [
@@ -58,8 +70,8 @@
       "variant": "dashed"
     },
     {
-      "id": "ship",
-      "label": "Review, merge, production",
+      "id": "review",
+      "label": "Review and merge",
       "fromCol": 5,
       "toCol": 5,
       "variant": "security"
@@ -75,8 +87,7 @@
     "launch",
     "coder",
     "script",
-    "merge",
-    "gate"
+    "merge"
   ],
   "nodes": [
     {
@@ -84,7 +95,6 @@
       "lane": "owner",
       "col": 0,
       "type": "external",
-      "width": 120,
       "label": "Owner",
       "sublabel": "product idea"
     },
@@ -93,7 +103,6 @@
       "lane": "main",
       "col": 0,
       "type": "frontend",
-      "width": 120,
       "label": "Assistant",
       "sublabel": "context, PRD, TRD"
     },
@@ -102,9 +111,8 @@
       "lane": "dir",
       "col": 1,
       "type": "backend",
-      "width": 120,
       "label": "gabo-pm",
-      "sublabel": "intent.md to spec.md",
+      "sublabel": "writes intent and spec",
       "tag": "UX, DB when needed"
     },
     {
@@ -112,53 +120,47 @@
       "lane": "owner",
       "col": 1,
       "type": "security",
-      "width": 120,
       "label": "Owner accepts",
       "sublabel": "spec.md gate"
     },
     {
-      "id": "planrev",
+      "id": "lead",
       "lane": "dir",
       "col": 2,
       "type": "backend",
-      "width": 120,
-      "label": "gabo-plan-reviewer",
-      "sublabel": "owner absent only"
-    },
-    {
-      "id": "lead",
-      "lane": "dir",
-      "col": 3,
-      "type": "backend",
-      "width": 120,
       "label": "gabo-dev-lead",
       "sublabel": "writes plan.md"
     },
     {
-      "id": "block",
+      "id": "tasks",
       "lane": "state",
       "col": 2,
       "type": "database",
-      "width": 120,
-      "label": "Plan change",
-      "sublabel": "1 issue + 1 PR",
-      "tag": "owner present: debate"
-    },
-    {
-      "id": "tasks",
-      "lane": "state",
-      "col": 3,
-      "type": "database",
-      "width": 120,
       "label": "Task issues T###",
       "sublabel": "blocked-by links"
     },
     {
+      "id": "block",
+      "lane": "state",
+      "col": 3,
+      "type": "database",
+      "label": "Plan change",
+      "sublabel": "issue and PR",
+      "tag": "owner present: debate"
+    },
+    {
+      "id": "planrev",
+      "lane": "dir",
+      "col": 3,
+      "type": "backend",
+      "label": "gabo-plan-reviewer",
+      "sublabel": "owner absent only"
+    },
+    {
       "id": "launch",
       "lane": "main",
-      "col": 4,
+      "col": 3,
       "type": "frontend",
-      "width": 120,
       "label": "gabo-cycle",
       "sublabel": "claims intent, tasks"
     },
@@ -167,7 +169,6 @@
       "lane": "coder",
       "col": 4,
       "type": "backend",
-      "width": 120,
       "label": "gabo-coder x N",
       "sublabel": "worktree, test-first, PR"
     },
@@ -176,39 +177,95 @@
       "lane": "coder",
       "col": 5,
       "type": "security",
-      "width": 120,
       "label": "Reviewer script",
       "sublabel": "checks, code read",
       "tag": "VERDICT line"
     },
     {
       "id": "merge",
-      "lane": "state",
+      "lane": "ci",
       "col": 5,
       "type": "cloud",
-      "width": 120,
       "label": "Intent branch",
       "sublabel": "clean PRs merge",
-      "tag": "human-only paths wait"
+      "tag": "human-only paths: owner merges"
     },
     {
       "id": "report",
       "lane": "main",
       "col": 5,
       "type": "frontend",
-      "width": 120,
       "label": "Wave report",
       "sublabel": "measures, questions"
     },
     {
-      "id": "gate",
-      "lane": "owner",
+      "id": "intentpr",
+      "lane": "ciR",
+      "col": 0,
+      "type": "cloud",
+      "label": "Intent PR",
+      "sublabel": "intent branch to dev",
+      "tag": "owner merges"
+    },
+    {
+      "id": "release",
+      "lane": "ownerR",
+      "col": 0,
+      "type": "security",
+      "label": "Release decision",
+      "sublabel": "owner starts release",
+      "tag": "steps of two"
+    },
+    {
+      "id": "bump",
+      "lane": "ciR",
+      "col": 1,
+      "type": "cloud",
+      "label": "Version bump on dev",
+      "sublabel": "STABLE.FEAT.FIX, notes",
+      "tag": "management review"
+    },
+    {
+      "id": "relpr",
+      "lane": "ciR",
+      "col": 2,
+      "type": "cloud",
+      "label": "Release PR",
+      "sublabel": "dev into main",
+      "tag": "owner merges"
+    },
+    {
+      "id": "sync",
+      "lane": "ciR",
+      "col": 3,
+      "type": "backend",
+      "label": "Sync workflows",
+      "sublabel": "main into pkg-up branches"
+    },
+    {
+      "id": "publish",
+      "lane": "ciR",
+      "col": 4,
+      "type": "backend",
+      "label": "Publish workflows",
+      "sublabel": "npm: opencode and pi"
+    },
+    {
+      "id": "tag",
+      "lane": "ownerR",
       "col": 5,
       "type": "security",
-      "width": 120,
-      "label": "Release gate",
-      "sublabel": "owner releases",
-      "tag": "agent never crosses"
+      "label": "Owner tags",
+      "sublabel": "apps/cli/vX.Y.Z on main"
+    },
+    {
+      "id": "relcli",
+      "lane": "ciR",
+      "col": 5,
+      "type": "cloud",
+      "label": "Release CLI workflow",
+      "sublabel": "signed archives, checksums",
+      "tag": "GitHub release"
     }
   ],
   "edges": [
@@ -243,8 +300,7 @@
       "id": "lead-tasks",
       "from": "lead",
       "to": "tasks",
-      "label": "creates T###",
-      "variant": "default"
+      "label": "creates T###"
     },
     {
       "id": "tasks-launch",
@@ -257,14 +313,14 @@
       "id": "launch-coder",
       "from": "launch",
       "to": "coder",
-      "label": "one per task, within parallelism",
+      "label": "one per task",
       "variant": "emphasis"
     },
     {
       "id": "coder-script",
       "from": "coder",
       "to": "script",
-      "label": "opens PR, runs the script",
+      "label": "opens PR",
       "variant": "emphasis"
     },
     {
@@ -286,29 +342,14 @@
       "id": "coder-launch",
       "from": "coder",
       "to": "launch",
-      "label": "outcome, or question (1)",
-      "variant": "default",
+      "label": "outcome or question",
       "role": "return"
-    },
-    {
-      "id": "launch-report",
-      "from": "launch",
-      "to": "report",
-      "label": "wave end",
-      "variant": "default"
-    },
-    {
-      "id": "merge-gate",
-      "from": "merge",
-      "to": "gate",
-      "variant": "emphasis",
-      "label": "intent PR to dev, then release"
     },
     {
       "id": "launch-lead",
       "from": "launch",
       "to": "lead",
-      "label": "2. relays question",
+      "label": "relays question (1)",
       "variant": "dashed",
       "role": "async"
     },
@@ -316,7 +357,7 @@
       "id": "lead-block",
       "from": "lead",
       "to": "block",
-      "label": "3. critical",
+      "label": "critical change (2)",
       "variant": "security",
       "role": "async"
     },
@@ -324,7 +365,7 @@
       "id": "block-planrev",
       "from": "block",
       "to": "planrev",
-      "label": "4. owner absent",
+      "label": "owner absent (3)",
       "variant": "dashed",
       "role": "async"
     },
@@ -332,9 +373,69 @@
       "id": "planrev-lead",
       "from": "planrev",
       "to": "lead",
-      "label": "5. adjusts the plan",
+      "label": "adjusts plan (4)",
       "variant": "dashed",
       "role": "return"
+    },
+    {
+      "id": "launch-report",
+      "from": "launch",
+      "to": "report",
+      "label": "wave end"
+    },
+    {
+      "id": "report-intent",
+      "from": "report",
+      "to": "intentpr",
+      "label": "all tasks merged, opens intent PR",
+      "variant": "emphasis"
+    },
+    {
+      "id": "release-bump",
+      "from": "release",
+      "to": "bump",
+      "label": "owner starts",
+      "variant": "emphasis"
+    },
+    {
+      "id": "intent-bump",
+      "from": "intentpr",
+      "to": "bump",
+      "label": "owner merges to dev",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bump-relpr",
+      "from": "bump",
+      "to": "relpr",
+      "label": "after mgmt review",
+      "variant": "emphasis"
+    },
+    {
+      "id": "relpr-sync",
+      "from": "relpr",
+      "to": "sync",
+      "label": "merged to main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "sync-publish",
+      "from": "sync",
+      "to": "publish",
+      "label": "main synced"
+    },
+    {
+      "id": "publish-tag",
+      "from": "publish",
+      "to": "tag",
+      "label": "publish done"
+    },
+    {
+      "id": "tag-relcli",
+      "from": "tag",
+      "to": "relcli",
+      "label": "pushes tag",
+      "variant": "emphasis"
     }
   ],
   "cards": [
@@ -343,14 +444,15 @@
       "title": "Owner gates",
       "items": [
         "Spec acceptance is the owner's; no agent accepts a spec",
-        "Human-only paths (.claude/, .github/, AGENTS.md, gabo.yaml) merge only with the owner"
+        "Human-only paths (.claude/, .github/, AGENTS.md, gabo.yaml) merge only with the owner",
+        "Texts that leave the company go to management review before merge"
       ]
     },
     {
       "dot": "rose",
       "title": "Wave rules",
       "items": [
-        "Intent claim per session, run id <I####>-<YYYYMMDDTHHMMSSZ>",
+        "Intent claim per session, run id I####-<UTC timestamp>",
         "Max 4 fix rounds, then BLOCKED with the question"
       ]
     },
@@ -358,17 +460,24 @@
       "dot": "emerald",
       "title": "Questions",
       "items": [
-        "Coder questions return in its outcome; the main session relays them to gabo-dev-lead, then gabo-pm and the owner",
-        "Only the task that depends on an answer is BLOCKED"
+        "(1) Coder questions return in its outcome; the main session relays them to gabo-dev-lead, then gabo-pm and the owner",
+        "(2) and (3) A critical change needs the owner, or gabo-plan-reviewer when the owner is absent; only the affected task is BLOCKED"
       ]
     },
     {
       "dot": "amber",
       "title": "Release",
       "items": [
-        "Owner merges dev to main; versions follow STABLE.FEAT.FIX in steps of two",
+        "Owner decides when to release; versions follow STABLE.FEAT.FIX in steps of two",
         "Push to main syncs opencode/pkg-up and pi/pkg-up; their workflows publish to npm",
         "Tag apps/cli/vX.Y.Z builds the CLI and signs its archives"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Engines",
+      "items": [
+        "gabo init configures the four engines: Claude Code, Codex, OpenCode and Pi"
       ]
     }
   ]

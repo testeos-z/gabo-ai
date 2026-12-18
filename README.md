@@ -63,7 +63,7 @@ Each change is one **intent**. There is no big upfront plan: the tracker is the 
 
 <a href="docs/product/diagrams/sdlc-flow.html"><img src="docs/product/diagrams/sdlc-flow.png" alt="Per-change SDLC flow: owner, directiva, main session, coders and reviewer script" width="800"></a>
 
-The image is the per-change SDLC flow: owner, directiva, the wave with one coder per task, the reviewer script, merge and release, with the floating-questions path and the plan-change loop. Open the [interactive HTML](docs/product/diagrams/sdlc-flow.html) to explore it. The Mermaid source is in [sdlc-flow.md](docs/product/diagrams/sdlc-flow.md), and the [team flow](docs/product/diagrams/team-flow.md) shows the single subagent layer.
+The image is the per-change SDLC flow: owner, directiva, the wave with one coder per task, the reviewer script, the intent PR, the release chain (version, release PR, npm packages, tag, signed CLI archives) and the plan-change loop; `gabo init` configures the four engines. Open the [interactive HTML](docs/product/diagrams/sdlc-flow.html) to explore it. The Mermaid source is in [sdlc-flow.md](docs/product/diagrams/sdlc-flow.md), and the [team flow](docs/product/diagrams/team-flow.md) shows the single subagent layer.
 
 | step | who | produces | gate |
 |---|---|---|---|
