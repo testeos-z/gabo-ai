@@ -209,17 +209,33 @@ func nameguardDocSurfaces(t *testing.T) []surface {
 	return out
 }
 
-// nameguardPiDocSurfaces returns each line of the top-level Markdown documents
-// of the Pi package (intent 0045 S9, owner request 2026-12-18): the documents a
-// Pi user reads. Skill copies and test code are not surfaces here.
+// nameguardPiDocSurfaces returns each line of the Markdown documents of the Pi
+// package, skills included (intent 0045 S9, owner request 2026-12-18): what a
+// Pi user reads. Test code is not a surface here.
 func nameguardPiDocSurfaces(t *testing.T) []surface {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(nameguardRepo, "packages", "pi", "*.md"))
+	root := filepath.Join(nameguardRepo, "packages", "pi")
+	var files []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == "node_modules" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(p, ".md") {
+			files = append(files, p)
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(files) == 0 {
-		t.Fatal("no packages/pi/*.md documents found")
+		t.Fatal("no packages/pi Markdown documents found")
 	}
 	var out []surface
 	for _, file := range files {
@@ -227,17 +243,22 @@ func nameguardPiDocSurfaces(t *testing.T) []surface {
 		if err != nil {
 			t.Fatal(err)
 		}
+		rel, err := filepath.Rel(root, file)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for i, line := range strings.Split(string(b), "\n") {
-			out = append(out, surface{where: fmt.Sprintf("packages/pi/%s:%d", filepath.Base(file), i+1), text: line})
+			out = append(out, surface{where: fmt.Sprintf("packages/pi/%s:%d", filepath.ToSlash(rel), i+1), text: line})
 		}
 	}
 	return out
 }
 
+// The Pi package documents take no allowlist: an identifier that a third party
+// defines stays in test code only (intent 0045 D2), so no entry here can hide it.
 func TestNameguardPiPackageDocsNameNoProduct(t *testing.T) {
 	t.Parallel()
-	allow, _ := nameguardLoadAllowlist(t)
-	nameguardCheck(t, nameguardPiDocSurfaces(t), allow)
+	nameguardCheck(t, nameguardPiDocSurfaces(t), nil)
 }
 
 func TestNameguardSkillSourceNamesNoProduct(t *testing.T) {
