@@ -7,13 +7,13 @@ import (
 )
 
 // profileRow is the agents.yaml row of a new profile: the shared profile
-// template, its own skill, and the tools every profile row of the catalog uses.
-func profileRow(profile string) []string {
+// template, its own skill, and the tools given by the built-in profile row.
+func profileRow(profile string, tools []string) []string {
 	return []string{
 		"  - id: gabo-worker-" + profile,
 		"    role: Worker for one task, profile " + profile + "; checks the done contract of gabo-profile-" + profile + ".",
 		"    skills: [gabo-profile-" + profile + "]",
-		"    tools: [read, search, shell, skills]",
+		"    tools: [" + strings.Join(tools, ", ") + "]",
 		"    launched_by: main-session",
 		"    profile: " + profile,
 		"    template: agents/gabo-worker-profile.md",

@@ -2,13 +2,26 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.20.0 - 2026-12-18
+
+This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.20.0. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
+
+- Fix: `gabo init` keeps owner worker profiles (`gabo-profile-<p>` skills not in the catalog and their `agents.yaml` rows) on an upgrade refresh, and `gabo check` no longer reports `agents.yaml` as stale because of them (#1431, PR #1435).
+- Fix: `gabo worker add` gives the new row the same tools as the built-in design profile, including `edit` (#1432, PR #1434).
+- Fix: the `gabo-workers` skill writes an approved profile skill and runs `gabo worker add` after the owner's approval (#1433, PR #1436).
+- Docs: the README and docs show the per-change flow in four lanes (owner, main session, subagents, script/GitHub/CI) and explain that workers are per-task profiles, built-in or custom (#1429, PR #1430).
+
+Known limits: an upgrade refresh still replaces owner skills not named `gabo-profile-*`; an owner row whose skill directory is missing makes `gabo worker list` and `gabo check` report an error.
+
+[Release notes](docs/releases/v0.20.0.md)
+
 ## v0.18.0 - 2026-12-18
 
-This is a draft for owner review; not yet approved for publication. Releases 0.12.0 to 0.16.0 were not published, so 0.18.0 is the first published release since 0.10.0; users of 0.10.0 should also read the 0.14.0 and 0.16.0 notes. This release carries the work merged into `dev` since release 0.16.0 (PR #1389): intent 0045, gabo asks for capabilities and never names a product.
+Published 2026-12-18: tag `apps/cli/v0.18.0`, a signed GitHub release and the npm packages `@gabo-ai/opencode@0.18.0` and `@gabo-ai/pi@0.18.0`. Releases 0.12.0 to 0.16.0 were not published, so 0.18.0 is the first published release since 0.10.0; users of 0.10.0 should also read the 0.14.0 and 0.16.0 notes. This release carries the work merged into `dev` since release 0.16.0 (PR #1389): intent 0045, gabo asks for capabilities and never names a product.
 
 The engine proofs of intent 0044 are not verified yet: the per-engine notes say so.
 
-The OpenCode stage gate is the npm package `@gabo-ai/opencode@0.18.0`. `gabo init` writes it into the OpenCode `plugins` entry once the owner step publishes it; the file copy stays as the fallback.
+The OpenCode stage gate is the npm package `@gabo-ai/opencode@0.18.0`. `gabo init` writes it into the OpenCode `plugins` entry; the package is on npm; the file copy stays as the fallback.
 
 [Release notes](docs/releases/v0.18.0.md)
 
