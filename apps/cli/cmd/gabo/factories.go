@@ -28,6 +28,8 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/update"
+	updateadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/update/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers"
 	workeradapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/workers/adapters"
 )
@@ -110,6 +112,28 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			}),
 		}, nil
 	}
+}
+
+// updateUseCase wires gabo update (#1440): the latest CLI release from the
+// GitHub release list, and the self-update of init run standalone, with the
+// same opt-outs, terminal and CI rules. have is the running version.
+func updateUseCase(have string, upd updateDeps) *update.UseCase {
+	var updater update.Updater
+	if upd.binary != nil {
+		updater = selfupdate.NewUseCase(upd.releases, upd.binary,
+			adapters.Console{In: bufio.NewReader(upd.in), Out: upd.out},
+			selfupdate.Settings{
+				BaseURL: upd.baseURL, PublicKey: upd.publicKey,
+				GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+				Interactive: upd.interactive,
+				CI:          upd.getenv("CI") != "",
+				OptOut:      upd.getenv(selfupdate.OptOutEnv) != "",
+				Args:        upd.args,
+				Standalone:  true,
+			})
+	}
+	latest := updateadapters.GitHubLatest{Releases: upd.releases, URL: updateadapters.ReleasesURL}
+	return update.NewUseCase(latest, updater, have)
 }
 
 // checkFactory builds the check run lazily. The project is the git top-level

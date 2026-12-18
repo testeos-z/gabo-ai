@@ -35,6 +35,10 @@ const (
 	binaryName = "gabo"
 	sumsName   = "checksums.txt"
 	sigName    = "checksums.txt.minisig"
+
+	// FailedPrefix starts each line of a self-update that found the release
+	// but did not replace the binary (download, signature or checksum failure).
+	FailedPrefix = "self-update failed: "
 )
 
 // packageManagerPrefixes are install locations owned by a package manager
@@ -54,6 +58,9 @@ type Settings struct {
 	OptOut bool
 	// Args re-execute init (args[0] included).
 	Args []string
+	// Standalone is gabo update: it asks about the latest release, replaces
+	// the binary and returns without re-executing init.
+	Standalone bool
 }
 
 // UseCase runs one self-update decision.
@@ -101,16 +108,24 @@ func (u *UseCase) Update(ctx context.Context, want, have string) (lines []string
 	if err := u.bin.Writable(filepath.Dir(exe)); err != nil {
 		return []string{"self-update unavailable: cannot write " + filepath.Dir(exe) + ": " + err.Error()}, false, nil
 	}
-	answer, err := u.con.Ask("this repo needs gabo " + want + ", you have " + have + ". Update? This affects all your projects.")
+	question := "this repo needs gabo " + want + ", you have " + have + ". Update? This affects all your projects."
+	if u.s.Standalone {
+		question = "gabo " + want + " is the latest release, you have " + have + ". Update? This affects all your projects."
+	}
+	answer, err := u.con.Ask(question)
 	if a := strings.ToLower(strings.TrimSpace(answer)); err != nil || (a != "y" && a != "yes") {
 		return []string{"not updated"}, false, nil
 	}
 	binary, err := u.fetch(ctx, key, want)
 	if err != nil {
-		return []string{"self-update failed: " + err.Error() + "; nothing changed"}, false, nil
+		return []string{FailedPrefix + err.Error() + "; nothing changed"}, false, nil
 	}
 	if err := u.bin.Replace(exe, binary); err != nil {
-		return []string{"self-update failed: replace " + exe + ": " + err.Error() + "; nothing changed"}, false, nil
+		return []string{FailedPrefix + "replace " + exe + ": " + err.Error() + "; nothing changed"}, false, nil
+	}
+	if u.s.Standalone {
+		u.con.Say("gabo updated " + have + " → " + want)
+		return nil, true, nil
 	}
 	u.con.Say("gabo updated " + have + " → " + want + "; restarting gabo init")
 	// The restarted init must not offer another update if the release binary
