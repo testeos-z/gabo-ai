@@ -209,6 +209,37 @@ func nameguardDocSurfaces(t *testing.T) []surface {
 	return out
 }
 
+// nameguardPiDocSurfaces returns each line of the top-level Markdown documents
+// of the Pi package (intent 0045 S9, owner request 2026-12-18): the documents a
+// Pi user reads. Skill copies and test code are not surfaces here.
+func nameguardPiDocSurfaces(t *testing.T) []surface {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(nameguardRepo, "packages", "pi", "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no packages/pi/*.md documents found")
+	}
+	var out []surface
+	for _, file := range files {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			out = append(out, surface{where: fmt.Sprintf("packages/pi/%s:%d", filepath.Base(file), i+1), text: line})
+		}
+	}
+	return out
+}
+
+func TestNameguardPiPackageDocsNameNoProduct(t *testing.T) {
+	t.Parallel()
+	allow, _ := nameguardLoadAllowlist(t)
+	nameguardCheck(t, nameguardPiDocSurfaces(t), allow)
+}
+
 func TestNameguardSkillSourceNamesNoProduct(t *testing.T) {
 	t.Parallel()
 	allow, _ := nameguardLoadAllowlist(t)
