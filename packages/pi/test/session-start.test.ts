@@ -84,7 +84,7 @@ describe("session_start in a gabo project (S4, S7, D2, D9)", () => {
   test("shows each notification once, with gabo's text and level unchanged", async () => {
     gaboProject();
     const notify = [
-      { level: "warning", text: "Pi has no subagents: `gentle-ai install --agent pi`." },
+      { level: "warning", text: "Pi has no subagents: install a package that gives Pi subagents." },
       { level: "info", text: "package 0.5.0 ≠ .gabo/VERSION 0.4.0; run gabo init" },
     ];
     gabo.respond(JSON.stringify({ notify, block: null }));
