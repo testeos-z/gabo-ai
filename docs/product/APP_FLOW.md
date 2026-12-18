@@ -156,7 +156,7 @@ Amended (owner 2026-11-03, per-change-sdlc): a wave is one intent.
 
 ## Flow
 
-Detailed references: [team-flow.md](diagrams/team-flow.md) and [configuration-flow.html](diagrams/configuration-flow.html). Those diagrams predate the per-change model and still show one global plan; this chart is the current overview.
+The [SDLC flow](diagrams/sdlc-flow.png) ([interactive HTML](diagrams/sdlc-flow.html)) is the current one-page picture of a change, in four lanes: owner, main session, subagents, and script, GitHub and CI. Only the workers (one per task) run in parallel; everything else stays in the main session unless a named reason holds (intent 0021). Detailed references: [team-flow.md](diagrams/team-flow.md) and [configuration-flow.html](diagrams/configuration-flow.html). The configuration flow predates the per-change model and still shows one global plan; this chart is the detailed overview.
 
 ```mermaid
 flowchart TD
@@ -172,11 +172,11 @@ flowchart TD
   plan --> trace{Traceability check and gabo check}
   trace -- gap --> plan
   trace -- ok --> wave[Assistant starts the wave of this intent]
-  wave --> cycle[Cycle: this intent's unblocked tasks, launch coders]
-  cycle --> coders[Coders: implement, open PR]
+  wave --> cycle[Cycle: this intent's unblocked tasks, launch workers]
+  cycle --> coders[Workers, one per task: implement, open PR]
   coders --> review[Reviewer: checks + code read, VERDICT]
   review -- changes --> coders
-  review -- approve --> taskclose[Auto-merge into the intent branch; coder closes its task and cleans up]
+  review -- approve --> taskclose[Auto-merge into the intent branch; worker closes its task and cleans up]
   taskclose --> report[Cycle: wave-close sweep, wave report]
   coders -- question --> q{Critical?}
   q -- no --> mode{Mode}
