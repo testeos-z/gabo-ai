@@ -131,12 +131,11 @@ func TestHarnessParityRoadmapStatesReleaseAndStatusOfEachItem(t *testing.T) {
 
 // Intent 0038 S13 (plan T19): the OpenCode cells name the npm package
 // @gabo-ai/opencode at the installed version, gabo init writes its plugins
-// entry, the file copy stays only as a fallback, and the package path is pending
-// until the owner publishes it.
+// entry, the file copy stays only as a fallback, and the package is on npm.
 func TestCompatibilityOpenCodeNamesThePackage(t *testing.T) {
 	t.Parallel()
 	body := read(t, "docs/compatibility.md")
-	for _, s := range []string{"@gabo-ai/opencode@0.18.0", "`plugins`", "`gabo init`", "`gabo-stage-gate.js`", "fallback", "never both", "owner step"} {
+	for _, s := range []string{"@gabo-ai/opencode@0.18.0", "`plugins`", "`gabo init`", "`gabo-stage-gate.js`", "fallback", "never both", "on npm"} {
 		if !strings.Contains(body, s) {
 			t.Errorf("docs/compatibility.md: missing %q", s)
 		}

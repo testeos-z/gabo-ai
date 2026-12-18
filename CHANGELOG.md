@@ -4,11 +4,11 @@ Release notes of every gabo-ai release, newest first. Each section links the ful
 
 ## v0.18.0 - 2026-12-18
 
-This is a draft for owner review; not yet approved for publication. Releases 0.12.0 to 0.16.0 were not published, so 0.18.0 is the first published release since 0.10.0; users of 0.10.0 should also read the 0.14.0 and 0.16.0 notes. This release carries the work merged into `dev` since release 0.16.0 (PR #1389): intent 0045, gabo asks for capabilities and never names a product.
+Published 2026-12-18: tag `apps/cli/v0.18.0`, a signed GitHub release and the npm packages `@gabo-ai/opencode@0.18.0` and `@gabo-ai/pi@0.18.0`. Releases 0.12.0 to 0.16.0 were not published, so 0.18.0 is the first published release since 0.10.0; users of 0.10.0 should also read the 0.14.0 and 0.16.0 notes. This release carries the work merged into `dev` since release 0.16.0 (PR #1389): intent 0045, gabo asks for capabilities and never names a product.
 
 The engine proofs of intent 0044 are not verified yet: the per-engine notes say so.
 
-The OpenCode stage gate is the npm package `@gabo-ai/opencode@0.18.0`. `gabo init` writes it into the OpenCode `plugins` entry once the owner step publishes it; the file copy stays as the fallback.
+The OpenCode stage gate is the npm package `@gabo-ai/opencode@0.18.0`. `gabo init` writes it into the OpenCode `plugins` entry; the package is on npm; the file copy stays as the fallback.
 
 [Release notes](docs/releases/v0.18.0.md)
 
