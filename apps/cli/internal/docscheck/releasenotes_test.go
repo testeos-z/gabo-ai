@@ -172,8 +172,10 @@ func TestReleaseNotes0200NameTheFixesAndStayADraft(t *testing.T) {
 		}
 	}
 	changelog := read(t, "CHANGELOG.md")
-	if strings.Contains(changelog, "## Unreleased") {
-		t.Error("CHANGELOG.md still has an Unreleased section")
+	// An Unreleased section may sit above the 0.20.0 section (the next changes go there),
+	// never below it.
+	if i, v := strings.Index(changelog, "## Unreleased"), strings.Index(changelog, "## v0.20.0 "); i >= 0 && v >= 0 && i > v {
+		t.Error("CHANGELOG.md ## Unreleased is below the 0.20.0 section")
 	}
 	_, rest, ok := strings.Cut(changelog, "## v0.20.0 ")
 	if !ok {
