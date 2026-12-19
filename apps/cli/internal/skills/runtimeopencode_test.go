@@ -129,7 +129,7 @@ func TestRuntimeOpenCodeCitesItsSources(t *testing.T) {
 	s := openCodeSection(t, runtimeOpenCodeDoc(t), "Sources")
 	for _, want := range []string{
 		"2026-11-11", "OpenCode 2.2.6", "`opencode --version`", "`opencode debug agents`",
-		"When it is not 2.2.6", "A row that no longer holds: stop, build nothing",
+		"A version with the same major as 2.2.6 and not older than it is compatible: build without a recheck", "A row that no longer holds, or a build step the installed engine refuses: stop, build nothing",
 		"https://opencode.ai/docs/agents", "https://opencode.ai/docs/skills",
 		"https://opencode.ai/docs/permissions", "https://opencode.ai/docs/tools",
 		"https://opencode.ai/docs/config", "https://opencode.ai/docs/plugins",

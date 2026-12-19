@@ -25,5 +25,5 @@ Intent 0035 probe (T1, `docs/product/intents/0035-per-engine-role-models/probes.
 | The effort key is `effort` (`low`, `medium`, `high`, `xhigh`, `max`); an out-of-list value is accepted silently, so gabo validates the vocabulary. | effort key of the table | https://code.claude.com/docs/en/sub-agents, probes.md Claude row c |
 | An unknown model name is an error at launch (`model_not_found`), never a fallback. | free-text model value | probes.md Claude row d |
 
-Recheck before you build: run `claude --version`. When it is not 2.1.302, read both pages and `claude --help` again and confirm each row. A row that no longer holds: stop, build nothing and report the row with what you found.
+Compatibility before you build: run `claude --version`. A version with the same major as 2.1.302 and not older than it is compatible: build without a recheck. An older version or another major: read both pages and `claude --help` again and confirm each row. A row that no longer holds, or a build step the installed engine refuses: stop, build nothing and report the row with what you found.
 

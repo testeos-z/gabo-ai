@@ -38,7 +38,7 @@ The `metadata` keys above are read by `gabo check`: never change them without ch
 
 Checked on 2026-11-03 against codex-cli 0.163.0 (`codex --version`) and these pages (intent 0002 spec, Evidence): https://learn.chatgpt.com/docs/agent-configuration/subagents, https://learn.chatgpt.com/docs/build-skills and https://learn.chatgpt.com/docs/agent-configuration/agents-md. The fact tables with their sources, and the intent 0035 probe rows, are in `references/sources.md`; load it when a row must be rechecked or a build rule cites one.
 
-Recheck before you build: run `codex --version`. When it is not 0.163.0, read the Codex pages again and confirm each row. A row that no longer holds: stop, build nothing and report the row with what you found.
+Compatibility before you build: run `codex --version`. A version with the same major as 0.163.0 and not older than it is compatible: build without a recheck. An older version or another major: read the Codex pages again and confirm each row. A row that no longer holds, or a build step the installed engine refuses: stop, build nothing and report the row with what you found.
 ## Capabilities
 
 Codex has no per-agent tool allowlist, so the spec's engine-neutral `tools` map to no TOML key: every agent gets the parent session's tools, and what an agent may not do stays in its template body (D6). Report this once per build, not per agent.
