@@ -26,7 +26,7 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	if want := []string{"check", "config", "init", "outcome", "prompt", "version", "worker"}; !slices.Equal(got, want) {
+	if want := []string{"check", "config", "init", "outcome", "prompt", "reviewer", "version", "worker"}; !slices.Equal(got, want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}
 	var out bytes.Buffer
@@ -35,13 +35,13 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	for _, name := range []string{"init", "check", "version", "prompt", "config", "outcome", "worker"} {
+	for _, name := range []string{"init", "check", "version", "prompt", "config", "outcome", "reviewer", "worker"} {
 		if !strings.Contains(out.String(), "  "+name+" ") {
 			t.Fatalf("help does not list %s:\n%s", name, out.String())
 		}
 	}
 	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
-		if strings.Contains(out.String(), "  "+removed) {
+		if strings.Contains(out.String(), "  "+removed+" ") {
 			t.Fatalf("help still lists %s:\n%s", removed, out.String())
 		}
 	}

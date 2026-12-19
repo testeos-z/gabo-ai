@@ -52,5 +52,6 @@ func newRootCommand(d deps) *cobra.Command {
 	root.AddCommand(newOutcomeCommand(d.runner))
 	root.AddCommand(prompt.NewCommand(setupprompt.Text))
 	root.AddCommand(workers.NewCommand(workerFactory(d.runner, os.Getwd)))
+	root.AddCommand(reviewerModelCommand(d.runner, os.Getenv, os.Getwd))
 	return root
 }
