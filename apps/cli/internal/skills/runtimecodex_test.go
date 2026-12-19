@@ -190,6 +190,7 @@ func TestRuntimeCodexCitesItsSources(t *testing.T) {
 		"https://learn.chatgpt.com/docs/agent-configuration/subagents",
 		"https://learn.chatgpt.com/docs/build-skills",
 		"codex-cli 0.163.0", "`codex --version`",
+		"A version with the same major as 0.163.0 and not older than it is compatible: build without a recheck",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("%s: missing %q", runtimeCodex, s)

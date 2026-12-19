@@ -4,7 +4,7 @@ mode: primary
 permissions:
   - {action: skill, resource: gabo-reviewer, effect: deny}
 ---
-<!-- gabo-version: 0.16.0 -->
+<!-- gabo-version: 0.20.0 -->
 <!-- gabo-engine: opencode -->
 Skills: before work read .agents/skills/<name>/SKILL.md for each of gabo-assistant.
 

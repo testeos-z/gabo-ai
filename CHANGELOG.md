@@ -2,9 +2,21 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.22.2 - 2026-12-19
+
+This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.22.2. Management reviews this text before any release. This is the first release that carries `gabo update`; users on 0.20.0 or older update once by hand with `go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.22.2`.
+
+- Feat: `gabo update` finds the latest published release and updates gabo when it is newer, with the signed-release checks; a same or older release changes nothing (PR #1441, issue #1440).
+- Feat: `gabo reviewer model` shows, lists and sets the reviewer's OpenCode model; a model outside the list is refused (PR #1444, issue #1443).
+- Fix: the runtime skills accept a compatible engine version: the same major version and not older than the checked one (PR #1446, issue #1445).
+- Fix: the reviewer reruns the isolation test when the engine version changes; the OpenCode reviewer reuses the owner's OpenCode login (`OPENCODE_DB`), `OPENCODE_API_KEY` is optional, and the owner's default model is used when none is set (PR #1448, issue #1442).
+- Internal: the repository's agents are rebuilt on gabo 0.20.0 (PR #1447).
+
+[Release notes](docs/releases/v0.22.2.md)
+
 ## v0.20.0 - 2026-12-18
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.20.0. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
+Published 2026-12-18: tag `apps/cli/v0.20.0`, a signed GitHub release and the npm packages `@gabo-ai/opencode@0.20.0` and `@gabo-ai/pi@0.20.0`. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
 
 - Fix: `gabo init` keeps owner worker profiles (`gabo-profile-<p>` skills not in the catalog and their `agents.yaml` rows) on an upgrade refresh, and `gabo check` no longer reports `agents.yaml` as stale because of them (#1431, PR #1435).
 - Fix: `gabo worker add` gives the new row the same tools as the built-in design profile, including `edit` (#1432, PR #1434).

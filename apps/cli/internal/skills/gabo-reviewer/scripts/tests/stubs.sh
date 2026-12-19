@@ -192,6 +192,7 @@ echo "opencode-env GH_TOKEN=${GH_TOKEN:-unset} REVIEWER_GH_TOKEN=${REVIEWER_GH_T
 echo "opencode-vars $(env | cut -d= -f1 | grep -vxE 'PWD|SHLVL|_|OLDPWD' | sort | paste -sd, -)" >>"$STUB_LOG"
 echo "opencode-files auth=$([[ -f "${XDG_DATA_HOME:-/nonexistent}/opencode/auth.json" ]] && echo yes || echo no)" >>"$STUB_LOG"
 echo "opencode-key=${OPENCODE_API_KEY:-unset}" >>"$STUB_LOG"
+echo "opencode-db=${OPENCODE_DB:-unset}" >>"$STUB_LOG"
 cp "${XDG_CONFIG_HOME:-/nonexistent}/opencode/opencode.json" "$FIXTURE/opencode_config.json" 2>/dev/null
 project=none d="$PWD"
 while :; do
@@ -265,6 +266,26 @@ case "${1:-}" in
   *) echo "unexpected gabo call: $args" >&2; exit 3 ;;
 esac
 GABO
+  cat >"$dir/isolation-test" <<'ISO'
+#!/usr/bin/env bash
+# Fake isolation test for the rerun of common.sh isolation_problem: every run is
+# logged to $FIXTURE/iso-calls.log. ISO_MODE=pass writes the marker with the
+# engine's own --version, as the real test does; any other mode names a failed
+# check and writes nothing. ISO_SLEEP holds the run open (concurrency tests).
+echo "$1 ${REVIEWER_OPENCODE_MODEL:-unset}" >>"${FIXTURE:-.}/iso-calls.log"
+sleep "${ISO_SLEEP:-0}"
+if [[ "${ISO_MODE:-fail}" == pass ]]; then
+  marker="${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer-isolation"
+  mkdir -p "$marker"
+  "$(command -v "$1")" --version | head -n 1 >"$marker/$1"
+  echo "reviewer engine '$1': isolation test passed"
+  exit 0
+fi
+echo "reviewer engine '$1': isolation test failed: ${ISO_REASON:-planted-file check}"
+echo "no pass marker written; runtimes.reviewer unchanged; pick another engine"
+exit 1
+ISO
+  chmod +x "$dir/isolation-test"
   chmod +x "$dir/gh" "$dir/claude" "$dir/pi" "$dir/codex" "$dir/opencode" "$dir/go" "$dir/gabo"
 }
 
