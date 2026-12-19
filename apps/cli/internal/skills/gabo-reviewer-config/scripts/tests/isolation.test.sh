@@ -24,6 +24,10 @@ check() {
     failures=$((failures + 1))
   fi
 }
+# The gabo-reviewer-config copy ships byte for byte with the reviewer's (issue #1442).
+if [[ -f "$(dirname "$0")/../../../gabo-reviewer/scripts/isolation-test.sh" ]]; then
+  check "the config copy is byte-identical to the reviewer's isolation-test.sh" cmp "$script" "$(dirname "$0")/../../../gabo-reviewer/scripts/isolation-test.sh"
+fi
 
 expect_match() {
   if grep -Eq -- "$1" <<<"$2"; then
@@ -237,12 +241,12 @@ expect_no_match 'secret-from-file' "$out" "the key is never printed on a mode fa
 echo "# opencode without OPENCODE_API_KEY"
 out="$(run opencode-nokey opencode)"
 expect_match 'exit=1' "$out" "opencode without OPENCODE_API_KEY fails"
-expect_match "reviewer engine \`opencode\`: isolation test failed: OPENCODE_API_KEY is empty: set it in $work/owner/.config/gabo/reviewer.env \\(mode 600\\)" \
+expect_match "reviewer engine \`opencode\`: isolation test failed: OPENCODE_API_KEY is empty and no OpenCode login database exists at .*: set OPENCODE_API_KEY in $work/owner/.config/gabo/reviewer.env \\(mode 600\\) or log in to OpenCode as the owner" \
   "$out" "the fail names OPENCODE_API_KEY and the default reviewer.env"
 expect_no_match '.' "$(cat "$work/calls-opencode-nokey.log")" "opencode never runs (not even --version) without OPENCODE_API_KEY"
 check "no marker without OPENCODE_API_KEY" test ! -e "$(marker opencode)"
 out="$(run opencode-xdgenv XDG_CONFIG_HOME="$work/tmp-opencode-xdgenv/cfg" opencode)"
-expect_match "set it in $work/tmp-opencode-xdgenv/cfg/gabo/reviewer.env \\(mode 600\\)" "$out" \
+expect_match "set OPENCODE_API_KEY in $work/tmp-opencode-xdgenv/cfg/gabo/reviewer.env \\(mode 600\\) or log in to OpenCode as the owner" "$out" \
   "the default reviewer.env follows XDG_CONFIG_HOME"
 
 echo "# opencode fails"
