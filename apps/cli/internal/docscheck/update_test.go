@@ -19,15 +19,12 @@ func TestUpdateCommandIsDocumented(t *testing.T) {
 	if !strings.Contains(read(t, "docs/compatibility.md"), "`gabo update`") {
 		t.Errorf("docs/compatibility.md does not mention `gabo update`")
 	}
-	changelog := read(t, "CHANGELOG.md")
-	unreleased, ok := section(changelog, "## Unreleased")
+	// Since release 0.22.2 the line lives in that release's section.
+	_, rest, ok := strings.Cut(read(t, "CHANGELOG.md"), "## v0.22.2 ")
 	if !ok {
-		t.Fatalf("CHANGELOG.md has no ## Unreleased section")
+		t.Fatalf("CHANGELOG.md has no ## v0.22.2 section")
 	}
-	if !strings.Contains(unreleased, "`gabo update`") {
-		t.Errorf("CHANGELOG.md ## Unreleased does not name `gabo update`")
-	}
-	if strings.Index(changelog, "## Unreleased") > strings.Index(changelog, "## v") {
-		t.Errorf("CHANGELOG.md ## Unreleased is not the first release section")
+	if sec, _, _ := strings.Cut(rest, "\n## "); !strings.Contains(sec, "`gabo update`") {
+		t.Errorf("CHANGELOG.md ## v0.22.2 does not name `gabo update`")
 	}
 }
