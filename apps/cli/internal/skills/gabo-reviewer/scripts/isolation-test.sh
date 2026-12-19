@@ -20,9 +20,9 @@
 #
 # codex: only the owner's Codex login is linked into the engine's own home (no
 # config, rules or plugins); provider key env vars pass through by name.
-# opencode: OpenCode v2 keeps logins in its database (opencode.db) and never
-# writes auth.json, so nothing of the owner's is linked; the only credential
-# is OPENCODE_API_KEY, as for the reviewer. OPENCODE_API_KEY and
+# opencode: the owner's OpenCode login database is passed as OPENCODE_DB and
+# read in place (issue #1442), as for the reviewer; OPENCODE_API_KEY is used
+# when set. No auth.json is linked. OPENCODE_API_KEY and
 # REVIEWER_OPENCODE_MODEL come from the environment, else from the private
 # ${REVIEWER_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer.env}
 # (refused unless mode 600 and ours); an empty key fails before any opencode

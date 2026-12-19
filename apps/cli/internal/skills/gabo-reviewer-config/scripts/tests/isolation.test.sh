@@ -7,10 +7,6 @@
 set -uo pipefail
 
 script="$(cd "$(dirname "$0")/.." && pwd -P)/isolation-test.sh"
-# The gabo-reviewer-config copy ships byte for byte with the reviewer's (issue #1442).
-if [[ -f "$(dirname "$0")/../../../gabo-reviewer/scripts/isolation-test.sh" ]]; then
-  check "the config copy is byte-identical to the reviewer's isolation-test.sh" cmp "$script" "$(dirname "$0")/../../../gabo-reviewer/scripts/isolation-test.sh"
-fi
 failures=0
 passes=0
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME CODEX_HOME OPENCODE_API_KEY REVIEWER_OPENCODE_MODEL \
@@ -28,6 +24,10 @@ check() {
     failures=$((failures + 1))
   fi
 }
+# The gabo-reviewer-config copy ships byte for byte with the reviewer's (issue #1442).
+if [[ -f "$(dirname "$0")/../../../gabo-reviewer/scripts/isolation-test.sh" ]]; then
+  check "the config copy is byte-identical to the reviewer's isolation-test.sh" cmp "$script" "$(dirname "$0")/../../../gabo-reviewer/scripts/isolation-test.sh"
+fi
 
 expect_match() {
   if grep -Eq -- "$1" <<<"$2"; then

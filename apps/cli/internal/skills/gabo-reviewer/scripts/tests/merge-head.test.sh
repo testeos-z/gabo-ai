@@ -156,7 +156,7 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # OpenCode v2 credential (#1160: OPENCODE_API_KEY instead of a linked
 # auth.json, which OpenCode v2 never writes), and for the owner's OpenCode default model and login database (#1442: resolve_opencode_model).
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '498d7d3201835793f6288019c1ab109035794e02d36d06413e52d5fd755ad169  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo 'afa4798c2b154a2f1c4f2135793017aaa3ca6209db23ba8cf00576f28a672c54  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

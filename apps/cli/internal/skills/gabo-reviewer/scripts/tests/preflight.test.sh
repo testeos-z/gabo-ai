@@ -185,6 +185,7 @@ done
 wait
 expect_eq "1" "$(iso_runs)" "three parallel preflights run the isolation test once (lock)"
 expect_eq "3" "$(grep -l '^PREFLIGHT-OK .* engine=codex ' "$work"/conc-*.out | wc -l | tr -d ' ')" "each parallel preflight passes on the marker the one rerun wrote"
+check "a review that waited for the lock logs that another review already passed the test" grep -qF 'another review already passed the isolation test' "$work/state-conc/state/reviewer.log"
 rm -f "$marks/codex"
 # A failing rerun with a model error: the reason is printed verbatim and the
 # owner is told which setting to change (the file's contents are never read).

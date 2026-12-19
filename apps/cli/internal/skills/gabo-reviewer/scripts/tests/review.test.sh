@@ -555,7 +555,7 @@ check "nothing runs without the isolation pass" bash -c "! grep -qE '^(opencode 
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(oc opencode_nokey OPENCODE_API_KEY=)" \
   "an OpenCode reviewer without OPENCODE_API_KEY never reviews"
 check "the refusal names OPENCODE_API_KEY and reviewer.env" \
-  grep -qF "OPENCODE_API_KEY is empty and no OpenCode login database exists at" "$work/opencode_nokey/out.log"
+  grep -qE 'OPENCODE_API_KEY is empty and no OpenCode login database exists at .*: set OPENCODE_API_KEY in /nonexistent/gabo-reviewer-test-env \(mode 600\) or log in to OpenCode as the owner' "$work/opencode_nokey/out.log"
 check "nothing runs without OPENCODE_API_KEY" bash -c "! grep -qE '^(opencode run|go-argc)' '$work/opencode_nokey/calls.log'"
 oc_env="$work/opencode-reviewer.env"
 printf 'OPENCODE_API_KEY=secret-from-file\n' >"$oc_env"

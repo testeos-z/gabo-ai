@@ -792,9 +792,10 @@ if [[ "$ENGINE" == opencode ]]; then
   # reviewer's own and XDG_* dirs of its own per PR (env -i), so no GitHub
   # token and none of the owner's OpenCode config, agents or plugins reach it,
   # and parallel reviews of other PRs share no config, data, state or cache.
-  # The only credential is OPENCODE_API_KEY (engine_env): OpenCode v2 keeps
-  # logins in its database (opencode.db) and never writes auth.json, and
-  # neither is linked, so the review sees none of the owner's sessions.
+  # The credential is OPENCODE_API_KEY when set, else the owner's OpenCode
+  # login database, passed as OPENCODE_DB and read in place (engine_env, issue
+  # #1442): OpenCode may store the review sessions there. No auth.json is
+  # linked, and the review sees none of the owner's config, agents or plugins.
   # OpenCode loads
   # opencode.json and .opencode/ from its working directory and every
   # directory above it up to the git worktree root, so the run starts in an

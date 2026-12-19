@@ -683,12 +683,16 @@ isolation_problem() {
     exec 8>"$STATE/locks/isolation-$ENGINE.lock" || exit 3
     flock -w 1200 8 || exit 3
     # Another review may have run the test while this one waited for the lock.
-    isolation_marker_ok "$marker" "$have" && exit 0
+    isolation_marker_ok "$marker" "$have" && exit 4
     OPENCODE_API_KEY="$OPENCODE_KEY" bash "$ISOLATION_TEST" "$ENGINE" 8>&- 2>&1 </dev/null
   )"
   rc=$?
   if isolation_marker_ok "$marker" "$have"; then
-    log_event "ISOLATION" "$ENGINE $have: isolation test rerun for the new version passed" >&2
+    if ((rc == 4)); then
+      log_event "ISOLATION" "$ENGINE $have: another review already passed the isolation test for this version" >&2
+    else
+      log_event "ISOLATION" "$ENGINE $have: isolation test rerun for the new version passed" >&2
+    fi
     return 0
   fi
   failed="$(grep -m 1 'isolation test failed: ' <<<"$out" | sed 's/^.*isolation test failed: //')"
