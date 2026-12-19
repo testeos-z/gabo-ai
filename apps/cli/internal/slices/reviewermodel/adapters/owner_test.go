@@ -10,18 +10,20 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
 )
 
-func fixedPath(p string) func() (string, error) {
-	return func() (string, error) { return p, nil }
+// ownerNamed writes a stub owner config named name under <config>/opencode (empty content: no file).
+func ownerNamed(t *testing.T, name, content string) OwnerDefault {
+	t.Helper()
+	dir := t.TempDir()
+	if content != "" {
+		writeMode(t, filepath.Join(dir, "opencode", name), content, 0o644)
+	}
+	return OwnerDefault{Dir: func() (string, error) { return dir, nil }}
 }
 
-// ownerAt writes a stub owner OpenCode config (empty content: no file).
+// ownerAt writes a stub owner opencode.json (empty content: no file).
 func ownerAt(t *testing.T, content string) OwnerDefault {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "opencode", "opencode.json")
-	if content != "" {
-		writeMode(t, path, content, 0o644)
-	}
-	return OwnerDefault{Path: fixedPath(path)}
+	return ownerNamed(t, "opencode.json", content)
 }
 
 func emptyEnv(t *testing.T) EnvFile {
@@ -36,6 +38,26 @@ func TestOwnerDefaultReadsOnlyTheModelSetting(t *testing.T) {
 	got, err := owner.Model()
 	if err != nil || got != "acme/owner" {
 		t.Fatalf("Model() = %q, %v", got, err)
+	}
+}
+
+func TestOwnerDefaultReadsJSONCWithCommentsAndTrailingCommas(t *testing.T) {
+	t.Parallel()
+	owner := ownerNamed(t, "opencode.jsonc", "// owner\n{\n  /* default */\n  \"model\": \"acme/owner\", // why\n}\n")
+	got, err := owner.Model()
+	if err != nil || got != "acme/owner" {
+		t.Fatalf("Model() = %q, %v", got, err)
+	}
+}
+
+func TestOwnerDefaultPrefersJSONCOverJSON(t *testing.T) {
+	t.Parallel()
+	owner := ownerNamed(t, "opencode.jsonc", `{"model":"acme/jsonc",}`)
+	dir, _ := owner.Dir()
+	writeMode(t, filepath.Join(dir, "opencode", "opencode.json"), `{"model":"acme/json"}`, 0o644)
+	got, err := owner.Model()
+	if err != nil || got != "acme/jsonc" {
+		t.Fatalf("Model() = %q, %v; want the jsonc file", got, err)
 	}
 }
 

@@ -15,3 +15,12 @@ func TestDefaultModelOfReadsOnlyTheModelSetting(t *testing.T) {
 		t.Fatal("DefaultModelOf(invalid JSON) error = nil")
 	}
 }
+
+func TestDefaultModelOfReadsJSONCWithCommentsAndTrailingCommas(t *testing.T) {
+	t.Parallel()
+	src := "// owner config\n{\n  /* default model */\n  \"model\": \"acme/owner\", // why\n  \"url\": \"https://example.invalid//x /* not a comment */\",\n  \"list\": [1, 2,],\n}\n"
+	got, err := DefaultModelOf([]byte(src))
+	if err != nil || got != "acme/owner" {
+		t.Fatalf("DefaultModelOf(jsonc) = %q, %v", got, err)
+	}
+}

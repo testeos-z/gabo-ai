@@ -18,7 +18,7 @@ import (
 // the owner's OpenCode default model is used (its "model" setting only).
 func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getwd func() (string, error)) *cobra.Command {
 	env := adapters.EnvFile{Locate: func() (string, error) { return reviewerEnvPath(getenv) }}
-	owner := adapters.OwnerDefault{Path: func() (string, error) { return openCodeConfigPath(getenv) }}
+	owner := adapters.OwnerDefault{Dir: func() (string, error) { return configHome(getenv) }}
 	binary := getenv("REVIEWER_OPENCODE")
 	if binary == "" {
 		binary = "opencode"
@@ -52,15 +52,6 @@ func reviewerEnvPath(getenv func(string) string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(cfg, "gabo", "reviewer.env"), nil
-}
-
-// openCodeConfigPath is the owner's global OpenCode config, ${XDG_CONFIG_HOME:-~/.config}/opencode/opencode.json.
-func openCodeConfigPath(getenv func(string) string) (string, error) {
-	cfg, err := configHome(getenv)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(cfg, "opencode", "opencode.json"), nil
 }
 
 // openCodeDBPath is the owner's OpenCode database: OPENCODE_DB, else ${XDG_DATA_HOME:-~/.local/share}/opencode/opencode.db.
