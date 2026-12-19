@@ -53,8 +53,8 @@ func (l OpenCodeLister) List(ctx context.Context) ([]string, error) {
 		"TERM=dumb",
 		"NO_COLOR=1",
 	}
-	if l.DB != "" {
-		env = append(env, "OPENCODE_DB="+l.DB)
+	if db := existingFile(l.DB); db != "" {
+		env = append(env, "OPENCODE_DB="+db)
 	}
 	if key != "" {
 		env = append(env, "OPENCODE_API_KEY="+key)
@@ -79,6 +79,18 @@ func (l OpenCodeLister) List(ctx context.Context) ([]string, error) {
 		return nil, errors.New("opencode listed no models")
 	}
 	return models, nil
+}
+
+// existingFile returns path when it names an existing regular file, "" otherwise.
+func existingFile(path string) string {
+	if path == "" {
+		return ""
+	}
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() {
+		return ""
+	}
+	return path
 }
 
 func lastLine(parts ...[]byte) string {

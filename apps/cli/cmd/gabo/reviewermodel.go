@@ -37,6 +37,7 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 			},
 			Env:   env,
 			Owner: owner,
+			DB:    openCodeDBPath(getenv),
 		},
 	)
 	return reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })

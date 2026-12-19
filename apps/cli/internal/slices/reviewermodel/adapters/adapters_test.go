@@ -147,6 +147,7 @@ func TestListerUsesTheOwnerLoginWithoutAKey(t *testing.T) {
 	lister, runner := listerWith(t, "REVIEWER_OPENCODE_MODEL=acme/alpha\n", func(kernel.Command) (kernel.Result, error) {
 		return kernel.Result{Stdout: []byte("acme/alpha\n")}, nil
 	})
+	writeMode(t, lister.DB, "", 0o600)
 	if _, err := lister.List(context.Background()); err != nil {
 		t.Fatalf("List() error = %v, want a run with the owner login and no key", err)
 	}

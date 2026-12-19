@@ -21,6 +21,7 @@ type IsolationTest struct {
 	Root   func() (string, error)
 	Env    EnvFile
 	Owner  OwnerDefault
+	DB     string
 }
 
 // Run runs the isolation test with REVIEWER_OPENCODE_MODEL removed from its
@@ -36,10 +37,13 @@ func (t IsolationTest) Run(ctx context.Context) (reviewermodel.Report, error) {
 	}
 	env := []string{}
 	for _, kv := range os.Environ() {
-		if kv == modelVar || strings.HasPrefix(kv, modelVar+"=") {
+		if kv == modelVar || strings.HasPrefix(kv, modelVar+"=") || strings.HasPrefix(kv, "OPENCODE_DB=") {
 			continue
 		}
 		env = append(env, kv)
+	}
+	if db := existingFile(t.DB); db != "" {
+		env = append(env, "OPENCODE_DB="+db)
 	}
 	// The reviewer's own setting wins; with none, the owner's OpenCode default is passed as the model.
 	own, err := t.Env.Value(modelVar)

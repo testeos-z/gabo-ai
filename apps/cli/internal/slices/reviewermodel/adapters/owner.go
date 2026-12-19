@@ -41,7 +41,10 @@ func (d OwnerDefault) Model() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("%s: cannot read the model setting: %w", path, err)
 		}
-		return model, nil
+		// Like the shell resolve_opencode_model: an empty or invalid model falls through to the next file.
+		if reviewermodel.ValidModel(model) {
+			return model, nil
+		}
 	}
 	return "", nil
 }
