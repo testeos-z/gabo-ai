@@ -2,6 +2,10 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## Unreleased
+
+- Feat: `gabo update` finds the latest published release and updates gabo to it at a terminal, with the same signed-release checks as `gabo init`, then tells you to run `gabo init` in each project (#1440).
+
 ## v0.20.0 - 2026-12-18
 
 This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.20.0. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
