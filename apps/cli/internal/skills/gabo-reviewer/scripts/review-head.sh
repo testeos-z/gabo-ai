@@ -43,6 +43,7 @@ if ! is_number "$pr"; then
   exit 2
 fi
 problem="$(validate_config)"
+resolve_opencode_model
 [[ -n "$problem" ]] || problem="$(engine_problem)"
 if [[ -n "$problem" ]]; then
   echo "PREFLIGHT-FAILED $problem" >&2

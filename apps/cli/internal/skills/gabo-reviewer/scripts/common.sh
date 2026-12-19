@@ -121,6 +121,7 @@ PI="${REVIEWER_PI:-pi}"
 CODEX="${REVIEWER_CODEX:-codex}"
 OPENCODE="${REVIEWER_OPENCODE:-opencode}"
 GABO_BIN="${REVIEWER_GABO_BIN:-gabo}"
+ISOLATION_TEST="${REVIEWER_ISOLATION_TEST:-$reviewer_dir/isolation-test.sh}"
 GABO_INSTALL="${REVIEWER_GABO_INSTALL:-github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo}"
 REPO="${REVIEWER_REPO:-$(caller_yaml repo.name | head -n 1)}"
 BASE_BRANCH="${REVIEWER_BASE_BRANCH:-$(caller_yaml repo.integration_branch | head -n 1)}"
@@ -213,6 +214,10 @@ unset CLAUDE_CODE_OAUTH_TOKEN
 # credential; only the OpenCode review step gets it, inside its `env -i`.
 OPENCODE_KEY="${OPENCODE_API_KEY:-}"
 unset OPENCODE_API_KEY
+# The owner's OpenCode login database, resolved from the owner's own environment
+# before the scrubbed engine env (issue #1442): the engine reads it in place
+# through OPENCODE_DB; it is never copied, read or opened by the reviewer.
+OPENCODE_OWNER_DB="${OPENCODE_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db}"
 # Prefer the reviewer-specific token so a generic GH_TOKEN of another account
 # is never used by accident.
 [[ -z "${REVIEWER_GH_TOKEN:-}" ]] || export GH_TOKEN="$REVIEWER_GH_TOKEN"
@@ -629,8 +634,9 @@ engine_env() {
     ENGINE_ENV+=("CODEX_HOME=$CODEX_REVIEW_HOME")
   else
     ENGINE_ENV+=("XDG_CONFIG_HOME=$REVIEW_HOME/.config" "XDG_DATA_HOME=$REVIEW_HOME/.local/share"
-      "XDG_STATE_HOME=$REVIEW_HOME/.local/state" "XDG_CACHE_HOME=$REVIEW_HOME/.cache"
-      "OPENCODE_API_KEY=$OPENCODE_KEY")
+      "XDG_STATE_HOME=$REVIEW_HOME/.local/state" "XDG_CACHE_HOME=$REVIEW_HOME/.cache")
+    [[ -z "$OPENCODE_KEY" ]] || ENGINE_ENV+=("OPENCODE_API_KEY=$OPENCODE_KEY")
+    [[ ! -f "$OPENCODE_OWNER_DB" ]] || ENGINE_ENV+=("OPENCODE_DB=$OPENCODE_OWNER_DB")
   fi
 }
 
@@ -645,33 +651,103 @@ engine_problem() {
     { echo "no $ENGINE binary ($var=$bin) for $(engine_role)"; return; }
   [[ "$ENGINE" != pi || -z "$PI_CREDENTIAL_ENV" || -n "${!PI_CREDENTIAL_ENV:-}" ]] ||
     { echo "review.pi_credential_env names $PI_CREDENTIAL_ENV, which is empty: set it for the reviewer, or remove the key to reuse the owner's Pi login"; return; }
-  [[ "$ENGINE" != opencode || -n "$OPENCODE_KEY" ]] ||
-    { echo "$(engine_role): OPENCODE_API_KEY is empty: set it in $REVIEWER_ENV_FILE (mode 600)"; return; }
+  [[ "$ENGINE" != opencode || -n "$OPENCODE_KEY" || -f "$OPENCODE_OWNER_DB" ]] ||
+    { echo "$(engine_role): OPENCODE_API_KEY is empty and no OpenCode login database exists at $OPENCODE_OWNER_DB: set OPENCODE_API_KEY in $REVIEWER_ENV_FILE (mode 600) or log in to OpenCode as the owner"; return; }
   isolation_problem "$bin"
 }
 
+# isolation_marker_ok <marker> <version>: true when the pass marker holds <version>.
+isolation_marker_ok() { [[ -f "$1" && "$(head -n 1 "$1")" == "$2" ]]; }
+
 # isolation_problem <bin>: for codex and opencode, prints why the engine has
-# no isolation test pass, or nothing. The gabo-reviewer-config skill writes
-# the marker ${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer-isolation/<engine>
-# holding the `<engine> --version` line it tested (intent 0001 S10); a
-# missing marker or another version refuses the engine. claude and pi need
-# no marker. The version runs in the engine's own scrubbed home, as the
-# isolation test runs it.
+# no isolation test pass for its version, or nothing. The marker
+# ${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer-isolation/<engine> holds the
+# `<engine> --version` line the isolation test tested (intent 0001 S10). A
+# missing marker or another version reruns the isolation test once, for the
+# installed version (issue #1442): under a lock shared by every review, so
+# parallel reviews run it at most once per version, and only its own pass
+# writes the marker. A failed rerun refuses the engine and prints the test's
+# failure reason verbatim. claude and pi need no marker. The version runs in
+# the engine's own scrubbed home, as the isolation test runs it.
 isolation_problem() {
-  local marker have want
+  local marker have want out rc failed var
   [[ "$ENGINE" == codex || "$ENGINE" == opencode ]] || return 0
   marker="${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer-isolation/$ENGINE"
   engine_env || { echo "cannot create the reviewer-owned home $REVIEW_HOME"; return; }
   have="$(cd "$REVIEW_HOME" && timeout 60 "${ENGINE_ENV[@]}" "$(command -v "$1")" --version 2>/dev/null </dev/null | head -n 1)"
   [[ -n "$have" ]] || { echo "could not read the $ENGINE version ($1 --version)"; return; }
-  if [[ ! -f "$marker" ]]; then
-    want="no marker $marker"
-  else
-    want="$(head -n 1 "$marker")"
-    [[ "$want" != "$have" ]] || return 0
-    want="$marker records $want"
+  isolation_marker_ok "$marker" "$have" && return 0
+  if [[ -f "$marker" ]]; then want="$marker records $(head -n 1 "$marker")"; else want="no marker $marker"; fi
+  mkdir -p "$STATE/locks" || { echo "$(engine_role) has no isolation test pass for $have: $want; cannot create $STATE/locks"; return; }
+  out="$(
+    exec 8>"$STATE/locks/isolation-$ENGINE.lock" || exit 3
+    flock -w 1200 8 || exit 3
+    # Another review may have run the test while this one waited for the lock.
+    isolation_marker_ok "$marker" "$have" && exit 0
+    OPENCODE_API_KEY="$OPENCODE_KEY" bash "$ISOLATION_TEST" "$ENGINE" 8>&- 2>&1 </dev/null
+  )"
+  rc=$?
+  if isolation_marker_ok "$marker" "$have"; then
+    log_event "ISOLATION" "$ENGINE $have: isolation test rerun for the new version passed" >&2
+    return 0
   fi
-  echo "$(engine_role) has no isolation test pass for $have: $want; run the gabo-reviewer-config isolation test (isolation-test.sh $ENGINE)"
+  failed="$(grep -m 1 'isolation test failed: ' <<<"$out" | sed 's/^.*isolation test failed: //')"
+  ((rc != 3)) || failed="the isolation test lock stayed held"
+  [[ -n "$failed" ]] || failed="the isolation test exited $rc"
+  if [[ "$failed" =~ [Mm]odel ]]; then
+    failed+="; run \`gabo reviewer model\` to pick another reviewer model"
+  fi
+  echo "$(engine_role) has no isolation test pass for $have: $want; the reviewer reran the isolation test and it failed: $failed"
+}
+
+# owner_opencode_model <config file>: prints the top-level "model" of an OpenCode
+# config file, or nothing. JSONC is accepted (// and /* */ comments, trailing
+# commas): a string-aware pass strips them before jq reads the one key. Only that
+# key is read; the file is never loaded into the reviewer (issue #1442).
+owner_opencode_model() {
+  [[ -r "$1" ]] || return 0
+  awk '
+    {
+      line = $0 "\n"; i = 1
+      while (i <= length(line)) {
+        c = substr(line, i, 1); nx = substr(line, i + 1, 1)
+        if (inblock) {
+          if (c == "*" && nx == "/") { inblock = 0; i += 2 } else i++
+          continue
+        }
+        if (str) {
+          out = out c
+          if (esc) esc = 0
+          else if (c == "\\") esc = 1
+          else if (c == "\"") str = 0
+        } else if (c == "\"") { str = 1; out = out c }
+        else if (c == "/" && nx == "/") { break }
+        else if (c == "/" && nx == "*") { inblock = 1; i += 2; continue }
+        else if (c == "}" || c == "]") { sub(/[ \t\r\n]*,?[ \t\r\n]*$/, "", out); out = out c }
+        else out = out c
+        i++
+      }
+    }
+    END { printf "%s", out }
+  ' "$1" | jq -r 'if type == "object" then (.model // empty) else empty end' 2>/dev/null
+}
+
+# resolve_opencode_model: when REVIEWER_OPENCODE_MODEL is unset, the owner's OpenCode
+# default model (issue #1442, owner scope): the top-level "model" of the first of
+# opencode.jsonc, opencode.json that sets one, under XDG_CONFIG_HOME/opencode. Only
+# that key is read. Nothing set anywhere: the OpenCode default, as before.
+resolve_opencode_model() {
+  [[ "${ENGINE:-}" == opencode && -z "${REVIEWER_OPENCODE_MODEL:-}" ]] || return 0
+  local dir="${XDG_CONFIG_HOME:-${HOME}/.config}/opencode" cfg m=""
+  for cfg in "$dir/opencode.jsonc" "$dir/opencode.json"; do
+    m="$(owner_opencode_model "$cfg")"
+    [[ -z "$m" ]] || break
+  done
+  if [[ "$m" =~ ^[A-Za-z0-9._:@/#-]+$ ]]; then
+    export REVIEWER_OPENCODE_MODEL="$m"
+    OPENCODE_MODEL="$m"
+  fi
+  return 0
 }
 
 # resolve_bot_login: sets BOT_LOGIN to the active gh login when it is empty.

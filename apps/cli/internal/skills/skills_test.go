@@ -608,6 +608,7 @@ var reviewerFiles = []string{
 	"gabo-reviewer/SKILL.md",
 	"gabo-reviewer/scripts/common.sh",
 	"gabo-reviewer/scripts/config.env",
+	"gabo-reviewer/scripts/isolation-test.sh",
 	"gabo-reviewer/scripts/merge-head.sh",
 	"gabo-reviewer/scripts/review-head.sh",
 	"gabo-reviewer/scripts/reviewer.sh",

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# One-time reviewer isolation test for the codex and opencode engines (intent
-# 0001 S10, plan T5). Run it once, at configuration time, never during a wave:
+# Reviewer isolation test for the codex and opencode engines (intent 0001 S10,
+# plan T5). The owner runs it once at configuration time (gabo-reviewer-config);
+# the reviewer preflight reruns it by itself when the engine version changes
+# (common.sh isolation_problem, issue #1442). This file ships byte for byte in
+# gabo-reviewer and in every gabo-reviewer-config copy: edit it here and copy it.
+# Run it by hand:
 #
 #   bash isolation-test.sh <codex|opencode|claude|pi>
 #
@@ -82,7 +86,9 @@ if [[ "$engine" == opencode ]]; then
       esac
     done <"$env_file"
   fi
-  [[ -n "$key" ]] || fail "OPENCODE_API_KEY is empty: set it in $env_file (mode 600)"
+  owner_db="${OPENCODE_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db}"
+  [[ -n "$key" || -f "$owner_db" ]] ||
+    fail "OPENCODE_API_KEY is empty and no OpenCode login database exists at $owner_db: set OPENCODE_API_KEY in $env_file (mode 600) or log in to OpenCode as the owner"
   [[ "$model" =~ ^[A-Za-z0-9._:@/#-]*$ ]] || fail "REVIEWER_OPENCODE_MODEL has unexpected characters"
 fi
 
@@ -137,7 +143,8 @@ if [[ "$engine" == codex ]]; then
     [[ -z "${!v:-}" ]] || envs+=("$v=${!v}")
   done
 else
-  envs+=("OPENCODE_API_KEY=$key")
+  [[ -z "$key" ]] || envs+=("OPENCODE_API_KEY=$key")
+  [[ ! -f "$owner_db" ]] || envs+=("OPENCODE_DB=$owner_db")
 fi
 # Even the version runs in the engine's own home, so nothing touches the owner's.
 version="$(cd "$scratch" && env -i "${envs[@]}" CODEX_HOME="$home/codex" "$cli" --version 2>/dev/null </dev/null | head -n 1)"

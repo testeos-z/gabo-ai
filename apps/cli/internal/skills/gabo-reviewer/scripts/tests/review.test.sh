@@ -11,6 +11,7 @@ work="$(new_tmp)"
 fake_home="$work/home"
 skill="$(install_skill "$fake_home")"
 make_stubs "$work/bin"
+export REVIEWER_ISOLATION_TEST="$work/bin/isolation-test"
 # The owner's Pi login and model config, which a Pi review reuses.
 mkdir -p "$fake_home/.pi/agent"
 echo '{"openai": {"type": "oauth"}}' >"$fake_home/.pi/agent/auth.json"
@@ -428,7 +429,7 @@ check "the refusal names REVIEWER_CODEX" grep -qF 'no codex binary (REVIEWER_COD
 check "nothing runs without codex" bash -c "! grep -qE '^(codex|go-argc)' '$work/codex_missing/calls.log'"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(scenario codex_unmarked XDG_CONFIG_HOME="$work/no-marker")" \
   "a Codex reviewer without an isolation pass marker never reviews"
-check "the refusal names the missing isolation test" grep -qF 'isolation-test.sh codex' "$work/codex_unmarked/out.log"
+check "the refusal names the missing isolation test" grep -qF 'the reviewer reran the isolation test and it failed: planted-file check' "$work/codex_unmarked/out.log"
 check "nothing runs without the isolation pass" bash -c "! grep -qE '^(codex|go-argc)' '$work/codex_unmarked/calls.log'"
 
 echo "# opencode reviewer (runtimes.reviewer: opencode)"
@@ -549,12 +550,12 @@ check "the refusal names REVIEWER_OPENCODE" grep -qF 'no opencode binary (REVIEW
 check "nothing runs without opencode" bash -c "! grep -qE '^(opencode|go-argc)' '$work/opencode_missing/calls.log'"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(oc opencode_unmarked XDG_CONFIG_HOME="$work/no-marker")" \
   "an OpenCode reviewer without an isolation pass marker never reviews"
-check "the refusal names the missing isolation test" grep -qF 'isolation-test.sh opencode' "$work/opencode_unmarked/out.log"
+check "the refusal names the missing isolation test" grep -qF 'the reviewer reran the isolation test and it failed: planted-file check' "$work/opencode_unmarked/out.log"
 check "nothing runs without the isolation pass" bash -c "! grep -qE '^(opencode run|go-argc)' '$work/opencode_unmarked/calls.log'"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(oc opencode_nokey OPENCODE_API_KEY=)" \
   "an OpenCode reviewer without OPENCODE_API_KEY never reviews"
 check "the refusal names OPENCODE_API_KEY and reviewer.env" \
-  grep -qF "OPENCODE_API_KEY is empty: set it in /nonexistent/gabo-reviewer-test-env (mode 600)" "$work/opencode_nokey/out.log"
+  grep -qF "OPENCODE_API_KEY is empty and no OpenCode login database exists at" "$work/opencode_nokey/out.log"
 check "nothing runs without OPENCODE_API_KEY" bash -c "! grep -qE '^(opencode run|go-argc)' '$work/opencode_nokey/calls.log'"
 oc_env="$work/opencode-reviewer.env"
 printf 'OPENCODE_API_KEY=secret-from-file\n' >"$oc_env"
