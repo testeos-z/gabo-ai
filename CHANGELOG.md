@@ -6,6 +6,18 @@ Release notes of every gabo-ai release, newest first. Each section links the ful
 
 - Feat: `gabo update` finds the latest published release and updates gabo to it at a terminal, with the same signed-release checks as `gabo init`, then tells you to run `gabo init` in each project (#1440).
 
+## v0.22.2 - 2026-12-19
+
+This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.22.2. Management reviews this text before any release. This is the first release that carries `gabo update`; users on 0.20.0 or older update once by hand with `go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.22.2`.
+
+- Feat: `gabo update` finds the latest published release and updates gabo when it is newer, with the signed-release checks; a same or older release changes nothing (PR #1441, issue #1440).
+- Feat: `gabo reviewer model` shows, lists and sets the reviewer's OpenCode model; a model outside the list is refused (PR #1444, issue #1443).
+- Fix: the runtime skills accept a compatible engine version: the same major version and not older than the checked one (PR #1446, issue #1445).
+- Fix: the reviewer reruns the isolation test when the engine version changes; the OpenCode reviewer reuses the owner's OpenCode login (`OPENCODE_DB`), `OPENCODE_API_KEY` is optional, and the owner's default model is used when none is set (PR #1448, issue #1442).
+- Internal: the repository's agents are rebuilt on gabo 0.20.0 (PR #1447).
+
+[Release notes](docs/releases/v0.22.2.md)
+
 ## v0.20.0 - 2026-12-18
 
 This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.20.0. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
