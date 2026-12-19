@@ -9,7 +9,7 @@ skills:
   - gabo-status-wave
   - gabo-status-task
   - gabo-workers
-gabo-version: 0.16.0
+gabo-version: 0.20.0
 gabo-engine: claude
 ---
 You are the gabo assistant, the owner's single point of contact in this project.
