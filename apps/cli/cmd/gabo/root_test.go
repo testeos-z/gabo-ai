@@ -41,8 +41,12 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 		}
 	}
 	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
-		if strings.Contains(out.String(), "  "+removed+" ") {
-			t.Fatalf("help still lists %s:\n%s", removed, out.String())
+		// Compare the first word of each help line: a prefix match would make
+		// "review" match the "reviewer" command.
+		for _, line := range strings.Split(out.String(), "\n") {
+			if f := strings.Fields(line); len(f) > 0 && f[0] == removed {
+				t.Fatalf("help still lists %s:\n%s", removed, out.String())
+			}
 		}
 	}
 }

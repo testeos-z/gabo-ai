@@ -69,6 +69,9 @@ func (t IsolationTest) Run(ctx context.Context) (reviewermodel.Report, error) {
 	if len(res.Stderr) > 0 {
 		out += "\n" + string(res.Stderr)
 	}
+	if key, kerr := t.Env.Value("OPENCODE_API_KEY"); kerr == nil {
+		out = redact(out, key)
+	}
 	return reviewermodel.Report{Passed: res.ExitCode == 0, Output: strings.TrimSpace(out)}, nil
 }
 

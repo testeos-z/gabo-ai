@@ -44,3 +44,11 @@ func TestWithLineFillsTheLineTheReviewerReads(t *testing.T) {
 		t.Fatalf("WithLine() = %q, want %q", got, want)
 	}
 }
+
+func TestValueOfStripsACarriageReturn(t *testing.T) {
+	t.Parallel()
+	content := []byte("REVIEWER_OPENCODE_MODEL=acme/beta\r\nOPENCODE_API_KEY=x\r\n")
+	if got := ValueOf(content, "REVIEWER_OPENCODE_MODEL"); got != "acme/beta" {
+		t.Fatalf("ValueOf(CRLF) = %q, want acme/beta", got)
+	}
+}

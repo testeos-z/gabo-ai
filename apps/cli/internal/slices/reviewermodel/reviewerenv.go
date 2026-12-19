@@ -52,5 +52,5 @@ func lineValue(line, key string) (string, bool) {
 	if !strings.HasPrefix(line, prefix) {
 		return "", false
 	}
-	return strings.TrimPrefix(line, prefix), true
+	return strings.TrimSuffix(strings.TrimPrefix(line, prefix), "\r"), true
 }
