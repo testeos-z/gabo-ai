@@ -36,7 +36,7 @@ Load when `runtimes.coder` or `runtimes.reviewer` in `gabo.yaml` is `claude`, or
 
 ## Sources
 
-The Claude Code rows this skill relies on, with their sources, the version they were checked against and the recheck rule, are in `references/sources.md`. Load it before build step 1. Before any build, run `claude --version`: when it is not 2.1.302, stop, build nothing and report the row that no longer holds.
+The Claude Code rows this skill relies on, with their sources, the version they were checked against and the recheck rule, are in `references/sources.md`. Load it before build step 1. Before any build, run `claude --version` and apply the compatibility rule there: a compatible version (same major as 2.1.302, not older) builds without a recheck.
 
 ## Tool Map
 

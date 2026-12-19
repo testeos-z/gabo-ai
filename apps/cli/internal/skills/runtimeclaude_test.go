@@ -136,6 +136,7 @@ func TestRuntimeClaudeCitesItsSources(t *testing.T) {
 	for _, s := range []string{
 		"https://code.claude.com/docs/en/sub-agents", "https://code.claude.com/docs/en/skills",
 		"Claude Code 2.1.302", "`claude --version`", "`claude --help`",
+		"A version with the same major as 2.1.302 and not older than it is compatible: build without a recheck",
 		"`.claude/agents/<id>.md`", "`.claude/skills/<name>`", "`~/.claude/skills/gabo-reviewer`",
 	} {
 		if !strings.Contains(doc, s) {
