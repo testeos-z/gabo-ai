@@ -26,7 +26,7 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	if want := []string{"check", "config", "init", "outcome", "prompt", "update", "version", "worker"}; !slices.Equal(got, want) {
+	if want := []string{"check", "config", "init", "outcome", "prompt", "reviewer", "update", "version", "worker"}; !slices.Equal(got, want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}
 	var out bytes.Buffer
@@ -35,14 +35,18 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	for _, name := range []string{"init", "check", "version", "prompt", "config", "outcome", "worker", "update"} {
+	for _, name := range []string{"init", "check", "version", "prompt", "config", "outcome", "reviewer", "worker", "update"} {
 		if !strings.Contains(out.String(), "  "+name+" ") {
 			t.Fatalf("help does not list %s:\n%s", name, out.String())
 		}
 	}
 	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
-		if strings.Contains(out.String(), "  "+removed) {
-			t.Fatalf("help still lists %s:\n%s", removed, out.String())
+		// Compare the first word of each help line: a prefix match would make
+		// "review" match the "reviewer" command.
+		for _, line := range strings.Split(out.String(), "\n") {
+			if f := strings.Fields(line); len(f) > 0 && f[0] == removed {
+				t.Fatalf("help still lists %s:\n%s", removed, out.String())
+			}
 		}
 	}
 }
