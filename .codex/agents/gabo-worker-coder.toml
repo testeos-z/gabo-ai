@@ -1,4 +1,4 @@
-# gabo-version: 0.16.0
+# gabo-version: 0.20.0
 # gabo-engine: codex
 name = "gabo-worker-coder"
 description = "Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge."

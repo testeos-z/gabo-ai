@@ -172,17 +172,49 @@ func TestReleaseNotes0200NameTheFixesAndStayADraft(t *testing.T) {
 		}
 	}
 	changelog := read(t, "CHANGELOG.md")
-	if strings.Contains(changelog, "## Unreleased") {
-		t.Error("CHANGELOG.md still has an Unreleased section")
+	// An Unreleased section may sit above the 0.20.0 section (the next changes go there),
+	// never below it.
+	if i, v := strings.Index(changelog, "## Unreleased"), strings.Index(changelog, "## v0.20.0 "); i >= 0 && v >= 0 && i > v {
+		t.Error("CHANGELOG.md ## Unreleased is below the 0.20.0 section")
 	}
 	_, rest, ok := strings.Cut(changelog, "## v0.20.0 ")
 	if !ok {
 		t.Fatal("CHANGELOG.md has no ## v0.20.0 section")
 	}
 	sec, _, _ := strings.Cut(rest, "\n## ")
-	for _, want := range []string{"#1431", "#1432", "#1433", "draft", "docs/releases/v0.20.0.md"} {
+	for _, want := range []string{"#1431", "#1432", "#1433", "Published 2026-12-18", "docs/releases/v0.20.0.md"} {
 		if !strings.Contains(sec, want) {
 			t.Errorf("CHANGELOG.md ## v0.20.0: missing %q", want)
+		}
+	}
+}
+
+// Release 0.22.2 (issue #1449): the notes and the CHANGELOG section name the merged
+// PRs with their issues, say that gabo update is new in this release, and stay a
+// draft for management review.
+func TestReleaseNotes0222NameTheMergedPRsAndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.22.2.md"
+	body := read(t, note)
+	for _, want := range []string{"0.20.0", "#1440", "#1441", "#1443", "#1444", "#1445", "#1446", "#1442", "#1447", "#1448", "gabo update", "gabo reviewer model", "compatible", "OPENCODE_DB", "OPENCODE_API_KEY", "go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.22.2", "draft", "owner review", "management"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	for _, banned := range []string{"AI Act", "low risk"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("%s: makes a claim %q that management must not see", note, banned)
+		}
+	}
+	changelog := read(t, "CHANGELOG.md")
+	_, rest, ok := strings.Cut(changelog, "## v0.22.2 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.22.2 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"#1441", "#1444", "#1446", "#1448", "#1447", "draft", "docs/releases/v0.22.2.md"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.22.2: missing %q", want)
 		}
 	}
 }

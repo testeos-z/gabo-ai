@@ -40,7 +40,7 @@ func TestReviewerConfigSkill(t *testing.T) {
 		// configuration time; a fail refuses the engine (plan T5).
 		"`claude` and `pi` need no isolation test", "Isolation test (`codex`, `opencode` only)", "pass marker",
 		"record no pass marker", "leave `runtimes.reviewer` unchanged",
-		"`bash <skill dir>/scripts/isolation-test.sh <engine>`", "exactly once", "never during a wave",
+		"`bash <skill dir>/scripts/isolation-test.sh <engine>`", "exactly once", "reruns it by itself only when the engine version changed",
 		"`${XDG_CONFIG_HOME:-$HOME/.config}/gabo/reviewer-isolation/<engine>`",
 		// the skill never reviews.
 		"never runs a review",
