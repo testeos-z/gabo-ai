@@ -44,7 +44,7 @@ Run in the repository root before anything is built or written (intent 0004 S8, 
 Then read the project config: the first existing of `opencode.json`, `opencode.jsonc`, `.opencode/opencode.json`, `.opencode/opencode.jsonc` (OpenCode's own lookup order, the same one `gabo check` reads). Call it `<file>`. Never write `~/.config/opencode/` or `.opencode/package.json`, and never read the global value as the project's. `gabo init` writes `default_agent` into `<file>` (intent 0010 S4) and the `plugins` entry `@gabo-ai/opencode@<version>` (intent 0038 S13), and leaves an existing `experimental.subagent_depth` value alone (intent 0015 S8); this skill only reads `default_agent` and writes no key. When no `<file>` exists or it does not parse, report `run gabo init` with the file and the value read, and go on with the build.
 
 ## Sources
-Checked on 2026-11-11 against OpenCode 2.2.6 (`opencode --version`). Before you build, load `references/sources.md`: it holds every fact the build relies on with its source page, the `(binary)` rows read from the 2.2.6 binary, and the recheck rule. When `opencode --version` is not 2.2.6, or a row no longer holds, stop, build nothing and report the row.
+Checked on 2026-11-11 against OpenCode 2.2.6 (`opencode --version`). Before you build, load `references/sources.md`: it holds every fact the build relies on with its source page, the `(binary)` rows read from the 2.2.6 binary, and the recheck rule. A compatible `opencode --version` (same major as 2.2.6, not older) builds without a recheck; otherwise apply the recheck rule there, and when a row no longer holds, stop, build nothing and report the row.
 
 ## Tool Map
 
