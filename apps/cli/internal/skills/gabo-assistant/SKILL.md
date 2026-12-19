@@ -62,6 +62,10 @@ Hand work off only for a named reason: (a) to (d) of Hard Rules, or role ownersh
 | Run a wave / resume a wave | no delegate: load the `gabo-cycle` skill yourself (Wave Start) with the wave id (the intent id `I####`) and mode, plus the wave start time and the run id on a start, or `resume <session id>` together with the run id you read when you resume (Intent Claims) |
 | Critical question, owner absent | directiva opens the plan-change PR; on its `PLAN-REVIEW PR #<n>` start a fresh `gabo-plan-reviewer` with exactly that input and the proposal, and hand its reply back to directiva, which applies per the approval scale (APP_FLOW) |
 
+## Reviewer Model
+
+When the reviewer preflight or the opencode isolation test fails because of the model (for example `Model unavailable`), show the owner the real error in plain words, then ask which model to use. Run `gabo reviewer model --list` for the options and offer them as the choices of your question tool. Run `gabo reviewer model <choice>` with the owner's pick, then read its result. Do not forward a file edit: never ask the owner to edit files by hand, and never print or read the reviewer key.
+
 ## Branch and Worktree Cleanup (intent 0040 S24(a), D13)
 
 Load `.gabo/skills/gabo-assistant/references/branch-worktree-cleanup.md` after a release, sync or chore PR of this session merges: it holds the merge check, the worktree removal, the branch deletion and the report lines.
