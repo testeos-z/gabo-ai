@@ -10,6 +10,7 @@ work="$(new_tmp)"
 fake_home="$work/home"
 skill="$(install_skill "$fake_home")"
 make_stubs "$work/bin"
+export REVIEWER_ISOLATION_TEST="$work/bin/isolation-test"
 fx="$work/fx"
 mkdir -p "$fx"
 echo "owner" >"$fx/user_login"
@@ -130,11 +131,11 @@ expect_match '^PREFLIGHT-OK .* engine=pi ' "$(pi_pre REVIEWER_PI="$work/bin/pi" 
 O_REVIEWER=codex make_origin "$work/origin-codex.git"
 codex_pre() { PRE_ORIGIN="$work/origin-codex.git" PRE_STATE="$work/state-codex" pre REVIEWER_CODEX="$work/bin/codex" "$@"; }
 out="$(codex_pre bash "$skill/reviewer.sh" preflight)"
-expect_match "^PREFLIGHT-FAILED runtimes.reviewer codex has no isolation test pass for codex-cli 0.163.0: no marker $marks/codex; run the gabo-reviewer-config isolation test \(isolation-test.sh codex\)$" \
+expect_match "^PREFLIGHT-FAILED runtimes.reviewer codex has no isolation test pass for codex-cli 0.163.0: no marker $marks/codex; the reviewer reran the isolation test and it failed: planted-file check$" \
   "$out" "codex without a pass marker is refused, naming the missing isolation test"
 mkdir -p "$marks"
 echo "codex-cli 0.162.0" >"$marks/codex"
-expect_match "^PREFLIGHT-FAILED runtimes.reviewer codex has no isolation test pass for codex-cli 0.163.0: $marks/codex records codex-cli 0.162.0; run the gabo-reviewer-config isolation test \(isolation-test.sh codex\)$" \
+expect_match "^PREFLIGHT-FAILED runtimes.reviewer codex has no isolation test pass for codex-cli 0.163.0: $marks/codex records codex-cli 0.162.0; the reviewer reran the isolation test and it failed: planted-file check$" \
   "$(codex_pre bash "$skill/reviewer.sh" preflight)" "a marker for another codex version is refused"
 echo "codex-cli 0.163.0" >"$marks/codex"
 expect_match '^PREFLIGHT-OK .* engine=codex ' "$(codex_pre bash "$skill/reviewer.sh" preflight)" \
@@ -148,12 +149,53 @@ expect_match '^PREFLIGHT-FAILED no codex binary \(REVIEWER_CODEX=gabo-test-no-co
   "$(codex_pre REVIEWER_CODEX=gabo-test-no-codex bash "$skill/reviewer.sh" preflight)" "codex missing from PATH is refused naming REVIEWER_CODEX"
 # The version runs in a scrubbed environment: the stub reads it from its context file.
 STUB_LOG="$fx/calls.log" CODEX_VERSION=0.170.0 write_stub_context "$work/bin"
-expect_match '^PREFLIGHT-FAILED .*pass for codex-cli 0.170.0: .*isolation test \(isolation-test.sh codex\)$' \
+expect_match '^PREFLIGHT-FAILED .*pass for codex-cli 0.170.0: .*the reviewer reran the isolation test and it failed: planted-file check$' \
   "$(pre REVIEWER_ENGINE=codex REVIEWER_CODEX="$work/bin/codex" bash "$skill/reviewer.sh" preflight)" \
   "REVIEWER_ENGINE=codex is accepted and an upgraded codex needs a new isolation test"
 rm -f "$work/bin/stub-context"
+# The isolation test reruns itself when the marker is missing or records another
+# version (issue #1442): one run per version under a lock, and only its own
+# pass writes the marker.
+echo "# isolation test rerun on a new engine version (issue #1442)"
+iso_runs() { wc -l <"$fx/iso-calls.log" 2>/dev/null | tr -d ' '; }
+echo "codex-cli 0.162.0" >"$marks/codex"
+rm -f "$fx/iso-calls.log"
+expect_match '^PREFLIGHT-OK .* engine=codex ' "$(codex_pre ISO_MODE=pass bash "$skill/reviewer.sh" preflight)" \
+  "an old marker and a passing rerun: the preflight passes with no owner action"
+expect_eq "codex-cli 0.163.0" "$(cat "$marks/codex")" "the rerun writes the marker for the new version"
+expect_eq "1" "$(iso_runs)" "the rerun runs the isolation test once"
+check "the rerun is logged on the reviewer log" grep -qF 'isolation test rerun for the new version passed' "$work/state-codex/state/reviewer.log"
+echo "codex-cli 0.162.0" >"$marks/codex"
+rm -f "$fx/iso-calls.log"
+expect_match "^PREFLIGHT-FAILED runtimes.reviewer codex has no isolation test pass for codex-cli 0.163.0: $marks/codex records codex-cli 0.162.0; the reviewer reran the isolation test and it failed: planted-file check$" \
+  "$(codex_pre ISO_MODE=fail bash "$skill/reviewer.sh" preflight)" "an old marker and a failing rerun: refused, naming the failed check"
+expect_eq "codex-cli 0.162.0" "$(cat "$marks/codex")" "a failing rerun leaves the marker alone"
+rm -f "$marks/codex"
+expect_match '^PREFLIGHT-OK .* engine=codex ' "$(codex_pre ISO_MODE=pass bash "$skill/reviewer.sh" preflight)" \
+  "a missing marker and a passing rerun: the preflight passes"
+rm -f "$marks/codex"
+expect_match "^PREFLIGHT-FAILED runtimes.reviewer codex has no isolation test pass for codex-cli 0.163.0: no marker $marks/codex; the reviewer reran the isolation test and it failed: planted-file check$" \
+  "$(codex_pre ISO_MODE=fail bash "$skill/reviewer.sh" preflight)" "a missing marker and a failing rerun: refused, naming the failed check"
+# Three parallel preflights: one rerun, and all three pass.
+rm -f "$marks/codex" "$fx/iso-calls.log"
+for i in 1 2 3; do
+  PRE_ORIGIN="$work/origin-codex.git" PRE_STATE="$work/state-conc" pre REVIEWER_CODEX="$work/bin/codex" ISO_MODE=pass ISO_SLEEP=2 \
+    bash "$skill/reviewer.sh" preflight >"$work/conc-$i.out" 2>&1 &
+done
+wait
+expect_eq "1" "$(iso_runs)" "three parallel preflights run the isolation test once (lock)"
+expect_eq "3" "$(grep -l '^PREFLIGHT-OK .* engine=codex ' "$work"/conc-*.out | wc -l | tr -d ' ')" "each parallel preflight passes on the marker the one rerun wrote"
+check "a review that waited for the lock logs that another review already passed the test" grep -qF 'another review already passed the isolation test' "$work/state-conc/state/reviewer.log"
+rm -f "$marks/codex"
+# A failing rerun with a model error: the reason is printed verbatim and the
+# owner is told which setting to change (the file's contents are never read).
+rm -f "$marks/opencode" "$fx/iso-calls.log"
+expect_match "^PREFLIGHT-FAILED runtimes.reviewer opencode has no isolation test pass for 1.0.0: no marker $marks/opencode; the reviewer reran the isolation test and it failed: opencode run exited 1 \\(Error: Model unavailable: opencode-go/muse-spark-1\\.3-contributor\\); run \`gabo reviewer model\` to pick another reviewer model$" \
+  "$(pre REVIEWER_ENGINE=opencode REVIEWER_OPENCODE="$work/bin/opencode" OPENCODE_API_KEY=secret-opencode ISO_MODE=fail ISO_REASON="opencode run exited 1 (Error: Model unavailable: opencode-go/muse-spark-1.3-contributor)" bash "$skill/reviewer.sh" preflight)" \
+  "a failing rerun with a model error: the reason is verbatim and REVIEWER_OPENCODE_MODEL is named"
+
 oc_pre() { pre REVIEWER_ENGINE=opencode REVIEWER_OPENCODE="$work/bin/opencode" OPENCODE_API_KEY=secret-opencode "$@"; }
-expect_match "^PREFLIGHT-FAILED runtimes.reviewer opencode has no isolation test pass for 1.0.0: no marker $marks/opencode; run the gabo-reviewer-config isolation test \(isolation-test.sh opencode\)$" \
+expect_match "^PREFLIGHT-FAILED runtimes.reviewer opencode has no isolation test pass for 1.0.0: no marker $marks/opencode; the reviewer reran the isolation test and it failed: planted-file check$" \
   "$(oc_pre bash "$skill/reviewer.sh" preflight)" "opencode without a pass marker is refused, naming the missing isolation test"
 echo "0.9.0" >"$marks/opencode"
 expect_match '^PREFLIGHT-FAILED .*opencode records 0.9.0; ' "$(oc_pre bash "$skill/reviewer.sh" preflight)" \
@@ -167,13 +209,47 @@ expect_match '^PREFLIGHT-FAILED no opencode binary \(REVIEWER_OPENCODE=gabo-test
 # authenticates OpenCode only through OPENCODE_API_KEY, from the environment
 # or the private reviewer.env.
 out="$(oc_pre OPENCODE_API_KEY= bash "$skill/reviewer.sh" preflight 2>&1)"
-expect_match '^PREFLIGHT-FAILED runtimes.reviewer opencode: OPENCODE_API_KEY is empty: set it in /nonexistent/gabo-reviewer-test-env \(mode 600\)$' \
+expect_match '^PREFLIGHT-FAILED runtimes.reviewer opencode: OPENCODE_API_KEY is empty and no OpenCode login database exists at .*: set OPENCODE_API_KEY in /nonexistent/gabo-reviewer-test-env \(mode 600\) or log in to OpenCode as the owner$' \
   "$out" "opencode without OPENCODE_API_KEY is refused, naming the variable and reviewer.env"
 oc_env="$work/oc-reviewer.env"
 printf 'OPENCODE_API_KEY=secret-from-file\n' >"$oc_env"
 chmod 600 "$oc_env"
 out="$(oc_pre OPENCODE_API_KEY= REVIEWER_ENV_FILE="$oc_env" bash "$skill/reviewer.sh" preflight 2>&1)"
 expect_match '^PREFLIGHT-OK .* engine=opencode ' "$out" "OPENCODE_API_KEY from a mode-600 reviewer.env passes"
+# The owner's OpenCode login database is used in place (OPENCODE_DB), so no key
+# is needed when it exists; with no REVIEWER_OPENCODE_MODEL the owner's own
+# OpenCode default model is passed as -m (issue #1442, owner scope).
+echo "# opencode login database and default model (issue #1442)"
+mkdir -p "$fake_home/.local/share/opencode" && : >"$fake_home/.local/share/opencode/opencode.db"
+rm -f "$marks/opencode" "$fx/iso-calls.log"
+expect_match '^PREFLIGHT-OK .* engine=opencode ' "$(oc_pre OPENCODE_API_KEY= ISO_MODE=pass bash "$skill/reviewer.sh" preflight)" \
+  "no API key but the owner's OpenCode login database exists: the preflight passes"
+rm -f "$fake_home/.local/share/opencode/opencode.db"
+expect_match '^PREFLIGHT-FAILED runtimes.reviewer opencode: OPENCODE_API_KEY is empty and no OpenCode login database exists at .*opencode.db: set OPENCODE_API_KEY in /nonexistent/gabo-reviewer-test-env \(mode 600\) or log in to OpenCode as the owner$' \
+  "$(oc_pre OPENCODE_API_KEY= bash "$skill/reviewer.sh" preflight)" "neither a key nor a login database: refused, naming both"
+mkdir -p "$fake_home/.config/opencode" && echo '{"model": "opencode-go/kimi-k2.6", "theme": "dark"}' >"$fake_home/.config/opencode/opencode.json"
+rm -f "$marks/opencode" "$fx/iso-calls.log"
+oc_pre ISO_MODE=pass bash "$skill/reviewer.sh" preflight >/dev/null
+expect_match '^opencode opencode-go/kimi-k2\.6$' "$(cat "$fx/iso-calls.log")" \
+  "with no REVIEWER_OPENCODE_MODEL the owner's OpenCode default model is the one tested"
+rm -f "$marks/opencode" "$fx/iso-calls.log"
+oc_pre REVIEWER_OPENCODE_MODEL=opencode-go/other ISO_MODE=pass bash "$skill/reviewer.sh" preflight >/dev/null
+expect_match '^opencode opencode-go/other$' "$(cat "$fx/iso-calls.log")" "REVIEWER_OPENCODE_MODEL wins over the owner's default"
+rm -f "$marks/opencode" "$fx/iso-calls.log"
+# JSONC (issue #1442): comments and trailing commas are read, and opencode.jsonc
+# wins over opencode.json when both set a model.
+printf '%s\n' '// owner config' '{' '  "$schema": "https://opencode.ai/config.json", /* block' '  comment */' '  "model": "opencode-go/jsonc-model", // the default' '  "theme": "dark",' '}' >"$fake_home/.config/opencode/opencode.jsonc"
+echo '{"model": "opencode-go/json-model"}' >"$fake_home/.config/opencode/opencode.json"
+oc_pre ISO_MODE=pass bash "$skill/reviewer.sh" preflight >/dev/null
+expect_match '^opencode opencode-go/jsonc-model$' "$(cat "$fx/iso-calls.log")" \
+  "opencode.jsonc with comments and trailing commas wins over opencode.json"
+rm -f "$fake_home/.config/opencode/opencode.jsonc" "$marks/opencode" "$fx/iso-calls.log"
+oc_pre ISO_MODE=pass bash "$skill/reviewer.sh" preflight >/dev/null
+expect_match '^opencode opencode-go/json-model$' "$(cat "$fx/iso-calls.log")" \
+  "without opencode.jsonc, opencode.json is read"
+rm -f "$fake_home/.config/opencode/opencode.json" "$marks/opencode" "$fx/iso-calls.log"
+
+rm -f "$fake_home/.config/opencode/opencode.json" "$marks/opencode"
 check "the preflight never prints the key" bash -c "! grep -qF secret-from-file <<<\"\$1\"" _ "$out"
 chmod 644 "$oc_env"
 expect_match "^PREFLIGHT-FAILED $oc_env must be mode 600 and owned by " \
@@ -261,11 +337,11 @@ O_REVIEWER=session O_ASSISTANT='[claude, codex, opencode]' make_origin "$work/or
 rm -rf "$fake_home/.config/gabo"
 PRE_ORIGIN="$work/origin-session-codex.git" PRE_STATE="$work/state-session-codex" refused \
   "(g) session with listed engine codex and no isolation pass marker is refused, naming the isolation test" \
-  "runtimes.reviewer session \(engine codex\) has no isolation test pass for codex-cli 0.163.0: no marker $marks/codex; run the gabo-reviewer-config isolation test \(isolation-test.sh codex\)$" \
+  "runtimes.reviewer session \(engine codex\) has no isolation test pass for codex-cli 0.163.0: no marker $marks/codex; the reviewer reran the isolation test and it failed: planted-file check$" \
   REVIEWER_CODEX="$work/bin/codex" bash "$skill/reviewer.sh" preflight engine codex
 PRE_ORIGIN="$work/origin-session-codex.git" PRE_STATE="$work/state-session-codex" refused \
   "(g) session with listed engine opencode and no isolation pass marker is refused (head)" \
-  "runtimes.reviewer session \(engine opencode\) has no isolation test pass .*isolation-test.sh opencode\)$" \
+  "runtimes.reviewer session \(engine opencode\) has no isolation test pass .*planted-file check$" \
   REVIEWER_OPENCODE="$work/bin/opencode" OPENCODE_API_KEY=secret-opencode bash "$skill/reviewer.sh" head 7 "$sha" engine opencode
 mkdir -p "$marks" && echo "codex-cli 0.163.0" >"$marks/codex"
 expect_match '^PREFLIGHT-OK .* engine=codex ' \

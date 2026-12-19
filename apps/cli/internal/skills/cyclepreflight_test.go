@@ -30,7 +30,7 @@ func TestCycleRunsReviewerPreflightBeforeClaiming(t *testing.T) {
 		// claude and pi start as before.
 		"`claude` and `pi` reviewers start as before",
 		// the only way forward is the configuration-time isolation test.
-		"`gabo-reviewer-config`", "no other way around",
+		"`gabo-reviewer-config`", "has no skip",
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("gabo-cycle/SKILL.md: missing %q", s)
