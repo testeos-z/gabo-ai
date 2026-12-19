@@ -2,10 +2,6 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
-## Unreleased
-
-- Feat: `gabo update` finds the latest published release and updates gabo to it at a terminal, with the same signed-release checks as `gabo init`, then tells you to run `gabo init` in each project (#1440).
-
 ## v0.22.2 - 2026-12-19
 
 This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.22.2. Management reviews this text before any release. This is the first release that carries `gabo update`; users on 0.20.0 or older update once by hand with `go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.22.2`.
@@ -20,7 +16,7 @@ This is a draft for owner review; not yet approved for publication, and not publ
 
 ## v0.20.0 - 2026-12-18
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.20.0. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
+Published 2026-12-18: tag `apps/cli/v0.20.0`, a signed GitHub release and the npm packages `@gabo-ai/opencode@0.20.0` and `@gabo-ai/pi@0.20.0`. This release carries the work merged into `dev` since release 0.18.0: owner worker profiles survive upgrades and gabo check no longer flags them, `gabo worker add` gives new rows the edit tool, and the `gabo-workers` skill writes an approved profile after the owner's approval.
 
 - Fix: `gabo init` keeps owner worker profiles (`gabo-profile-<p>` skills not in the catalog and their `agents.yaml` rows) on an upgrade refresh, and `gabo check` no longer reports `agents.yaml` as stale because of them (#1431, PR #1435).
 - Fix: `gabo worker add` gives the new row the same tools as the built-in design profile, including `edit` (#1432, PR #1434).

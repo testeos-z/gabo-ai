@@ -182,7 +182,7 @@ func TestReleaseNotes0200NameTheFixesAndStayADraft(t *testing.T) {
 		t.Fatal("CHANGELOG.md has no ## v0.20.0 section")
 	}
 	sec, _, _ := strings.Cut(rest, "\n## ")
-	for _, want := range []string{"#1431", "#1432", "#1433", "draft", "docs/releases/v0.20.0.md"} {
+	for _, want := range []string{"#1431", "#1432", "#1433", "Published 2026-12-18", "docs/releases/v0.20.0.md"} {
 		if !strings.Contains(sec, want) {
 			t.Errorf("CHANGELOG.md ## v0.20.0: missing %q", want)
 		}
