@@ -25,6 +25,7 @@ The owner's statements, verbatim (2026-12-21), are the source of this intent:
 | L8 | "en teoria podria crear un Perfil QA y decirle a gabo como trabjar verdad, mejor no lo centremos en ser un QA esto para mantenert su flexibilidad" (English: "in theory I could create a QA profile and tell gabo how to work, right; better not to centre it on being a QA, to keep its flexibility"; 2026-12-21; decision: gabo is not centred on being a QA, a QA is a review profile and, if wanted, a worker profile the user configures; spec D9) |
 | L9 | "si a;adelo y dime si quendadn dudas con sus recomendaciones" (English: "yes, add it and tell me if any doubts remain with its recommendations"; approves the assistant's proposal to add S18, the model review runs nothing outside the review plan; 2026-12-21) |
 | L10 | "si" (English: "yes"; answers the assistant's closing question "¿Aplico las recomendaciones de 17 y 18, o cambias alguna?"; accepts the recommended answers of spec questions 17 and 18; 2026-12-21) |
+| L11 | "si a;adelo" (English: "yes, add it"; answers the assistant's question "¿añadimos la parte en Go de S13 como T11 (A) o la dejamos como seguimiento (B)?", choosing A: plan task T11 covers the Go side of S13, `gabo check` and `gabo init` treating `.gabo/review/` as human-only; 2026-12-21) |
 
 The assistant's recommendations the owner accepted with L2:
 
