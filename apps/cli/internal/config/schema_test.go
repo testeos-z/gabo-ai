@@ -159,6 +159,7 @@ func TestSchemaAndGoValidationAgree(t *testing.T) {
 		"scalar next to engines":  with("models: {coder: m, claude: {coder: n}}"),
 		"model tiers and agents":  with("models:\n  tiers: {claude: {fast: haiku, deep: opus}, codex: {standard: gpt-x}, opencode: {deep: a/b#high}, pi: {fast: null}}\n  agents: {gabo-pm: deep, gabo-worker-coder: fast, gabo-assistant: session, gabo-frontend: null}"),
 		"null tiers and agents":   with("models: {tiers: null, agents: null}"),
+		"empty agent tier":        with(`models: {agents: {gabo-pm: ""}, tiers: {claude: {fast: ""}}}`),
 		"null limit values":       with("limits: {allowed_engines: null, allowed_providers: null, max_parallelism: null}"),
 	}
 	reject := map[string]string{

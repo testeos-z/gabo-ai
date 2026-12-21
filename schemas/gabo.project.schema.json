@@ -343,7 +343,7 @@
               "x-gabo-class": "B",
               "description": "Tier per agent: models.agents.<agents.yaml id>: fast, standard, deep or session (intent 0047 S5, D4). session, the default, inherits the main session's model. gabo checks the ids against agents.yaml.",
               "type": ["object", "null"],
-              "additionalProperties": { "enum": ["fast", "standard", "deep", "session", null] }
+              "additionalProperties": { "enum": ["fast", "standard", "deep", "session", "", null] }
             }
           }
         },
