@@ -2,6 +2,7 @@ package agentspec
 
 import (
 	"bytes"
+	"errors"
 	"io/fs"
 	"path"
 )
@@ -26,8 +27,9 @@ func (m MainSessionEntry) Prompt() string { return path.Base(m.Template) }
 
 // Problems a canonical prompt can have.
 const (
-	ProblemMissing = "canonical prompt missing"
-	ProblemSlot    = "slot left in canonical prompt"
+	ProblemMissing    = "canonical prompt missing"
+	ProblemSlot       = "slot left in canonical prompt"
+	ProblemUnreadable = "canonical prompt unreadable"
 )
 
 // PromptProblem is one canonical prompt finding: File is relative to
@@ -39,7 +41,7 @@ type PromptProblem struct {
 
 // CheckPrompts requires the canonical prompt of every spec agent and of the
 // main session in prompts (rooted at PromptsDir), each checked once in spec
-// order, and reports a prompt that still holds a {{ slot.
+// order, and reports a prompt that still holds a {{ slot or cannot be read.
 func CheckPrompts(prompts fs.FS, spec Spec) []PromptProblem {
 	var files []string
 	for _, a := range spec.Agents {
@@ -57,8 +59,10 @@ func CheckPrompts(prompts fs.FS, spec Spec) []PromptProblem {
 		seen[f] = true
 		b, err := fs.ReadFile(prompts, f)
 		switch {
-		case err != nil:
+		case errors.Is(err, fs.ErrNotExist):
 			out = append(out, PromptProblem{File: f, Problem: ProblemMissing})
+		case err != nil:
+			out = append(out, PromptProblem{File: f, Problem: ProblemUnreadable + ": " + err.Error()})
 		case bytes.Contains(b, []byte("{{")):
 			out = append(out, PromptProblem{File: f, Problem: ProblemSlot})
 		}

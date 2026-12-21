@@ -75,3 +75,23 @@ func TestCheckPromptsReportsMissingAndSlots(t *testing.T) {
 		t.Fatalf("CheckPrompts on a full set = %+v", got)
 	}
 }
+
+// TestCheckPromptsReportsAnUnreadablePrompt: a prompt path that cannot be read
+// (here a directory) is unreadable, not missing.
+func TestCheckPromptsReportsAnUnreadablePrompt(t *testing.T) {
+	t.Parallel()
+	spec, err := Load(mainCatalog(mainSessionSpec))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompts := fstest.MapFS{
+		"lead.md":           {Data: []byte("You lead.\n")},
+		"worker.md/part.md": {Data: []byte("x")},
+		"checker.md":        {Data: []byte("You check.\n")},
+		"assistant.md":      {Data: []byte("You assist.\n")},
+	}
+	got := CheckPrompts(prompts, spec)
+	if len(got) != 1 || got[0].File != "worker.md" || !strings.HasPrefix(got[0].Problem, ProblemUnreadable+": ") {
+		t.Fatalf("CheckPrompts = %+v", got)
+	}
+}

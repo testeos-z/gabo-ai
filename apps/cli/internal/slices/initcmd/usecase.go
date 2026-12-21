@@ -285,8 +285,9 @@ func (u *UseCase) sameContent() (bool, error) {
 	return strings.TrimSpace(string(b)) == u.contentHash(), nil
 }
 
-// checkOwnPaths refuses a .gabo, .gabo/skills or stamp that is a symlink or of
-// the wrong kind, so removing and writing never leave the project.
+// checkOwnPaths refuses a .gabo, .gabo/skills, .gabo/agents (the canonical
+// prompts), stamp or content hash that is a symlink or of the wrong kind, so
+// removing and writing never leave the project.
 func (u *UseCase) checkOwnPaths() error {
 	for _, p := range []struct {
 		rel, kind string

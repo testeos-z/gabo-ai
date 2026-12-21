@@ -15,6 +15,7 @@ const NextRestorePrompts = "next: run gabo init to restore the canonical prompts
 func (u *UseCase) checkPrompts(r *Report, spec agentspec.Spec) {
 	prompts, err := fs.Sub(u.project, agentspec.PromptsDir)
 	if err != nil {
+		r.fail("✗ "+agentspec.PromptsDir+": "+err.Error(), NextRestorePrompts)
 		return
 	}
 	for _, p := range agentspec.CheckPrompts(prompts, spec) {
