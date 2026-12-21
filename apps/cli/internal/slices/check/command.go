@@ -155,7 +155,8 @@ func NewCommand(factory Factory) *cobra.Command {
 			"that writes no file passes; empty stdin or stdin that is not such a JSON\n" +
 			"object exits 2 with one usage line.\n" +
 			"A write by a coder session (the call has an agent_id, or the engine gives none)\n" +
-			"to gabo.yaml or to a path under review.human_only_paths is judged by the\n" +
+			"to gabo.yaml, to .gabo/review/ or to a path under review.human_only_paths is\n" +
+			"judged by the\n" +
 			"human_only_paths lock: at block it exits 1 with one \"✗ human_only_paths: <rule>\"\n" +
 			"line and its \"next: a human edits this path\" line; at ask it exits 3; at warn\n" +
 			"it records and passes; off passes. A gabo.yaml that cannot be read blocks such\n" +
@@ -188,7 +189,8 @@ func NewCommand(factory Factory) *cobra.Command {
 			"every agent session, and every merge in a coder session (it reads the base of a\n" +
 			"merge's pull request through gh; an unreadable base blocks the merge).\n" +
 			"The human_only_paths lock judges a coder session's write to a human-only path (a\n" +
-			"redirect target, or an operand of tee, sed -i, cp, mv or rm) and to gabo.yaml.\n" +
+			"redirect target, or an operand of tee, sed -i, cp, mv or rm), to gabo.yaml and to\n" +
+			".gabo/review/ (built in, whether or not it is listed).\n" +
 			"Exit 0 with no output when the call passes; 1 with one \"✗ shell_guard: <rule>\"\n" +
 			"line and its \"next: <route>\" line per violation when it is blocked; 3 when the\n" +
 			"lock asks (the engine shows its prompt; with mode auto a block instead, exit 1);\n" +

@@ -51,6 +51,7 @@ Task ids are local to the intent. A dependency in another intent is written `<NN
 - Edit surface: `apps/cli/internal/slices/check/prewrite.go` (`humanOnlyPath`), `apps/cli/internal/slices/check/humanonly.go` (`humanEntries`, so globs and shell writes see the same built-in entry), their `_test.go` files, and the `gabo check` help text in `command.go` if it lists the covered paths. Never `gabo.yaml`, `.gabo/skills/` or `plugins/` copies.
 - Size S, about 150 changed lines. Risk: item 2 (guard), so its own PR and its own commit for native review.
 - Traceability: S13 maps to T9 (reviewer merge step) and T11 (Go lock).
+- Status: done. The plan row was written while the wave ran; T11 shipped in PR #1509 (merged into `0046-incremental-reviewer` 2026-12-21, commit 65985da) with its test-first evidence on that PR, and #1507 is closed. This row records the delivered task, not pending work.
 
 ## Open questions
 

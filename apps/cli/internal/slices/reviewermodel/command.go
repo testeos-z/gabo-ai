@@ -16,7 +16,7 @@ import (
 func NewCommand(uc *UseCase, stdin io.Reader, isTerminal func() bool) *cobra.Command {
 	group := &cobra.Command{
 		Use:   "reviewer",
-		Short: "Manage the reviewer's private settings",
+		Short: "Manage the reviewer: model, review plan, review profiles and check scripts",
 		Args:  cobra.NoArgs,
 	}
 	model := &cobra.Command{

@@ -1,0 +1,12 @@
+#!/bin/sh
+# gabo base check throwaway-db: runs the command with DATABASE_URL set to a path of a
+# SQLite file in a temporary directory that is removed when the command ends. The
+# command exit status is the check result. Usage: throwaway-db <command> [args...]
+# A starting point: copy it with `gabo reviewer checks new <name> --from throwaway-db`.
+set -eu
+[ "$#" -gt 0 ] || { echo "usage: throwaway-db <command> [args...]" >&2; exit 2; }
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+DATABASE_URL="sqlite://$dir/test.db"
+export DATABASE_URL
+"$@"

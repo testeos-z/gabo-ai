@@ -269,6 +269,9 @@ func (u *UseCase) checkConfig(r *Report) (config.Resolution, bool, error) {
 	if err != nil {
 		return config.Resolution{}, false, err
 	}
+	if err := u.checkProfileScripts(r, projectPath, res.Config); err != nil {
+		return config.Resolution{}, false, err
+	}
 	if err := u.checkProjectLimits(r, projectPath); err != nil {
 		return config.Resolution{}, false, err
 	}
