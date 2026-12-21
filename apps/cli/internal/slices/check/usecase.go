@@ -365,6 +365,7 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 		r.fail("✗ agent spec: "+err.Error(), "next: run gabo init to restore the catalog, then rerun gabo check")
 		return nil
 	}
+	u.checkPrompts(r, spec)
 	var checked []string
 	for _, rt := range runtimesOf(cfg) {
 		dir, ok := u.agentDir(r, rt)

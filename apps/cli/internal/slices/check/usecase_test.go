@@ -75,6 +75,8 @@ func project() fstest.MapFS {
 		".gabo/skills/gabo-agent-templates/agents/alpha.md": file("gabo-version: {{gabo_version}}\n"),
 		".gabo/skills/gabo-agent-templates/agents/beta.md":  file("gabo-version: {{gabo_version}}\n"),
 		".gabo/skills/gabo-runtime-claude/SKILL.md":         file(claudeSkill),
+		".gabo/agents/alpha.md":                             file("You lead.\n"),
+		".gabo/agents/beta.md":                              file("You follow.\n"),
 		".claude/agents/alpha.md":                           file("---\nname: alpha\ngabo-version: 1.2.3\n---\nbody\n"),
 		".claude/agents/beta.md":                            file("---\nname: beta\ngabo-version: 1.2.3\n---\nbody\n"),
 		".claude/settings.json":                             file(claudeKeysJSON),
