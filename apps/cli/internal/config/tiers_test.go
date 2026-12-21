@@ -176,6 +176,41 @@ func TestModelTierUserLayerOverridesPerKey(t *testing.T) {
 	}
 }
 
+// limits.allowed_models binds the tier models too (intent 0035 S7, S8): a user
+// layer's tier model beyond the list is ignored with a warning, so the
+// project's applies, and the project's own tier model beyond it is an error.
+func TestModelTierObeysAllowedModels(t *testing.T) {
+	t.Parallel()
+	project := with("limits: {allowed_models: {claude: [haiku, sonnet]}}\nmodels:\n  agents: {gabo-pm: fast}\n  tiers: {claude: {fast: haiku}}")
+	user := "models:\n  tiers: {claude: {fast: opus, deep: sonnet}, codex: {fast: gpt-x}}\n"
+	res, err := LoadLayers(files{projectFile: project, localFile: user}, threeLayers())
+	if err != nil {
+		t.Fatalf("LoadLayers() error = %v", err)
+	}
+	tiers := res.Config.Models.Tiers
+	if tiers["claude"]["fast"] != "haiku" || tiers["claude"]["deep"] != "sonnet" || tiers["codex"]["fast"] != "gpt-x" {
+		t.Errorf("tiers = %v, want claude.fast haiku (opus ignored), claude.deep sonnet, codex.fast gpt-x", tiers)
+	}
+	var hit []string
+	for _, w := range res.Warnings {
+		if strings.Contains(w, "models.tiers") {
+			hit = append(hit, w)
+		}
+	}
+	if len(hit) != 1 || !strings.Contains(hit[0], `"models.tiers.claude.fast" value opus is beyond the team limit limits.allowed_models.claude`) {
+		t.Errorf("tier warnings = %q, want one for models.tiers.claude.fast opus", hit)
+	}
+
+	doc := map[string]any{
+		"limits": map[string]any{"allowed_models": map[string]any{"claude": []any{"haiku"}}},
+		"models": map[string]any{"tiers": map[string]any{"claude": map[string]any{"deep": "opus", "fast": "haiku"}}},
+	}
+	errs := ProjectLimitErrors(projectFile, doc)
+	if len(errs) != 1 || !strings.Contains(errs[0], "models.tiers.claude.deep: value opus is beyond limits.allowed_models.claude") {
+		t.Errorf("ProjectLimitErrors = %q, want one for models.tiers.claude.deep", errs)
+	}
+}
+
 // The old engine-keyed role form keeps decoding next to the new keys.
 func TestModelTierKeysLiveBesideTheRoleForm(t *testing.T) {
 	t.Parallel()
