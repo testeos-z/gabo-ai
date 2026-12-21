@@ -222,8 +222,11 @@ func RemoveProfile(src []byte, name string) ([]byte, error) {
 
 // refuseComments stops an edit that would drop a comment inside the profile's block.
 func (d doc) refuseComments(it item) error {
-	for l := it.start + 1; l <= it.end; l++ {
-		if strings.HasPrefix(strings.TrimSpace(d.lines[l-1]), "#") {
+	// Any "#" in the block counts, on the dash line or below it: a trailing
+	// comment is as lost as a whole-line one. A quoted "#" is refused too,
+	// which is safe: the edit is only refused, never applied.
+	for l := it.start; l <= it.end; l++ {
+		if strings.Contains(d.lines[l-1], "#") {
 			return fmt.Errorf("profile %q has comments inside its block: edit it by hand so they are kept", it.name)
 		}
 	}

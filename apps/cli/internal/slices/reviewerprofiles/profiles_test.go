@@ -173,3 +173,18 @@ func (m *memFS) WriteFile(_ string, d []byte) error {
 	m.data = d
 	return nil
 }
+
+func TestCommentOnTheTargetLineRefuses(t *testing.T) {
+	t.Parallel()
+	for _, src := range []string{
+		strings.Replace(base, "      rubric: docs\n", "      rubric: docs # docs rubric\n", 1),
+		strings.Replace(base, "    - name: docs\n", "    - name: docs # note\n", 1),
+	} {
+		if _, err := EditProfile([]byte(src), "docs", Patch{Rubric: ptr("code")}); err == nil || !strings.Contains(err.Error(), "edit it by hand") {
+			t.Fatalf("EditProfile() error = %v, want a refusal for a trailing comment", err)
+		}
+		if _, err := RemoveProfile([]byte(src), "docs"); err == nil || !strings.Contains(err.Error(), "edit it by hand") {
+			t.Fatalf("RemoveProfile() error = %v, want a refusal for a trailing comment", err)
+		}
+	}
+}
