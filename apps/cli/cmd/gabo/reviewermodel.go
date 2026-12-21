@@ -13,6 +13,8 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewerprofiles"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan/adapters/gitrepo"
 )
 
 // reviewerModelCommand wires `gabo reviewer model` (issue #1443). The reviewer's
@@ -44,6 +46,7 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 	)
 	group := reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })
 	group.AddCommand(reviewerprofiles.NewCommand(reviewerProfilesUseCase(getwd)))
+	group.AddCommand(reviewermodel.NewPlanCommand(reviewplan.Reader{Repo: gitrepo.Git{Runner: runner}}))
 	return group
 }
 

@@ -26,6 +26,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo reviewer profiles add` | full | full | full | full |
 | `gabo reviewer profiles edit` | full | full | full | full |
 | `gabo reviewer profiles remove` | full | full | full | full |
+| `gabo reviewer plan` | full | full | full | full |
 | `gabo version` | full | full | full | full |
 | `gabo worker add` | full | full | full | full |
 | `gabo worker list` | full | full | full | full |
