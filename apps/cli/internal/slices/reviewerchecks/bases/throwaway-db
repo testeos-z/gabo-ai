@@ -1,5 +1,5 @@
 #!/bin/sh
-# gabo base check throwaway-db: runs the command with DATABASE_URL set to a new
+# gabo base check throwaway-db: runs the command with DATABASE_URL set to a path of a
 # SQLite file in a temporary directory that is removed when the command ends. The
 # command exit status is the check result. Usage: throwaway-db <command> [args...]
 # A starting point: copy it with `gabo reviewer checks new <name> --from throwaway-db`.

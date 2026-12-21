@@ -76,7 +76,7 @@ func TestCatalogShipsTheThreeBases(t *testing.T) {
 func TestMarkdownLinksPassesWhenEveryRelativeLinkResolves(t *testing.T) {
 	t.Parallel()
 	dir := writeTree(t, map[string]string{
-		"docs/a.md": "[b](b.md) [web](https://example.com) [top](#top) [sec](b.md#x)\n",
+		"docs/a.md": "[b](b.md) [web](https://example.com) [top](#top) [sec](b.md#x) [t](b.md \"title\")\n",
 		"docs/b.md": "# b\n",
 	})
 	if out, code := runBase(t, dir, "markdown-links", "."); code != 0 {

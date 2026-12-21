@@ -1,9 +1,10 @@
 #!/bin/sh
 # gabo base check markdown-links: every relative link of a Markdown file under the
-# given directories (default: the current one) names an existing file. Anchors and
-# web, mailto and absolute links are not checked. A starting point: copy it with
-# `gabo reviewer checks new <name> --from markdown-links`, adapt it, and reference
-# the copy from a review profile as `script: <name>`.
+# given directories (default: the current one) names an existing file. A link title
+# is dropped, an anchor is ignored, and web, mailto and absolute links are not
+# checked. Links inside code blocks are not told apart from prose. A starting point:
+# copy it with `gabo reviewer checks new <name> --from markdown-links`, adapt it, and
+# reference the copy from a review profile as `script: <name>`.
 set -eu
 [ "$#" -gt 0 ] || set -- .
 files=$(mktemp)
@@ -20,6 +21,7 @@ while IFS= read -r file; do
 		target=${link#](}
 		target=${target%)}
 		target=${target%%#*}
+		target=${target%% *}
 		case $target in
 		'' | http://* | https://* | mailto:* | /*) continue ;;
 		esac
