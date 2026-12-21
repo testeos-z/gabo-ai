@@ -298,6 +298,72 @@ fi
 post_status "$sha" "$TESTS_CONTEXT" pending "Running the checks on the merge result" || true
 post_status "$sha" "$REVIEW_CONTEXT" pending "Waiting for the checks, then the review" || true
 
+# --- review plan (intent 0046 S2, S5, S8, S9, S17) -------------------------------
+# The plan comes from the binary (`gabo reviewer plan --json`), run in the
+# reviewer's mirror at the integration-branch commit the policy is read at
+# ($base_sha), never from the PR head (S5). Any failure, a plan version this
+# script does not know, or unreadable JSON runs the whole review.checks list and
+# records the reason (S8). Each planned check is one TAB-separated line: kind
+# (command or script), timeout in seconds, then the command or script entry.
+PLAN_TIMEOUT="${REVIEWER_PLAN_TIMEOUT:-120}"
+plan_file="$logs/plan.json"
+plan_checks=()
+plan_reason=""
+plan_full_list() {
+  local check
+  plan_checks=()
+  while IFS= read -r check; do
+    plan_checks+=("command"$'\t'"$CHECK_TIMEOUT"$'\t'"$check")
+  done < <(parse_checks)
+}
+# copy_base_script <name> <dest>: copies .gabo/review/checks/<name> from
+# $base_sha into <dest> and makes it executable (S5, S9). It fails for a name
+# that is not a plain check name, or when $base_sha holds no executable file
+# of that name.
+copy_base_script() {
+  local name="$1" dest="$2" mode type oid ok=1
+  [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || return 1
+  flock 8
+  read -r mode type oid _ < <(git -C "$mirror" ls-tree "$base_sha" -- ".gabo/review/checks/$name" 2>>"$logs/fetch.log")
+  if [[ "$mode" == 100755 && "$type" == blob ]] && mkdir -p "$(dirname "$dest")" &&
+    git -C "$mirror" cat-file blob "$oid" >"$dest" 2>>"$logs/fetch.log"; then
+    chmod 755 "$dest"
+    ok=0
+  fi
+  flock -u 8
+  return $ok
+}
+load_plan() {
+  local code=0 line
+  flock 8
+  (cd "$mirror" && run_bounded "$PLAN_TIMEOUT" "$plan_file" "$GABO_BIN" reviewer plan --base "$base_sha" --head "$sha" --json) || code=$?
+  flock -u 8
+  if ((code == 124)); then
+    plan_reason="timed out after ${PLAN_TIMEOUT}s"
+  elif ((code != 0)); then
+    plan_reason="exit $code"
+  elif ! jq -e '.version == 1 and (.full | type == "boolean") and (.checks | type == "array") and ([.checks[] | (has("command") or has("script")) and ((.timeout // 1) | type == "number" and . == floor and . >= 1)] | all)' "$plan_file" >/dev/null 2>&1; then
+    plan_reason="unreadable or unknown plan JSON"
+  fi
+  if [[ -n "$plan_reason" ]]; then
+    plan_reason="plan unavailable ($plan_reason)"
+    plan_full_list
+    return
+  fi
+  if [[ "$(jq -r .full "$plan_file")" == true ]]; then
+    plan_reason="full list: $(jq -r '.full_reason // ""' "$plan_file")"
+    plan_full_list
+    return
+  fi
+  plan_reason="planned: $(jq -r '.checks | length' "$plan_file") checks"
+  plan_checks=()
+  while IFS= read -r line; do
+    plan_checks+=("$line")
+  done < <(jq -r --argjson limit "$CHECK_TIMEOUT" '.checks[] | [(if has("script") then "script" else "command" end), ((.timeout // $limit) | tostring), (.script // .command)] | @tsv' "$plan_file")
+}
+load_plan
+printf '%s\n' "$plan_reason" >"$logs/plan.log"
+
 # --- checks ---------------------------------------------------------------------
 # PR code runs here: no GitHub or Claude credential, a HOME of the reviewer's
 # own, and Go caches under the state dir. Each check is argv, never a shell.
@@ -332,26 +398,39 @@ if ((${#missing_env[@]})); then
 fi
 i=0
 # A missing variable runs no check at all: no silent skip, no false green.
-((${#missing_env[@]} == 0)) && while IFS= read -r check; do
+((${#missing_env[@]} == 0)) && while IFS=$'\t' read -r kind limit value; do
+  [[ -n "$kind" ]] || continue
   i=$((i + 1))
-  read -ra argv <<<"$check"
-  # "gabo check" runs only when review.checks lists it, with the configured
-  # binary.
-  ! is_gabo_check "${argv[0]}" "${argv[1]:-}" || argv[0]="$GABO_BIN"
   name="check-$i"
   started=$SECONDS
   code=0
-  (cd "$merge_wt" && run_bounded "$CHECK_TIMEOUT" "$logs/$name.log" "${check_env[@]}" "${argv[@]}") || code=$?
+  read -ra argv <<<"$value"
+  if [[ "$kind" == script ]]; then
+    check="script $value"
+    if copy_base_script "${argv[0]:-}" "$logs/checks/$name"; then
+      argv[0]="$logs/checks/$name"
+    else
+      echo "script ${argv[0]:-} not found or not executable on $BASE_BRANCH at $base_sha" >"$logs/$name.log"
+      code=127
+    fi
+  else
+    check="$value"
+    # "gabo check" runs only when review.checks lists it, with the configured binary.
+    ! is_gabo_check "${argv[0]}" "${argv[1]:-}" || argv[0]="$GABO_BIN"
+  fi
+  if ((code == 0)); then
+    (cd "$merge_wt" && run_bounded "$limit" "$logs/$name.log" "${check_env[@]}" "${argv[@]}") || code=$?
+  fi
   took=$((SECONDS - started))
   if ((code == 0)); then
     results+=("$check|passed|$took|")
   else
     note="exit $code"
-    ((code == 124)) && note="timed out after ${CHECK_TIMEOUT}s"
+    ((code == 124)) && note="timed out after ${limit}s"
     results+=("$check|failed|$took|$note")
     failed+=("$name")
   fi
-done < <(parse_checks)
+done < <(printf '%s\n' "${plan_checks[@]+"${plan_checks[@]}"}")
 cleanup_merge_wt
 passed_n="$(printf '%s\n' "${results[@]}" | grep -c '|passed|')"
 if ((${#missing_env[@]})); then

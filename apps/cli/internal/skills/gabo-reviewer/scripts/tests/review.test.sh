@@ -834,4 +834,71 @@ check "resume with a non-numeric PR is refused" bash -c "! bash '$skill/reviewer
 check "SKILL.md documents the resume continuation" grep -qF 'resume <n> <sha>' "$src/../SKILL.md"
 check "README.md documents the resume continuation" grep -qF 'resume <pr> <sha>' "$src/../README.md"
 
+
+echo "## I0046 T7: the runner consumes the review plan (S2, S5, S8, S9, S14, S17, S18)"
+origin t7docs O_PR=docsproduct
+mkdir -p "$work/t7docs"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t7docs/plan.json"
+v="$(scenario t7docs)"
+expect_match 'verdict=clean merge=' "$v" "S18: a docs-only PR still gets its review and a verdict"
+expect_eq 1 "$(grep -c '^go-argc=' "$work/t7docs/calls.log")" "S17: only the planned check runs"
+check "S17: the planned check is go vet" grep -qF "args=go -C apps/cli vet ./..." "$work/t7docs/calls.log"
+check "S18: no build or test runs for a docs-only PR" bash -c "! grep -qE 'args=go -C apps/cli (build|test)' '$work/t7docs/calls.log'"
+check "S18: nothing outside the plan is started" bash -c "! grep -vE '^(gh |claude |cc-env |go-argc=|STATUS |gabo-call |check-env|check-vars|cc-vars)' '$work/t7docs/calls.log' | grep -q ."
+
+origin t7bad O_PR=docsproduct
+mkdir -p "$work/t7bad"
+echo "not json" >"$work/t7bad/plan.json"
+scenario t7bad >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7bad/calls.log")" "S8: an unreadable plan runs the whole review.checks list"
+expect_match '^plan unavailable \(unreadable' "$(cat "$work"/t7bad/state/state/logs/*/plan.log)" "S8: the fallback reason is recorded"
+
+origin t7missing O_PR=docsproduct
+scenario t7missing REVIEWER_GABO_BIN="$work/no-such-gabo" >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7missing/calls.log")" "S8: a missing binary runs the whole review.checks list"
+expect_match '^plan unavailable \(exit ' "$(cat "$work"/t7missing/state/state/logs/*/plan.log)" "S8: the reason names the failed plan command"
+
+origin t7slow O_PR=docsproduct
+mkdir -p "$work/t7slow"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{command: "sleep 3", timeout: 1}], skipped: []}' >"$work/t7slow/plan.json"
+v="$(scenario t7slow)"
+expect_eq 0 "$(grep -c '^go-argc=' "$work/t7slow/calls.log")" "S17: a planned check replaces the whole list"
+check "S9: a planned check runs with its own timeout" grep -rqF "timed out after 1s" "$work/t7slow/state/state/logs"
+expect_match 'verdict=blocking' "$v" "a planned check that times out blocks the head"
+
+origin t7script O_PR=docsproduct O_CHECK_SCRIPT=1
+mkdir -p "$work/t7script"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{script: "check-links --strict"}], skipped: []}' >"$work/t7script/plan.json"
+v="$(scenario t7script)"
+check "S9: a script check runs the integration-branch copy with its arguments" grep -rqF "script-check base args=--strict" "$work/t7script/state/state/logs"
+check "S5: the PR head copy of the script never runs" bash -c "! grep -rqF --include='check-*.log' 'script-check pr' '$work/t7script/state/state/logs'"
+expect_eq 0 "$(grep -c '^go-argc=' "$work/t7script/calls.log")" "S17: a script check replaces the list, no go check runs"
+
+mkdir -p "$work/t7noscript"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{script: "absent-check"}], skipped: []}' >"$work/t7noscript/plan.json"
+v="$(scenario t7noscript)"
+expect_match 'verdict=blocking' "$v" "S9: a planned script missing on the integration branch blocks the head"
+
+
+echo "## I0046 T7 review: the plan fallbacks are pinned (S8, S17)"
+origin t7full O_PR=docsproduct
+mkdir -p "$work/t7full"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: [], rubrics: [], checks: [], skipped: []}' >"$work/t7full/plan.json"
+scenario t7full >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7full/calls.log")" "S17: a full plan runs the whole review.checks list"
+expect_match '^full list: unmatched path: Makefile' "$(cat "$work"/t7full/state/state/logs/*/plan.log)" "S8: a full plan records its reason"
+
+origin t7version O_PR=docsproduct
+mkdir -p "$work/t7version"
+jq -n '{version: 2, full: false, full_reason: "", profiles: [], rubrics: [], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t7version/plan.json"
+scenario t7version >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7version/calls.log")" "S8: an unknown plan version runs the whole list"
+expect_match '^plan unavailable \(unreadable' "$(cat "$work"/t7version/state/state/logs/*/plan.log)" "S8: an unknown version records the fallback"
+
+origin t7frac O_PR=docsproduct
+mkdir -p "$work/t7frac"
+jq -n '{version: 1, full: false, full_reason: "", profiles: [], rubrics: [], checks: [{command: "go -C apps/cli vet ./...", timeout: 1.5}], skipped: []}' >"$work/t7frac/plan.json"
+scenario t7frac >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7frac/calls.log")" "S8: a non-integer timeout runs the whole list"
+
 finish

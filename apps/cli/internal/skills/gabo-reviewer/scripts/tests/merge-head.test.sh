@@ -146,6 +146,7 @@ expect_eq "$held" "$(G_EXTRA="[$(note owner notice "$other"),$inner]" gate injec
 
 echo "# the reviewer verdict and review are untouched (S10)"
 # A deliberate pin: changing review-head.sh means updating this digest on purpose.
+# I0046 T7 moved it for the review plan consumer (S8, S9): the checks come from gabo reviewer plan.
 # The digest moved for the test-edit rule of intent 0027 S29 (the review prompt),
 # for the base-branch guard of intent 0032 S6, for the array-envelope unwrap the
 # current engine CLIs emit (without it every review errors with no verdict line,
@@ -156,7 +157,7 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # OpenCode v2 credential (#1160: OPENCODE_API_KEY instead of a linked
 # auth.json, which OpenCode v2 never writes), and for the owner's OpenCode default model and login database (#1442: resolve_opencode_model).
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo 'afa4798c2b154a2f1c4f2135793017aaa3ca6209db23ba8cf00576f28a672c54  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '49d75feaeed563c077f1e1c08dd74e14987721e3501400a36e395b91eae89bb7  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the
