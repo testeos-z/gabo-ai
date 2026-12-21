@@ -10,6 +10,8 @@ import (
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewerchecks"
+	checksadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewerchecks/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewerprofiles"
@@ -47,7 +49,20 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 	group := reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })
 	group.AddCommand(reviewerprofiles.NewCommand(reviewerProfilesUseCase(getwd)))
 	group.AddCommand(reviewermodel.NewPlanCommand(reviewplan.Reader{Repo: gitrepo.Git{Runner: runner}}))
+	group.AddCommand(reviewerchecks.NewCommand(reviewerChecksUseCase(getwd)))
 	return group
+}
+
+// reviewerChecksUseCase copies base check scripts into .gabo/review/checks of the
+// project that holds the working directory (intent 0046 S16).
+func reviewerChecksUseCase(getwd func() (string, error)) *reviewerchecks.UseCase {
+	return reviewerchecks.NewUseCase(checksadapters.Disk{}, func() (string, error) {
+		wd, err := getwd()
+		if err != nil {
+			return "", err
+		}
+		return adapters.ProjectRoot(wd)
+	}, reviewerchecks.Catalog())
 }
 
 // reviewerProfilesUseCase edits review.profiles in the gabo.yaml of the project
