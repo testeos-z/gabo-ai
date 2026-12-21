@@ -42,6 +42,65 @@ Use only to review one pushed PR head with the scripts of the user-level copy of
 - Continuation (`resume`, intent 0031 S1–S4): when a clean verdict was skipped for a still-pending required status, `resume <n> <sha>` runs only the merge gate for that pinned head — no new model review, no new verdict comment — and ends with the same `VERDICT` line `head` would print for that gate outcome. It refuses exactly where the gate refuses, and changes nothing on an already-merged PR.
 - Details, settings and tests: `README.md`.
 
+## Review profiles and the review plan (intent 0046)
+
+`review.profiles` in `gabo.yaml` on the integration branch narrows the checks a PR runs. Each profile names the paths it matches and either its own checks or `full: true`:
+
+```yaml
+review:
+  checks:
+    - go -C apps/cli test ./...
+  profiles:
+    - name: docs
+      paths: ["docs/**"]
+      rubric: docs
+      checks: []
+    - name: backend
+      paths: ["apps/cli/**"]
+      exclude: ["apps/cli/testdata/**"]
+      rubric: code
+      checks:
+        - go -C apps/cli vet ./...
+    - name: links
+      paths: ["docs/**"]
+      checks:
+        - script: markdown-links
+          timeout: 120
+```
+
+- `name`: unique, lower case letters, digits and dashes. `paths`: one or more globs. `exclude`: optional globs.
+- `checks`: command strings (split on whitespace, as `review.checks`) or `script: <name> [args...]` with an optional `timeout` in seconds. Set `checks` or `full: true`, not both. An empty `checks: []` runs no check of its own.
+- `rubric`: `code`, `design`, `e2e` or `docs`; without one the profile uses `code`.
+- The plan matches the changed paths of the PR (a rename counts both paths, a deletion its old path). Its checks are the union of the matched profiles' checks, each once.
+- The plan runs the whole `review.checks` list (fail closed) when a changed path matches no profile, a matched profile is `full: true`, the PR changes `gabo.yaml` or anything under `.gabo/review/`, or the plan cannot be built.
+- The policy is read from the integration branch, never from the PR head: a PR that adds a profile does not apply it to its own review.
+- Script checks live in `.gabo/review/checks/<name>` on the integration branch. They run with the merge result as working directory and pass on exit 0.
+
+Subcommands, each with an example:
+
+```bash
+gabo reviewer plan --base origin/dev --head HEAD        # the plan of a range; runs no check
+gabo reviewer plan --base origin/dev --head HEAD --json  # the same as one object with a version field
+gabo reviewer profiles list                             # the profiles in effect in this checkout
+gabo reviewer profiles show backend                     # one profile
+gabo reviewer profiles add docs --paths 'docs/**' --rubric docs
+gabo reviewer profiles add tests --paths 'tests/**' --rubric code --check 'go test ./...'
+gabo reviewer profiles add links --paths 'docs/**' --script markdown-links
+gabo reviewer profiles edit backend --check 'go -C apps/cli vet ./...'
+gabo reviewer profiles remove docs
+gabo reviewer explain docs/x.md                         # which profile matches the path, and by which glob
+gabo reviewer checks list                               # base check scripts and the project's scripts
+gabo reviewer checks new links --from markdown-links    # copy a base script to .gabo/review/checks/links
+```
+
+`profiles` add, edit and remove change `gabo.yaml` only and refuse a result `gabo check` would refuse. `gabo.yaml` is human-only, so a profile reaches the reviewer after a human merges the PR. `checks new` copies a base script (`markdown-links`, `affected-command`, `throwaway-db`) that nothing runs until a human merges the copy and a profile references it as `script: <name>`.
+
+The verdict comment carries a `### Review plan` section right after the verdict line: the matched profiles, the rubrics, each check run, each skipped check with its reason, and `full list: <reason>` when the plan failed closed. A project without `review.profiles` gets no such section.
+
+### What the model review may run (S18)
+
+The model review runs nothing outside the plan: no container, database, server, build, type check, test command or extra script, and it installs nothing. It reviews the diff and the results of the plan's checks. Reading files and read-only git (`git diff`, `git log`, `git show`, `git status`) are not executions. The review prompt says so on every engine. The engine limits stay as they are: Claude Code and OpenCode allow the shell only for those git commands, Pi has no shell, and Codex runs with `-s read-only`. That blocks writes but has no command allowlist, so on Codex S18 is enforced by the prompt only (spec open question 18).
+
 ## Output Contract
 
 Return the `VERDICT` line verbatim, preceded by `PREFLIGHT-FAILED <reason>` when the preflight refused.

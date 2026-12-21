@@ -55,9 +55,22 @@ A PR's `AGENTS.md`, `.codex/` or `.opencode/` files cannot be switched off by a 
 
 ## Built-in rules
 
-- **Always human-only:** `.gabo/VERSION`, everything under `.gabo/skills/` (the catalog copy) and the reviewer's own source (any `skills/gabo-reviewer/` dir), independent of `review.human_only_paths` (TRD 9.4, issue #79).
+- **Always human-only:** `.gabo/VERSION`, everything under `.gabo/skills/` (the catalog copy), `.gabo/review/` (the project's check scripts, intent 0046 S13) and the reviewer's own source (any `skills/gabo-reviewer/` dir), independent of `review.human_only_paths` (TRD 9.4, issue #79).
 - **Base minimum:** the integration branch's `.gabo/VERSION` (read from the reviewer's checkout, never from the PR head) is the minimum version of the gabo binary. An older binary, one without a release version, or none at all is refused with the upgrade command `go install <REVIEWER_GABO_INSTALL>@v<version>` (TRD 9.4). The scripts never update the binary. No stamp on the base means no minimum.
 - **Upgrade PR:** a PR that changes `.gabo/VERSION`. Its checks run with `GABO_UPGRADE_PR=1` (the CLI validates only the config); its comment reports `upgrade PR: only config validated, human merge required` and lists the changed paths outside `.gabo/skills/` and the agent directories that the runtime skills of `runtimes.*` declare (`metadata.agent_dir` in `.gabo/skills/<prefix>-runtime-<runtime>/SKILL.md`). The stamp is human-only, so the scripts never merge it.
+
+## Review profiles and the review plan
+
+`review.profiles` in the integration branch's `gabo.yaml` narrows the checks of a PR to the matched profiles. The plan is built from the policy at the PR base, never from the PR head, and falls back to the whole `review.checks` list when it cannot narrow safely (intent 0046 S1 to S8). The keys, the subcommands and their examples are in `SKILL.md`; these commands read or change the plan:
+
+```bash
+gabo reviewer plan --base origin/dev --head HEAD                  # the plan of a range; runs no check
+gabo reviewer profiles add docs --paths 'docs/**' --rubric docs   # edits gabo.yaml only; a PR carries it to review
+gabo reviewer explain docs/x.md                                   # which profile matches, and by which glob
+gabo reviewer checks new links --from markdown-links              # copies a base script to .gabo/review/checks/links
+```
+
+`.gabo/review/` is a built-in human-only path: a change to it always needs a human merge, and a PR that changes it or `gabo.yaml` runs the full list. The model review runs nothing outside the plan (S18). On Codex that is enforced by the prompt only: `-s read-only` blocks writes but has no command allowlist (spec open question 18).
 
 ## Configuration
 

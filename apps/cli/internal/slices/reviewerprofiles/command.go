@@ -38,8 +38,8 @@ func (f specFlags) checkList() []Check {
 func NewCommand(uc *UseCase) *cobra.Command {
 	group := &cobra.Command{
 		Use:   "profiles",
-		Short: "Add, edit or remove review profiles in gabo.yaml",
-		Long: "Add, edit or remove review.profiles in gabo.yaml. Comments and unrelated keys stay as they are;\n" +
+		Short: "List, show, add, edit or remove review profiles in gabo.yaml",
+		Long: "List, show, add, edit or remove review.profiles in gabo.yaml. Comments and unrelated keys stay as they are;\n" +
 			"a result that gabo check refuses is not written. gabo.yaml is human-only: the change reaches\n" +
 			"the reviewer only after a human merges the PR.",
 		Args: cobra.NoArgs,
