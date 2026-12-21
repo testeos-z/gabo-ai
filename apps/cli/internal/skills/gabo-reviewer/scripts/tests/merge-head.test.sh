@@ -90,6 +90,13 @@ check "no merge call for the catalog" bash -c "! grep -q '^gh pr merge' '$work/c
 expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/VERSION"}]' gate stamp REVIEWER_HUMAN_ONLY_PATHS=' ')" \
   "the stamp .gabo/VERSION needs a human merge even with no configured human-only paths"
 check "no merge call for the stamp" bash -c "! grep -q '^gh pr merge' '$work/stamp/calls.log'"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/review/checks/x"}]' gate review_check REVIEWER_HUMAN_ONLY_PATHS=' ')" \
+  "the review checks .gabo/review/ need a human merge even with no configured human-only paths"
+check "no merge call for the review checks" bash -c "! grep -q '^gh pr merge' '$work/review_check/calls.log'"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/review/profiles.yaml"}]' gate review_listed REVIEWER_HUMAN_ONLY_PATHS='.claude/')" \
+  ".gabo/review/ needs a human merge whatever review.human_only_paths lists"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/review/checks/x"}]' G_HEAD_BRANCH=0032-intent-landing G_COMMITS='[{"sha":"'"$sha"'"}]' G_APPROVED="$sha" gate review_pour)" \
+  "a proven intent pour still needs a human merge for .gabo/review/ (built-in path, intent 0032 A1)"
 
 echo "# reviewer.signing marker"
 expect_eq "MERGED #7 $sha" "$(G_MARKER=team-bot gate team REVIEWER_MARKER=team-bot)" "the configured marker signs the verdict"

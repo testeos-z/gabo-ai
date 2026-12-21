@@ -202,6 +202,10 @@ TRUSTED_DIRS=("${XDG_DATA_HOME:-$HOME/.local/share}/gabo/skills/gabo-reviewer/sc
 # catalog version stamp and the catalog copy (TRD 9.4, issue #79).
 BUILTIN_STAMP=".gabo/VERSION"
 BUILTIN_CATALOG=".gabo/skills/"
+# The review checks and profiles of the project (intent 0046 S13): a change
+# to them counts for review only after a human merges it, whatever
+# review.human_only_paths lists.
+BUILTIN_REVIEW=".gabo/review/"
 # The reviewer's own source (any skills/gabo-reviewer/ dir, like the embedded
 # copy in gabo-ai) is human-only too: a PR may not weaken its own gate.
 BUILTIN_REVIEWER="skills/gabo-reviewer/"
@@ -320,7 +324,7 @@ is_gabo_check() { [[ "$1" == gabo && "$2" == check ]]; }
 # is_human_only <path>: true when a human must merge a change to <path>.
 is_builtin_human_only() {
   local p="$1"
-  [[ "$p" == "$BUILTIN_STAMP" || "$p" == "$BUILTIN_CATALOG"* ]] && return 0
+  [[ "$p" == "$BUILTIN_STAMP" || "$p" == "$BUILTIN_CATALOG"* || "$p" == "$BUILTIN_REVIEW"* ]] && return 0
   [[ "$p" == "$BUILTIN_REVIEWER"* || "$p" == */"$BUILTIN_REVIEWER"* ]] && return 0
   return 1
 }
