@@ -50,3 +50,41 @@ func TestChangedPromptRefreshesTheSameVersion(t *testing.T) {
 		t.Fatalf("%s = %q after a same-version refresh", pmPrompt, got)
 	}
 }
+
+// TestCurrentCatalogRestoresChangedPrompts: with the catalog current, a
+// deleted, edited or extra canonical prompt still makes init restore
+// .gabo/agents, as gabo check advises; untouched prompts change nothing.
+func TestCurrentCatalogRestoresChangedPrompts(t *testing.T) {
+	t.Parallel()
+	for name, edit := range map[string]func(map[string]string){
+		"deleted": func(f map[string]string) { delete(f, pmPrompt) },
+		"slot":    func(f map[string]string) { f[pmPrompt] = "You are {{id}}.\n" },
+		"extra":   func(f map[string]string) { f[stalePrompt] = "old" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newStore(nil)
+			runWithPrompts(t, s, "1.2.3", prompts)
+			edit(s.Files)
+			out, err := NewUseCase(s, catalog, Settings{ProjectDir: root, Version: "1.2.3", Prompts: prompts}).Run(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := s.Files[pmPrompt]; got != "You plan.\n" {
+				t.Fatalf("%s = %q", pmPrompt, got)
+			}
+			if _, ok := s.Files[stalePrompt]; ok {
+				t.Fatal("extra prompt kept")
+			}
+			if got := joined(out); got != PromptsRestoredLine {
+				t.Fatalf("output = %q", got)
+			}
+		})
+	}
+	s := newStore(nil)
+	runWithPrompts(t, s, "1.2.3", prompts)
+	out, err := NewUseCase(s, catalog, Settings{ProjectDir: root, Version: "1.2.3", Prompts: prompts}).Run(context.Background())
+	if err != nil || joined(out) != "catalog is current (1.2.3); nothing changed" {
+		t.Fatalf("untouched: %q, %v", joined(out), err)
+	}
+}

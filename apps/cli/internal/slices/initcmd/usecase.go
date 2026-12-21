@@ -4,6 +4,7 @@
 package initcmd
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -114,6 +115,19 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 				"catalog refreshed " + bin.String() + ": content differs from the embedded catalog",
 				"next: ask your agent to rebuild the agents, then run gabo check",
 			}, hasConfig, bin)
+		}
+		current, err := u.promptsCurrent()
+		if err != nil {
+			return Output{}, err
+		}
+		if !current {
+			if err := u.checkOwnPaths(); err != nil {
+				return Output{}, err
+			}
+			if err := u.copyPrompts(); err != nil {
+				return Output{}, err
+			}
+			return u.withEngines([]string{PromptsRestoredLine}, hasConfig, bin)
 		}
 		return u.withEngines([]string{"catalog is current (" + bin.String() + "); nothing changed"}, hasConfig, bin)
 	case hasStamp && cur.compare(bin) > 0:
@@ -251,6 +265,29 @@ func (u *UseCase) copyPrompts() error {
 		}
 	}
 	return nil
+}
+
+// PromptsRestoredLine reports that init rewrote agentspec.PromptsDir because
+// it differed from the embedded canonical prompts while the catalog was current.
+const PromptsRestoredLine = "canonical prompts restored in " + agentspec.PromptsDir
+
+// promptsCurrent reports whether agentspec.PromptsDir holds exactly the
+// embedded canonical prompts: no file missing, changed or extra.
+func (u *UseCase) promptsCurrent() (bool, error) {
+	dir := u.path(agentspec.PromptsDir)
+	have, err := u.store.ReadTree(dir)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", dir, err)
+	}
+	if len(have) != len(u.s.Prompts) {
+		return false, nil
+	}
+	for _, f := range u.s.Prompts {
+		if b, ok := have[f.Path]; !ok || !bytes.Equal(b, f.Data) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // promptsKey prefixes the canonical prompts in the content hash; no catalog
