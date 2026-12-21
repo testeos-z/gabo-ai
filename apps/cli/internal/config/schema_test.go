@@ -157,6 +157,8 @@ func TestSchemaAndGoValidationAgree(t *testing.T) {
 		"null engine values":      with("models: {claude: null, codex: {coder: null}}"),
 		"allowed models":          with("limits: {allowed_models: {claude: [a, b], codex: [c], opencode: [], pi: null}}"),
 		"scalar next to engines":  with("models: {coder: m, claude: {coder: n}}"),
+		"model tiers and agents":  with("models:\n  tiers: {claude: {fast: haiku, deep: opus}, codex: {standard: gpt-x}, opencode: {deep: a/b#high}, pi: {fast: null}}\n  agents: {gabo-pm: deep, gabo-worker-coder: fast, gabo-assistant: session, gabo-frontend: null}"),
+		"null tiers and agents":   with("models: {tiers: null, agents: null}"),
 		"null limit values":       with("limits: {allowed_engines: null, allowed_providers: null, max_parallelism: null}"),
 	}
 	reject := map[string]string{
@@ -268,6 +270,11 @@ func TestSchemaAndGoValidationAgree(t *testing.T) {
 		"credential effort":           with("effort: {codex: {default: ghp_abcdef}}"),
 		"credential provider":         with("provider: {pi: {pm: AKIAABCDEFGH}}"),
 		"credential scalar model":     with("models: {coder: github_pat_abc}"),
+		"unknown agent tier":          with("models: {agents: {gabo-pm: huge}}"),
+		"mapped session tier":         with("models: {tiers: {claude: {session: x}}}"),
+		"unknown tier":                with("models: {tiers: {claude: {ultra: x}}}"),
+		"unknown tier engine":         with("models: {tiers: {gemini: {fast: x}}}"),
+		"credential tier":             with("models: {tiers: {codex: {deep: sk-abc}}}"),
 		"unknown allowed engine":      with("limits: {allowed_models: {gemini: [m]}}"),
 		"blank allowed model":         with("limits: {allowed_models: {claude: [\" \"]}}"),
 		"allowed models scalar":       with("limits: {allowed_models: {claude: a}}"),

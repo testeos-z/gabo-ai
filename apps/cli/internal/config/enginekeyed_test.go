@@ -10,7 +10,7 @@ import (
 func roleValuesOf(c Config, key string) EngineRoleValues {
 	switch key {
 	case "models":
-		return c.Models
+		return c.Models.EngineRoleValues
 	case "effort":
 		return c.Effort
 	}

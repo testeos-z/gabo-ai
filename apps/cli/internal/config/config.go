@@ -122,8 +122,10 @@ type Config struct {
 	// Locks are the deterministic hook locks (intent 0028, see locks.go).
 	Locks Locks `yaml:"locks,omitempty"`
 	// Models, Effort and Provider hold one value per engine and role (intent
-	// 0035 S1, D1; the 0034 scalar per-role form is kept, see rolekeys.go); Limits are the team limits (see rolekeys.go).
-	Models   EngineRoleValues `yaml:"models,omitempty"`
+	// 0035 S1, D1; the 0034 scalar per-role form is kept, see rolekeys.go);
+	// Models also holds the tier keys of intent 0047 (see tiers.go); Limits
+	// are the team limits (see rolekeys.go).
+	Models   ModelValues      `yaml:"models,omitempty"`
 	Effort   EngineRoleValues `yaml:"effort,omitempty"`
 	Provider EngineRoleValues `yaml:"provider,omitempty"`
 	Limits   Limits           `yaml:"limits,omitempty"`
@@ -397,6 +399,7 @@ func (c Config) validate(parallelismSet bool) error {
 	errs = append(errs, c.validateEvalKeys()...)
 	errs = append(errs, c.validateLockKeys()...)
 	errs = append(errs, c.validateRoleKeys()...)
+	errs = append(errs, c.Models.validateTierKeys()...)
 	return withNextSetup(errors.Join(errs...), missing)
 }
 

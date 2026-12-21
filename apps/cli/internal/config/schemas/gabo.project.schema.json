@@ -326,7 +326,25 @@
             "pi": { "$ref": "#/$defs/engineRoles" },
             "assistant": { "x-gabo-class": "B", "description": "Deprecated: the 0034 scalar form, shorthand for the role's configured engine (intent 0035 S14).", "$ref": "#/$defs/roleValue" },
             "coder": { "x-gabo-class": "B", "description": "Deprecated: see assistant.", "$ref": "#/$defs/roleValue" },
-            "reviewer": { "x-gabo-class": "A", "description": "Deprecated: see assistant. Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" }
+            "reviewer": { "x-gabo-class": "A", "description": "Deprecated: see assistant. Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" },
+            "tiers": {
+              "x-gabo-class": "B",
+              "description": "Model per engine and tier: models.tiers.<engine>.<tier>, free text read by the engine (intent 0047 S5, D4). Tiers: fast, standard, deep; session is never mapped. A tier with no mapping on an engine resolves to session there, with a warning.",
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "properties": {
+                "claude": { "$ref": "#/$defs/engineTiers" },
+                "codex": { "$ref": "#/$defs/engineTiers" },
+                "opencode": { "$ref": "#/$defs/engineTiers" },
+                "pi": { "$ref": "#/$defs/engineTiers" }
+              }
+            },
+            "agents": {
+              "x-gabo-class": "B",
+              "description": "Tier per agent: models.agents.<agents.yaml id>: fast, standard, deep or session (intent 0047 S5, D4). session, the default, inherits the main session's model. gabo checks the ids against agents.yaml.",
+              "type": ["object", "null"],
+              "additionalProperties": { "enum": ["fast", "standard", "deep", "session", null] }
+            }
           }
         },
         "effort": {
@@ -489,6 +507,16 @@
         "plan-reviewer": { "x-gabo-class": "A", "description": "Team-locked: independent checks stay identical for the team (intent 0035 D2).", "$ref": "#/$defs/roleValue" },
         "reviewer": { "x-gabo-class": "A", "description": "Team-locked: the merge gate is the same for everyone (intent 0034 D3).", "$ref": "#/$defs/roleValue" },
         "default": { "x-gabo-class": "B", "description": "Fallback for the roles of this engine that are not set.", "$ref": "#/$defs/roleValue" }
+      }
+    },
+    "engineTiers": {
+      "description": "The models of one engine, one per tier (intent 0047 S5). session is never mapped: it inherits the main session's model.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "fast": { "$ref": "#/$defs/roleValue" },
+        "standard": { "$ref": "#/$defs/roleValue" },
+        "deep": { "$ref": "#/$defs/roleValue" }
       }
     },
     "roleValue": {
