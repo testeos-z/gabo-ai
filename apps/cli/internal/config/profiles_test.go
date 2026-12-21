@@ -95,6 +95,21 @@ func TestReviewProfilesInvalidCasesNameTheProfile(t *testing.T) {
 	}
 }
 
+// A check script name follows the reviewer runner's rule (intent 0046 S9):
+// lower case letters, digits and dashes, starting with a letter or digit.
+// A name outside it is reported on its profile and never reaches the runner.
+func TestReviewProfilesRejectAScriptNameOutsideTheRunnerRule(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"links.sh", "Check_links", "check.links"} {
+		profiles := "    - name: go\n      paths: [\"apps/cli/**\"]\n      checks:\n        - script: " + name + "\n"
+		_, err := Parse([]byte(profilesYAML(profiles)))
+		want := "review.profiles[0]: script name \"" + name + "\" must be lower case letters, digits and dashes"
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("script %s: Parse() error = %v, want it to contain %q", name, err, want)
+		}
+	}
+}
+
 // D3: full is a typed boolean; a string with another meaning is rejected.
 func TestReviewProfilesFullIsABoolean(t *testing.T) {
 	t.Parallel()

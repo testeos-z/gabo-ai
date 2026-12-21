@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
 const testRoot = "/proj"
@@ -94,13 +96,33 @@ func TestNewUnknownBaseListsTheBasesAndChangesNothing(t *testing.T) {
 func TestNewRejectsANameThatIsNotAFileName(t *testing.T) {
 	t.Parallel()
 	m := newMem()
-	for _, name := range []string{"", "../x", "a/b", ".hidden/x"} {
+	for _, name := range []string{"", "../x", "a/b", ".hidden/x", "links.sh", "Check_links", "check.links"} {
 		if err := newUC(m).New(name, "markdown-links"); err == nil {
 			t.Errorf("name %q accepted", name)
 		}
 	}
 	if len(m.files) != 0 {
 		t.Fatalf("files written: %v", m.files)
+	}
+}
+
+func TestNewAcceptsTheRunnerNames(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"links", "check-links"} {
+		m := newMem()
+		if err := newUC(m).New(name, "markdown-links"); err != nil {
+			t.Errorf("name %q: New() error = %v, want none", name, err)
+		}
+	}
+}
+
+// The catalog bases are script names a profile can reference, so they follow the same rule.
+func TestBaseNamesFollowTheRunnerRule(t *testing.T) {
+	t.Parallel()
+	for _, b := range Catalog() {
+		if !config.ValidScriptName(b.Name) {
+			t.Errorf("base %q is not a valid script name", b.Name)
+		}
 	}
 }
 

@@ -15,8 +15,17 @@ var ReviewRubrics = []string{"code", "design", "e2e", "docs"}
 
 var (
 	profileNamePattern = regexp.MustCompile(`^[a-z0-9-]+$`)
-	scriptNamePattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	// scriptNamePattern is the name rule of a review check script (intent 0046 S9),
+	// the one the reviewer runner applies when it copies a script (review-head.sh
+	// copy_base_script). Every place that accepts a script name uses ValidScriptName.
+	scriptNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 )
+
+// ValidScriptName reports whether name is a review check script name: lower case
+// letters, digits and dashes, starting with a letter or digit.
+func ValidScriptName(name string) bool {
+	return scriptNamePattern.MatchString(name)
+}
 
 // Profile is one entry of review.profiles (intent 0046 S1): the paths it
 // matches, and either its checks or every check of review.checks (full).
@@ -171,8 +180,8 @@ func (c Config) profileErrors() []fieldError {
 				fail(fmt.Sprintf("check entry has unknown key %q; use script and timeout", e.unknown[0]))
 			case e.Script != nil && e.ScriptName() == "":
 				fail("script must name a check script")
-			case e.Script != nil && !scriptNamePattern.MatchString(e.ScriptName()):
-				fail(fmt.Sprintf("script name %q must be a file name", e.ScriptName()))
+			case e.Script != nil && !ValidScriptName(e.ScriptName()):
+				fail(fmt.Sprintf("script name %q must be lower case letters, digits and dashes", e.ScriptName()))
 			case e.Script == nil && e.Timeout != nil:
 				fail("timeout is valid only on a script check")
 			case e.Script == nil && strings.TrimSpace(e.Command) == "":

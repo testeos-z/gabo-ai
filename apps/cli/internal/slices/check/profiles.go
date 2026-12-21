@@ -14,7 +14,7 @@ const profileScriptDir = ".gabo/review/checks"
 
 // checkProfileScripts reports each script: entry of review.profiles whose
 // script is not in .gabo/review/checks of the project (intent 0046 S9). The
-// config is valid here, so each script name is a plain file name.
+// config is valid here, so each script name follows the runner's name rule.
 func (u *UseCase) checkProfileScripts(r *Report, projectPath string, cfg config.Config) error {
 	for i, p := range cfg.Review.Profiles {
 		if p.Checks == nil {

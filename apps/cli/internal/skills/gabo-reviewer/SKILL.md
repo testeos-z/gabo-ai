@@ -69,7 +69,7 @@ review:
 ```
 
 - `name`: unique, lower case letters, digits and dashes. `paths`: one or more globs. `exclude`: optional globs.
-- `checks`: command strings (split on whitespace, as `review.checks`) or `script: <name> [args...]` with an optional `timeout` in seconds. Set `checks` or `full: true`, not both. An empty `checks: []` runs no check of its own.
+- `checks`: command strings (split on whitespace, as `review.checks`) or `script: <name> [args...]` with an optional `timeout` in seconds. A script name is lower case letters, digits and dashes, starting with a letter or digit (`links`, `check-links`); `gabo check` refuses any other. Set `checks` or `full: true`, not both. An empty `checks: []` runs no check of its own.
 - `rubric`: `code`, `design`, `e2e` or `docs`; without one the profile uses `code`.
 - The plan matches the changed paths of the PR (a rename counts both paths, a deletion its old path). Its checks are the union of the matched profiles' checks, each once.
 - The plan runs the whole `review.checks` list (fail closed) when a changed path matches no profile, a matched profile is `full: true`, the PR changes `gabo.yaml` or anything under `.gabo/review/`, or the plan cannot be built.
