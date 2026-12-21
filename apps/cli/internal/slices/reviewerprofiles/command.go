@@ -44,7 +44,7 @@ func NewCommand(uc *UseCase) *cobra.Command {
 			"the reviewer only after a human merges the PR.",
 		Args: cobra.NoArgs,
 	}
-	group.AddCommand(addCommand(uc), editCommand(uc), removeCommand(uc))
+	group.AddCommand(addCommand(uc), editCommand(uc), removeCommand(uc), listCommand(uc), showCommand(uc))
 	return group
 }
 
