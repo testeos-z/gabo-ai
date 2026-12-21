@@ -163,8 +163,10 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # branch (#920: pwd -P before the Codex last-message path), and for the
 # OpenCode v2 credential (#1160: OPENCODE_API_KEY instead of a linked
 # auth.json, which OpenCode v2 never writes), and for the owner's OpenCode default model and login database (#1442: resolve_opencode_model).
+# Intent 0046 T8 (S6, S7, S18): the review plan section, the rubric names and the
+# no-execution paragraph are the deliberate change of review-head.sh; the digest moves with it.
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '49d75feaeed563c077f1e1c08dd74e14987721e3501400a36e395b91eae89bb7  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '167d48022487025d7c7cd4c885b4a8a34c55c8622bc7414901b9056a332a324c  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

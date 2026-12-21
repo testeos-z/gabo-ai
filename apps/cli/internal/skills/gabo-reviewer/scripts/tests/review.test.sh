@@ -901,4 +901,70 @@ jq -n '{version: 1, full: false, full_reason: "", profiles: [], rubrics: [], che
 scenario t7frac >/dev/null
 expect_eq 3 "$(grep -c '^go-argc=' "$work/t7frac/calls.log")" "S8: a non-integer timeout runs the whole list"
 
+echo "## I0046 T8: the review plan section and the rubrics in the prompt (S6, S7, S18)"
+origin t8docs O_PR=docsproduct
+mkdir -p "$work/t8docs"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: [{check: "go -C apps/cli build ./...", reason: "no matched profile needs it"}, {check: "go -C apps/cli test ./...", reason: "no matched profile needs it"}]}' >"$work/t8docs/plan.json"
+v="$(scenario t8docs)"
+expect_match 'verdict=clean merge=' "$v" "S7: a docs-only PR still gets its model review and a verdict"
+plan_order_ok() { local p c; p="$(grep -n -m1 '^### Review plan' "$1" | cut -d: -f1)"; c="$(grep -n -m1 '^### Checks' "$1" | cut -d: -f1)"; [[ -n "$p" && -n "$c" ]] && ((p > 1 && p < c)); }
+check "S6: the review plan follows the verdict line and precedes the checks" plan_order_ok "$work/t8docs/posted_7.md"
+check "S6: the plan names the matched profile" grep -qxF -- '- profiles: `docs`' "$work/t8docs/posted_7.md"
+check "S6: the plan names the rubric in effect" grep -qxF -- '- rubrics: `gabo-review-rubric`' "$work/t8docs/posted_7.md"
+check "S6: each check run is listed with its result" grep -qxF -- '- check run: `go -C apps/cli vet ./...` (passed)' "$work/t8docs/posted_7.md"
+check "S6: a skipped check is listed with its reason" grep -qxF -- '- skipped: `go -C apps/cli build ./...` (no matched profile needs it)' "$work/t8docs/posted_7.md"
+check "S6: a skipped test check never disappears" grep -qxF -- '- skipped: `go -C apps/cli test ./...` (no matched profile needs it)' "$work/t8docs/posted_7.md"
+check "S7: the prompt names the matched rubric skill" grep -qxF -- '- gabo-review-rubric' "$work/t8docs/prompt_seen.txt"
+check "S18: the prompt says the model runs nothing outside the review plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8docs/prompt_seen.txt"
+check "S18: the prompt carries the executed checks and results as data" bash -c "sed -n '/^----- BEGIN REVIEW PLAN CHECKS/,/^----- END REVIEW PLAN CHECKS/p' '$work/t8docs/prompt_seen.txt' | grep -qxF -- '- go -C apps/cli vet ./...: passed'"
+check "S18: the Claude argv stays Read, Grep, Glob and Bash" grep -qE '^claude .*--tools Read,Grep,Glob,Bash ' "$work/t8docs/calls.log"
+expect_eq 4 "$(grep -o 'Bash(' "$work/t8docs/calls.log" | wc -l)" "S18: Claude still allows only the four git commands"
+
+origin t8mixed O_PR=docsproduct
+mkdir -p "$work/t8mixed"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs", "frontend"], rubrics: ["gabo-review-rubric", "gabo-review-design"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8mixed/plan.json"
+scenario t8mixed >/dev/null
+check "S7: a mixed PR names every matched rubric skill" bash -c "grep -qxF -- '- gabo-review-rubric' '$work/t8mixed/prompt_seen.txt' && grep -qxF -- '- gabo-review-design' '$work/t8mixed/prompt_seen.txt'"
+check "S6: a mixed plan names both rubrics" grep -qxF -- '- rubrics: `gabo-review-rubric, gabo-review-design`' "$work/t8mixed/posted_7.md"
+
+origin t8full O_PR=docsproduct
+mkdir -p "$work/t8full"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: [], rubrics: ["gabo-review-rubric"], checks: [], skipped: []}' >"$work/t8full/plan.json"
+v="$(scenario t8full)"
+check "S6: a fail-closed plan says full list with its reason" grep -qxF -- '- full list: unmatched path: Makefile' "$work/t8full/posted_7.md"
+expect_match 'verdict=clean merge=' "$v" "S7: a fail-closed plan still runs the model review"
+
+origin t8bad O_PR=docsproduct
+mkdir -p "$work/t8bad"
+echo "not json" >"$work/t8bad/plan.json"
+v="$(scenario t8bad)"
+check "S6: an unavailable plan says full list with the fallback reason" grep -qE -- '^- full list: plan unavailable \(unreadable' "$work/t8bad/posted_7.md"
+check "S7: an unavailable plan still names the code rubric" grep -qxF -- '- gabo-review-rubric' "$work/t8bad/prompt_seen.txt"
+expect_match 'verdict=clean merge=' "$v" "S7: an unavailable plan still runs the model review"
+
+echo "# I0046 T8: each engine's prompt carries the S18 paragraph and its argv stays as today"
+origin t8pi O_REVIEWER=session O_ASSISTANT='[claude, pi]' O_PR=docsproduct
+mkdir -p "$work/t8pi"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8pi/plan.json"
+SCENARIO_ENGINE=pi scenario t8pi >/dev/null
+check "S18: the Pi prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8pi/prompt_seen.txt"
+check "S18: Pi has no bash tool" grep -qE '^pi .* --tools read,grep,find,ls --exclude-tools bash,edit,write,mcp__\* ' "$work/t8pi/calls.log"
+
+origin t8cx O_REVIEWER=codex O_PR=docsproduct
+mkdir -p "$work/t8cx"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8cx/plan.json"
+scenario t8cx >/dev/null
+check "S18: the Codex prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8cx/prompt_seen.txt"
+check "S18: Codex stays read-only" grep -qE '^codex exec .* -s read-only ' "$work/t8cx/calls.log"
+
+echo "1.0.0" >"$fake_home/.config/gabo/reviewer-isolation/opencode"
+mkdir -p "$fake_home/.local/share/opencode"
+echo '{"openai": {"type": "oauth"}}' >"$fake_home/.local/share/opencode/auth.json"
+origin t8ox O_REVIEWER=opencode O_PR=docsproduct
+mkdir -p "$work/t8ox"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8ox/plan.json"
+scenario t8ox REVIEWER_OPENCODE="$work/bin/opencode" >/dev/null
+check "S18: the OpenCode prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8ox/prompt_seen.txt"
+check "S18: the OpenCode run keeps its argv" grep -qE '^opencode run --standalone --format json --agent gabo-review --file ' "$work/t8ox/calls.log"
+
 finish
