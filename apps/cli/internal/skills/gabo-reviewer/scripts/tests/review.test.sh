@@ -879,4 +879,26 @@ jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: [
 v="$(scenario t7noscript)"
 expect_match 'verdict=blocking' "$v" "S9: a planned script missing on the integration branch blocks the head"
 
+
+echo "## I0046 T7 review: the plan fallbacks are pinned (S8, S17)"
+origin t7full O_PR=docsproduct
+mkdir -p "$work/t7full"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: [], rubrics: [], checks: [], skipped: []}' >"$work/t7full/plan.json"
+scenario t7full >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7full/calls.log")" "S17: a full plan runs the whole review.checks list"
+expect_match '^full list: unmatched path: Makefile' "$(cat "$work"/t7full/state/state/logs/*/plan.log)" "S8: a full plan records its reason"
+
+origin t7version O_PR=docsproduct
+mkdir -p "$work/t7version"
+jq -n '{version: 2, full: false, full_reason: "", profiles: [], rubrics: [], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t7version/plan.json"
+scenario t7version >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7version/calls.log")" "S8: an unknown plan version runs the whole list"
+expect_match '^plan unavailable \(unreadable' "$(cat "$work"/t7version/state/state/logs/*/plan.log)" "S8: an unknown version records the fallback"
+
+origin t7frac O_PR=docsproduct
+mkdir -p "$work/t7frac"
+jq -n '{version: 1, full: false, full_reason: "", profiles: [], rubrics: [], checks: [{command: "go -C apps/cli vet ./...", timeout: 1.5}], skipped: []}' >"$work/t7frac/plan.json"
+scenario t7frac >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7frac/calls.log")" "S8: a non-integer timeout runs the whole list"
+
 finish
