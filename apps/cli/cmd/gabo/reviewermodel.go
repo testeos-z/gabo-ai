@@ -48,6 +48,7 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 	)
 	group := reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })
 	group.AddCommand(reviewerprofiles.NewCommand(reviewerProfilesUseCase(getwd)))
+	group.AddCommand(reviewerprofiles.NewExplainCommand(reviewerProfilesUseCase(getwd)))
 	group.AddCommand(reviewermodel.NewPlanCommand(reviewplan.Reader{Repo: gitrepo.Git{Runner: runner}}))
 	group.AddCommand(reviewerchecks.NewCommand(reviewerChecksUseCase(getwd)))
 	return group
