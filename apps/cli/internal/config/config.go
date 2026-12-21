@@ -209,6 +209,9 @@ type Review struct {
 	// StateDir holds the reviewer's own clone, worktrees and check
 	// workspaces. Empty means the reviewer scripts' default state dir.
 	StateDir string `yaml:"state_dir,omitempty"`
+	// Profiles are the review profiles of intent 0046 (S1): each matches
+	// changed paths and names its checks, or every check (full).
+	Profiles []Profile `yaml:"profiles,omitempty"`
 }
 
 var (
@@ -391,6 +394,9 @@ func (c Config) validate(parallelismSet bool) error {
 	for _, k := range c.Worktree.Keep {
 		ok := k != "" && !strings.ContainsAny(k, "\n\r") && (path.IsAbs(k) || !strings.Contains(k, "/")) && k != ".." && k != "."
 		check(ok, "worktree.keep", fmt.Sprintf("entry %q must be a worktree name or an absolute path", k))
+	}
+	for _, e := range c.profileErrors() {
+		errs = append(errs, fmt.Errorf("%s: %s", e.field, e.msg))
 	}
 	errs = append(errs, c.validateKeyClasses()...)
 	errs = append(errs, c.validateProjectKeys()...)
