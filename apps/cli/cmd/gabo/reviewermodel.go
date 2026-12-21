@@ -9,8 +9,10 @@ import (
 	"golang.org/x/term"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel/adapters"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewerprofiles"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan/adapters/gitrepo"
 )
@@ -43,8 +45,25 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 		},
 	)
 	group := reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })
+	group.AddCommand(reviewerprofiles.NewCommand(reviewerProfilesUseCase(getwd)))
 	group.AddCommand(reviewermodel.NewPlanCommand(reviewplan.Reader{Repo: gitrepo.Git{Runner: runner}}))
 	return group
+}
+
+// reviewerProfilesUseCase edits review.profiles in the gabo.yaml of the project
+// that holds the working directory (intent 0046 S12).
+func reviewerProfilesUseCase(getwd func() (string, error)) *reviewerprofiles.UseCase {
+	return reviewerprofiles.NewUseCase(osfs.FS{}, func() (string, error) {
+		wd, err := getwd()
+		if err != nil {
+			return "", err
+		}
+		root, err := adapters.ProjectRoot(wd)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(root, "gabo.yaml"), nil
+	})
 }
 
 // reviewerEnvPath is REVIEWER_ENV_FILE, else ${XDG_CONFIG_HOME:-~/.config}/gabo/reviewer.env.
