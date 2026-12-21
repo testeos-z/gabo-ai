@@ -137,3 +137,52 @@ func TestReviewProfilesSchemaAgreesWithParse(t *testing.T) {
 		}
 	}
 }
+
+// A bad name is reported on each profile that has it; it never counts as a
+// duplicate of a later profile.
+func TestReviewProfilesInvalidNameIsNotADuplicate(t *testing.T) {
+	t.Parallel()
+	_, err := Parse([]byte(profilesYAML(`    - name: Docs
+      paths: ["docs/**"]
+      checks: []
+    - name: Docs
+      paths: ["x/**"]
+      checks: []
+`)))
+	if err == nil {
+		t.Fatal("Parse() accepted invalid names")
+	}
+	msg := err.Error()
+	for _, want := range []string{"review.profiles[0]: name \"Docs\" must be lower case", "review.profiles[1]: name \"Docs\" must be lower case"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error lacks %q:\n%s", want, msg)
+		}
+	}
+	if strings.Contains(msg, "used by another profile") {
+		t.Errorf("invalid name counted as duplicate:\n%s", msg)
+	}
+}
+
+// Each check entry must be a string or a mapping, and a command must be a
+// string; both errors name the profile index (S1).
+func TestReviewProfilesCheckEntryTypesNameTheProfile(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		entry string
+		want  string
+	}{
+		{"list item", "        - [go, test]\n", "review.profiles[0]: check entry must be a command string or a mapping with script:"},
+		{"number", "        - 123\n", "review.profiles[0]: check command must be a string"},
+		{"boolean", "        - true\n", "review.profiles[0]: check command must be a string"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := Parse([]byte(profilesYAML("    - name: go\n      paths: [\"apps/cli/**\"]\n      checks:\n" + tt.entry)))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("Parse() error = %v, want it to contain %q", err, tt.want)
+			}
+		})
+	}
+}

@@ -46,6 +46,9 @@ type CheckEntry struct {
 	// unknown lists the keys of a mapping entry that are not script or
 	// timeout; validation names them.
 	unknown []string
+	// invalid is the reason an entry is neither a string nor a mapping; it is
+	// reported on the entry's profile, not as a decode error.
+	invalid string
 }
 
 // UnmarshalYAML reads a profile and refuses a full value that is not a YAML
@@ -88,6 +91,11 @@ func (e CheckEntry) ScriptName() string {
 func (e *CheckEntry) UnmarshalYAML(n *yaml.Node) error {
 	switch n.Kind {
 	case yaml.ScalarNode:
+		// Only a string is a command: "- 123" or "- true" is refused (D3).
+		if n.Tag != "!!str" && n.Tag != "!!null" {
+			e.invalid = "check command must be a string"
+			return nil
+		}
 		e.Command = n.Value
 		return nil
 	case yaml.MappingNode:
@@ -106,7 +114,8 @@ func (e *CheckEntry) UnmarshalYAML(n *yaml.Node) error {
 		}
 		return nil
 	default:
-		return fmt.Errorf("check entry must be a command string or a mapping with script:")
+		e.invalid = "check entry must be a command string or a mapping with script:"
+		return nil
 	}
 }
 
@@ -118,6 +127,8 @@ func (c Config) profileErrors() []fieldError {
 	for i, p := range c.Review.Profiles {
 		field := fmt.Sprintf("review.profiles[%d]", i)
 		fail := func(msg string) { errs = append(errs, fieldError{field, msg}) }
+		// Only a valid name is recorded: a bad name is reported on its own
+		// profile and never counts as a duplicate of a later one.
 		switch {
 		case p.Name == "":
 			fail("name must be set")
@@ -125,8 +136,9 @@ func (c Config) profileErrors() []fieldError {
 			fail(fmt.Sprintf("name %q must be lower case letters, digits and dashes", p.Name))
 		case seen[p.Name]:
 			fail(fmt.Sprintf("name %q is used by another profile", p.Name))
+		default:
+			seen[p.Name] = true
 		}
-		seen[p.Name] = true
 		if len(p.Paths) == 0 {
 			fail("paths must list at least one glob")
 		}
@@ -153,6 +165,8 @@ func (c Config) profileErrors() []fieldError {
 		}
 		for _, e := range *p.Checks {
 			switch {
+			case e.invalid != "":
+				fail(e.invalid)
 			case len(e.unknown) > 0:
 				fail(fmt.Sprintf("check entry has unknown key %q; use script and timeout", e.unknown[0]))
 			case e.Script != nil && e.ScriptName() == "":
