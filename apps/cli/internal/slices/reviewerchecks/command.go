@@ -14,7 +14,8 @@ func NewCommand(uc *UseCase) *cobra.Command {
 		Short: "List the base check scripts and copy one into the project",
 		Long: "Base check scripts are starting points shipped with gabo. `checks new` copies one into " + ChecksDir + "\n" +
 			"for you to adapt. The copy counts for review only after a human merges it and a review profile\n" +
-			"references it as script: <name>. `checks list` prints the bases and the project's scripts.",
+			"references it as script: <name>. A name is lower case letters, digits and dashes, starting with a\n" +
+			"letter or digit (links, check-links). `checks list` prints the bases and the project's scripts.",
 		Args: cobra.NoArgs,
 	}
 	group.AddCommand(newCommand(uc), listCommand(uc))

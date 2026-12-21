@@ -9,16 +9,14 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
 // ChecksDir is the directory of check scripts, relative to the project root.
 const ChecksDir = ".gabo/review/checks"
-
-// namePattern is the file name rule of a check script, the one config applies to script: names.
-var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // Base is one base check script of the catalog.
 type Base struct {
@@ -56,8 +54,8 @@ func NewUseCase(files Files, root func() (string, error), bases []Base) *UseCase
 // It changes nothing when the name is not a file name, the base is unknown, or the
 // target exists.
 func (u *UseCase) New(name, from string) error {
-	if !namePattern.MatchString(name) {
-		return fmt.Errorf("check name %q must be a file name: letters, digits, '.', '_' or '-'", name)
+	if !config.ValidScriptName(name) {
+		return fmt.Errorf("check name %q must be lower case letters, digits and dashes", name)
 	}
 	base, ok := u.base(from)
 	if !ok {
