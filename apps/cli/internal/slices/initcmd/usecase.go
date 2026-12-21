@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	skillcatalog "github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
@@ -41,6 +42,9 @@ type Settings struct {
 	// Pi is the subagent-package probe of the Pi section; nil means no
 	// package is found (intent 0016 S2).
 	Pi PiProbe
+	// Prompts are the canonical agent prompts (intent 0047 S1, D11), paths
+	// relative to agentspec.PromptsDir; the catalog copy installs them there.
+	Prompts []File
 }
 
 // Output is the human-readable report.
@@ -181,6 +185,9 @@ func (u *UseCase) copyCatalog(v version) error {
 	if err != nil {
 		return err
 	}
+	if err := u.copyPrompts(); err != nil {
+		return err
+	}
 	if err := u.store.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove %s: %w", dir, err)
 	}
@@ -231,8 +238,34 @@ func (u *UseCase) ownerCopies(dir string) ([]File, []byte, error) {
 	return owned, skillcatalog.OwnerRows(old[skillcatalog.AgentsFile], builtIn), nil
 }
 
-// contentHash is the digest of the embedded catalog (see digest).
-func (u *UseCase) contentHash() string { return digest(u.files) }
+// copyPrompts replaces agentspec.PromptsDir with the canonical prompts.
+func (u *UseCase) copyPrompts() error {
+	dir := u.path(agentspec.PromptsDir)
+	if err := u.store.RemoveAll(dir); err != nil {
+		return fmt.Errorf("remove %s: %w", dir, err)
+	}
+	for _, f := range u.s.Prompts {
+		target := filepath.Join(dir, filepath.FromSlash(f.Path))
+		if err := u.store.WriteFile(target, f.Data); err != nil {
+			return fmt.Errorf("write %s: %w", target, err)
+		}
+	}
+	return nil
+}
+
+// promptsKey prefixes the canonical prompts in the content hash; no catalog
+// skill path starts with it.
+const promptsKey = "../agents/"
+
+// contentHash is the digest of the embedded catalog and the canonical prompts
+// (see digest).
+func (u *UseCase) contentHash() string {
+	files := slices.Clone(u.files)
+	for _, f := range u.s.Prompts {
+		files = append(files, File{Path: promptsKey + f.Path, Data: f.Data})
+	}
+	return digest(files)
+}
 
 // digest is the content digest of a set of files (catalog.Digest): the catalog
 // (HashFile) and the user-level reviewer (ReviewerHashFile) stamp it, and the check
@@ -258,7 +291,7 @@ func (u *UseCase) checkOwnPaths() error {
 	for _, p := range []struct {
 		rel, kind string
 		dir       bool
-	}{{".gabo", "directory", true}, {CatalogDir, "directory", true}, {StampFile, "regular file", false}, {HashFile, "regular file", false}} {
+	}{{".gabo", "directory", true}, {CatalogDir, "directory", true}, {agentspec.PromptsDir, "directory", true}, {StampFile, "regular file", false}, {HashFile, "regular file", false}} {
 		mode, err := u.store.Lstat(u.path(p.rel))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
