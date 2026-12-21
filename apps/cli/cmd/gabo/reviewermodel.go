@@ -11,6 +11,8 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewermodel/adapters"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan/adapters/gitrepo"
 )
 
 // reviewerModelCommand wires `gabo reviewer model` (issue #1443). The reviewer's
@@ -40,7 +42,9 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 			DB:    openCodeDBPath(getenv),
 		},
 	)
-	return reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })
+	group := reviewermodel.NewCommand(uc, os.Stdin, func() bool { return term.IsTerminal(int(os.Stdin.Fd())) })
+	group.AddCommand(reviewermodel.NewPlanCommand(reviewplan.Reader{Repo: gitrepo.Git{Runner: runner}}))
+	return group
 }
 
 // reviewerEnvPath is REVIEWER_ENV_FILE, else ${XDG_CONFIG_HOME:-~/.config}/gabo/reviewer.env.
