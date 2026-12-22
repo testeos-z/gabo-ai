@@ -1,13 +1,16 @@
 package adapters
 
 import (
+	"io/fs"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/pelletier/go-toml/v2"
+	"gopkg.in/yaml.v3"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
@@ -41,8 +44,49 @@ func TestCodexGoldenFiles(t *testing.T) {
 	files, set := compute(t, catalogProject(t, "codex", "", ""), Codex{})
 	goldenFiles(t, "codex", files)
 	list := codexAgents(t)
-	if len(files) != len(list) {
-		t.Errorf("%d rendered files for %d agents", len(files), len(list))
+	// The agent files plus the one shared instructions file of the
+	// main session (intent 0047 T14): AGENTS.md, created by the build.
+	if len(files) != len(list)+1 {
+		t.Errorf("%d rendered files for %d agents and the main-session block", len(files), len(list))
+	}
+	block, ok := files["AGENTS.md"]
+	if !ok {
+		t.Fatal("no AGENTS.md rendered for the Codex main session")
+	}
+	for _, want := range []string{
+		"<!-- GABO_ASSISTANT_START -->\n",
+		"Scope: this block applies only to the owner's interactive main session.",
+		"Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`.",
+		"read and follow .gabo/agents/gabo-assistant.md.",
+		"<!-- GABO_ASSISTANT_END -->\n",
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("AGENTS.md block misses %q:\n%s", want, block)
+		}
+	}
+	if len(block) > 2048 || strings.Count(block, "GABO_ASSISTANT_START") != 1 {
+		t.Errorf("AGENTS.md block = %d bytes, markers %d", len(block), strings.Count(block, "GABO_ASSISTANT_START"))
+	}
+	// The skill and CLAUDE.md links (intent 0047 T13) have their own lock
+	// rows; this test counts the agent and main-session rows only.
+	linked := map[string]bool{}
+	for _, f := range set.Files {
+		if f.Link != "" {
+			linked[f.Path] = true
+		}
+	}
+	var rows []agentslock.Row
+	for _, r := range set.Rows() {
+		if !linked[r.Path] {
+			rows = append(rows, r)
+		}
+	}
+	if len(rows) != len(list)+1 {
+		t.Errorf("%d lock rows, want %d", len(rows), len(list)+1)
+	} else if i := slices.IndexFunc(rows, func(r agentslock.Row) bool { return r.Path == "AGENTS.md" }); i < 0 {
+		t.Error("no lock row for AGENTS.md")
+	} else if r := rows[i]; r.Agent != "gabo-assistant" || r.Engine != "codex" || r.SHA256 != agentslock.Hash([]byte(block)) {
+		t.Errorf("AGENTS.md lock row = %+v", r)
 	}
 	for _, a := range list {
 		file := files[".codex/agents/"+a.ID+".toml"]
@@ -136,6 +180,35 @@ func TestCodexRefusesTextThatIsNotUTF8(t *testing.T) {
 		if _, _, err := (Codex{}).Render(a); err == nil {
 			t.Errorf("%+v rendered without an error", a)
 		}
+	}
+}
+
+// The instructions-file order of the main-session block is the
+// metadata.main_session.files order of gabo-runtime-codex (embedded
+// catalog, SKILL.md frontmatter), mirrored exactly.
+func TestCodexMainSessionFilesMirrorTheRuntimeSkill(t *testing.T) {
+	t.Parallel()
+	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-codex/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _, _ := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n")
+	var fm struct {
+		Metadata struct {
+			MainSession struct {
+				Kind  string   `yaml:"kind"`
+				Files []string `yaml:"files"`
+			} `yaml:"main_session"`
+		} `yaml:"metadata"`
+	}
+	if err := yaml.Unmarshal([]byte(head), &fm); err != nil {
+		t.Fatal(err)
+	}
+	if fm.Metadata.MainSession.Kind != "block" {
+		t.Fatalf("runtime skill kind = %q", fm.Metadata.MainSession.Kind)
+	}
+	if got := (Codex{}).Engine().MainSessionFiles; !slices.Equal(got, fm.Metadata.MainSession.Files) {
+		t.Fatalf("MainSessionFiles = %v, want runtime skill order %v", got, fm.Metadata.MainSession.Files)
 	}
 }
 

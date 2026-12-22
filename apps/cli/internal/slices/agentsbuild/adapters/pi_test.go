@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"io/fs"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
 
@@ -52,8 +54,33 @@ func TestPiGoldenFiles(t *testing.T) {
 	if !slices.Equal(set.Notes, want) {
 		t.Errorf("notes = %q, want %q", set.Notes, want)
 	}
+	// The shared main-session block (intent 0047 T14): pulled in by the
+	// core step, identical to the Codex render of the embedded spec.
+	block, ok := files["AGENTS.md"]
+	if !ok {
+		t.Fatal("no AGENTS.md rendered for the Pi main session")
+	}
+	for _, want := range []string{
+		"<!-- GABO_ASSISTANT_START -->\n",
+		"Scope: this block applies only to the owner's interactive main session.",
+		"Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`.",
+		"read and follow .gabo/agents/gabo-assistant.md.",
+		"<!-- GABO_ASSISTANT_END -->\n",
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("AGENTS.md block misses %q:\n%s", want, block)
+		}
+	}
+	if len(block) > 2048 || strings.Count(block, "GABO_ASSISTANT_START") != 1 {
+		t.Errorf("AGENTS.md block = %d bytes, markers %d", len(block), strings.Count(block, "GABO_ASSISTANT_START"))
+	}
+	if i := slices.IndexFunc(set.Rows(), func(r agentslock.Row) bool { return r.Path == "AGENTS.md" }); i < 0 {
+		t.Error("no lock row for AGENTS.md")
+	} else if r := set.Rows()[i]; r.Agent != "gabo-assistant" || r.Engine != "pi" || r.SHA256 != agentslock.Hash([]byte(block)) {
+		t.Errorf("AGENTS.md lock row = %+v", r)
+	}
 	for name, file := range files {
-		if name == piSubagentsPath {
+		if name == piSubagentsPath || name == "AGENTS.md" {
 			continue
 		}
 		header, _ := piParts(t, file)
@@ -65,6 +92,35 @@ func TestPiGoldenFiles(t *testing.T) {
 		if _, ok := header["model"]; ok {
 			t.Errorf("%s: carries a model key", name)
 		}
+	}
+}
+
+// The instructions-file order of the main-session block is the
+// metadata.main_session.files order of gabo-runtime-pi (embedded catalog,
+// SKILL.md frontmatter), mirrored exactly (intent 0047 T14).
+func TestPiMainSessionFilesMirrorTheRuntimeSkill(t *testing.T) {
+	t.Parallel()
+	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-pi/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _, _ := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---\n")
+	var fm struct {
+		Metadata struct {
+			MainSession struct {
+				Kind  string   `yaml:"kind"`
+				Files []string `yaml:"files"`
+			} `yaml:"main_session"`
+		} `yaml:"metadata"`
+	}
+	if err := yaml.Unmarshal([]byte(head), &fm); err != nil {
+		t.Fatal(err)
+	}
+	if fm.Metadata.MainSession.Kind != "block" {
+		t.Fatalf("runtime skill kind = %q", fm.Metadata.MainSession.Kind)
+	}
+	if got := (Pi{}).Engine().MainSessionFiles; !slices.Equal(got, fm.Metadata.MainSession.Files) {
+		t.Fatalf("MainSessionFiles = %v, want runtime skill order %v", got, fm.Metadata.MainSession.Files)
 	}
 }
 

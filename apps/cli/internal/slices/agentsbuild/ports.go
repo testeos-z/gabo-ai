@@ -21,6 +21,13 @@ type Engine struct {
 	// MainSessionFile is set when the main session is an agent file of the
 	// engine (spec F5); it is rendered only for a runtimes.assistant engine.
 	MainSessionFile bool
+	// MainSessionFiles is the instructions-file order of a block main
+	// session (spec F5): metadata.main_session.files of the engine's
+	// runtime skill, mirrored exactly (gabo-runtime-codex and
+	// gabo-runtime-pi). Empty for a file engine. Engines that share a
+	// file (Codex and Pi) receive one shared block file from the core,
+	// never one per renderer.
+	MainSessionFiles []string
 	// SharedFiles are the files a SharedRenderer writes gabo entries into.
 	SharedFiles []string
 }

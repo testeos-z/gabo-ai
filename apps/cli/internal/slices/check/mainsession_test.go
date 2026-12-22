@@ -42,10 +42,27 @@ func assistantBody(t *testing.T) string {
 	return strings.TrimPrefix(rest, "\n")
 }
 
-// assistantBlock is the scoped block template, copied verbatim.
+// assistantBlock is the scoped block `gabo agents build` writes (intent
+// 0047 T14): the scope and session-engine lines of intent 0013 S16, then
+// one pointer to the canonical prompt of the embedded spec. The check
+// fixtures built with it (codexBuilt, piBuilt) are correct builds of that
+// block, in the first existing instructions file.
 func assistantBlock(t *testing.T) string {
 	t.Helper()
-	return mainSessionTemplate(t, func(m agentspec.MainSessionEntry) string { return m.Block })
+	spec, err := agentspec.Load(skills.Catalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.MainSession == nil || spec.MainSession.ID != assistantID {
+		t.Fatalf("embedded main_session = %+v, want id %s", spec.MainSession, assistantID)
+	}
+	m := *spec.MainSession
+	return assistantStart + "\n" +
+		"Scope: this block applies only to the owner's interactive main session. A session started with a role prompt (any gabo agent, a reviewer prompt) or run headless (`codex exec`, `pi --print`) ignores this block and keeps its role.\n" +
+		"Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`.\n" +
+		"\n" +
+		"You are " + m.ID + " (" + m.Role + "). Before any other step, read and follow .gabo/agents/" + m.Prompt() + ".\n" +
+		assistantEnd + "\n"
 }
 
 // withJSONKey adds "key": "value" as the first member of the JSON (or

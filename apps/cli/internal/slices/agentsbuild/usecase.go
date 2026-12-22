@@ -127,6 +127,7 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	}
 	for _, r := range renderers {
 		paths = append(paths, r.Engine().SharedFiles...)
+		paths = append(paths, r.Engine().MainSessionFiles...)
 	}
 	// The links step also reads every link path it may write or remove: the
 	// desired links of the engines in runtimes, and every entry of the
@@ -239,6 +240,11 @@ func Compute(in Inputs, only string) (Set, error) {
 		if err := set.render(in, in.Renderers[i]); err != nil {
 			return Set{}, fmt.Errorf("%s: %w", name, err)
 		}
+	}
+	// One shared main-session block file for every block engine of the
+	// build set (Codex and Pi share it), never one file per renderer.
+	if err := set.mainSessionBlock(in, engines); err != nil {
+		return Set{}, err
 	}
 	// The links step: skill links and CLAUDE.md for the built engines, and
 	// the leftover gabo links to remove (S4, S13). It runs only for engines

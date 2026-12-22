@@ -18,7 +18,9 @@ import (
 )
 
 // builtEngines are the engines with a renderer. A new renderer adds its row
-// here; the test below then expects its files, and until then none.
+// here; the test below then expects its files, and until then none. Codex
+// and Pi share the main-session block (intent 0047 T14): AGENTS.md with
+// one lock row for gabo-assistant, expected separately below.
 var builtEngines = []struct {
 	name, dir, ext string
 	mainSession    bool   // the main session is an agent file of the engine
@@ -117,8 +119,8 @@ func fileTree(t *testing.T, dir string) map[string]string {
 }
 
 // Intent 0047 S2, S12, S4, S13: the wired command writes the agent files of
-// every engine with a renderer, the skill links and CLAUDE.md, and the
-// lock, nothing else, and the same bytes twice.
+// every engine with a renderer, the shared main-session block file, the skill
+// links and CLAUDE.md, and the lock, nothing else, and the same bytes twice.
 func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	sandbox, project := agentsProject(t)
 	// One modeled Pi agent, so .pi/subagents.json has a gabo entry and a
@@ -191,7 +193,7 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 		}
 	}
 	slices.Sort(written)
-	expected := []string{"project/" + agentslock.Path}
+	expected := []string{"project/" + agentslock.Path, "project/AGENTS.md"}
 	for _, p := range want {
 		expected = append(expected, "project/"+p)
 	}
@@ -269,7 +271,18 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 		for _, e := range builtEngines {
 			owned = owned || r.Engine == e.name && r.Path == e.dir+"/"+r.Agent+e.ext
 		}
-		if !owned || r.GaboVersion != "1.2.3" || r.BodyMode != agentslock.Pointer {
+		// The shared main-session block (T14): one row, hashed over the
+		// block entry; here the file was created, so entry and file match.
+		if r.Path == "AGENTS.md" {
+			owned = r.Engine == "codex" && r.Agent == "gabo-assistant"
+		}
+		// Agent files carry body_mode pointer; the shared block entry has
+		// none, as a subagents.json entry does (S12).
+		modeOK := r.BodyMode == agentslock.Pointer
+		if r.Path == "AGENTS.md" {
+			modeOK = r.BodyMode == ""
+		}
+		if !owned || r.GaboVersion != "1.2.3" || !modeOK {
 			t.Errorf("lock row = %+v", r)
 		}
 	}
@@ -282,6 +295,7 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 		}
 	}
 	slices.Sort(locked)
+	lockedWant = append(lockedWant, "AGENTS.md")
 	slices.Sort(lockedWant)
 	if !slices.Equal(locked, lockedWant) {
 		t.Errorf("locked = %v\nwant %v", locked, lockedWant)
@@ -290,5 +304,92 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	again, second := build()
 	if again != out || !maps.Equal(first, second) {
 		t.Errorf("the second build changed the project or its output:\n%s", again)
+	}
+}
+
+// piBlockBuild runs one wired build in a fresh project whose assistants are
+// assistants (a runtimes.assistant value) and returns the AGENTS.md bytes,
+// its lock rows, and whether any Codex agent file was written.
+func piBlockBuild(t *testing.T, assistants string, args ...string) (string, []agentslock.Row, bool) {
+	t.Helper()
+	_, project := agentsProject(t)
+	confPath := filepath.Join(project, "gabo.yaml")
+	conf, err := os.ReadFile(confPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf = []byte(strings.Replace(string(conf), "assistant: [claude, codex, opencode, pi]", "assistant: "+assistants, 1))
+	if err := os.WriteFile(confPath, conf, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	root := newRootCommand(deps{version: "1.2.3"})
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs(append([]string{"agents", "build"}, args...))
+	if err := root.Execute(); err != nil {
+		t.Fatalf("agents build %v: %v\n%s", args, err, out.String())
+	}
+	block, err := os.ReadFile(filepath.Join(project, "AGENTS.md"))
+	if err != nil {
+		t.Fatalf("no AGENTS.md written: %v\n%s", err, out.String())
+	}
+	lockBytes, err := os.ReadFile(filepath.Join(project, agentslock.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := agentslock.Parse(lockBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, codexErr := os.Stat(filepath.Join(project, ".codex", "agents", "gabo-coder.toml"))
+	return string(block), rows, codexErr == nil
+}
+
+// Intent 0047 T14 with the Pi renderer: a Pi-only wired build writes the
+// shared main-session block, and `--engine pi` in a Codex+Pi project writes
+// the identical bytes (one file, one gabo-assistant lock row) without
+// building Codex.
+func TestAgentsBuildPiOnlyWritesTheSharedBlock(t *testing.T) {
+	block, rows, codexWritten := piBlockBuild(t, "pi")
+	if codexWritten {
+		t.Error("a Pi-only build wrote a Codex agent file")
+	}
+	for _, want := range []string{
+		"<!-- GABO_ASSISTANT_START -->\n",
+		"Scope: this block applies only to the owner's interactive main session.",
+		"Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`.",
+		"read and follow .gabo/agents/gabo-assistant.md.",
+		"<!-- GABO_ASSISTANT_END -->\n",
+	} {
+		if !strings.Contains(block, want) {
+			t.Errorf("AGENTS.md misses %q:\n%s", want, block)
+		}
+	}
+	var blockRows []agentslock.Row
+	for _, r := range rows {
+		if r.Path == "AGENTS.md" {
+			blockRows = append(blockRows, r)
+		}
+	}
+	if len(blockRows) != 1 || blockRows[0].Agent != "gabo-assistant" || blockRows[0].Engine != "pi" ||
+		blockRows[0].SHA256 != agentslock.Hash([]byte(block)) {
+		t.Fatalf("AGENTS.md lock rows = %+v", blockRows)
+	}
+}
+
+func TestAgentsBuildEnginePiWritesTheIdenticalBlock(t *testing.T) {
+	only, _, _ := piBlockBuild(t, "pi")
+	flagged, rows, codexWritten := piBlockBuild(t, "[codex, pi]", "--engine", "pi")
+	if flagged != only {
+		t.Fatalf("--engine pi block differs:\n%s\nwant (Pi-only):\n%s", flagged, only)
+	}
+	if codexWritten {
+		t.Error("--engine pi wrote a Codex agent file")
+	}
+	for _, r := range rows {
+		if r.Path == "AGENTS.md" && (r.Agent != "gabo-assistant" || r.Engine != "pi") {
+			t.Errorf("--engine pi lock row = %+v", r)
+		}
 	}
 }
