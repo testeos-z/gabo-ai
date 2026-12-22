@@ -166,9 +166,10 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # Intent 0046 T8 (S6, S7, S18): the review plan section, the rubric names and the
 # no-execution paragraph are the deliberate change of review-head.sh; the digest moves with it.
 # It moved for #1515: a full list keeps the matched profiles' checks (S4), and a
-# project without review.profiles gets no review plan section (S14).
+# project without review.profiles gets no review plan section (S14); the plan also
+# gets the PR body for its worker profile line, shown in the plan section (S7).
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '18ba2ce9a614d9772dc8e8a07729191b78a648f372c2373f9a5920c08ee7ad26  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '712719e33c622015a95add7fa3a8ce2f44b5daca39ed6773864aeee672031216  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

@@ -73,6 +73,7 @@ review:
 - `rubric`: `code`, `design`, `e2e` or `docs`; without one the profile uses `code`.
 - The plan matches the changed paths of the PR (a rename counts both paths, a deletion its old path). Its checks are the union of the matched profiles' checks, each once.
 - The plan runs the whole `review.checks` list (fail closed) when a changed path matches no profile, a matched profile is `full: true`, the PR changes `gabo.yaml` or anything under `.gabo/review/`, or the plan cannot be built. With a valid plan, the checks of the matched profiles that `review.checks` does not list run after it, each once; without one, only `review.checks` runs.
+- Worker profile: a line `worker profile: <profile>` in the PR body adds the review type that profile's skill declares (`Review type:`) on the integration branch, never on the PR head. It only adds a rubric. `gabo-reviewer` is the gate itself and adds none. Without the line, or with an unknown profile, conflicting lines or an unreadable type, the review runs as before and the plan section says why. Without `review.profiles` the line is ignored.
 - The policy is read from the integration branch, never from the PR head: a PR that adds a profile does not apply it to its own review.
 - Script checks live in `.gabo/review/checks/<name>` on the integration branch. They run with the merge result as working directory and pass on exit 0.
 
@@ -81,6 +82,7 @@ Subcommands, each with an example:
 ```bash
 gabo reviewer plan --base origin/dev --head HEAD        # the plan of a range; runs no check
 gabo reviewer plan --base origin/dev --head HEAD --json  # the same as one object with a version field
+gabo reviewer plan --base origin/dev --head HEAD --pr-body body.md  # with the worker profile line of a PR body
 gabo reviewer profiles list                             # the profiles in effect in this checkout
 gabo reviewer profiles show backend                     # one profile
 gabo reviewer profiles add docs --paths 'docs/**' --rubric docs
@@ -95,7 +97,7 @@ gabo reviewer checks new links --from markdown-links    # copy a base script to 
 
 `profiles` add, edit and remove change `gabo.yaml` only and refuse a result `gabo check` would refuse. `gabo.yaml` is human-only, so a profile reaches the reviewer after a human merges the PR. `checks new` copies a base script (`markdown-links`, `affected-command`, `throwaway-db`) that nothing runs until a human merges the copy and a profile references it as `script: <name>`.
 
-The verdict comment carries a `### Review plan` section right after the verdict line: the matched profiles, the rubrics, each check run, each skipped check with its reason, and `full list: <reason>` when the plan failed closed. A project without `review.profiles` gets no such section.
+The verdict comment carries a `### Review plan` section right after the verdict line: the matched profiles, the rubrics, the worker profile or why it was not used, each check run, each skipped check with its reason, and `full list: <reason>` when the plan failed closed. A project without `review.profiles` gets no such section.
 
 ### What the model review may run (S18)
 

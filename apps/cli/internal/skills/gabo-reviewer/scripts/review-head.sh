@@ -314,6 +314,11 @@ plan_rubrics="gabo-review-rubric"
 plan_rubric_lines="gabo-review-rubric"
 plan_skipped=""
 plan_fail_closed=""
+# The PR body goes to the plan as a file, never as an argument: the binary reads
+# its worker profile line, checks it and takes the review type from $base_sha (S7).
+plan_worker="not used (plan unavailable)"
+plan_body="$logs/pr-body.md"
+jq -r '.body // ""' <<<"$info" >"$plan_body"
 # The review plan section is posted only for a project with review.profiles
 # (S14), read at $base_sha so it is known without a plan. A narrowed plan always
 # shows it (load_plan), so a skipped check never disappears silently (S6).
@@ -372,10 +377,11 @@ copy_base_script() {
   flock -u 8
   return $ok
 }
-# plan_meta: the profiles, rubrics and skipped checks of a readable plan, for the
-# review plan section (S6) and the review prompt (S7). A plan with no rubric
-# gets the code rubric (S7).
+# plan_meta: the profiles, rubrics, worker profile and skipped checks of a readable
+# plan, for the review plan section (S6) and the review prompt (S7). A plan with
+# no rubric gets the code rubric (S7).
 plan_meta() {
+  plan_worker="$(jq -r '.worker as $w | if $w == null then "not used (the plan reports none)" elif ($w.note // "") != "" then "not used (\($w.note))" else "`\($w.profile)` (`\($w.review)`)" end' "$plan_file")"
   plan_profiles="$(jq -r '(.profiles // []) | if length > 0 then join(", ") else "none" end' "$plan_file")"
   plan_rubrics="$(jq -r '(.rubrics // []) | if length > 0 then join(", ") else "gabo-review-rubric" end' "$plan_file")"
   plan_rubric_lines="$(jq -r '(.rubrics // []) | if length > 0 then .[] else "gabo-review-rubric" end' "$plan_file")"
@@ -384,7 +390,7 @@ plan_meta() {
 load_plan() {
   local code=0 line
   flock 8
-  (cd "$mirror" && run_bounded "$PLAN_TIMEOUT" "$plan_file" "$GABO_BIN" reviewer plan --base "$base_sha" --head "$sha" --json) || code=$?
+  (cd "$mirror" && run_bounded "$PLAN_TIMEOUT" "$plan_file" "$GABO_BIN" reviewer plan --base "$base_sha" --head "$sha" --pr-body "$plan_body" --json) || code=$?
   flock -u 8
   if ((code == 124)); then
     plan_reason="timed out after ${PLAN_TIMEOUT}s"
@@ -1241,6 +1247,7 @@ plan_section() {
   echo
   echo "- profiles: \`$plan_profiles\`"
   echo "- rubrics: \`$plan_rubrics\`"
+  echo "- worker profile: $plan_worker"
   [[ -n "$plan_fail_closed" ]] && echo "- $plan_fail_closed"
   for r in "${results[@]}"; do
     IFS='|' read -r n s t note <<<"$r"

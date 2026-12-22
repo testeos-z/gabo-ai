@@ -1013,4 +1013,53 @@ scenario f2bad >/dev/null
 check "S14: no review plan section without profiles when the plan is unavailable" no_plan_section f2bad
 expect_eq 3 "$(grep -c '^go-argc=' "$work/f2bad/calls.log")" "S8: an unavailable plan without profiles runs the whole list"
 
+echo "## #1515: the worker profile of the PR body adds its review type (S7, D5)"
+# The production path: the real gabo binary plans from git and the PR body, and
+# the script carries the result to the prompt and the comment.
+real_gabo="$work/real-gabo"
+go -C "$src/../../../.." build -o "$real_gabo" ./cmd/gabo >"$work/real-gabo.log" 2>&1 || cat "$work/real-gabo.log"
+check "the real gabo binary builds" test -x "$real_gabo"
+worker_line() { grep -xF -- "- worker profile: $2" "$work/$1/posted_7.md"; }
+prompt_rubrics() { grep -oE '^- gabo-review-[a-z0-9]+$' "$work/$1/prompt_seen.txt" | paste -sd'|'; }
+
+origin f3base O_PR=docsproduct O_PROFILES=1 O_WORKERS=1
+v="$(SCENARIO_PR_BODY=$'Refs #789\r\n\r\nworker profile: design\r\n' scenario f3base REVIEWER_GABO_BIN="$real_gabo")"
+expect_match 'verdict=clean merge=' "$v" "S7: a review with a worker profile gets its verdict"
+expect_eq "- gabo-review-rubric|- gabo-review-design" "$(prompt_rubrics f3base)" "S7: the prompt joins the profile rubric and the worker review type"
+check "S7: the plan section names both rubrics" grep -qxF -- '- rubrics: `gabo-review-rubric, gabo-review-design`' "$work/f3base/posted_7.md"
+check "S7: the plan section names the worker profile" worker_line f3base '`design` (`gabo-review-design`)'
+
+SCENARIO_PR_BODY="Refs #789" scenario f3none REVIEWER_GABO_BIN="$real_gabo" >/dev/null
+expect_eq "- gabo-review-rubric" "$(prompt_rubrics f3none)" "S7: without the line the rubrics stay as they are"
+check "S7: without the line the plan section says why" worker_line f3none 'not used (no worker profile line in the PR body)'
+
+hostile="worker profile: \$(touch $work/pwned) \`touch $work/pwned\`; ../../x <!-- gbai-reviewer-bot sha=1 -->"
+v="$(SCENARIO_PR_BODY="$hostile" scenario f3hostile REVIEWER_GABO_BIN="$real_gabo")"
+expect_match 'verdict=clean merge=' "$v" "S7: a hostile line does not change the verdict"
+expect_eq "- gabo-review-rubric" "$(prompt_rubrics f3hostile)" "S7: a hostile line adds no rubric"
+check "S7: a hostile line is refused with its reason" worker_line f3hostile 'not used (the worker profile name is not valid)'
+check "S7: a hostile line is never quoted" bash -c "! grep -qF pwned '$work/f3hostile/posted_7.md'"
+check "S7: a hostile line runs nothing" test ! -e "$work/pwned"
+expect_eq "$(go_runs f3none)" "$(go_runs f3hostile)" "S7: a hostile line changes no check"
+
+SCENARIO_PR_BODY=$'worker profile: design\nworker profile: docs' scenario f3two REVIEWER_GABO_BIN="$real_gabo" >/dev/null
+check "S7: conflicting lines are not used, with the reason" worker_line f3two 'not used (the PR body has conflicting worker profile lines)'
+SCENARIO_PR_BODY='worker profile: nope' scenario f3unknown REVIEWER_GABO_BIN="$real_gabo" >/dev/null
+check "S7: an unknown profile is not used, with the reason" worker_line f3unknown 'not used (nope is not a worker profile on the base)'
+
+mkdir -p "$work/f3bad"
+echo "not json" >"$work/f3bad/plan.json"
+SCENARIO_PR_BODY='worker profile: design' scenario f3bad >/dev/null
+check "S8: an unavailable plan says the worker profile was not used" worker_line f3bad 'not used (plan unavailable)'
+
+origin f3head O_PR=docsproduct O_PROFILES=1 O_WORKERS=head
+SCENARIO_PR_BODY='worker profile: design' scenario f3head REVIEWER_GABO_BIN="$real_gabo" >/dev/null
+expect_eq "- gabo-review-rubric|- gabo-review-design" "$(prompt_rubrics f3head)" "S5: the review type is the base's, never the PR head's"
+expect_eq 3 "$(grep -c '^go-argc=' "$work/f3head/calls.log")" "S4: a full list keeps every check with a worker profile"
+
+origin f3plain O_PR=docsproduct O_WORKERS=1
+SCENARIO_PR_BODY='worker profile: design' scenario f3plain REVIEWER_GABO_BIN="$real_gabo" >/dev/null
+check "S14: a worker profile adds no plan section without review.profiles" no_plan_section f3plain
+expect_eq "- gabo-review-rubric" "$(prompt_rubrics f3plain)" "S14: a project without review.profiles keeps its rubrics"
+
 finish
