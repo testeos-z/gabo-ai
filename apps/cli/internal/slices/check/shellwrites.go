@@ -510,16 +510,24 @@ func gitRestoreWords(rest []string, st cdState, workTree bool) []writeWord {
 // gitCheckoutValued are the git checkout options that take a value.
 var gitCheckoutValued = map[string]bool{"-b": true, "-B": true, "--orphan": true, "-U": true, "--conflict": true, "--pathspec-from-file": true}
 
-// gitCheckoutWords returns the words of git checkout that name paths. Every
-// word is judged, the tree and the branch too, since git reads a word that is
-// not a branch as a path; a word that names no human-only path judges nothing.
+// gitCheckoutWords returns the words of git checkout that name paths (issue
+// #1514, D2). With --, only the words after it are paths; the words before it
+// are the tree and are not judged. Without --, an unreadable first operand is
+// a revision (HEAD~1, $B) and is not judged; every other operand is judged,
+// since git reads a word that is not a branch as a path.
 func gitCheckoutWords(rest []string, st cdState, workTree bool) []writeWord {
-	ops, seen := gitOperands(rest, gitCheckoutValued)
+	ops, seen, dd := gitOperandsSplit(rest, gitCheckoutValued)
 	if workTree {
 		return unresolvedGit("git --work-tree")
 	}
 	if seen["--pathspec-from-file"] {
 		return unresolvedGit("git checkout --pathspec-from-file")
+	}
+	if dd >= 0 {
+		return wordsOf(ops[dd:], st)
+	}
+	if len(ops) > 0 && unreadableWord(ops[0]) {
+		ops = ops[1:]
 	}
 	return wordsOf(ops, st)
 }
@@ -554,14 +562,23 @@ func gitMvWords(rest []string, st cdState, workTree bool) []writeWord {
 // option without its value, a short option by its letter. valued names the
 // options that take a value, which is the next word unless attached.
 func gitOperands(args []string, valued map[string]bool) ([]string, map[string]bool) {
+	ops, seen, _ := gitOperandsSplit(args, valued)
+	return ops, seen
+}
+
+// gitOperandsSplit is gitOperands, and it also returns how many operands came
+// before the -- separator (-1 when the command has none).
+func gitOperandsSplit(args []string, valued map[string]bool) ([]string, map[string]bool, int) {
 	var ops []string
 	seen := map[string]bool{}
 	endOpts := false
+	dd := -1
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case !endOpts && a == "--":
 			endOpts = true
+			dd = len(ops)
 		case endOpts || a == "-" || !strings.HasPrefix(a, "-"):
 			ops = append(ops, a)
 		case strings.HasPrefix(a, "--"):
@@ -583,7 +600,7 @@ func gitOperands(args []string, valued map[string]bool) ([]string, map[string]bo
 			}
 		}
 	}
-	return ops, seen
+	return ops, seen, dd
 }
 
 // wordsOf returns the operands as writes made in st, each a folder entry the
