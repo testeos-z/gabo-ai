@@ -235,8 +235,8 @@ func TestAgentBuiltForChecksEachAgentDirectory(t *testing.T) {
 	t.Parallel()
 	proj, cfg := piCoder("---\nname: alpha\ngabo-version: 1.2.3\ngabo-engine: claude\n---\nbody\n")
 	proj = with(proj, map[string]string{
-		".claude/agents/alpha.md": "---\nname: alpha\ngabo-version: 1.2.3\ngabo-engine: claude\n---\nbody\n",
-		".claude/agents/beta.md":  "---\nname: beta\ngabo-version: 1.2.3\ngabo-engine: pi\n---\nbody\n",
+		".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\ngabo-version: 1.2.3\ngabo-engine: claude\n---\nbody\n",
+		".claude/agents/beta.md":  "---\nname: beta\nmodel: inherit\ngabo-version: 1.2.3\ngabo-engine: pi\n---\nbody\n",
 	})
 	r := run(t, proj, configFiles{projectFile: cfg}, Settings{})
 	wantFailed(t, r, "✗ .pi/agents/alpha.md: built for claude, not pi", "✗ .claude/agents/beta.md: built for pi, not claude")
@@ -273,7 +273,7 @@ func TestCommandHelpNamesTheBuiltForRule(t *testing.T) {
 func TestMainSessionAgentBuiltForAnotherEngineFails(t *testing.T) {
 	t.Parallel()
 	proj := with(project(), mainSessionEdit(map[string]string{
-		".claude/agents/gabo-assistant.md": "---\nname: gabo-assistant\ngabo-version: 1.2.3\ngabo-engine: opencode\n---\nbody\n",
+		".claude/agents/gabo-assistant.md": "---\nname: gabo-assistant\nmodel: inherit\ngabo-version: 1.2.3\ngabo-engine: opencode\n---\nbody\n",
 		".claude/settings.json":            withJSONKey(claudeKeysJSON, "agent", "gabo-assistant"),
 	}))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})

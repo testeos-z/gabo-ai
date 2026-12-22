@@ -26,8 +26,8 @@ func claudeBuilt(t *testing.T, version string) fstest.MapFS {
 }
 
 // claudeBuiltModels is claudeBuilt with the team layer of gabo.yaml: res, when
-// set, gives each agent file its model line (intent 0035 S4, T9), through the
-// same config.TeamModelSetting the skill's rule is written from.
+// set, is the project config of the build; every Claude file reads model:
+// inherit whatever it sets (intent 0047 S8).
 func claudeBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
 	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".claude/settings.json": file(withJSONKey(claudeKeysJSON, "agent", assistantID))}
@@ -169,7 +169,7 @@ func TestClaudeBuiltSetWithTheMainSessionAgentPassesCheck(t *testing.T) {
 	}
 	_, rest, _ := strings.Cut(string(body), "\n")
 	proj[".claude/agents/"+spec.MainSession.ID+".md"] = file("---\nname: " + spec.MainSession.ID +
-		"\ndescription: '" + strings.ReplaceAll(spec.MainSession.Role, "'", "''") + "'\nskills:\n  - gabo-assistant\ngabo-version: 1.2.3\n---\n" +
+		"\ndescription: '" + strings.ReplaceAll(spec.MainSession.Role, "'", "''") + "'\nmodel: inherit\nskills:\n  - gabo-assistant\ngabo-version: 1.2.3\n---\n" +
 		strings.TrimPrefix(rest, "\n"))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
 	for _, line := range r.Lines {

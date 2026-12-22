@@ -11,8 +11,8 @@ import (
 // Claude agent bodies as gabo agents build writes them: no gabo-version line,
 // the stamp moved into the lock (intent 0047 S12).
 const (
-	alphaBody = "---\nname: alpha\n---\nbody\n"
-	betaBody  = "---\nname: beta\n---\nbody\n"
+	alphaBody = "---\nname: alpha\nmodel: inherit\n---\nbody\n"
+	betaBody  = "---\nname: beta\nmodel: inherit\n---\nbody\n"
 )
 
 // lockRow records one Claude agent file with the hash of its bytes.
@@ -66,7 +66,7 @@ func TestLockGuardLockedProjectPasses(t *testing.T) {
 // S16: an engine file with a gabo identity and no agents.yaml row is an orphan.
 func TestLockGuardOrphan(t *testing.T) {
 	t.Parallel()
-	proj := with(project(), map[string]string{".claude/agents/gabo-old.md": "---\nname: gabo-old\ngabo-version: 1.2.3\n---\nbody\n"})
+	proj := with(project(), map[string]string{".claude/agents/gabo-old.md": "---\nname: gabo-old\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"})
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
 	wantFailed(t, r, "✗ orphan agent file: .claude/agents/gabo-old.md", "next: remove the file, then run gabo agents build")
 }
@@ -81,7 +81,7 @@ func TestLockGuardRowWithoutFile(t *testing.T) {
 // S16: a file whose bytes differ from its lock hash fails with a rebuild step.
 func TestLockGuardHashDiffers(t *testing.T) {
 	t.Parallel()
-	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
+	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
 	wantFailed(t, r, "✗ .claude/agents/alpha.md: differs from its lock hash", "next: gabo agents build")
 }
 
@@ -98,7 +98,7 @@ func TestLockGuardMissingRow(t *testing.T) {
 // reported as such and keeps the stamp rules; a locked file gets none of them.
 func TestLockGuardPreLockOnly(t *testing.T) {
 	t.Parallel()
-	proj := with(lockedProject(t, nil), map[string]string{".claude/agents/beta.md": "---\nname: beta\ngabo-version: 1.0.0\n---\nbody\n"})
+	proj := with(lockedProject(t, nil), map[string]string{".claude/agents/beta.md": "---\nname: beta\nmodel: inherit\ngabo-version: 1.0.0\n---\nbody\n"})
 	proj = lockOnly(t, proj, lockRow(".claude/agents/alpha.md", "alpha", alphaBody))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
 	wantFailed(t, r, "✗ .claude/agents/beta.md: built before agents.lock", "next: gabo agents build", "✗ agent beta built with 1.0.0, catalog is 1.2.3: ask your agent to rebuild")

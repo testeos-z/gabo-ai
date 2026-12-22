@@ -366,6 +366,7 @@ func (u *UseCase) checkStamp(r *Report) (string, bool) {
 // (checkAgentEngine).
 func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, hasStamp bool) error {
 	cfg := res.Config
+	probe := u.readProbe(r)
 	checkVersionsComparable(r, hasStamp)
 	catalog, err := fs.Sub(u.project, CatalogDir)
 	if err != nil {
@@ -421,7 +422,7 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
 					return err
 				}
-				if err := u.checkAgentModel(r, res, rt, id, path.Join(dir, name)); err != nil {
+				if err := u.checkAgentModel(r, res, probe, rt, id, path.Join(dir, name)); err != nil {
 					return err
 				}
 			}
@@ -432,11 +433,17 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
 					return err
 				}
+				if err := u.checkAgentModel(r, res, probe, rt, m.ID, path.Join(dir, name)); err != nil {
+					return err
+				}
 			}
 		}
 		if err := u.checkFormerAgents(r, dir, files, spec); err != nil {
 			return err
 		}
+	}
+	if slices.Contains(runtimesOf(cfg), "pi") {
+		return u.checkPiSubagents(r, res, spec.IDs())
 	}
 	return nil
 }

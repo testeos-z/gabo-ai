@@ -90,7 +90,7 @@ func checkProject(t *testing.T, version string) string {
 				list = append(list, l[1])
 			}
 		}
-		write(".claude/agents/"+a.ID+".md", "---\nname: "+a.ID+"\nskills: ["+strings.Join(list, ", ")+"]\ngabo-version: "+version+"\n---\n")
+		write(".claude/agents/"+a.ID+".md", "---\nname: "+a.ID+"\nmodel: inherit\nskills: ["+strings.Join(list, ", ")+"]\ngabo-version: "+version+"\n---\n")
 		for _, name := range a.Skills {
 			link(t, "../../.gabo/skills/"+name, filepath.Join(project, ".claude", "skills", name))
 		}
@@ -101,7 +101,7 @@ func checkProject(t *testing.T, version string) string {
 	for _, name := range m.Skills {
 		link(t, "../../.gabo/skills/"+name, filepath.Join(project, ".claude", "skills", name))
 	}
-	write(".claude/agents/"+m.ID+".md", "---\nname: "+m.ID+"\ngabo-version: "+version+"\n---\n")
+	write(".claude/agents/"+m.ID+".md", "---\nname: "+m.ID+"\nmodel: inherit\ngabo-version: "+version+"\n---\n")
 	b, err := os.ReadFile(filepath.Join(project, ".claude", "settings.json"))
 	if err != nil {
 		t.Fatal(err)

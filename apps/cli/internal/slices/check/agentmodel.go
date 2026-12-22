@@ -1,34 +1,127 @@
 package check
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
 )
 
-// checkAgentModel fails an agent file whose model setting differs from the team
-// value of its (engine, role) in gabo.yaml (intent 0035 S9, T13). The native
-// key and the value come from the one table and resolver the runtimes build
-// with (config.TeamModelSetting); a user-layer value is never compared, and an
-// engine with no row (Pi) has no key to compare. An unset team value equals a
-// file with no key.
-func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, rt, id, file string) error {
+// piSubagentsFile is the Pi package's profile file: gabo writes the team model
+// of each agent into its model_profiles (intent 0047 S9).
+const piSubagentsFile = ".pi/subagents.json"
+
+// readProbe returns the last engines probe (intent 0047 S14). A missing file is
+// no probe; a malformed one is one failed line and no probe.
+func (u *UseCase) readProbe(r *Report) enginesprobe.Results {
+	b, err := fs.ReadFile(u.project, enginesprobe.ResultsPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return enginesprobe.Results{}
+	}
+	var res enginesprobe.Results
+	if err == nil {
+		err = json.Unmarshal(b, &res)
+	}
+	if err != nil {
+		r.fail("✗ "+enginesprobe.ResultsPath+": "+err.Error(), "next: gabo engines probe")
+		return enginesprobe.Results{}
+	}
+	return res
+}
+
+// expectedFileModel is the model an agent file of engine carries in a build of
+// the resolver (intent 0047 S6, S8, D5, D13). Claude reads inherit: a tier
+// reaches it at launch. OpenCode carries the team model, provider-qualified,
+// only where the probe recorded no per-launch model channel. Codex and Pi carry
+// none: Pi's model is in .pi/subagents.json. Only the project config is
+// resolved, so a user-layer value never reaches the expectation.
+func expectedFileModel(res config.Resolution, probe enginesprobe.Results, engine, id string) string {
+	switch engine {
+	case "claude":
+		return "inherit"
+	case "opencode":
+		if e, _ := probe.Engine(engine); e.Checks.LaunchModelChannel != enginesprobe.Fail {
+			return ""
+		}
+		m := res.ResolveTeamAgent(id, engine).Model
+		if m == config.TierSession || !strings.Contains(m, "/") {
+			return ""
+		}
+		return m
+	}
+	return ""
+}
+
+// checkAgentModel fails an agent file whose model key differs from the value
+// the resolver gives it (intent 0047 S8, S16). A file with no key reads "".
+// Pi's agent file has no native key row, so its model key is "model": a Pi
+// file must carry none either.
+func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, probe enginesprobe.Results, rt, id, file string) error {
 	keys, ok := config.NativeKeysFor(rt)
-	if !ok {
+	if !ok || path.Ext(file) != agentFileExt(rt) {
 		return nil
 	}
 	b, err := fs.ReadFile(u.project, file)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", file, err)
 	}
-	_, want, _ := res.TeamModelSetting(rt, id)
-	have := agentModelValue(rt, b, keys.ModelKey)
+	key := keys.ModelKey
+	if key == "" {
+		key = "model"
+	}
+	have := agentModelValue(rt, b, key)
+	want := expectedFileModel(res, probe, rt, id)
 	if have != want {
-		r.fail("✗ agent "+id+" model differs from gabo.yaml; next: rebuild the agents",
-			fmt.Sprintf("why: %s has %s, gabo.yaml has %s", file, modelOrNone(have), modelOrNone(want)))
+		r.fail(fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", file),
+			fmt.Sprintf("why: %s has %s, the resolver gives %s", file, modelOrNone(have), modelOrNone(want)))
+	}
+	return nil
+}
+
+// checkPiSubagents fails a gabo entry of .pi/subagents.json model_profiles whose
+// model differs from the project config's resolution of its agent: a missing
+// entry for a modeled agent, an entry for an agent at session, or another
+// model (intent 0047 S9, S16). Keys that are not agent ids are never compared.
+func (u *UseCase) checkPiSubagents(r *Report, res config.Resolution, ids []string) error {
+	profiles := map[string]json.RawMessage{}
+	b, err := fs.ReadFile(u.project, piSubagentsFile)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return fmt.Errorf("read %s: %w", piSubagentsFile, err)
+	default:
+		var top struct {
+			ModelProfiles map[string]json.RawMessage `json:"model_profiles"`
+		}
+		if err := json.Unmarshal(b, &top); err != nil {
+			r.fail("✗ "+piSubagentsFile+": "+err.Error(), "next: fix the file, then gabo agents build")
+			return nil
+		}
+		profiles = top.ModelProfiles
+	}
+	for _, id := range ids {
+		want := res.ResolveTeamAgent(id, "pi").Model
+		if want == config.TierSession {
+			want = ""
+		}
+		raw, has := profiles[id]
+		var entry struct {
+			Model string `json:"model"`
+		}
+		if has {
+			_ = json.Unmarshal(raw, &entry)
+		}
+		if has == (want != "") && (!has || entry.Model == want) {
+			continue
+		}
+		r.fail(fmt.Sprintf("✗ %s model_profiles.%s differs from gabo.yaml; next: gabo agents build", piSubagentsFile, id),
+			fmt.Sprintf("why: %s has %s, the resolver gives %s", piSubagentsFile, modelOrNone(entry.Model), modelOrNone(want)))
 	}
 	return nil
 }
@@ -38,6 +131,16 @@ func modelOrNone(s string) string {
 		return "no model"
 	}
 	return s
+}
+
+// agentFileExt is the extension of an engine's agent file: TOML for Codex,
+// Markdown for the others. A file of another extension is no agent file of the
+// engine, so its model is not read.
+func agentFileExt(engine string) string {
+	if engine == "codex" {
+		return ".toml"
+	}
+	return ".md"
 }
 
 // agentModelValue reads the model an agent file of engine carries under key:
