@@ -113,8 +113,9 @@ func fileTree(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-// Intent 0047 S2, S12: the wired command writes the agent files of every
-// engine with a renderer and the lock, nothing else, and the same bytes twice.
+// Intent 0047 S2, S12, S4, S13: the wired command writes the agent files of
+// every engine with a renderer, the skill links and CLAUDE.md, and the
+// lock, nothing else, and the same bytes twice.
 func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	sandbox, project := agentsProject(t)
 	spec, err := agentspec.Load(skills.Catalog())
@@ -131,6 +132,18 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 			want = append(want, e.dir+"/"+id+e.ext)
 		}
 	}
+	var specSkills []string
+	for _, a := range spec.Agents {
+		for _, name := range a.Skills {
+			if !slices.Contains(specSkills, name) {
+				specSkills = append(specSkills, name)
+			}
+		}
+	}
+	for _, name := range specSkills {
+		want = append(want, ".claude/skills/"+name, ".agents/skills/"+name)
+	}
+	want = append(want, "CLAUDE.md")
 	slices.Sort(want)
 
 	before := fileTree(t, sandbox)
@@ -183,8 +196,24 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	var locked []string
 	for _, r := range rows {
 		locked = append(locked, r.Path)
-		if data := strings.TrimPrefix(first["project/"+r.Path], "file "); r.SHA256 != agentslock.Hash([]byte(data)) {
-			t.Errorf("lock row of %s does not match its bytes", r.Path)
+		entry := first["project/"+r.Path]
+		data, isLink := strings.CutPrefix(entry, "link ")
+		if !isLink {
+			data = strings.TrimPrefix(entry, "file ")
+		}
+		if r.SHA256 != agentslock.Hash([]byte(data)) {
+			t.Errorf("lock row of %s does not match its bytes or link target", r.Path)
+		}
+		if r.Agent == "-" { // a link row (S4, S13)
+			ownedLink := r.Path == "CLAUDE.md" && r.Engine == "claude" && data == "AGENTS.md" ||
+				strings.HasPrefix(r.Path, ".claude/skills/") && r.Engine == "claude" &&
+					data == "../../.gabo/skills/"+strings.TrimPrefix(r.Path, ".claude/skills/") ||
+				strings.HasPrefix(r.Path, ".agents/skills/") && r.Engine == "shared" &&
+					data == "../../.gabo/skills/"+strings.TrimPrefix(r.Path, ".agents/skills/")
+			if !ownedLink || r.GaboVersion != "1.2.3" || r.BodyMode != "" {
+				t.Errorf("link lock row = %+v", r)
+			}
+			continue
 		}
 		owned := false
 		for _, e := range builtEngines {

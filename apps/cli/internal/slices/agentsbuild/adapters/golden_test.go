@@ -64,6 +64,9 @@ func compute(t *testing.T, tree fstest.MapFS, r agentsbuild.Renderer) (map[strin
 	}
 	files := map[string]string{}
 	for _, f := range set.Files {
+		if f.Link != "" {
+			continue // the links step's files are pinned in the agentsbuild tests, not here
+		}
 		files[f.Path] = string(f.Data)
 	}
 	return files, set

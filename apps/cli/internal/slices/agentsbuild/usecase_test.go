@@ -146,8 +146,11 @@ func TestOnlyTheEnginesOfRuntimesAreWritten(t *testing.T) {
 	p := project(nil)
 	build(t, p, "")
 	want := []string{
+		".agents/skills/gabo-coder",
 		".claude/agents/gabo-coder.md", ".claude/agents/gabo-worker-coder.md",
+		".claude/skills/gabo-coder",
 		".pi/agents/gabo-coder.md", ".pi/agents/gabo-worker-coder.md",
+		"CLAUDE.md",
 	}
 	if !slices.Equal(p.Writes, want) {
 		t.Fatalf("writes = %v, want %v", p.Writes, want)
@@ -162,7 +165,7 @@ func TestEngineFlagLimitsToOneAndKeepsTheOtherRows(t *testing.T) {
 	p.Writes = nil
 	p.Tree["gabo.yaml"].Data = []byte(gaboYAML("claude", "pi", "models:\n  agents:\n    gabo-coder: fast\n  tiers:\n    pi:\n      fast: m1\n"))
 	build(t, p, "pi")
-	if want := []string{".pi/agents/gabo-coder.md", ".pi/agents/gabo-worker-coder.md"}; !slices.Equal(p.Writes, want) {
+	if want := []string{".agents/skills/gabo-coder", ".pi/agents/gabo-coder.md", ".pi/agents/gabo-worker-coder.md"}; !slices.Equal(p.Writes, want) {
 		t.Fatalf("writes = %v, want %v", p.Writes, want)
 	}
 	after := rows(t, p)
@@ -380,13 +383,18 @@ func TestComputeWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.Files) != 4 || len(p.Writes) != 0 || !maps.Equal(before, p.Tree) {
+	if len(set.Files) != 7 || len(p.Writes) != 0 || !maps.Equal(before, p.Tree) {
 		t.Fatalf("Compute gave %d files and wrote %v", len(set.Files), p.Writes)
 	}
-	f := set.Files[0]
-	if f.Path != ".claude/agents/gabo-coder.md" || f.Engine != "claude" || f.Agent != "gabo-coder" ||
+	var f *agentsbuild.File
+	for i := range set.Files {
+		if set.Files[i].Path == ".claude/agents/gabo-coder.md" {
+			f = &set.Files[i]
+		}
+	}
+	if f == nil || f.Engine != "claude" || f.Agent != "gabo-coder" ||
 		f.Mode != agentslock.Pointer || len(f.Data) == 0 {
-		t.Fatalf("first file = %+v", f)
+		t.Fatalf("claude agent file = %+v", f)
 	}
 }
 
@@ -398,8 +406,8 @@ func TestLockIsSavedLast(t *testing.T) {
 	if _, err := agentsbuild.NewUseCase(p.Tree, p, lock, fakes(), "1").Run(""); err == nil {
 		t.Fatal("Run ignored a failed write")
 	}
-	if len(p.Writes) != 3 || lock.Saves != 0 {
-		t.Fatalf("writes = %v, lock saves = %d; want 3 writes and no save", p.Writes, lock.Saves)
+	if len(p.Writes) != 5 || lock.Saves != 0 {
+		t.Fatalf("writes = %v, lock saves = %d; want 5 writes and no save", p.Writes, lock.Saves)
 	}
 }
 
@@ -427,8 +435,8 @@ func TestDroppedFileKeepsItsPreviousRow(t *testing.T) {
 			t.Errorf("kept row = %+v, want %+v", r, old)
 		}
 	}
-	if len(set.Rows()) != 4 {
-		t.Fatalf("rows = %d, want 4", len(set.Rows()))
+	if len(set.Rows()) != 7 {
+		t.Fatalf("rows = %d, want 7", len(set.Rows()))
 	}
 }
 
