@@ -21,10 +21,11 @@ const NextLockBuild = "next: gabo agents build"
 // NextOrphan follows an engine agent file with no agents.yaml row (S16).
 const NextOrphan = "next: remove the file, then run gabo agents build"
 
-// NextPreLock follows an agent file built before the lock. gabo agents build
-// rewrites every file of its set and writes the lock, so it migrates such a
-// file today; gabo init --replace-prelock is not implemented yet (S15).
-const NextPreLock = "next: gabo agents build"
+// NextPreLock follows an agent file built before the lock. gabo init
+// --replace-prelock copies it to .gabo/backup/ and writes its lock row, so
+// the finding clears without losing the old bytes (intent 0047 S15, D10).
+// gabo agents build would replace it with no backup.
+const NextPreLock = "next: gabo init --replace-prelock"
 
 // pointerRE is the pointer line of a rendered agent (intent 0047 S3): a file
 // that carries it is gabo's, a hand-written file that only names the
