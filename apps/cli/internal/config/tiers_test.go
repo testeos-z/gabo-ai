@@ -211,6 +211,73 @@ func TestModelTierObeysAllowedModels(t *testing.T) {
 	}
 }
 
+// Carried from T5 (#1471, intent 0041 S9): gabo-coder is an alias of
+// gabo-worker-coder. While the alias exists it follows the team model of its
+// target unless models.agents.gabo-coder is set; an explicit session counts
+// as set, a null value names nothing.
+func TestAliasFollowsItsTargetTier(t *testing.T) {
+	t.Parallel()
+	const tiers = "  tiers: {pi: {fast: pi-fast, deep: pi-deep}, claude: {fast: haiku}}\n"
+	for name, tc := range map[string]struct {
+		agents string
+		want   TierResolution
+	}{
+		"target tier reaches the alias": {
+			"models:\n  agents: {gabo-worker-coder: fast}\n" + tiers,
+			TierResolution{Model: "pi-fast", Tier: "fast", Key: "models.tiers.pi.fast"}},
+		"own tier wins": {
+			"models:\n  agents: {gabo-worker-coder: fast, gabo-coder: deep}\n" + tiers,
+			TierResolution{Model: "pi-deep", Tier: "deep", Key: "models.tiers.pi.deep"}},
+		"explicit session wins": {
+			"models:\n  agents: {gabo-worker-coder: fast, gabo-coder: session}\n" + tiers,
+			TierResolution{Model: TierSession, Tier: TierSession}},
+		"null names nothing and follows the target": {
+			"models:\n  agents: {gabo-worker-coder: fast, gabo-coder: null}\n" + tiers,
+			TierResolution{Model: "pi-fast", Tier: "fast", Key: "models.tiers.pi.fast"}},
+		"unmapped target tier warns on the alias too": {
+			"models:\n  agents: {gabo-worker-coder: fast}\n" + tiers,
+			TierResolution{Model: TierSession, Tier: "fast", Warning: "tier fast unmapped on codex"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			engine := "pi"
+			if strings.Contains(name, "unmapped") {
+				engine = "codex"
+			}
+			cfg := parseModels(t, tc.agents)
+			if got := cfg.Models.ResolveAgent("gabo-coder", engine); got != tc.want {
+				t.Errorf("Models.ResolveAgent(gabo-coder, %s) = %+v, want %+v", engine, got, tc.want)
+			}
+			res := resolveWith(t, with(tc.agents), "", "")
+			if got := res.ResolveTeamAgent("gabo-coder", engine); got != tc.want {
+				t.Errorf("ResolveTeamAgent(gabo-coder, %s) = %+v, want %+v", engine, got, tc.want)
+			}
+		})
+	}
+	// A target tier outranks a deprecated role value on the alias, as it
+	// does on the target itself; without a target tier the deprecated
+	// value still reaches the alias through the shared coder role.
+	res := resolveWith(t, with("models:\n  agents: {gabo-worker-coder: fast}\n  tiers: {pi: {fast: pi-fast}}\n  pi: {coder: old}\n"), "", "")
+	if got := res.ResolveTeamAgent("gabo-coder", "pi"); got.Model != "pi-fast" {
+		t.Errorf("alias with target tier and deprecated role = %+v, want pi-fast", got)
+	}
+	res = resolveWith(t, with("models:\n  pi: {coder: old}\n"), "", "")
+	if got := res.ResolveTeamAgent("gabo-coder", "pi"); got.Model != "old" || got.Key != "models.pi.coder" {
+		t.Errorf("alias with only the deprecated role = %+v, want old", got)
+	}
+	// The team resolution of the alias never reads a user layer, not even
+	// the target's tier there.
+	res = resolveWith(t, with("models:\n  agents: {gabo-worker-coder: fast}\n  tiers: {pi: {fast: team}}\n"),
+		"models:\n  agents: {gabo-worker-coder: deep}\n  tiers: {pi: {deep: mine}}\n",
+		"models:\n  agents: {gabo-worker-coder: deep}\n  tiers: {pi: {deep: mine}}\n")
+	if got := res.ResolveTeamAgent("gabo-coder", "pi"); got.Model != "team" {
+		t.Errorf("team alias = %+v, want team", got)
+	}
+	if got := res.ResolveAgent("gabo-coder", "pi"); got.Model != "mine" {
+		t.Errorf("full alias = %q, want the user value mine", got.Model)
+	}
+}
+
 // The old engine-keyed role form keeps decoding next to the new keys.
 func TestModelTierKeysLiveBesideTheRoleForm(t *testing.T) {
 	t.Parallel()
