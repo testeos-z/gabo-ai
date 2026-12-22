@@ -84,22 +84,30 @@ func migWorkerRow() agentslock.Row {
 // holds the project's gabo.yaml and every other file init writes.
 func migUseCase(t *testing.T, tree fstest.MapFS, s *memStore, replacePrelock bool) *UseCase {
 	t.Helper()
+	u, _ := migUseCaseLock(t, tree, s, replacePrelock)
+	return u
+}
+
+// migUseCaseLock is migUseCase and the lock store it writes, so a test reads the rows init wrote.
+func migUseCaseLock(t *testing.T, tree fstest.MapFS, s *memStore, replacePrelock bool) (*UseCase, *kerneltest.AgentsLock) {
+	t.Helper()
 	lock := tree[agentslock.Path]
 	var data []byte
 	if lock != nil {
 		data = lock.Data
 	}
+	store := &kerneltest.AgentsLock{Data: data}
 	return NewUseCase(s, catalog, Settings{
 		ProjectDir: root, Version: "0.23.0",
 		Agents: &Agents{
 			Tree:           tree,
 			Out:            &agentsbuildtest.Project{Tree: tree},
-			Lock:           &kerneltest.AgentsLock{Data: data},
+			Lock:           store,
 			Renderers:      []agentsbuild.Renderer{agentsbuildtest.NewRenderer("claude")},
 			ReplacePrelock: replacePrelock,
 			Now:            func() time.Time { return time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC) },
 		},
-	})
+	}), store
 }
 
 func TestAgentStepKeepsEditedFileWithWarning(t *testing.T) {
@@ -154,6 +162,33 @@ func TestAgentStepReplacesPrelockFileWithFlagAndBacksItUp(t *testing.T) {
 	}
 	if !strings.Contains(s.Files[gitignorePath], ".gabo/backup/\n") {
 		t.Fatalf(".gitignore = %q, want a .gabo/backup/ line", s.Files[gitignorePath])
+	}
+}
+
+// The check's "built before agents.lock" finding (next: gabo init --replace-prelock)
+// is cleared only by a lock row whose hash is the file's new content.
+func TestAgentStepReplacePrelockWritesTheLockRow(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{migWorkerRel: migStampedV})
+	u, lock := migUseCaseLock(t, tree, newStore(map[string]string{}), true)
+	if st := u.agentStep("0.23.0"); st.Failed {
+		t.Fatalf("step = %+v", st)
+	}
+	rows, err := agentslock.Parse(lock.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row *agentslock.Row
+	for i := range rows {
+		if rows[i].Path == migWorkerRel {
+			row = &rows[i]
+		}
+	}
+	if row == nil {
+		t.Fatalf("lock has no row for %s after --replace-prelock", migWorkerRel)
+	}
+	if want := agentslock.Hash(tree[migWorkerRel].Data); row.SHA256 != want {
+		t.Fatalf("row sha256 = %s, want the hash of the new file %s", row.SHA256, want)
 	}
 }
 

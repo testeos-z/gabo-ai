@@ -198,7 +198,12 @@ func TestLoadRefusesLinkOutOfProject(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Symlink(outside, filepath.Join(dir, ".claude")); err != nil {
+	// Only the agent directory is a link: a link at .claude would also break
+	// the managed skill directories, which Load reads as well (T13).
+	if err := os.Mkdir(filepath.Join(dir, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, ".claude", "agents")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	root, err := os.OpenRoot(dir)
