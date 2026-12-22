@@ -187,6 +187,11 @@ func validate(root fs.FS, spec Spec) error {
 		if len(a.Tools) == 0 {
 			fail("agent %s: missing tools", a.ID)
 		}
+		for _, c := range a.Tools {
+			if !slices.Contains(Capabilities, c) {
+				fail("agent %s: tool %q is not a capability (%s)", a.ID, c, strings.Join(Capabilities, ", "))
+			}
+		}
 		switch _, known := byID[a.LaunchedBy]; {
 		case a.LaunchedBy == "":
 			fail("agent %s: missing launched_by", a.ID)
