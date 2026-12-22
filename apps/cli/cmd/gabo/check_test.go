@@ -123,6 +123,13 @@ func checkProject(t *testing.T, version string) string {
 		t.Fatal(err)
 	}
 	link(t, dir, filepath.Join(os.Getenv("HOME"), ".claude", "skills", "gabo-reviewer"))
+	// The agent files above are hand-written stamped files of a project built
+	// before agents.lock. init now records a lock of what it renders, and the
+	// files written here would differ from those rows, so the fixture is a
+	// pre-lock project again: the lock is removed.
+	if err := os.Remove(filepath.Join(project, ".gabo", "agents.lock")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	return project
 }
 

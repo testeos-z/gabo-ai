@@ -101,7 +101,7 @@ func TestLockGuardPreLockOnly(t *testing.T) {
 	proj := with(lockedProject(t, nil), map[string]string{".claude/agents/beta.md": "---\nname: beta\ngabo-version: 1.0.0\n---\nbody\n"})
 	proj = lockOnly(t, proj, lockRow(".claude/agents/alpha.md", "alpha", alphaBody))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "✗ .claude/agents/beta.md: built before agents.lock", "next: gabo agents build", "✗ agent beta built with 1.0.0, catalog is 1.2.3: ask your agent to rebuild")
+	wantFailed(t, r, "✗ .claude/agents/beta.md: built before agents.lock", "next: gabo init --replace-prelock", "✗ agent beta built with 1.0.0, catalog is 1.2.3: ask your agent to rebuild")
 	if strings.Contains(joined(r), "✗ agent alpha (claude): no gabo-version line") {
 		t.Fatalf("a locked file gets the stamp rule:\n%s", joined(r))
 	}

@@ -46,6 +46,9 @@ type Settings struct {
 	// Prompts are the canonical agent prompts (intent 0047 S1, D11), paths
 	// relative to agentspec.PromptsDir; the catalog copy installs them there.
 	Prompts []File
+	// Agents renders the agent files before the engine step and migrates them
+	// with agents.lock (intent 0047 S15); nil skips it.
+	Agents *Agents
 }
 
 // Output is the human-readable report.
@@ -153,6 +156,7 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 // no-gabo.yaml line) nothing is added. gabo.yaml is only read. A ✗ line
 // returns ErrEngineFailures after the report.
 func (u *UseCase) withEngines(lines []string, hasConfig bool, bin version) (Output, error) {
+	// The agent step runs before the engine step (intent 0047 S15); see agentStep.
 	if !hasConfig {
 		return Output{Lines: lines}, nil
 	}
@@ -165,9 +169,14 @@ func (u *UseCase) withEngines(lines []string, hasConfig bool, bin version) (Outp
 		line := engineconfig.FailurePrefix + " " + ConfigFile + ": " + err.Error() + "; fix it and run gabo init again"
 		return Output{Lines: append(lines, line)}, ErrEngineFailures
 	}
+	ag := u.agentStep(bin.String())
+	lines = append(lines, ag.Lines...)
 	report := u.engineStep(set, assistant, configMode(b), bin.String())
 	lines = append(lines, strings.Split(strings.TrimSuffix(report.Render(), "\n"), "\n")...)
-	if report.Failed() {
+	if ag.Kept > 0 {
+		lines = append(lines, keptLine(ag.Kept))
+	}
+	if ag.Failed || report.Failed() {
 		return Output{Lines: lines}, ErrEngineFailures
 	}
 	return Output{Lines: lines}, nil
