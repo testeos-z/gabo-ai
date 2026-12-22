@@ -368,6 +368,15 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 		r.fail("✗ agent spec: "+err.Error(), "next: run gabo init to restore the catalog, then rerun gabo check")
 		return nil
 	}
+	// models.agents names agents.yaml ids (intent 0047 S5); config cannot
+	// check them alone, the catalog is not config.
+	ids := spec.IDs()
+	if spec.MainSession != nil {
+		ids = append(ids, spec.MainSession.ID)
+	}
+	for _, e := range cfg.Models.AgentErrors(ids) {
+		r.fail("✗ "+e.Error(), "next: fix or remove the key in the config file that sets it")
+	}
 	var checked []string
 	for _, rt := range runtimesOf(cfg) {
 		dir, ok := u.agentDir(r, rt)
