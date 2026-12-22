@@ -19,10 +19,16 @@ var homeVarPrefix = []string{"$HOME/", "${HOME}/"}
 // target is judged with the same matcher as a coder's file write (credentialTarget),
 // so the base credential list is the only one. Only a coder session is judged.
 func (u *UseCase) shellCredentialTargets(command string, coder bool) []string {
+	return u.shellCredentialTargetsIn(command, coder, cdState{})
+}
+
+// shellCredentialTargetsIn is shellCredentialTargets for a command that runs in
+// the folder start (the call's workdir, issue #1514).
+func (u *UseCase) shellCredentialTargetsIn(command string, coder bool, start cdState) []string {
 	if !coder {
 		return nil
 	}
-	ws, _ := shellWords(shellCommands(command, true), true, cdState{})
+	ws, _ := shellWords(shellCommands(command, true), true, start)
 	var out []string
 	seen := map[string]bool{}
 	for _, w := range ws {

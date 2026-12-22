@@ -14,6 +14,7 @@ const FAKE_GABO = `#!/bin/sh
 {
   printf 'cwd=%s\\n' "$(pwd)"
   printf 'engine=%s\\n' "$GABO_ENGINE"
+  printf 'session=%s\\n' "$GABO_SESSION"
   for a in "$@"; do printf 'arg=%s\\n' "$a"; done
   printf 'stdin=%s\\n' "$(cat)"
   printf -- '--\\n'
@@ -23,7 +24,7 @@ if [ "$FAKE_GABO_EXIT" = signal ]; then kill -TERM $$; fi
 exit "$FAKE_GABO_EXIT"
 `;
 
-type Call = { cwd: string; engine: string; args: string[]; stdin: string };
+type Call = { cwd: string; engine: string; session: string; args: string[]; stdin: string };
 type Handler = (event: any) => Promise<void>;
 
 let root: string;
@@ -71,7 +72,7 @@ function calls(): Call[] {
     .map((block) => {
       const lines = block.split("\n").filter((line) => line !== "");
       const field = (prefix: string) => lines.filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length));
-      return { cwd: field("cwd=")[0], engine: field("engine=")[0], args: field("arg="), stdin: field("stdin=")[0] ?? "" };
+      return { cwd: field("cwd=")[0], engine: field("engine=")[0], session: field("session=")[0], args: field("arg="), stdin: field("stdin=")[0] ?? "" };
     });
 }
 
@@ -264,5 +265,143 @@ describe("execute.after on a successful write to a gabo path (gabo check)", () =
     expect(notes[0].text).toContain("post-write check skipped");
     expect(notes[0].text).toContain("exit 2");
     expect(notes[0].text).toContain("The write already happened");
+  });
+});
+
+// A session stub: `get` answers the session lookup the plugin makes (issue #1514).
+function ctxWithSession(get: ((input: { sessionID: string }) => Promise<unknown> | unknown) | undefined) {
+  return {
+    location: { directory: root },
+    tool: { hook: (name: string, fn: Handler) => { hooksRegistered[name] = fn; } },
+    ...(get === undefined ? {} : { session: { get } }),
+  };
+}
+
+let hooksRegistered: Record<string, Handler> = {};
+
+async function hooksFor(get: ((input: { sessionID: string }) => Promise<unknown> | unknown) | undefined): Promise<Record<string, Handler>> {
+  hooksRegistered = {};
+  await plugin.setup(ctxWithSession(get));
+  return hooksRegistered;
+}
+
+describe("session declared to gabo (issue #1514)", () => {
+  test("a main session is declared main when get returns its own session with no parent", async () => {
+    const h = await hooksFor(async () => ({ id: "s1" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
+    expect(calls()[0].session).toBe("main");
+  });
+
+  test("parentID null is a main session; parentID set or empty is a child", async () => {
+    let h = await hooksFor(async () => ({ id: "s1", parentID: null }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
+    h = await hooksFor(async () => ({ id: "s1", parentID: "p1" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
+    h = await hooksFor(async () => ({ id: "s1", parentID: "" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
+    expect(calls().map((c) => c.session)).toEqual(["main", "child", "child"]);
+  });
+
+  test("a subagent session with a parent is a child", async () => {
+    const h = await hooksFor(async () => ({ id: "s2", parentID: "s1" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s2" });
+    expect(calls()[0].session).toBe("child");
+  });
+
+  test("a lookup that throws is a child, and the gabo call still runs", async () => {
+    const h = await hooksFor(async () => { throw new Error("boom"); });
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0].session).toBe("child");
+  });
+
+  test("a missing lookup is a child, and the gabo call still runs", async () => {
+    const h = await hooksFor(undefined);
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0].session).toBe("child");
+  });
+
+  test("an answer with another id is a child", async () => {
+    const h = await hooksFor(async () => ({ id: "other" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    expect(calls()[0].session).toBe("child");
+  });
+
+  test("an inherited GABO_SESSION=main never passes through", async () => {
+    process.env.GABO_SESSION = "main";
+    try {
+      const h = await hooksFor(async () => ({ id: "s2", parentID: "s1" }));
+      await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s2" });
+      const h2 = await hooksFor(undefined);
+      await h2["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s2" });
+      expect(calls().map((c) => c.session)).toEqual(["child", "child"]);
+    } finally {
+      delete process.env.GABO_SESSION;
+    }
+  });
+
+  test("a write from the main session is declared main", async () => {
+    const h = await hooksFor(async () => ({ id: "s1" }));
+    await h["execute.before"]({ tool: "write", input: { path: ".claude/agents/x.md" }, sessionID: "s1", agent: "build" });
+    const [call] = calls();
+    expect(call.args).toEqual(["check", "--pre-write", ".claude/agents/x.md"]);
+    expect(call.session).toBe("main");
+  });
+
+  test("a write from a subagent is declared child", async () => {
+    const h = await hooksFor(async () => ({ id: "s2", parentID: "s1" }));
+    await h["execute.before"]({ tool: "edit", input: { path: ".claude/agents/x.md" }, sessionID: "s2" });
+    expect(calls()[0].session).toBe("child");
+  });
+
+  test("the post-write check is declared child too", async () => {
+    const h = await hooksFor(async () => ({ id: "s1" }));
+    await h["execute.after"]({ status: "completed", tool: "write", input: { path: "gabo.yaml" }, result: { content: [] } });
+    const [call] = calls();
+    expect(call.args).toEqual(["check"]);
+    expect(call.session).toBe("child");
+  });
+});
+
+describe("workdir of a shell call (issue #1514)", () => {
+  test("a workdir is forwarded in tool_input", async () => {
+    const h = await hooksFor(undefined);
+    await h["execute.before"]({ tool: "shell", input: { command: "rm x.md", workdir: "/tmp" }, sessionID: "s1" });
+    expect(JSON.parse(calls()[0].stdin)).toEqual({ tool_input: { command: "rm x.md", workdir: "/tmp" } });
+  });
+
+  test("a relative workdir is forwarded as it is", async () => {
+    const h = await hooksFor(undefined);
+    await h["execute.before"]({ tool: "shell", input: { command: "rm x.md", workdir: ".claude/agents" }, sessionID: "s1" });
+    expect(JSON.parse(calls()[0].stdin)).toEqual({ tool_input: { command: "rm x.md", workdir: ".claude/agents" } });
+  });
+
+  test("no workdir leaves tool_input as before", async () => {
+    const h = await hooksFor(undefined);
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    expect(JSON.parse(calls()[0].stdin)).toEqual({ tool_input: { command: "ls" } });
+  });
+});
+
+// C1 (issue #1514): a root session is main only when its hook event names an
+// owner agent: gabo-assistant, or an agent outside gabo's roles. Any other
+// gabo- agent, a missing or non-string agent, and a root session that no lookup
+// can confirm stay child.
+describe("main needs an owner agent (issue #1514, C1)", () => {
+  test.each([
+    ["gabo-assistant", "main"],
+    ["build", "main"],
+    ["gabo-worker-coder", "child"],
+    ["gabo-coder", "child"],
+    ["gabo-pm", "child"],
+    ["", "child"],
+    [42, "child"],
+    [undefined, "child"],
+  ])("a root session with agent %p is %s, for a shell call and a write", async (agent, want) => {
+    const h = await hooksFor(async () => ({ id: "s1" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent });
+    await h["execute.before"]({ tool: "edit", input: { path: ".claude/agents/x.md" }, sessionID: "s1", agent });
+    expect(calls().map((c) => c.session)).toEqual([want, want]);
   });
 });
