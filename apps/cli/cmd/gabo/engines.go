@@ -11,8 +11,7 @@ import (
 	probeadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe/adapters"
 )
 
-// enginesProbeFactory wires `gabo engines probe` (intent 0047 S14). The engine
-// drivers are por conectar until intent 0047 T4 lands them.
+// enginesProbeFactory wires `gabo engines probe` (intent 0047 S14).
 func enginesProbeFactory(runner kernel.Runner, getwd func() (string, error), home func() (string, error)) enginesprobe.Factory {
 	return func(ctx context.Context) (*enginesprobe.UseCase, error) {
 		wd, err := getwd()
@@ -24,6 +23,6 @@ func enginesProbeFactory(runner kernel.Runner, getwd func() (string, error), hom
 			return nil, err
 		}
 		opts := enginesprobe.Options{Project: config.ProjectRoot(ctx, runner, wd), Home: h, TempDir: os.TempDir()}
-		return enginesprobe.NewUseCase(osfs.FS{}, probeadapters.OSScratch{}, probeadapters.UnconnectedDrivers(), opts), nil
+		return enginesprobe.NewUseCase(osfs.FS{}, probeadapters.OSScratch{}, probeadapters.Drivers(runner, h, os.Getenv), opts), nil
 	}
 }
