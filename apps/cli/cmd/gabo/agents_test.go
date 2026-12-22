@@ -23,6 +23,7 @@ var builtEngines = []struct {
 	mainSession    bool // the main session is an agent file of the engine
 }{
 	{"claude", ".claude/agents", ".md", true},
+	{"opencode", ".opencode/agents", ".md", true},
 }
 
 // agentsProject writes a project that lists all four engines, with the
