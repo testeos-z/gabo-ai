@@ -123,6 +123,13 @@ func checkProject(t *testing.T, version string) string {
 		t.Fatal(err)
 	}
 	link(t, dir, filepath.Join(os.Getenv("HOME"), ".claude", "skills", "gabo-reviewer"))
+	// The agent files above are hand-written stamped files of a project built
+	// before agents.lock. init now records a lock of what it renders, and the
+	// files written here would differ from those rows, so the fixture is a
+	// pre-lock project again: the lock is removed.
+	if err := os.Remove(filepath.Join(project, ".gabo", "agents.lock")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	return project
 }
 
@@ -367,11 +374,14 @@ func TestCheckNewerCLIReadsTheProjectSpec(t *testing.T) {
 	if !ok {
 		t.Fatal("embedded spec has no gabo-coder entry to drop")
 	}
-	_, tail, ok := strings.Cut(rest, "main_session:")
+	// Only the gabo-coder row goes: the rows after it keep their files, which
+	// would otherwise be orphans of the spec (intent 0047 S16).
+	const next = "  - id: gabo-worker-design\n"
+	_, tail, ok := strings.Cut(rest, next)
 	if !ok {
-		t.Fatal("embedded spec has no main_session entry")
+		t.Fatal("embedded spec has no gabo-worker-design entry after gabo-coder")
 	}
-	if err := os.WriteFile(specPath, []byte(head+"main_session:"+tail), 0o644); err != nil {
+	if err := os.WriteFile(specPath, []byte(head+next+tail), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(filepath.Join(project, ".claude", "agents", "gabo-coder.md")); err != nil {

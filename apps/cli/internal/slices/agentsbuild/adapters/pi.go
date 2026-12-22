@@ -63,9 +63,12 @@ type piHeader struct {
 }
 
 // Engine returns the paths and traits of Pi. Its main session reads an
-// instructions file, so it has no main-session agent file.
+// instructions file, so it has no main-session agent file. MainSessionFiles
+// mirrors metadata.main_session.files of gabo-runtime-pi exactly; the core
+// writes the one block it shares with Codex (intent 0047 T14).
 func (Pi) Engine() agentsbuild.Engine {
-	return agentsbuild.Engine{Name: "pi", AgentDir: ".pi/agents", Ext: ".md", SharedFiles: []string{piSubagentsPath}}
+	return agentsbuild.Engine{Name: "pi", AgentDir: ".pi/agents", Ext: ".md", SharedFiles: []string{piSubagentsPath},
+		MainSessionFiles: []string{"AGENTS.override.md", "AGENTS.md", "CLAUDE.md"}}
 }
 
 // Render returns the frontmatter and the body. The main session has no

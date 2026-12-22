@@ -40,9 +40,13 @@ type Inputs struct {
 	Team  config.Resolution
 	Probe enginesprobe.Results
 	Lock  []agentslock.Row
-	// Current holds the locked paths and the renderers' SharedFiles that exist.
-	Current   map[string]Node
-	Renderers []Renderer
+	// Current holds the locked paths, the renderers' SharedFiles and the agent
+	// paths a build renders that exist.
+	Current map[string]Node
+	// Unreadable holds the rendered-only paths that exist but cannot be read
+	// (for example a link out of the project); only Migrate reads it.
+	Unreadable map[string]error
+	Renderers  []Renderer
 	// Version is the gabo version the lock records.
 	Version string
 }
@@ -67,6 +71,9 @@ type Set struct {
 	Files []File
 	// Notes are lines for the user, printed as "! <note>".
 	Notes []string
+	// Removals are the leftover gabo links Apply deletes, sorted. Their
+	// previous lock rows are already out of Previous.
+	Removals []string
 	// Edited are the paths of Files whose content on disk differs from its
 	// row in the last lock, sorted. Shared files are left out: users edit them.
 	Edited []string
@@ -103,7 +110,7 @@ func (s Set) Rows() []agentslock.Row {
 
 // Load reads the Inputs from a project tree. The tree is read only.
 func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
-	in := Inputs{Renderers: renderers, Version: version, Prompts: map[string]string{}, Current: map[string]Node{}}
+	in := Inputs{Renderers: renderers, Version: version, Prompts: map[string]string{}, Current: map[string]Node{}, Unreadable: map[string]error{}}
 	ro := readOnly{tree}
 	var err error
 	if in.Team, err = config.LoadFile(ro, configFile); err != nil {
@@ -124,8 +131,32 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	}
 	for _, r := range renderers {
 		paths = append(paths, r.Engine().SharedFiles...)
+		paths = append(paths, r.Engine().MainSessionFiles...)
 	}
+	// The links step also reads every link path it may write or remove: the
+	// desired links of the engines in runtimes, and every entry of the
+	// managed skill dirs, so a leftover gabo link is seen even with no row.
+	for _, c := range desiredLinks(in.engines(), unionSkills(catalogSkills(in.Spec), mainSessionSkills(in.Spec), slotLinkNames(in)), true) {
+		paths = append(paths, c.Path)
+	}
+	for _, dir := range managedSkillDirs {
+		entries, err := fs.ReadDir(tree, dir)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return Inputs{}, err
+		}
+		for _, e := range entries {
+			paths = append(paths, path.Join(dir, e.Name()))
+		}
+	}
+	seen := map[string]bool{}
 	for _, p := range paths {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
 		n, err := readNode(tree, p)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -135,7 +166,43 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 		}
 		in.Current[p] = n
 	}
+	// A path only a build renders is read too (intent 0047 S15). One that
+	// cannot be read is recorded, not fatal: Migrate keeps it, and a build that
+	// does not migrate never reads Unreadable, so it behaves as before.
+	for _, p := range in.renderedPaths() {
+		if _, ok := in.Current[p]; ok {
+			continue
+		}
+		n, err := readNode(tree, p)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			in.Unreadable[p] = err
+		default:
+			in.Current[p] = n
+		}
+	}
 	return in, nil
+}
+
+// renderedPaths are the agent paths a build of every engine in runtimes would
+// render, so Load reads each one that exists and Migrate sees it (intent 0047
+// S15). It renders nothing.
+func (in Inputs) renderedPaths() []string {
+	var out []string
+	for _, name := range in.engines() {
+		i := slices.IndexFunc(in.Renderers, func(r Renderer) bool { return r.Engine().Name == name })
+		if i < 0 {
+			continue
+		}
+		e := in.Renderers[i].Engine()
+		for _, a := range in.agents(e) {
+			if a.ID == path.Base(a.ID) {
+				out = append(out, e.AgentDir+"/"+a.ID+e.Ext)
+			}
+		}
+	}
+	return out
 }
 
 func (in *Inputs) loadRecipe(tree fs.FS) error {
@@ -202,16 +269,27 @@ func Compute(in Inputs, only string) (Set, error) {
 		}
 		engines = []string{only}
 	}
+	var enginesBuilt []string
 	for _, name := range engines {
 		i := slices.IndexFunc(in.Renderers, func(r Renderer) bool { return r.Engine().Name == name })
 		if i < 0 {
 			set.note(name + ": renderer por conectar; its files were not built")
 			continue
 		}
+		enginesBuilt = append(enginesBuilt, name)
 		if err := set.render(in, in.Renderers[i]); err != nil {
 			return Set{}, fmt.Errorf("%s: %w", name, err)
 		}
 	}
+	// One shared main-session block file for every block engine of the
+	// build set (Codex and Pi share it), never one file per renderer.
+	if err := set.mainSessionBlock(in, engines); err != nil {
+		return Set{}, err
+	}
+	// The links step: skill links and CLAUDE.md for the built engines, and
+	// the leftover gabo links to remove (S4, S13). It runs only for engines
+	// with a renderer, like their files.
+	set.links(in, in.engines(), enginesBuilt, only)
 	slices.SortFunc(set.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(set.Files); i++ {
 		if a, b := set.Files[i-1], set.Files[i]; a.Path == b.Path {
@@ -373,10 +451,11 @@ func InlineBody(prompt, engine string) string {
 	return common + "\n" + agents.NotesHeading + engine + "\n\n" + body
 }
 
-// Apply writes the files of set, then the lock. A failed write leaves the
-// lock as it was; an empty set writes nothing.
+// Apply writes the files of set, removes its leftover links, then writes
+// the lock. A failed write or removal leaves the lock as it was; an empty
+// set writes and removes nothing.
 func Apply(w Writer, lock agentslock.Store, set Set) error {
-	if len(set.Files) == 0 {
+	if len(set.Files) == 0 && len(set.Removals) == 0 {
 		return nil
 	}
 	rows := set.Rows()
@@ -395,6 +474,11 @@ func Apply(w Writer, lock agentslock.Store, set Set) error {
 		}
 		if err != nil {
 			return fmt.Errorf("write %s: %w", f.Path, err)
+		}
+	}
+	for _, p := range set.Removals {
+		if err := w.Remove(p); err != nil {
+			return fmt.Errorf("remove %s: %w", p, err)
 		}
 	}
 	return lock.Save(rows)
@@ -446,6 +530,9 @@ func readNode(tree fs.FS, name string) (Node, error) {
 	if info.Mode()&fs.ModeSymlink != 0 {
 		target, err := fs.ReadLink(tree, name)
 		return Node{Link: target}, err
+	}
+	if info.IsDir() {
+		return Node{Dir: true}, nil
 	}
 	data, err := fs.ReadFile(tree, name)
 	return Node{Data: data}, err

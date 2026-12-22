@@ -64,6 +64,14 @@ func compute(t *testing.T, tree fstest.MapFS, r agentsbuild.Renderer) (map[strin
 	}
 	files := map[string]string{}
 	for _, f := range set.Files {
+		if f.Link != "" {
+			// Link files carry no bytes to pin: Data is empty and the
+			// target is in Link. These goldens pin rendered agent files
+			// only, so skipping links here drops nothing they own; the
+			// link files themselves are pinned by the agentsbuild links
+			// tests and the wired cmd/gabo build test.
+			continue
+		}
 		files[f.Path] = string(f.Data)
 	}
 	return files, set

@@ -45,7 +45,7 @@ func NewCommand(factory Factory) *cobra.Command {
 			for _, n := range set.Notes {
 				fmt.Fprintln(out, "! "+n)
 			}
-			if len(set.Files) == 0 {
+			if len(set.Files) == 0 && len(set.Removals) == 0 {
 				fmt.Fprintln(out, "nothing written")
 				return nil
 			}
@@ -59,6 +59,9 @@ func NewCommand(factory Factory) *cobra.Command {
 			slices.Sort(engines)
 			for _, e := range engines {
 				fmt.Fprintf(out, "%s: %d files\n", e, count[e])
+			}
+			for _, p := range set.Removals {
+				fmt.Fprintln(out, "removed "+p)
 			}
 			fmt.Fprintln(out, "wrote "+agentslock.Path)
 			return nil
