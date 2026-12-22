@@ -144,7 +144,6 @@ type linkCandidate struct {
 	Engine   string // the lock row's engine
 	Target   string // the link target, as written
 	Resolved string // the project-relative path Target resolves to
-	Slot     bool   // a fixed-name slot link: its path is gabo's own name, so an existing symlink there is gabo's previous link and is replaced
 }
 
 // desiredLinks is the link candidates of engines, one per path, sorted by
@@ -205,7 +204,7 @@ func slotCandidates(in Inputs, engines []string) []linkCandidate {
 				continue
 			}
 			if _, dup := byPath[p]; !dup {
-				byPath[p] = linkCandidate{Path: p, Engine: rowEngine, Target: relFrom(dir, folder), Resolved: folder, Slot: true}
+				byPath[p] = linkCandidate{Path: p, Engine: rowEngine, Target: relFrom(dir, folder), Resolved: folder}
 			}
 		}
 	}
@@ -245,23 +244,42 @@ func relFrom(dir, target string) string {
 func (s *Set) links(in Inputs, enginesAll, enginesBuilt []string, only string) {
 	catalog := catalogSkills(in.Spec)
 	mainSession := mainSessionSkills(in.Spec)
-	// Protected from removal: every link any engine in runtimes needs —
-	// catalog and main-session skills, slot links, and (with opencode in
-	// runtimes) the reviewer-configuration link.
-	protected := unionSkills(catalog, mainSession, slotLinkNames(in))
-	if slices.Contains(enginesAll, "opencode") {
-		protected = append(protected, "gabo-reviewer-config")
-	}
+	// Protected from removal: every link any engine in runtimes needs.
+	// Catalog and slot links are needed by every engine in runtimes;
+	// main-session links only by assistant engines in their own skill
+	// dirs, so a departed assistant's links become removable leftovers
+	// (gabo check reports them stale). The reviewer-configuration link
+	// is protected whenever opencode is in runtimes.
 	desiredAll := map[string]bool{}
-	for _, c := range desiredLinks(enginesAll, protected, true) {
-		desiredAll[c.Path] = true
+	protect := func(cands []linkCandidate) {
+		for _, c := range cands {
+			desiredAll[c.Path] = true
+		}
+	}
+	protect(desiredLinks(enginesAll, catalog, true))
+	protect(desiredLinks(enginesAll, slotLinkNames(in), false))
+	var assistantsAll []string
+	for _, e := range enginesAll {
+		if slices.Contains(in.assistants(), e) {
+			assistantsAll = append(assistantsAll, e)
+		}
+	}
+	protect(desiredLinks(assistantsAll, mainSession, false))
+	if slices.Contains(enginesAll, "opencode") {
+		desiredAll[".agents/skills/gabo-reviewer-config"] = true
 	}
 	blocked := map[string]bool{}
+	lockRows := map[string]agentslock.Row{}
+	for _, r := range in.Lock {
+		if r.Agent == "-" {
+			lockRows[r.Path] = r
+		}
+	}
 	seen := map[string]bool{}
 	add := func(c linkCandidate) {
 		if !seen[c.Path] {
 			seen[c.Path] = true
-			s.addLink(in.Current, c, blocked)
+			s.addLink(in.Current, lockRows, c, blocked)
 		}
 	}
 	for _, c := range desiredLinks(enginesBuilt, catalog, true) {
@@ -297,10 +315,11 @@ func (s *Set) links(in Inputs, enginesAll, enginesBuilt []string, only string) {
 }
 
 // addLink adds candidate's file unless the entry at its path is not gabo's:
-// a regular file or directory, or a link to a target outside the catalog.
-// Such an entry is left unchanged and noted, never replaced. A gabo link to
-// a wrong folder inside the catalog is replaced with the right target.
-func (s *Set) addLink(current map[string]Node, c linkCandidate, blocked map[string]bool) {
+// a regular file or directory, or a link gabo did not make. Such an entry
+// is left unchanged and noted, never replaced. A gabo-made link is replaced
+// with the right target: one still matching its lock row, pointing at the
+// configured folder, or pointing at a wrong folder inside the catalog.
+func (s *Set) addLink(current map[string]Node, lockRows map[string]agentslock.Row, c linkCandidate, blocked map[string]bool) {
 	node, exists := current[c.Path]
 	if !exists {
 		s.Files = append(s.Files, File{Path: c.Path, Engine: c.Engine, Agent: "-", Link: c.Target})
@@ -308,7 +327,9 @@ func (s *Set) addLink(current map[string]Node, c linkCandidate, blocked map[stri
 	}
 	if node.Link != "" {
 		resolved := resolveLink(c.Path, node.Link)
-		if node.Link == c.Target || resolved == c.Resolved || isCatalogPath(resolved) || (c.Slot && !path.IsAbs(node.Link)) {
+		row, hasRow := lockRows[c.Path]
+		if node.Link == c.Target || resolved == c.Resolved || isCatalogPath(resolved) ||
+			(hasRow && row.SHA256 == (Node{Link: node.Link}).hash()) {
 			s.Files = append(s.Files, File{Path: c.Path, Engine: c.Engine, Agent: "-", Link: c.Target})
 			return
 		}

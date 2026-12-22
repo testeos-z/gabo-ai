@@ -396,6 +396,77 @@ func TestReviewerConfigLinkForOpenCode(t *testing.T) {
 	}
 }
 
+// When runtimes.assistant changes, the main-session links of an engine no
+// longer listed are removed by a build of that engine (its own set), and
+// their lock rows go; links an assistant engine still uses stay.
+func TestStaleMainSessionLinksAreRemovedWhenAssistantsChange(t *testing.T) {
+	t.Parallel()
+	// Claude stops assisting (pi still does): the .claude link goes, the
+	// shared one stays.
+	p := project(map[string]string{"gabo.yaml": gaboYAML("claude", "[claude, pi]", "")})
+	build(t, p, "")
+	if linkTarget(p, ".claude/skills/gabo-cycle") == "" {
+		t.Fatal("setup: no claude main-session link")
+	}
+	p.Tree["gabo.yaml"].Data = []byte(gaboYAML("claude", "pi", ""))
+	build(t, p, "")
+	if p.Tree[".claude/skills/gabo-cycle"] != nil {
+		t.Fatal("stale claude main-session link kept")
+	}
+	if _, ok := rows(t, p)[".claude/skills/gabo-cycle#-"]; ok {
+		t.Fatal("stale claude main-session row kept")
+	}
+	if got := linkTarget(p, ".agents/skills/gabo-cycle"); got != "../../.gabo/skills/gabo-cycle" {
+		t.Fatalf("shared main-session link -> %q, want it kept", got)
+	}
+
+	// No shared engine assists any more (only claude): the shared link
+	// goes on a pi build — the shared dir is pi's set, and no assistant
+	// engine needs the link.
+	p = project(map[string]string{"gabo.yaml": gaboYAML("pi", "codex", "")})
+	build(t, p, "")
+	if linkTarget(p, ".agents/skills/gabo-cycle") == "" {
+		t.Fatal("setup: no shared main-session link")
+	}
+	p.Tree["gabo.yaml"].Data = []byte(gaboYAML("pi", "claude", ""))
+	build(t, p, "pi")
+	if p.Tree[".agents/skills/gabo-cycle"] != nil {
+		t.Fatal("stale shared main-session link kept")
+	}
+	if _, ok := rows(t, p)[".agents/skills/gabo-cycle#-"]; ok {
+		t.Fatal("stale shared main-session row kept")
+	}
+}
+
+// A slot link is replaced only when it is gabo's: a matching lock row, a
+// catalog target, or the configured adapter folder. A user's own symlink
+// at the slot path is left and warned about.
+func TestSlotLinkReplacedOnlyWhenGaboMade(t *testing.T) {
+	t.Parallel()
+	p := project(nil)
+	link(p, ".claude/skills/gabo-tasks", "../../../my-own/tasks")
+	set := build(t, p, "")
+	if got := linkTarget(p, ".claude/skills/gabo-tasks"); got != "../../../my-own/tasks" {
+		t.Fatalf("user slot link -> %q, want it kept", got)
+	}
+	if !hasNote(set, ".claude/skills/gabo-tasks is not a link to ../../.gabo/skills/tasks") {
+		t.Fatalf("notes = %v", set.Notes)
+	}
+	if _, ok := rows(t, p)[".claude/skills/gabo-tasks#-"]; ok {
+		t.Fatal("a user slot link kept a lock row")
+	}
+
+	// After a build recorded the link, changing the adapter replaces it:
+	// the lock row still matches the link on disk.
+	p = project(nil)
+	build(t, p, "")
+	p.Tree["gabo.yaml"].Data = []byte(strings.Replace(gaboYAML("claude", "pi", ""), ".gabo/skills/tasks/SKILL.md", ".claude/skills/gabo-tasks-github/SKILL.md", 1))
+	build(t, p, "")
+	if got := linkTarget(p, ".claude/skills/gabo-tasks"); got != "gabo-tasks-github" {
+		t.Fatalf("replaced slot link -> %q", got)
+	}
+}
+
 // --engine never touches links outside the requested engine's set: a codex
 // build creates the shared link but no claude link, no CLAUDE.md, and does
 // not remove a stale claude gabo link.
