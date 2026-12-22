@@ -100,7 +100,8 @@ func (r Resolution) roleEngine(role string) string {
 }
 
 // scalarWarnings returns one warning per set 0034 scalar key of a layer's
-// document, sorted by key, naming the engine form that replaces it (S14).
+// document, sorted by key, naming what replaces it: the engine form (S14), or
+// the tier keys for models.
 func scalarWarnings(r Resolution, doc map[string]any, file string) []string {
 	var out []string
 	for _, kind := range roleKinds {
@@ -113,7 +114,12 @@ func scalarWarnings(r Resolution, doc map[string]any, file string) []string {
 			if engine == "" {
 				engine = "<engine>"
 			}
-			out = append(out, fmt.Sprintf("%s: key %q is deprecated: use %s.%s.%s", file, key, kind, engine, role))
+			use := string(kind) + "." + engine + "." + role
+			if kind == KindModels {
+				// models.<engine>.<role> is deprecated too (intent 0047 S19).
+				use = "models.agents and models.tiers"
+			}
+			out = append(out, fmt.Sprintf("%s: key %q is deprecated: use %s", file, key, use))
 		}
 	}
 	sort.Strings(out)
