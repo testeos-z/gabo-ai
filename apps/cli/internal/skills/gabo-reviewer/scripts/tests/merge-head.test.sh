@@ -90,6 +90,13 @@ check "no merge call for the catalog" bash -c "! grep -q '^gh pr merge' '$work/c
 expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/VERSION"}]' gate stamp REVIEWER_HUMAN_ONLY_PATHS=' ')" \
   "the stamp .gabo/VERSION needs a human merge even with no configured human-only paths"
 check "no merge call for the stamp" bash -c "! grep -q '^gh pr merge' '$work/stamp/calls.log'"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/review/checks/x"}]' gate review_check REVIEWER_HUMAN_ONLY_PATHS=' ')" \
+  "the review checks .gabo/review/ need a human merge even with no configured human-only paths"
+check "no merge call for the review checks" bash -c "! grep -q '^gh pr merge' '$work/review_check/calls.log'"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/review/profiles.yaml"}]' gate review_listed REVIEWER_HUMAN_ONLY_PATHS='.claude/')" \
+  ".gabo/review/ needs a human merge whatever review.human_only_paths lists"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha" "$(G_FILES='[{"filename":".gabo/review/checks/x"}]' G_HEAD_BRANCH=0032-intent-landing G_COMMITS='[{"sha":"'"$sha"'"}]' G_APPROVED="$sha" gate review_pour)" \
+  "a proven intent pour still needs a human merge for .gabo/review/ (built-in path, intent 0032 A1)"
 
 echo "# reviewer.signing marker"
 expect_eq "MERGED #7 $sha" "$(G_MARKER=team-bot gate team REVIEWER_MARKER=team-bot)" "the configured marker signs the verdict"
@@ -146,6 +153,7 @@ expect_eq "$held" "$(G_EXTRA="[$(note owner notice "$other"),$inner]" gate injec
 
 echo "# the reviewer verdict and review are untouched (S10)"
 # A deliberate pin: changing review-head.sh means updating this digest on purpose.
+# I0046 T7 moved it for the review plan consumer (S8, S9): the checks come from gabo reviewer plan.
 # The digest moved for the test-edit rule of intent 0027 S29 (the review prompt),
 # for the base-branch guard of intent 0032 S6, for the array-envelope unwrap the
 # current engine CLIs emit (without it every review errors with no verdict line,
@@ -155,8 +163,10 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # branch (#920: pwd -P before the Codex last-message path), and for the
 # OpenCode v2 credential (#1160: OPENCODE_API_KEY instead of a linked
 # auth.json, which OpenCode v2 never writes), and for the owner's OpenCode default model and login database (#1442: resolve_opencode_model).
+# Intent 0046 T8 (S6, S7, S18): the review plan section, the rubric names and the
+# no-execution paragraph are the deliberate change of review-head.sh; the digest moves with it.
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo 'afa4798c2b154a2f1c4f2135793017aaa3ca6209db23ba8cf00576f28a672c54  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '167d48022487025d7c7cd4c885b4a8a34c55c8622bc7414901b9056a332a324c  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

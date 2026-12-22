@@ -382,8 +382,14 @@ func (u *UseCase) humanOnlyTarget(p string, entries []string) (string, bool) {
 	return "", false
 }
 
+// builtinReviewDir is the folder of the reviewer's own state. It is human-only
+// for a coder session with no entry in review.human_only_paths, as gabo.yaml is
+// (I0046 S13): the reviewer's built-in rule (BUILTIN_REVIEW) covers the same path.
+const builtinReviewDir = ".gabo/review"
+
 // humanOnlyPath reports whether rel, a project-relative target, is human-only:
-// gabo.yaml, or a path under an entry of review.human_only_paths. The match is
+// gabo.yaml, the folder builtinReviewDir, or a path under an entry of
+// review.human_only_paths. The match is
 // the reviewer's rule (is_human_only in the gabo-reviewer scripts): a
 // directory entry (trailing /) matches by prefix, a file entry by its exact
 // path or as a trailing path element. With fold the comparison ignores case.
@@ -396,6 +402,9 @@ func humanOnlyPath(rel string, entries []string, fold bool) bool {
 	}
 	r := norm(rel)
 	if r == norm("gabo.yaml") {
+		return true
+	}
+	if r == norm(builtinReviewDir) || strings.HasPrefix(r, norm(builtinReviewDir)+"/") {
 		return true
 	}
 	for _, e := range entries {
