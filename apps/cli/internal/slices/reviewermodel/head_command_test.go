@@ -2,6 +2,7 @@ package reviewermodel
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -56,6 +57,21 @@ func TestHeadCommandReportsAFailedRunAndKeepsItsOutput(t *testing.T) {
 	}
 	if !strings.Contains(errOut, "boom") {
 		t.Fatalf("stderr = %q, want the script stderr kept", errOut)
+	}
+}
+
+func TestHeadCommandKeepsOutputWhenTheRunDidNotFinish(t *testing.T) {
+	t.Parallel()
+	runner := &fakeHeadRunner{
+		out: HeadOutput{ExitCode: -1, Stdout: "partial review output\n", Stderr: "killed\n"},
+		err: errors.New("run bash: signal: killed"),
+	}
+	out, errOut, err := runHead(t, runner, "12", headSHA)
+	if err == nil || !strings.Contains(err.Error(), "signal: killed") {
+		t.Fatalf("Execute() error = %v, want the run error", err)
+	}
+	if !strings.Contains(out, "partial review output") || !strings.Contains(errOut, "killed") {
+		t.Fatalf("output dropped: stdout=%q stderr=%q", out, errOut)
 	}
 }
 

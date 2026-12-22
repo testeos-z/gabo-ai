@@ -32,10 +32,14 @@ func (h HeadScript) RunHead(ctx context.Context, req reviewermodel.HeadRequest) 
 		args = append(args, "engine", req.Engine)
 	}
 	res, err := h.Runner.Run(ctx, kernel.Command{Name: "bash", Args: args})
+	out := reviewermodel.HeadOutput{ExitCode: res.ExitCode, Stdout: string(res.Stdout), Stderr: string(res.Stderr)}
 	if err != nil {
-		return reviewermodel.HeadOutput{}, err
+		// The run did not end with a status (for example a signal), so ExitCode
+		// is not one; the output it printed before that is kept with the error.
+		out.ExitCode = -1
+		return out, err
 	}
-	return reviewermodel.HeadOutput{ExitCode: res.ExitCode, Stdout: string(res.Stdout), Stderr: string(res.Stderr)}, nil
+	return out, nil
 }
 
 // ReviewerScriptPath is the engine-neutral user-level copy of the reviewer

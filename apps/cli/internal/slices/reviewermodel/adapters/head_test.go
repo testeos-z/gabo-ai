@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -37,6 +38,27 @@ func TestHeadScriptRunsTheUserLevelReviewerHead(t *testing.T) {
 	}
 	if !strings.HasPrefix(out.Stdout, "VERDICT PR #12") {
 		t.Fatalf("stdout = %q, want the script output", out.Stdout)
+	}
+}
+
+func TestHeadScriptKeepsTheOutputOfARunThatDidNotFinish(t *testing.T) {
+	t.Parallel()
+	// execrunner returns the captured output with the error when the process
+	// ends by signal: ExitCode is then not a status, so the run must read as failed.
+	runner := &kerneltest.Runner{
+		Result: kernel.Result{Stdout: []byte("partial review output\n"), Stderr: []byte("killed\n")},
+		Err:    errors.New("run bash: signal: killed"),
+	}
+	script := HeadScript{Runner: runner, Locate: func() (string, error) { return "/r/reviewer.sh", nil }}
+	out, err := script.RunHead(context.Background(), reviewermodel.HeadRequest{PR: 3, SHA: headTestSHA})
+	if err == nil {
+		t.Fatal("RunHead() error = nil for a run that did not finish")
+	}
+	if out.Stdout != "partial review output\n" || out.Stderr != "killed\n" {
+		t.Fatalf("output dropped: %+v", out)
+	}
+	if out.ExitCode == 0 {
+		t.Fatal("a run that did not finish must not read as exit 0")
 	}
 }
 

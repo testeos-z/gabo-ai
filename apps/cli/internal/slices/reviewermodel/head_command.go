@@ -24,11 +24,13 @@ func NewHeadCommand(uc *HeadUseCase) *cobra.Command {
 				return err
 			}
 			res, err := uc.Head(cmd.Context(), req)
+			// The output is printed even when the run failed: a failed review
+			// keeps what the reviewer said before it stopped.
+			fmt.Fprint(cmd.OutOrStdout(), res.Stdout)
+			fmt.Fprint(cmd.ErrOrStderr(), res.Stderr)
 			if err != nil {
 				return err
 			}
-			fmt.Fprint(cmd.OutOrStdout(), res.Stdout)
-			fmt.Fprint(cmd.ErrOrStderr(), res.Stderr)
 			if res.ExitCode != 0 {
 				return fmt.Errorf("reviewer exited with status %d", res.ExitCode)
 			}
