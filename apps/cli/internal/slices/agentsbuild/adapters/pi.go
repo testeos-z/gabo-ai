@@ -119,6 +119,11 @@ func piGrant(capabilities []string) (tools, open []string, err error) {
 			}
 		}
 	}
+	// A capability list that maps to no tool (spawn alone) would omit the
+	// tools key, and Pi would grant every tool instead: refuse it too.
+	if len(tools) == 0 {
+		return nil, nil, errors.New("no tools: Pi would grant all of them")
+	}
 	for _, row := range piTools {
 		if len(row.tools) == 0 || slices.Contains(capabilities, row.capability) {
 			continue

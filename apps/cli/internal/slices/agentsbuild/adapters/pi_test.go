@@ -155,6 +155,9 @@ func TestPiNeverWidensAnAgentsTools(t *testing.T) {
 	for name, a := range map[string]agentsbuild.Agent{
 		"no capability":      {ID: "a", Role: "r"},
 		"unknown capability": {ID: "a", Role: "r", Tools: []string{"read", "fly"}},
+		// spawn maps to no Pi tool: alone it would omit the tools key
+		// and Pi would grant every tool.
+		"spawn only": {ID: "a", Role: "r", Tools: []string{"spawn"}},
 	} {
 		if _, _, err := (Pi{}).Render(a); err == nil {
 			t.Errorf("%s: rendered without an error", name)
