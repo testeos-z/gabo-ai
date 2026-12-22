@@ -59,7 +59,7 @@ func (f fakeSources) Config(context.Context) (config.Resolution, error) {
 }
 
 func (fakeSources) AgentIDs(context.Context) ([]string, error) {
-	return []string{"gabo-pm", "gabo-worker-coder", "gabo-worker-docs", "gabo-assistant"}, nil
+	return []string{"gabo-pm", "gabo-worker-coder", "gabo-coder", "gabo-worker-docs", "gabo-assistant"}, nil
 }
 
 func (f fakeSources) Probe(context.Context) (enginesprobe.Results, error) {
@@ -122,6 +122,17 @@ func TestResolveGolden(t *testing.T) {
 			"gabo-pm --engine codex --tier deep", "session\n", "! tier deep unmapped on codex\n"},
 		{"deprecated role model", fakeSources{team: "models:\n  codex: {pm: old}\n"},
 			"gabo-pm --engine codex", "old launch\n", deprecated},
+
+		// Intent 0047 T12/T19: the gabo-coder alias follows gabo-worker-coder
+		// unless models.agents names the alias itself.
+		{"alias follows its target", fakeSources{team: "models:\n  tiers: {codex: {deep: gpt-x}}\n  agents: {gabo-worker-coder: deep}\n"},
+			"gabo-coder --engine codex", "gpt-x launch\n", ""},
+		{"alias own entry wins", fakeSources{team: "models:\n  tiers: {codex: {fast: s, deep: gpt-x}}\n  agents: {gabo-worker-coder: deep, gabo-coder: fast}\n"},
+			"gabo-coder --engine codex", "s launch\n", ""},
+		{"alias session entry wins", fakeSources{team: "models:\n  tiers: {codex: {deep: gpt-x}}\n  agents: {gabo-worker-coder: deep, gabo-coder: session}\n"},
+			"gabo-coder --engine codex", "session\n", ""},
+		{"alias with on-demand tier", fakeSources{team: "models:\n  tiers: {codex: {fast: s, deep: gpt-x}}\n  agents: {gabo-worker-coder: fast}\n"},
+			"gabo-coder --engine codex --tier deep", "gpt-x launch\n", ""},
 
 		{"claude alias", fakeSources{team: "models:\n  tiers: {claude: {fast: haiku}}\n" + fastPM},
 			"gabo-pm --engine claude", "haiku launch\n", ""},
