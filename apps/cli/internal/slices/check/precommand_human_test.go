@@ -7,7 +7,7 @@ import (
 )
 
 // humanRoute is the route of a human-only path (S11), as the coder reads it.
-const humanRoute = "a human edits this path"
+const humanRoute = "a human edits this path, or the owner's main session of Claude Code, Codex or OpenCode does; on Pi gabo cannot tell the main session from a coder"
 
 // humanBlock is the message of a coder write to .github/ci.yml under block.
 const humanBlock = "✗ human_only_paths: a coder shell command writes the human-only path .github/ci.yml\nnext: " + humanRoute + "\n"

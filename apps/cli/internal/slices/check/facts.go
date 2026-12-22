@@ -193,7 +193,7 @@ func (u *UseCase) JudgeFacts(f Facts) FactsResult {
 		reasons = append(reasons, rep.Lines...)
 		// Facts carry no agent id: the engine they name (pi) makes the session a
 		// coder's, and no prompt can be shown, so an ask blocks.
-		call := WriteCall{Engine: f.Engine, Gated: err != nil || rep.Failed}
+		call := WriteCall{Engine: f.Engine, Session: u.s.Session, Gated: err != nil || rep.Failed}
 		if v := u.JudgeWrites(f.TargetPaths, call); v.Out != "" {
 			reasons = append(reasons, strings.Split(strings.TrimSuffix(v.Out, "\n"), "\n")...)
 		}
