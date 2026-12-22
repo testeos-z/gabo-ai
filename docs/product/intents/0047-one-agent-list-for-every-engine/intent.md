@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0047-one-agent-list-for-every-engine |
-| status | Planned: [spec](spec.md) accepted by the owner 2026-12-21; [plan](plan.md) approved by the owner 2026-12-21 |
+| status | Planned: [spec](spec.md) accepted by the owner 2026-12-21; [plan](plan.md) approved by the owner 2026-12-21. Plan change [#1524](https://github.com/testeos-z/gabo-ai/issues/1524) proposed 2026-12-22, awaiting the owner |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (closed, as for intents 0035, 0044 and 0045; owner L4) |
 | intent issue | [#1466](https://github.com/testeos-z/gabo-ai/issues/1466) (tasks #1467-#1489); source issue [#1465](https://github.com/testeos-z/gabo-ai/issues/1465) |
@@ -20,6 +20,12 @@ The owner's statements, verbatim (2026-12-21), are the source of this intent:
 | L3 | "para migrar a este nuevo formato unificaremos todos los prompt de agentes en uno solo igual sus skills y demas la idea es una sola receta que se ajusta a el motor" (English: "to migrate to this new format we will unify all agent prompts into one, likewise their skills and the rest; the idea is one single recipe that adapts to the engine.") |
 | L4 | "tomare las recomendaciones" (English: "I will take the recommendations"; accepts the recommended answer of every row of the open-question table below; mode manual, 2026-12-21) |
 | L5 | "si aplicalas" (English: "yes, apply them"; accepts the recommended answers of spec questions 12-15: `gabo reviewer head`; pre-lock files replaced only with `--replace-prelock` plus a backup; Claude tier models are aliases only; engine file body is a pointer guarded by the conformance canary, inline only for an engine whose probe fails; mode manual, 2026-12-21) |
+| L6 | "perfecto lo agregaremos a este mismo intent" (English: "perfect, we will add it to this same intent"; places the two requests below in this intent; it does not accept their requirements; mode manual, 2026-12-22, relayed by the session that runs the 0047 wave) |
+
+The requests behind L6 (owner, 2026-12-22; recorded in English translation in [#1524](https://github.com/testeos-z/gabo-ai/issues/1524)):
+
+- "I need a way to make gabo regenerate its whole stack: agents, reviewers, profiles and other configuration."
+- "Each engine only configures itself. We need to know the status of each agent deterministically, with a gabo-status-setting or similar, and make sure with a script that all of them were configured."
 
 What is wrong or missing today, in product terms (evidence in [#1465](https://github.com/testeos-z/gabo-ai/issues/1465) and in this repository):
 
@@ -28,6 +34,12 @@ What is wrong or missing today, in product terms (evidence in [#1465](https://gi
 3. **No clear default and on-demand model.** There is no single, engine-neutral way to say "this agent runs on the session's model unless I ask for another one at launch" (L2).
 4. **A config change needs a rebuild in several human-only places.** Editing `gabo.yaml` changes nothing until the agents are rebuilt, and both `gabo.yaml` and the engine agent directories are human-only paths, so one owner decision means edits in several places.
 5. **One recipe, several dialects.** Agent prompts, skill lists, tool permissions, the reviewer entry point and version stamps are each expressed per engine, so the same agent behaves slightly differently per engine and every catalog change is a four-way edit (L3).
+
+Added by plan change #1524 (2026-12-22, proposed):
+
+6. **An update does not finish the job.** `gabo update` changes only the binary. `gabo init` refreshes the catalog and the settings, then asks an agent to rebuild the agents. Each engine's agent builds only its own files, so a project can stay half updated.
+7. **No view of the whole.** `gabo check` lists failures one by one. Nothing shows, per engine, what is present, what is missing and whether the engine loads it.
+8. **New configuration goes unnoticed.** A feature that needs configuration, such as `review.profiles`, is not announced to projects that lack it.
 
 ## Who is affected
 
@@ -43,6 +55,9 @@ What is wrong or missing today, in product terms (evidence in [#1465](https://gi
 - Each engine file carries only what that engine requires and nothing that can disagree with the recipe.
 - `gabo check` reports any engine agent file without a recipe row, any row without its engine file, and any copied value that differs from its source.
 - Existing projects migrate without losing files the owner edited.
+- Proposed (plan change #1524): one command regenerates everything gabo owns on every engine in use, whoever launches it, and keeps the user's edits.
+- Proposed (plan change #1524): one read-only command shows the state of every engine, with the same result from any engine or terminal, and fails when a piece is missing.
+- Proposed (plan change #1524): `gabo update` ends with the current project complete or says what is missing, and no release ships without a passing upgrade test on the four engines.
 
 ## Constraints
 
@@ -82,12 +97,14 @@ Every row was answered by the owner on 2026-12-21 (L4, the recommended answer of
 | 13 | Pre-lock files (raised in the spec) | answered (L5): replaced only with `--replace-prelock` plus a backup. Spec S15, D10 |
 | 14 | Claude tier values (raised in the spec) | answered (L5): aliases only. Spec S8, D13 |
 | 15 | Pointer or inline engine file body (raised in the spec) | answered (L5): pointer guarded by the S14 canary; inline only for an engine whose probe fails. Spec S3, S14, D12 |
+| 16-21 | Raised by plan change #1524: edited files, agent sessions, rollback boundary, first upgrade from 0.22.2, live upgrade test, release split | open, each with a recommended answer in [spec](spec.md) section 6 |
 
 ## Links
 
 | kind | reference |
 |---|---|
 | source issue | [#1465 One agent list for every engine: engine agent files reference it instead of copying it](https://github.com/testeos-z/gabo-ai/issues/1465) |
+| plan change | [#1524](https://github.com/testeos-z/gabo-ai/issues/1524) (proposed 2026-12-22); related [#1514](https://github.com/testeos-z/gabo-ai/issues/1514) point 4 |
 | PRD | [PRD](../../PRD.md) |
 | TRD | [TRD](../../TRD.md) |
 | spec | [spec](spec.md) (accepted by the owner 2026-12-21) |
