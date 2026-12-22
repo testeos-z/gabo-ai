@@ -13,8 +13,9 @@ import (
 const profileScriptDir = ".gabo/review/checks"
 
 // checkProfileScripts reports each script: entry of review.profiles whose
-// script is not in .gabo/review/checks of the project (intent 0046 S9). The
-// config is valid here, so each script name follows the runner's name rule.
+// script is not in .gabo/review/checks of the project, or is not the
+// executable regular file the reviewer runs (intent 0046 S9). The config is
+// valid here, so each script name follows the runner's name rule.
 func (u *UseCase) checkProfileScripts(r *Report, projectPath string, cfg config.Config) error {
 	for i, p := range cfg.Review.Profiles {
 		if p.Checks == nil {
@@ -25,12 +26,16 @@ func (u *UseCase) checkProfileScripts(r *Report, projectPath string, cfg config.
 			if e.Script == nil || name == "" {
 				continue
 			}
-			_, err := fs.Stat(u.project, path.Join(profileScriptDir, name))
+			// Lstat: the reviewer refuses a symlink, whatever it points to.
+			info, err := fs.Lstat(u.project, path.Join(profileScriptDir, name))
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
 				r.fail(fmt.Sprintf("✗ %s: review.profiles[%d]: script %s not found", projectPath, i, name))
 			case err != nil:
 				return fmt.Errorf("read check script %s: %w", name, err)
+			// The owner's bit is the one git records as mode 100755.
+			case !info.Mode().IsRegular() || info.Mode()&0o100 == 0:
+				r.fail(fmt.Sprintf("✗ %s: review.profiles[%d]: script %s is not an executable regular file", projectPath, i, name))
 			}
 		}
 	}
