@@ -37,7 +37,7 @@ type Inputs struct {
 	// RecipeHash covers agents.yaml and the prompts it uses.
 	RecipeHash string
 	// Team is gabo.yaml alone: a user layer never reaches a file (S8).
-	Team  config.Config
+	Team  config.Resolution
 	Probe enginesprobe.Results
 	Lock  []agentslock.Row
 	// Current holds the locked paths and the renderers' SharedFiles that exist.
@@ -70,7 +70,8 @@ type Set struct {
 	// Edited are the paths of Files whose content on disk differs from its
 	// row in the last lock, sorted. Shared files are left out: users edit them.
 	Edited []string
-	// Previous are the rows of the last lock whose path still exists.
+	// Previous are the rows of the last lock, without those of the built
+	// engines whose path is gone.
 	Previous   []agentslock.Row
 	Version    string
 	RecipeHash string
@@ -104,11 +105,10 @@ func (s Set) Rows() []agentslock.Row {
 func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	in := Inputs{Renderers: renderers, Version: version, Prompts: map[string]string{}, Current: map[string]Node{}}
 	ro := readOnly{tree}
-	team, err := config.LoadFile(ro, configFile)
-	if err != nil {
+	var err error
+	if in.Team, err = config.LoadFile(ro, configFile); err != nil {
 		return Inputs{}, err
 	}
-	in.Team = team.Config
 	if in.Probe, _, err = enginesprobe.Read(ro, ""); err != nil {
 		return Inputs{}, err
 	}
@@ -188,8 +188,10 @@ func (in *Inputs) loadRecipe(tree fs.FS) error {
 // only when it is set. It is pure: no I/O, and equal Inputs give an equal Set.
 func Compute(in Inputs, only string) (Set, error) {
 	set := Set{Version: in.Version, RecipeHash: in.RecipeHash}
+	set.note(in.Team.Warnings...)
 	for _, r := range in.Lock {
-		if _, ok := in.Current[r.Path]; ok {
+		_, exists := in.Current[r.Path]
+		if exists || (only != "" && r.Engine != only) {
 			set.Previous = append(set.Previous, r)
 		}
 	}
@@ -284,13 +286,14 @@ func (s *Set) note(lines ...string) {
 
 // engines returns the engines of runtimes in the fixed order.
 func (in Inputs) engines() []string {
-	rt := in.Team.Runtimes
+	rt := in.Team.Config.Runtimes
 	return engineconfig.Set(engineconfig.Engines(string(rt.Coder), string(rt.Reviewer), in.assistants())...)
 }
 
 func (in Inputs) assistants() []string {
-	out := make([]string, len(in.Team.Runtimes.Assistant))
-	for i, rt := range in.Team.Runtimes.Assistant {
+	list := in.Team.Config.Runtimes.Assistant
+	out := make([]string, len(list))
+	for i, rt := range list {
 		out[i] = string(rt)
 	}
 	return out
@@ -311,7 +314,7 @@ func (in Inputs) agents(e Engine) []Agent {
 		text := in.Prompts[prompt]
 		a.Skills = in.skills(a.Skills, text)
 		a.Mode = in.mode(e.Name)
-		a.Model = in.Team.Models.ResolveAgent(a.ID, e.Name)
+		a.Model = in.Team.ResolveAgent(a.ID, e.Name)
 		if r, ok := in.Probe.Engine(e.Name); ok {
 			a.LaunchChannel = r.Checks.LaunchModelChannel
 		}
@@ -338,7 +341,7 @@ func (in Inputs) skills(row []string, prompt string) []string {
 	common, _ := agents.Split(prompt)
 	for _, slot := range config.SlotNames {
 		name := "gabo-" + strings.ReplaceAll(slot, "_", "-")
-		if _, ok := in.Team.Slots[slot]; ok && strings.Contains(common, "`"+name+"`") && !slices.Contains(out, name) {
+		if _, ok := in.Team.Config.Slots[slot]; ok && strings.Contains(common, "`"+name+"`") && !slices.Contains(out, name) {
 			out = append(out, name)
 		}
 	}

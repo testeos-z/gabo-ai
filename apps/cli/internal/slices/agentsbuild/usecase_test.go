@@ -317,6 +317,20 @@ func TestTierComesFromTheTeamLayerWithOneWarning(t *testing.T) {
 	}
 }
 
+// The deprecated models.<engine>.<role> of gabo.yaml still resolves, with its
+// warning (S19).
+func TestDeprecatedRoleModelStillResolves(t *testing.T) {
+	t.Parallel()
+	p := project(map[string]string{"gabo.yaml": gaboYAML("claude", "pi", "models:\n  claude:\n    coder: haiku\n")})
+	set := build(t, p, "")
+	if got := content(p, ".claude/agents/gabo-worker-coder.md"); !strings.Contains(got, "\nmodel: haiku\n") {
+		t.Fatalf("claude file =\n%s", got)
+	}
+	if want := []string{"models.<engine>.<role> is deprecated; use models.agents and models.tiers"}; !slices.Equal(set.Notes, want) {
+		t.Fatalf("notes = %v, want %v", set.Notes, want)
+	}
+}
+
 func TestRendererNotesPrintOnce(t *testing.T) {
 	t.Parallel()
 	pi := agentsbuildtest.NewRenderer("pi")
@@ -443,6 +457,10 @@ func TestRowOfAnUnrenderedFileGoesWithTheFile(t *testing.T) {
 		t.Fatal("the orphan row was dropped while its file exists")
 	}
 	delete(p.Tree, orphan)
+	build(t, p, "pi")
+	if _, ok := rows(t, p)[orphan+"#gabo-old"]; !ok {
+		t.Fatal("--engine pi dropped a claude row")
+	}
 	build(t, p, "")
 	if _, ok := rows(t, p)[orphan+"#gabo-old"]; ok {
 		t.Fatal("the orphan row outlived its file")
