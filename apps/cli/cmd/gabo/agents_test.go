@@ -25,6 +25,8 @@ var builtEngines = []struct {
 	shared         string // a shared file with user content, "" when none
 }{
 	{"claude", ".claude/agents", ".md", true, ""},
+	{"codex", ".codex/agents", ".toml", false, ""},
+	{"opencode", ".opencode/agents", ".md", true, ""},
 	{"pi", ".pi/agents", ".md", false, ".pi/subagents.json"},
 }
 
