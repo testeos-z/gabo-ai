@@ -33,6 +33,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo reviewer profiles show` | full | full | full | full |
 | `gabo reviewer explain` | full | full | full | full |
 | `gabo reviewer plan` | full | full | full | full |
+| `gabo reviewer head` | full | full | full | full |
 | `gabo reviewer checks new` | full | full | full | full |
 | `gabo reviewer checks list` | full | full | full | full |
 | `gabo version` | full | full | full | full |

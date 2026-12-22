@@ -51,6 +51,12 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 	group.AddCommand(reviewerprofiles.NewExplainCommand(reviewerProfilesUseCase(getwd)))
 	group.AddCommand(reviewermodel.NewPlanCommand(reviewplan.Reader{Repo: gitrepo.Git{Runner: runner}}))
 	group.AddCommand(reviewerchecks.NewCommand(reviewerChecksUseCase(getwd)))
+	group.AddCommand(reviewermodel.NewHeadCommand(reviewermodel.NewHeadUseCase(adapters.HeadScript{
+		Runner: runner,
+		Locate: func() (string, error) {
+			return adapters.ReviewerScriptPath(getenv, adapters.FileExists)
+		},
+	})))
 	return group
 }
 
