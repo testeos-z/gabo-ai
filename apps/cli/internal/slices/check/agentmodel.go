@@ -59,8 +59,12 @@ func agentModelValue(engine string, b []byte, key string) string {
 // checkModelKeys fails a team value no engine accepts (intent 0035 A1.2,
 // A1.4): effort.claude.<role> outside the Claude vocabulary, and a bare
 // models.opencode.<role> with no provider from the value or from
-// provider.opencode.<role>, which OpenCode drops silently.
+// provider.opencode.<role>, which OpenCode drops silently. It also fails a
+// models.tiers.claude value of any layer that is no alias (intent 0047 S8, D13).
 func (u *UseCase) checkModelKeys(r *Report, res config.Resolution) {
+	for _, e := range res.ClaudeTierErrors() {
+		r.fail("✗ "+e.Error(), "next: fix or remove the key in the config file that sets it")
+	}
 	var reported []string
 	once := func(key string) bool {
 		if slices.Contains(reported, key) {
