@@ -157,6 +157,21 @@ func TestAgentStepReplacesPrelockFileWithFlagAndBacksItUp(t *testing.T) {
 	}
 }
 
+func TestAgentStepReplacesUntouchedLockedFile(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{
+		migWorkerRel:    "old body",
+		agentslock.Path: string(migLockBytes(t, migWorkerRow())),
+	})
+	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
+	if st.Failed || st.Kept != 0 {
+		t.Fatalf("step = %+v, want the untouched locked file replaced and none kept", st)
+	}
+	if got := string(tree[migWorkerRel].Data); got == "old body" {
+		t.Fatal("untouched locked file was not replaced")
+	}
+}
+
 func TestAgentStepSkipsWithoutAgents(t *testing.T) {
 	t.Parallel()
 	st := NewUseCase(newStore(map[string]string{}), catalog, Settings{ProjectDir: root}).agentStep("0.23.0")
