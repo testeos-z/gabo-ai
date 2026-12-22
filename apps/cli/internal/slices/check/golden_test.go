@@ -38,14 +38,14 @@ func TestCommandGolden(t *testing.T) {
 		{name: "usage-extra-arg", args: []string{"extra"}},
 		{name: "usage-unknown-flag", args: []string{"--bogus"}},
 		{name: "versions-no-stamp", edit: map[string]string{".gabo/VERSION": ""}},
-		{name: "versions-no-version-line", edit: map[string]string{".claude/agents/beta.md": "---\nname: beta\n---\nbody\n"}},
-		{name: "agent-skills-extra", edit: map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nskills:\n  - sk-x\ngabo-version: 1.2.3\n---\nbody\n"}},
+		{name: "versions-no-version-line", edit: map[string]string{".claude/agents/beta.md": "---\nname: beta\nmodel: inherit\n---\nbody\n"}},
+		{name: "agent-skills-extra", edit: map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\nskills:\n  - sk-x\ngabo-version: 1.2.3\n---\nbody\n"}},
 		// Spec 0014 S1: a runtime skill declaring agent_name and an agent
 		// file that declares no name.
 		{name: "agent-name-missing", edit: map[string]string{
 			".gabo/skills/gabo-runtime-claude/SKILL.md": "---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n" +
 				"  agent_skills: frontmatter:skills\n  agent_name: frontmatter:name\n---\nbody\n",
-			".claude/agents/alpha.md": "---\ngabo-version: 1.2.3\n---\nbody\n",
+			".claude/agents/alpha.md": "---\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n",
 		}},
 		// Spec 0014 S2: a spec skill missing, one listed twice and one not in
 		// the spec, in that order.
@@ -54,7 +54,7 @@ func TestCommandGolden(t *testing.T) {
 				"    template: agents/alpha.md\n    skills: [sk-a, sk-b]\n", 1),
 			".gabo/skills/sk-a/SKILL.md": "---\nname: sk-a\n---\n",
 			".gabo/skills/sk-b/SKILL.md": "---\nname: sk-b\n---\n",
-			".claude/agents/alpha.md":    "---\nname: alpha\nskills:\n  - sk-x\n  - sk-a\n  - sk-a\ngabo-version: 1.2.3\n---\nbody\n",
+			".claude/agents/alpha.md":    "---\nname: alpha\nmodel: inherit\nskills:\n  - sk-x\n  - sk-a\n  - sk-a\ngabo-version: 1.2.3\n---\nbody\n",
 		}},
 	}
 	// Spec 0009 S5 on the plain project with a main_session entry: nothing of
@@ -62,7 +62,7 @@ func TestCommandGolden(t *testing.T) {
 	cases = append(cases,
 		tc{name: "main-session-missing", edit: mainSessionEdit(nil)},
 		tc{name: "main-session-stale", edit: mainSessionEdit(map[string]string{
-			".claude/agents/gabo-assistant.md":         "---\nname: gabo-assistant\ngabo-version: 1.2.3\n---\nbody\n",
+			".claude/agents/gabo-assistant.md":         "---\nname: gabo-assistant\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n",
 			".claude/settings.json":                    withJSONKey(claudeKeysJSON, "agent", "gabo-assistant"),
 			".gabo/skills/gabo-runtime-codex/SKILL.md": "---\nname: gabo-runtime-codex\nmetadata:\n  main_session:\n    kind: block\n    files: [AGENTS.override.md, AGENTS.md]\n---\n",
 			"AGENTS.md": "# Project\n\n" + assistantStart + "\nYou are the gabo assistant.\n" + assistantEnd + "\n",
@@ -70,7 +70,7 @@ func TestCommandGolden(t *testing.T) {
 	)
 	// Intent 0010 S6: the lines whose fix is gabo init name it, with the key
 	// and file of metadata.main_session.
-	assistantAgent := map[string]string{".claude/agents/gabo-assistant.md": "---\nname: gabo-assistant\ngabo-version: 1.2.3\n---\nbody\n"}
+	assistantAgent := map[string]string{".claude/agents/gabo-assistant.md": "---\nname: gabo-assistant\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"}
 	cases = append(cases,
 		tc{name: "main-session-key-only", edit: mainSessionEdit(assistantAgent)},
 		tc{name: "main-session-other-value", edit: mainSessionEdit(withEdits(assistantAgent, map[string]string{
@@ -113,7 +113,7 @@ func TestCommandGolden(t *testing.T) {
 	// Intent 0015 S7: a former agent file an older build left, and a
 	// main-session entry built without the gabo-cycle link.
 	cases = append(cases,
-		tc{name: "agent-former-left", edit: map[string]string{".claude/agents/gabo-cycle.md": "---\nname: gabo-cycle\ngabo-version: 1.2.3\n---\nbody\n"}},
+		tc{name: "agent-former-left", edit: map[string]string{".claude/agents/gabo-cycle.md": "---\nname: gabo-cycle\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"}},
 		tc{name: "main-session-cycle-link-missing", edit: mainSessionEdit(map[string]string{
 			".gabo/skills/gabo-agent-templates/agents.yaml": spec + "main_session:\n  id: gabo-assistant\n  role: assistant\n" +
 				"  skills: [gabo-assistant, gabo-cycle, gabo-wave-report]\n  template: agents/gabo-assistant.md\n  block: agents/gabo-assistant-block.md\n",
@@ -121,7 +121,7 @@ func TestCommandGolden(t *testing.T) {
 				"  agent_skills: frontmatter:skills\n  main_session:\n    kind: agent\n    config: [.claude/settings.json]\n    key: agent\n---\nbody\n",
 			".gabo/skills/gabo-cycle/SKILL.md":       "---\nname: gabo-cycle\n---\n",
 			".gabo/skills/gabo-wave-report/SKILL.md": "---\nname: gabo-wave-report\n---\n",
-			".claude/agents/gabo-assistant.md":       "---\nname: gabo-assistant\ngabo-version: 1.2.3\n---\nbody\n",
+			".claude/agents/gabo-assistant.md":       "---\nname: gabo-assistant\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n",
 			".claude/settings.json":                  withJSONKey(claudeKeysJSON, "agent", "gabo-assistant"),
 		}), links: map[string]string{
 			".claude/skills/gabo-assistant":   "../../.gabo/skills/gabo-assistant",

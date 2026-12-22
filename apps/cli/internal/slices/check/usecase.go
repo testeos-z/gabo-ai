@@ -26,6 +26,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
 // Project-relative locations (TRD 9.4).
@@ -366,6 +367,12 @@ func (u *UseCase) checkStamp(r *Report) (string, bool) {
 // (checkAgentEngine).
 func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, hasStamp bool) error {
 	cfg := res.Config
+	// Only an OpenCode model depends on the probe (intent 0047 S8): a project
+	// without OpenCode never reads it, so a malformed probe file cannot fail it.
+	var probe engineconfig.Results
+	if slices.Contains(runtimesOf(cfg), "opencode") {
+		probe = u.readProbe(r)
+	}
 	checkVersionsComparable(r, hasStamp)
 	catalog, err := fs.Sub(u.project, CatalogDir)
 	if err != nil {
@@ -421,7 +428,7 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
 					return err
 				}
-				if err := u.checkAgentModel(r, res, rt, id, path.Join(dir, name)); err != nil {
+				if err := u.checkAgentModel(r, res, probe, rt, id, path.Join(dir, name)); err != nil {
 					return err
 				}
 			}
@@ -432,11 +439,17 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
 					return err
 				}
+				if err := u.checkAgentModel(r, res, probe, rt, m.ID, path.Join(dir, name)); err != nil {
+					return err
+				}
 			}
 		}
 		if err := u.checkFormerAgents(r, dir, files, spec); err != nil {
 			return err
 		}
+	}
+	if slices.Contains(runtimesOf(cfg), "pi") {
+		return u.checkPiSubagents(r, res, spec.IDs())
 	}
 	return nil
 }

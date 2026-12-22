@@ -12,16 +12,14 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
-// codexModelLines is the model then effort line of build step 7 of
-// gabo-runtime-codex for one agent, from the team layer only; "" when unset.
+// codexModelLines is the effort line of build step 7 of gabo-runtime-codex for
+// one agent, from the team layer only; "" when unset. A Codex file carries no
+// model key (intent 0047 S8): the tier reaches Codex at launch.
 func codexModelLines(res *config.Resolution, id string) string {
 	if res == nil {
 		return ""
 	}
 	var b strings.Builder
-	if key, value, ok := res.TeamModelSetting("codex", id); ok {
-		b.WriteString(config.TOMLLine(key, value) + "\n")
-	}
 	if key, value, ok := res.TeamEffortSetting("codex", id); ok {
 		b.WriteString(config.TOMLLine(key, value) + "\n")
 	}
@@ -53,7 +51,7 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	if want := []string{"description", "developer_instructions", "model", "model_reasoning_effort", "name"}; !slices.Equal(keys, want) || kv["model"] != "m" || kv["model_reasoning_effort"] != "low" {
+	if want := []string{"description", "developer_instructions", "model_reasoning_effort", "name"}; !slices.Equal(keys, want) || kv["model_reasoning_effort"] != "low" {
 		t.Errorf("gabo-coder keys = %v, values %v", keys, kv)
 	}
 	for _, banned := range []string{"sandbox_mode", "features"} {
@@ -63,8 +61,8 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 	}
 	lines := strings.Split(doc, "\n")
 	for i, l := range lines {
-		if strings.HasPrefix(l, "description = ") && (i+2 >= len(lines) || lines[i+1] != `model = "m"` || lines[i+2] != `model_reasoning_effort = "low"`) {
-			t.Errorf("model lines not right after description:\n%s", doc)
+		if strings.HasPrefix(l, "description = ") && (i+1 >= len(lines) || lines[i+1] != `model_reasoning_effort = "low"`) {
+			t.Errorf("effort line not right after description:\n%s", doc)
 		}
 	}
 	for p, f := range base {
@@ -95,8 +93,8 @@ func TestCodexBuildUnsetAndOtherEngineWriteNothing(t *testing.T) {
 		}
 	}
 	onlyModel := agentTOML(t, string(codexBuiltModels(t, "1.2.3", teamConfig(t, "models:\n  codex:\n    default: light\n"))[".codex/agents/gabo-pm.toml"].Data))
-	if _, has := onlyModel["model_reasoning_effort"]; onlyModel["model"] != "light" || has {
-		t.Errorf("model alone: %v", onlyModel)
+	if _, has := onlyModel["model"]; has || len(onlyModel) != 3 {
+		t.Errorf("model alone writes a key (intent 0047 S8): %v", onlyModel)
 	}
 	onlyEffort := agentTOML(t, string(codexBuiltModels(t, "1.2.3", teamConfig(t, "effort:\n  codex:\n    default: high\n"))[".codex/agents/gabo-pm.toml"].Data))
 	if _, has := onlyEffort["model"]; onlyEffort["model_reasoning_effort"] != "high" || has {

@@ -58,9 +58,8 @@ func codexBuilt(t *testing.T, version string) fstest.MapFS {
 }
 
 // codexBuiltModels is codexBuilt with the team layer of gabo.yaml: res, when
-// set, gives each agent file its model and model_reasoning_effort lines (intent
-// 0035 S4, T10), through the same config.TeamModelSetting and
-// config.TeamEffortSetting the skill's rule is written from.
+// set, gives each agent file its model_reasoning_effort line (intent 0035 S4,
+// T10); a Codex file carries no model key (intent 0047 S8).
 func codexBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
 	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".codex/config.toml": file(codexKeysTOML)}

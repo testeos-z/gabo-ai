@@ -45,11 +45,14 @@ func opencodeBuilt(t *testing.T, version string) fstest.MapFS {
 }
 
 // opencodeBuiltModels is opencodeBuilt with the team layer of gabo.yaml: res,
-// when set, gives each agent file its model line (intent 0035 S4, T11),
-// through the same config.TeamModelSetting the skill's rule is written from.
+// when set, gives each agent file its resolved team model, written only where
+// the probe recorded no launch channel (intent 0047 S8, S14); the probe is
+// always written, recording that channel as missing.
 func opencodeBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
 	t.Helper()
-	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n")}
+	// The probe that recorded no per-launch model channel for OpenCode: only
+	// then does a build write the team model into a file (intent 0047 S8, S14).
+	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".gabo/engines.probe.json": probeJSON("opencode", "fail")}
 	files, err := skills.Files()
 	if err != nil {
 		t.Fatal(err)

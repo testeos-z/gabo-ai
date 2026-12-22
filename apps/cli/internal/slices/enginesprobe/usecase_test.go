@@ -158,7 +158,7 @@ func TestRunReportsAnUntrustedCodexAsNotRun(t *testing.T) {
 	}
 	got := res.Engines["codex"]
 	reason := NotRun("trust " + scratch + " first")
-	if got.Version != "0.50.0" || got.Checks != (Checks{reason, reason, reason, reason}) {
+	if got.Version != "0.50.0" || got.Checks != (Checks{SymlinkedAgent: reason, NoModelInherits: reason, LaunchModelChannel: reason, PointerCanary: reason}) {
 		t.Fatalf("codex result = %+v", got)
 	}
 }

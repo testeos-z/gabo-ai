@@ -1,6 +1,7 @@
 package check
 
 import (
+	"encoding/json"
 	"io/fs"
 	"path"
 	"regexp"
@@ -113,9 +114,9 @@ func piBuilt(t *testing.T, version string) fstest.MapFS {
 	return piBuiltModels(t, version, nil)
 }
 
-// piBuiltModels is piBuilt with the team layer of gabo.yaml: res, when set, is
-// asked for each agent's model line through config.TeamModelSetting, the
-// function the skill's rule is written from (intent 0035 S6, T12).
+// piBuiltModels is piBuilt with the team layer of gabo.yaml: res, when set,
+// writes .pi/subagents.json with the resolved team model of each agent that has
+// one (intent 0047 S9); no agent file carries a model.
 func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
 	t.Helper()
 	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".pi/settings.json": file(piKeysJSON)}
@@ -167,6 +168,21 @@ func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.
 	proj[".agents/skills/gabo-status-task"] = symlink("../../.gabo/skills/gabo-status-task")
 	proj[".agents/skills/gabo-workers"] = symlink("../../.gabo/skills/gabo-workers")
 	proj["AGENTS.md"] = file("# Project\n\n" + assistantBlock(t))
+	if res != nil {
+		// .pi/subagents.json holds the team model of each agent that resolves to
+		// one, and nothing else of gabo's (intent 0047 S9).
+		profiles := map[string]map[string]string{}
+		for _, a := range spec.Agents {
+			if m := res.ResolveTeamAgent(a.ID, "pi").Model; m != config.TierSession {
+				profiles[a.ID] = map[string]string{"model": m}
+			}
+		}
+		b, err := json.MarshalIndent(map[string]any{"model_profiles": profiles}, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		proj[".pi/subagents.json"] = file(string(b) + "\n")
+	}
 	return proj
 }
 
@@ -334,16 +350,18 @@ func piTeamConfig(t *testing.T, extra string) *config.Resolution {
 	return &res
 }
 
-// Intent 0035 S6, D5, T12: with models.pi.coder m (and effort and provider) in
-// gabo.yaml, no model key appears in any written file, neither subagents.json
-// nor a subagent-package file is written, and every file is byte-identical to
-// the build without models; the built set still passes gabo check.
-func TestPiBuildWritesNoModel(t *testing.T) {
+// Intent 0047 S6, S9: the team model of Pi reaches .pi/subagents.json only; no
+// agent file carries a model or effort key, every other file is byte-identical
+// to the build without models, and the built set passes gabo check.
+func TestPiBuildWritesTheModelToSubagentsOnly(t *testing.T) {
 	t.Parallel()
+	const extra = "models:\n  pi:\n    coder: m\n    default: d\neffort:\n  pi:\n    coder: high\nprovider:\n  pi:\n    coder: p\n"
 	base := piBuilt(t, "1.2.3")
-	got := piBuiltModels(t, "1.2.3", piTeamConfig(t,
-		"models:\n  pi:\n    coder: m\n    default: d\neffort:\n  pi:\n    coder: high\nprovider:\n  pi:\n    coder: p\n"))
+	got := piBuiltModels(t, "1.2.3", piTeamConfig(t, extra))
 	for p, f := range got {
+		if p == ".pi/subagents.json" {
+			continue
+		}
 		b, ok := base[p]
 		if !ok {
 			t.Errorf("%s written only when models.pi is set", p)
@@ -355,14 +373,14 @@ func TestPiBuildWritesNoModel(t *testing.T) {
 		if strings.HasPrefix(p, ".pi/agents/") && regexp.MustCompile("(?m)^(model|thinking|effort|thinking_level):").Match(f.Data) {
 			t.Errorf("%s carries a model or effort key", p)
 		}
-		if path.Base(p) == "subagents.json" {
-			t.Errorf("%s written", p)
-		}
 	}
-	if len(got) != len(base) {
-		t.Errorf("%d files written, want %d", len(got), len(base))
+	if len(got) != len(base)+1 {
+		t.Errorf("%d files written, want %d", len(got), len(base)+1)
 	}
-	wantPassed(t, runPi(t, got, Settings{}), PassedLine)
+	if !strings.Contains(string(got[".pi/subagents.json"].Data), `"model": "m"`) {
+		t.Errorf(".pi/subagents.json lacks the team model:\n%s", got[".pi/subagents.json"].Data)
+	}
+	wantPassed(t, runPiTeam(t, got, extra, ""), PassedLine)
 }
 
 // Intent 0035 S6, T12: the runtime skill writes no model, cites the T4 probe
