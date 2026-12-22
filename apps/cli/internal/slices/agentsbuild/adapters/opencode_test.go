@@ -123,7 +123,9 @@ func TestOpenCodeWritesTheTeamModelWhenTheLaunchChannelFailed(t *testing.T) {
 	files, set := buildOpenCode(t, openCodeTiers, "fail", "pass")
 	for name, data := range files {
 		want := ""
-		if id := path.Base(name); id == "gabo-worker-coder.md" || id == "gabo-assistant.md" {
+		// gabo-coder is an alias of gabo-worker-coder: it follows the
+		// target's tier (intent 0047 T12), so it carries the model too.
+		if id := path.Base(name); id == "gabo-worker-coder.md" || id == "gabo-coder.md" || id == "gabo-assistant.md" {
 			want = "acme/small#high"
 		}
 		f := parseOpenCode(t, data)

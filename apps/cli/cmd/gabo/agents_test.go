@@ -76,9 +76,6 @@ parallelism: 1
 slots:
   tasks:
     adapter: .gabo/skills/tasks/SKILL.md
-models:
-  agents: {gabo-pm: fast}
-  tiers: {pi: {fast: pi-test-model}}
 `))
 	home := filepath.Join(sandbox, "home")
 	if err := os.Mkdir(home, 0o755); err != nil {
@@ -123,6 +120,10 @@ func fileTree(t *testing.T, dir string) map[string]string {
 // engine with a renderer and the lock, nothing else, and the same bytes twice.
 func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	sandbox, project := agentsProject(t)
+	// One modeled Pi agent, so .pi/subagents.json has a gabo entry and a
+	// lock row (S9). Appended here, not in agentsProject: another test
+	// appends its own models block to the same project file.
+	appendFile(t, filepath.Join(project, "gabo.yaml"), "models:\n  agents: {gabo-pm: fast}\n  tiers: {pi: {fast: pi-test-model}}\n")
 	spec, err := agentspec.Load(skills.Catalog())
 	if err != nil {
 		t.Fatal(err)
