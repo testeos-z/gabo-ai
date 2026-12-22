@@ -401,7 +401,7 @@ func TestWritesNoRuntimeFoldersNorMCP(t *testing.T) {
 // outside the project, so init refuses before any change.
 func TestRefusesSymlinkedCatalogPaths(t *testing.T) {
 	t.Parallel()
-	for _, p := range []string{root + "/.gabo", root + "/.gabo/skills", stamp} {
+	for _, p := range []string{root + "/.gabo", root + "/.gabo/skills", root + "/.gabo/agents", stamp} {
 		for _, files := range []map[string]string{{}, {config: cfgYAML}} {
 			s := newStore(files)
 			s.Modes = map[string]fs.FileMode{p: fs.ModeSymlink}

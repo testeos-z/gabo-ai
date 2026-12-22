@@ -41,18 +41,22 @@ type ModelValues struct {
 type TierResolution struct {
 	// Model is the mapped model name, or TierSession.
 	Model string
-	// Tier is the agent's tier, TierSession when unset.
+	// Tier is the agent's tier, TierSession when unset and "" when a
+	// deprecated models.<engine>.<role> value applies (intent 0047 S19).
 	Tier string
-	// Key is models.tiers.<engine>.<tier> when a mapping gave Model, else "".
+	// Key is models.tiers.<engine>.<tier> when a mapping gave Model, the
+	// deprecated key when that did, else "".
 	Key string
 	// Warning is set when the agent's tier has no mapping on the engine:
-	// "tier <tier> unmapped on <engine>". Callers print it as "! <warning>".
+	// "tier <tier> unmapped on <engine>", or when a deprecated OpenCode model
+	// has no provider. Callers print it as "! <warning>".
 	Warning string
 }
 
-// ResolveAgent returns the model of agent id on engine from the tier keys:
-// the agent's tier (session when unset), then that tier's mapping on the
+// ResolveAgent returns the model of agent id on engine from the tier keys
+// alone: the agent's tier (session when unset), then that tier's mapping on the
 // engine; an unmapped tier resolves to session with a warning.
+// Resolution.ResolveAgent also reads the deprecated role keys.
 func (m ModelValues) ResolveAgent(id, engine string) TierResolution {
 	tier := m.Agents[id]
 	if tier == "" || tier == TierSession {

@@ -119,7 +119,7 @@ func (r Resolution) teamSetting(kind RoleKind, engine, agentID string) (key, val
 		return keys.EffortKey, v.Value, true
 	}
 	if engine == "opencode" {
-		value, ok := r.opencodeModel(role, v.Value)
+		value, ok := r.opencodeModel(role, v.Value, true)
 		if !ok {
 			return "", "", false
 		}
@@ -128,22 +128,22 @@ func (r Resolution) teamSetting(kind RoleKind, engine, agentID string) (key, val
 	return keys.ModelKey, v.Value, true
 }
 
-// opencodeModel builds the OpenCode model value of a role from the team layer
-// (T3 probe, Implications for T11): a model with no provider (no "/") is
+// opencodeModel builds the OpenCode model value of a role, from the team layer
+// alone with teamOnly (T3 probe, Implications for T11): a model with no provider (no "/") is
 // joined from provider.opencode.<role> then its default, and with none set
 // nothing is written, since OpenCode drops an agent whose model has no
 // provider; effort.opencode.<role> is appended as #<effort> unless the model
 // already carries a variant.
-func (r Resolution) opencodeModel(role, model string) (string, bool) {
+func (r Resolution) opencodeModel(role, model string, teamOnly bool) (string, bool) {
 	if !strings.Contains(model, "/") {
-		p := r.resolveRole(KindProvider, "opencode", role, true)
+		p := r.resolveRole(KindProvider, "opencode", role, teamOnly)
 		if p.Value == "" {
 			return "", false
 		}
 		model = p.Value + "/" + model
 	}
 	if !strings.Contains(model, "#") {
-		if e := r.resolveRole(KindEffort, "opencode", role, true); e.Value != "" {
+		if e := r.resolveRole(KindEffort, "opencode", role, teamOnly); e.Value != "" {
 			model += "#" + e.Value
 		}
 	}

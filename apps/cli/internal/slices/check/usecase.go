@@ -368,6 +368,7 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 		r.fail("✗ agent spec: "+err.Error(), "next: run gabo init to restore the catalog, then rerun gabo check")
 		return nil
 	}
+	u.checkPrompts(r, spec)
 	// models.agents names agents.yaml ids (intent 0047 S5); config cannot
 	// check them alone, the catalog is not config.
 	ids := spec.IDs()
