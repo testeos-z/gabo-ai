@@ -97,7 +97,7 @@ Every row was answered by the owner on 2026-12-21 (L4, the recommended answer of
 | 13 | Pre-lock files (raised in the spec) | answered (L5): replaced only with `--replace-prelock` plus a backup. Spec S15, D10 |
 | 14 | Claude tier values (raised in the spec) | answered (L5): aliases only. Spec S8, D13 |
 | 15 | Pointer or inline engine file body (raised in the spec) | answered (L5): pointer guarded by the S14 canary; inline only for an engine whose probe fails. Spec S3, S14, D12 |
-| 16-21 | Raised by plan change #1524: edited files, agent sessions, rollback boundary, first upgrade from 0.22.2, live upgrade test, release split | open, each with a recommended answer in [spec](spec.md) section 6 |
+| 16-22 | Raised by plan change #1524: edited files, agent sessions, rollback boundary, first upgrade from 0.22.2, live upgrade test, release split, identity line of an inline agent file | open, each with a recommended answer in [spec](spec.md) section 6 |
 
 ## Links
 
