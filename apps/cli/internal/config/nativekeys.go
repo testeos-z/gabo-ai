@@ -56,6 +56,13 @@ func NativeKeysFor(engine string) (NativeKeys, bool) {
 // coder role.
 var agentRoleAliases = map[string]string{"gabo-worker-coder": "coder", "gabo-coder": "coder"}
 
+// agentAliases are the spec agents that are an alias of another spec agent
+// for one minor release (intent 0041 S9): gabo-coder resolves to
+// gabo-worker-coder. While an alias exists here, its tier follows its
+// target's unless models.agents names the alias itself (intent 0047 T12,
+// carried from T5).
+var agentAliases = map[string]string{"gabo-coder": "gabo-worker-coder"}
+
 func agentRole(id string) (string, bool) {
 	if role, ok := agentRoleAliases[id]; ok {
 		return role, true
