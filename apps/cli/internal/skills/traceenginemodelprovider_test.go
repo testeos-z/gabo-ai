@@ -53,16 +53,24 @@ func TestCycleLedgerTraceEngineModelProvider(t *testing.T) {
 	requireIn(t, "gabo-cycle", doc, []string{
 		"each task's ledger entry also carries three fields, " + traceLabels,
 		"The engine value is always the session engine (the coders run in-process on it), never read from `runtimes.coder` and never `session`",
-		traceModelProviderCmds,
+		// Intent 0047 S7: the model is the one gabo models resolve printed.
+		"The model value is the one `gabo models resolve <id> --engine <e>` printed for that task's launch",
+		"the `not applied: <reason>` line as printed",
+		"the cycle never reads the models of `gabo.yaml` itself",
+		// The provider still comes from config show.
+		"The provider value is read with `gabo config show provider.<engine>.coder`",
 		"run from the main checkout",
 		traceColumn,
 		traceColumn4,
-		traceAppliedRule,
+		"and `default` when it starts with `not applied`",
 		"a key that reads empty or unset is written `default`",
 		"never a credential name or value",
 	})
 	if strings.Contains(doc, traceEngineConfigCmd) {
 		t.Errorf("gabo-cycle: reads the engine from `%s`; a fixed runtimes.coder can differ from the session engine", traceEngineConfigCmd)
+	}
+	if strings.Contains(doc, "config show models.") {
+		t.Error("gabo-cycle: the ledger reads the model with `gabo config show models.`; it must record the model gabo models resolve printed (intent 0047 S7)")
 	}
 }
 
@@ -116,19 +124,25 @@ func recordedValue(cols []string, valueCol, appliedCol int) string {
 
 func TestTraceReadsTheAppliedValueFromConfigShow(t *testing.T) {
 	t.Parallel()
-	res := config.Resolution{Settings: []config.Setting{{Key: "models.coder", Value: "m", Source: "local"}}}
-	cols := showLine(t, res, "models.coder")
-	for _, name := range []string{"gabo-coder/SKILL.md", "gabo-cycle/SKILL.md"} {
-		doc := readCatalog(t, name)
-		if name == "gabo-cycle/SKILL.md" {
+	// The coder PR body reads its model from config show; the cycle ledger
+	// reads only its provider from config show (intent 0047 S7: the model is
+	// the one gabo models resolve printed).
+	for _, c := range []struct{ name, key string }{
+		{"gabo-coder/SKILL.md", "models.coder"},
+		{"gabo-cycle/SKILL.md", "provider.coder"},
+	} {
+		res := config.Resolution{Settings: []config.Setting{{Key: c.key, Value: "m", Source: "local"}}}
+		cols := showLine(t, res, c.key)
+		doc := readCatalog(t, c.name)
+		if strings.HasPrefix(c.name, "gabo-cycle") {
 			doc = readCycleSkill(t)
 		}
 		i := columnNamed(doc)
 		if i < 0 || i >= len(cols) || cols[i] != "m" {
-			t.Errorf("%s: names value column %d of %q, want the value %q", name, i+1, cols, "m")
+			t.Errorf("%s: names value column %d of %q, want the value %q", c.name, i+1, cols, "m")
 		}
 		if appliedColumnNamed(doc) < 0 {
-			t.Errorf("%s: names no applied column", name)
+			t.Errorf("%s: names no applied column", c.name)
 		}
 	}
 }
@@ -160,8 +174,9 @@ func loadRoles(t *testing.T, project, local string) config.Resolution {
 	return res
 }
 
-// Intent 0035 S10: the recorded value follows what config show says is applied.
-func TestTraceRecordsTheAppliedModelOnly(t *testing.T) {
+// Intent 0035 S10: the recorded provider follows what config show says is
+// applied. The model is no longer read here (intent 0047 S7).
+func TestTraceRecordsTheAppliedProviderOnly(t *testing.T) {
 	t.Parallel()
 	doc := readCycleSkill(t)
 	v, a := columnNamed(doc), appliedColumnNamed(doc)
@@ -171,11 +186,12 @@ func TestTraceRecordsTheAppliedModelOnly(t *testing.T) {
 	for _, tc := range []struct {
 		name, project, local, key, want string
 	}{
-		{"user value launched on claude", "models:\n  claude: {coder: sonnet}\n", "models:\n  claude: {coder: opus}\n", "models.claude.coder", "opus"},
-		{"team value written to the agent file", "models:\n  claude: {coder: sonnet}\n", "", "models.claude.coder", "sonnet"},
-		{"pi value is not applied", "models:\n  pi: {coder: m}\n", "", "models.pi.coder", "default"},
-		{"claude full model ID is not applied at launch", "", "models:\n  claude: {coder: claude-sonnet-4-5}\n", "models.claude.coder", "default"},
-		{"unset", "", "", "models.claude.coder", "default"},
+		// The OpenCode coder is a subagent-mode agent: its provider line reads
+		// "not applied at launch: subagent-mode agent", so the ledger records default.
+		{"user provider on an opencode subagent", "provider:\n  opencode: {coder: p}\n", "provider:\n  opencode: {coder: q}\n", "provider.opencode.coder", "default"},
+		// A team value is written to the agent file, so its line reads "agent file".
+		{"team provider written to the agent file", "provider:\n  opencode: {coder: p}\n", "", "provider.opencode.coder", "p"},
+		{"unset", "", "", "provider.opencode.coder", "default"},
 	} {
 		cols := showLine(t, loadRoles(t, tc.project, tc.local), tc.key)
 		if got := recordedValue(cols, v, a); got != tc.want {
