@@ -51,6 +51,43 @@ review:
   # also need REVIEWER_AUTO_MERGE=true in the user-level skill config.env.
   auto_merge: true
   human_only_paths: [.github/, AGENTS.md, CLAUDE.md, gabo.yaml, .claude/, .codex/, .agents/, .pi/, .opencode/, opencode.json, opencode.jsonc]
+  profiles:
+    - name: scripts
+      paths:
+        - apps/cli/internal/skills/*/scripts/**
+        - apps/cli/internal/skills/gabo-reviewer/**
+        - apps/cli/internal/skills/gabo-runtime-opencode/**/*.js
+        - apps/cli/internal/skills/plugin_test.go
+        - apps/cli/internal/skills/codexplugin_test.go
+        - apps/cli/internal/skills/skills_test.go
+        - apps/cli/internal/skills/evalrunner_test.go
+        - apps/cli/internal/skills/reviewerconfig_test.go
+        - apps/cli/internal/skills/waverecord_test.go
+        - apps/cli/internal/slices/reviewplan/**
+        - apps/cli/internal/slices/reviewermodel/**
+        - plugins/**
+        - packages/**
+        - evals/**
+        - apps/cli/go.mod
+        - apps/cli/go.sum
+      rubric: code
+      full: true
+    - name: go
+      paths:
+        - apps/cli/**
+        - schemas/**
+      rubric: code
+      checks:
+        - go -C apps/cli build ./...
+        - go -C apps/cli vet ./...
+        - go -C apps/cli test -short ./...
+    - name: docs
+      paths:
+        - docs/**
+        - '*.md'
+      rubric: docs
+      checks:
+        - go -C apps/cli test -short ./...
 
 # Agent evals (intent 0030, owner-set 2026-11-15, see #841): a complete run below
 # pass_threshold posts a notice on the PR and holds the automatic merge (S9, S10).
