@@ -438,6 +438,52 @@ func TestStaleMainSessionLinksAreRemovedWhenAssistantsChange(t *testing.T) {
 	}
 }
 
+// When the last shared assistant leaves, a claude-only build (full or
+// --engine claude) removes the stale shared main-session links: no
+// assistant engine needs them, wherever they sit.
+func TestStaleSharedMainSessionLinksRemovedWithoutASharedEngine(t *testing.T) {
+	t.Parallel()
+	for name, only := range map[string]string{"full build": "", "--engine claude": "claude"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := project(map[string]string{"gabo.yaml": gaboYAML("claude", "[claude, pi]", "")})
+			build(t, p, "")
+			if linkTarget(p, ".agents/skills/gabo-cycle") == "" {
+				t.Fatal("setup: no shared main-session link")
+			}
+			p.Tree["gabo.yaml"].Data = []byte(gaboYAML("claude", "claude", ""))
+			build(t, p, only)
+			if p.Tree[".agents/skills/gabo-cycle"] != nil {
+				t.Fatalf("stale shared main-session link kept (%s)", name)
+			}
+			if _, ok := rows(t, p)[".agents/skills/gabo-cycle#-"]; ok {
+				t.Fatalf("stale shared main-session row kept (%s)", name)
+			}
+			if got := linkTarget(p, ".claude/skills/gabo-cycle"); got != "../../.gabo/skills/gabo-cycle" {
+				t.Fatalf("claude main-session link -> %q, want it kept", got)
+			}
+		})
+	}
+}
+
+// A user CLAUDE.md symlink to a catalog path is not gabo's instruction link:
+// it is left unchanged and reported, never replaced with AGENTS.md.
+func TestUserClaudeMDLinkToTheCatalogIsLeft(t *testing.T) {
+	t.Parallel()
+	p := project(nil)
+	link(p, "CLAUDE.md", ".gabo/skills/gabo-coder")
+	set := build(t, p, "")
+	if got := linkTarget(p, "CLAUDE.md"); got != ".gabo/skills/gabo-coder" {
+		t.Fatalf("CLAUDE.md -> %q, want it kept", got)
+	}
+	if !hasNote(set, "CLAUDE.md is not a link to AGENTS.md") {
+		t.Fatalf("notes = %v", set.Notes)
+	}
+	if _, ok := rows(t, p)["CLAUDE.md#-"]; ok {
+		t.Fatal("a user CLAUDE.md link kept a lock row")
+	}
+}
+
 // A slot link is replaced only when it is gabo's: a matching lock row, a
 // catalog target, or the configured adapter folder. A user's own symlink
 // at the slot path is left and warned about.

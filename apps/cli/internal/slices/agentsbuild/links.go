@@ -318,7 +318,8 @@ func (s *Set) links(in Inputs, enginesAll, enginesBuilt []string, only string) {
 // a regular file or directory, or a link gabo did not make. Such an entry
 // is left unchanged and noted, never replaced. A gabo-made link is replaced
 // with the right target: one still matching its lock row, pointing at the
-// configured folder, or pointing at a wrong folder inside the catalog.
+// configured folder, or pointing at a wrong folder inside the catalog
+// (CLAUDE.md excepted: a user link of its into the catalog is left alone).
 func (s *Set) addLink(current map[string]Node, lockRows map[string]agentslock.Row, c linkCandidate, blocked map[string]bool) {
 	node, exists := current[c.Path]
 	if !exists {
@@ -328,7 +329,7 @@ func (s *Set) addLink(current map[string]Node, lockRows map[string]agentslock.Ro
 	if node.Link != "" {
 		resolved := resolveLink(c.Path, node.Link)
 		row, hasRow := lockRows[c.Path]
-		if node.Link == c.Target || resolved == c.Resolved || isCatalogPath(resolved) ||
+		if node.Link == c.Target || resolved == c.Resolved || (c.Path != "CLAUDE.md" && isCatalogPath(resolved)) ||
 			(hasRow && row.SHA256 == (Node{Link: node.Link}).hash()) {
 			s.Files = append(s.Files, File{Path: c.Path, Engine: c.Engine, Agent: "-", Link: c.Target})
 			return
@@ -345,10 +346,22 @@ func (s *Set) addLink(current map[string]Node, lockRows map[string]agentslock.Ro
 // (or, for CLAUDE.md, to AGENTS.md), as isGaboLink says. Anything else in a
 // managed dir is the user's and stays.
 func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desiredAll, blocked map[string]bool) {
+	// A stale main-session link belongs to no built engine once its engine
+	// stops assisting: any build that renders an engine removes it (when
+	// no assistant protects it), even if the old engine left runtimes or
+	// only the new assistant is built.
+	msNames := mainSessionSkills(in.Spec)
+	isMainSessionLink := func(p string) bool {
+		return slices.Contains(msNames, path.Base(p)) &&
+			(strings.HasPrefix(p, ".claude/skills/") || strings.HasPrefix(p, ".agents/skills/"))
+	}
 	owned := func(p string) bool {
 		owners, ok := linkOwners(p)
 		if !ok {
 			return false
+		}
+		if isMainSessionLink(p) && len(enginesBuilt) > 0 {
+			return true
 		}
 		if only != "" {
 			return slices.Contains(owners, only) && slices.Contains(enginesBuilt, only)
