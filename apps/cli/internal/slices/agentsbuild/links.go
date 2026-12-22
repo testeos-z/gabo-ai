@@ -7,12 +7,15 @@ import (
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
 // The links step (intent 0047 S4, S13): where an engine reads a file whose
 // whole format matches a gabo source, the build links it instead of copying
-// it. Agent files are rendered, never linked; slot skill links
-// (gabo-<slot>) are not part of this step.
+// it. Agent files are rendered, never linked. Slot skill links
+// (gabo-<slot>) are not created by this step (a later task owns them), but
+// existing ones are never removed either; main-session skill links are
+// created for the assistant engines, as the runtime skills created them.
 //
 // Lock rows of links follow one convention, so whoever reads the lock needs
 // no per-engine case: agent is "-" on every row with no agent, engine is
@@ -59,11 +62,43 @@ func linkOwners(p string) ([]string, bool) {
 }
 
 // catalogSkills is every skill a spec agent lists, in spec order, each once.
-// The main session's skills are its own step (T14), not catalog links here.
 func catalogSkills(spec agentspec.Spec) []string {
 	var out []string
 	for _, a := range spec.Agents {
 		for _, name := range a.Skills {
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
+// mainSessionSkills is every skill of the spec's main_session entry.
+func mainSessionSkills(spec agentspec.Spec) []string {
+	if spec.MainSession == nil {
+		return nil
+	}
+	return slices.Clone(spec.MainSession.Skills)
+}
+
+// slotLinkNames is the fixed-name link of each slot whose adapter is a
+// skill folder (gabo-<slot>, underscores written as hyphens), as the
+// existing builds and gabo check name them.
+func slotLinkNames(in Inputs) []string {
+	var out []string
+	for _, slot := range config.SlotNames {
+		if path.Base(in.Team.Config.Slots[slot].Adapter) == "SKILL.md" {
+			out = append(out, "gabo-"+strings.ReplaceAll(slot, "_", "-"))
+		}
+	}
+	return out
+}
+
+func unionSkills(groups ...[]string) []string {
+	var out []string
+	for _, g := range groups {
+		for _, name := range g {
 			if !slices.Contains(out, name) {
 				out = append(out, name)
 			}
@@ -81,8 +116,9 @@ type linkCandidate struct {
 }
 
 // desiredLinks is the link candidates of engines, one per path, sorted by
-// path. CLAUDE.md is a candidate only when claude is among them (S13).
-func desiredLinks(engines, skills []string) []linkCandidate {
+// path. CLAUDE.md is a candidate only when claudeMD is set and claude is
+// among the engines (S13).
+func desiredLinks(engines, skills []string, claudeMD bool) []linkCandidate {
 	byPath := map[string]linkCandidate{}
 	add := func(c linkCandidate) {
 		if _, ok := byPath[c.Path]; !ok {
@@ -105,7 +141,7 @@ func desiredLinks(engines, skills []string) []linkCandidate {
 			})
 		}
 	}
-	if slices.Contains(engines, "claude") {
+	if claudeMD && slices.Contains(engines, "claude") {
 		add(linkCandidate{Path: "CLAUDE.md", Engine: "claude", Target: "AGENTS.md", Resolved: "AGENTS.md"})
 	}
 	out := make([]linkCandidate, 0, len(byPath))
@@ -122,14 +158,39 @@ func desiredLinks(engines, skills []string) []linkCandidate {
 // of them needs is never removed. only, when set, limits the step to that
 // engine's own link set.
 func (s *Set) links(in Inputs, enginesAll, enginesBuilt []string, only string) {
-	skills := catalogSkills(in.Spec)
+	catalog := catalogSkills(in.Spec)
+	mainSession := mainSessionSkills(in.Spec)
+	// Protected from removal: every link any engine in runtimes needs or
+	// that another step owns — catalog and main-session skills, and the
+	// slot links this step does not create.
+	protected := unionSkills(catalog, mainSession, slotLinkNames(in))
 	desiredAll := map[string]bool{}
-	for _, c := range desiredLinks(enginesAll, skills) {
+	for _, c := range desiredLinks(enginesAll, protected, true) {
 		desiredAll[c.Path] = true
 	}
 	blocked := map[string]bool{}
-	for _, c := range desiredLinks(enginesBuilt, skills) {
-		s.addLink(in.Current, c, blocked)
+	seen := map[string]bool{}
+	add := func(c linkCandidate) {
+		if !seen[c.Path] {
+			seen[c.Path] = true
+			s.addLink(in.Current, c, blocked)
+		}
+	}
+	for _, c := range desiredLinks(enginesBuilt, catalog, true) {
+		add(c)
+	}
+	// Main-session skill links go only to assistant engines (the existing
+	// main-session rule): claude in .claude/skills, a shared engine in
+	// .agents/skills.
+	assistants := in.assistants()
+	var msEngines []string
+	for _, e := range enginesBuilt {
+		if slices.Contains(assistants, e) {
+			msEngines = append(msEngines, e)
+		}
+	}
+	for _, c := range desiredLinks(msEngines, mainSession, false) {
+		add(c)
 	}
 	s.linkRemovals(in, enginesBuilt, only, desiredAll, blocked)
 }
@@ -158,9 +219,9 @@ func (s *Set) addLink(current map[string]Node, c linkCandidate, blocked map[stri
 // linkRemovals names the leftover gabo links to remove and drops the lock
 // rows of removed and blocked paths from Previous. A gabo link is one
 // recorded in the previous lock under the link convention (agent "-") and
-// still holding that link, or any symlink pointing into .gabo/skills/ (or,
-// for CLAUDE.md, to AGENTS.md). Anything else in a managed dir is the
-// user's and stays.
+// still holding that link, or a gabo-* symlink pointing into .gabo/skills/
+// (or, for CLAUDE.md, to AGENTS.md), as isGaboLink says. Anything else in a
+// managed dir is the user's and stays.
 func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desiredAll, blocked map[string]bool) {
 	owned := func(p string) bool {
 		owners, ok := linkOwners(p)
@@ -204,22 +265,25 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 	s.Previous = slices.DeleteFunc(s.Previous, func(r agentslock.Row) bool { return droppedRows[r.Path] })
 }
 
-// isGaboLink reports whether node at p is a link gabo made: it points into
-// the catalog (or, for CLAUDE.md, to AGENTS.md), or it still holds the
-// target its lock row records.
+// isGaboLink reports whether node at p is a link gabo made: it still holds
+// the target its lock row records, or it is a gabo-* symlink pointing into
+// the catalog (or, for CLAUDE.md, to AGENTS.md) — the leftover rule gabo
+// check has always applied. A user symlink of any other name that points
+// into the catalog is the user's and stays.
 func isGaboLink(p string, node Node, row *agentslock.Row) bool {
 	if node.Link == "" {
 		return false
 	}
-	resolved := resolveLink(p, node.Link)
-	if p == "CLAUDE.md" {
-		if resolved == "AGENTS.md" {
-			return true
-		}
-	} else if isCatalogPath(resolved) {
+	if row != nil && row.SHA256 == (Node{Link: node.Link}).hash() {
 		return true
 	}
-	return row != nil && row.SHA256 == (Node{Link: node.Link}).hash()
+	if p == "CLAUDE.md" {
+		return resolveLink(p, node.Link) == "AGENTS.md"
+	}
+	if !strings.HasPrefix(path.Base(p), "gabo-") {
+		return false
+	}
+	return isCatalogPath(resolveLink(p, node.Link))
 }
 
 // resolveLink is the project-relative path a symlink at p with target

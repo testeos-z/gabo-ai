@@ -147,6 +147,13 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 			}
 		}
 	}
+	if spec.MainSession != nil {
+		for _, name := range spec.MainSession.Skills {
+			if !slices.Contains(specSkills, name) {
+				specSkills = append(specSkills, name)
+			}
+		}
+	}
 	for _, name := range specSkills {
 		want = append(want, ".claude/skills/"+name, ".agents/skills/"+name)
 	}

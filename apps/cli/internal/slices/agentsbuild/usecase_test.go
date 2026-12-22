@@ -146,7 +146,7 @@ func TestOnlyTheEnginesOfRuntimesAreWritten(t *testing.T) {
 	p := project(nil)
 	build(t, p, "")
 	want := []string{
-		".agents/skills/gabo-coder",
+		".agents/skills/gabo-coder", ".agents/skills/gabo-cycle",
 		".claude/agents/gabo-coder.md", ".claude/agents/gabo-worker-coder.md",
 		".claude/skills/gabo-coder",
 		".pi/agents/gabo-coder.md", ".pi/agents/gabo-worker-coder.md",
@@ -165,7 +165,7 @@ func TestEngineFlagLimitsToOneAndKeepsTheOtherRows(t *testing.T) {
 	p.Writes = nil
 	p.Tree["gabo.yaml"].Data = []byte(gaboYAML("claude", "pi", "models:\n  agents:\n    gabo-coder: fast\n  tiers:\n    pi:\n      fast: m1\n"))
 	build(t, p, "pi")
-	if want := []string{".agents/skills/gabo-coder", ".pi/agents/gabo-coder.md", ".pi/agents/gabo-worker-coder.md"}; !slices.Equal(p.Writes, want) {
+	if want := []string{".agents/skills/gabo-coder", ".agents/skills/gabo-cycle", ".pi/agents/gabo-coder.md", ".pi/agents/gabo-worker-coder.md"}; !slices.Equal(p.Writes, want) {
 		t.Fatalf("writes = %v, want %v", p.Writes, want)
 	}
 	after := rows(t, p)
@@ -383,7 +383,7 @@ func TestComputeWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.Files) != 7 || len(p.Writes) != 0 || !maps.Equal(before, p.Tree) {
+	if len(set.Files) != 8 || len(p.Writes) != 0 || !maps.Equal(before, p.Tree) {
 		t.Fatalf("Compute gave %d files and wrote %v", len(set.Files), p.Writes)
 	}
 	var f *agentsbuild.File
@@ -406,8 +406,8 @@ func TestLockIsSavedLast(t *testing.T) {
 	if _, err := agentsbuild.NewUseCase(p.Tree, p, lock, fakes(), "1").Run(""); err == nil {
 		t.Fatal("Run ignored a failed write")
 	}
-	if len(p.Writes) != 5 || lock.Saves != 0 {
-		t.Fatalf("writes = %v, lock saves = %d; want 5 writes and no save", p.Writes, lock.Saves)
+	if len(p.Writes) != 6 || lock.Saves != 0 {
+		t.Fatalf("writes = %v, lock saves = %d; want 6 writes and no save", p.Writes, lock.Saves)
 	}
 }
 
@@ -435,8 +435,8 @@ func TestDroppedFileKeepsItsPreviousRow(t *testing.T) {
 			t.Errorf("kept row = %+v, want %+v", r, old)
 		}
 	}
-	if len(set.Rows()) != 7 {
-		t.Fatalf("rows = %d, want 7", len(set.Rows()))
+	if len(set.Rows()) != 8 {
+		t.Fatalf("rows = %d, want 8", len(set.Rows()))
 	}
 }
 

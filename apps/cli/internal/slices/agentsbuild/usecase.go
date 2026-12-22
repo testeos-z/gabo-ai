@@ -131,7 +131,7 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	// The links step also reads every link path it may write or remove: the
 	// desired links of the engines in runtimes, and every entry of the
 	// managed skill dirs, so a leftover gabo link is seen even with no row.
-	for _, c := range desiredLinks(in.engines(), catalogSkills(in.Spec)) {
+	for _, c := range desiredLinks(in.engines(), unionSkills(catalogSkills(in.Spec), mainSessionSkills(in.Spec), slotLinkNames(in)), true) {
 		paths = append(paths, c.Path)
 	}
 	for _, dir := range managedSkillDirs {

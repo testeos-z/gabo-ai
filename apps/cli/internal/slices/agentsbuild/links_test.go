@@ -213,11 +213,15 @@ func TestFormerSkillDirsLoseOnlyGaboLinks(t *testing.T) {
 	t.Parallel()
 	p := project(nil) // pi in runtimes: .pi/skills is its former dir
 	link(p, ".pi/skills/gabo-coder", "../../.gabo/skills/gabo-coder")
+	link(p, ".pi/skills/my-skill", "../../.gabo/skills/gabo-coder")
 	link(p, ".pi/skills/gabo-other", "../../elsewhere/gabo-other")
 	p.Tree[".pi/skills/gabo-mine"] = &fstest.MapFile{Data: []byte("mine"), Mode: 0o644}
 	set := build(t, p, "")
 	if p.Tree[".pi/skills/gabo-coder"] != nil || !slices.Contains(set.Removals, ".pi/skills/gabo-coder") || !slices.Contains(p.Removals, ".pi/skills/gabo-coder") {
 		t.Fatalf("gabo former link not removed: removals = %v / %v", set.Removals, p.Removals)
+	}
+	if got := linkTarget(p, ".pi/skills/my-skill"); got != "../../.gabo/skills/gabo-coder" {
+		t.Fatalf("non-gabo-named catalog link -> %q, want it kept", got)
 	}
 	if got := linkTarget(p, ".pi/skills/gabo-other"); got != "../../elsewhere/gabo-other" {
 		t.Fatalf("non-gabo former link -> %q", got)
@@ -225,7 +229,7 @@ func TestFormerSkillDirsLoseOnlyGaboLinks(t *testing.T) {
 	if got := content(p, ".pi/skills/gabo-mine"); got != "mine" {
 		t.Fatalf("regular former entry = %q", got)
 	}
-	if slices.Contains(set.Removals, ".pi/skills/gabo-other") || slices.Contains(set.Removals, ".pi/skills/gabo-mine") {
+	if slices.Contains(set.Removals, ".pi/skills/my-skill") || slices.Contains(set.Removals, ".pi/skills/gabo-other") || slices.Contains(set.Removals, ".pi/skills/gabo-mine") {
 		t.Fatalf("removals = %v", set.Removals)
 	}
 
@@ -272,6 +276,72 @@ func TestLeftoverLockLinksAreRemoved(t *testing.T) {
 	}
 	if _, ok := rows(t, p)[".agents/skills/gabo-coder#-"]; !ok {
 		t.Fatal("a claude build dropped the shared row")
+	}
+}
+
+// Main-session skills (main_session.skills of the spec) are linked for the
+// assistant engines: claude in .claude/skills, a shared engine in
+// .agents/skills, under the same lock convention as catalog skills.
+func TestMainSessionSkillLinksFollowTheAssistants(t *testing.T) {
+	t.Parallel()
+	// Default project: assistant is pi, so only the shared dir gets them.
+	p := project(nil)
+	build(t, p, "")
+	if got := linkTarget(p, ".agents/skills/gabo-cycle"); got != "../../.gabo/skills/gabo-cycle" {
+		t.Fatalf(".agents/skills/gabo-cycle -> %q", got)
+	}
+	if p.Tree[".claude/skills/gabo-cycle"] != nil {
+		t.Fatal(".claude/skills/gabo-cycle created though claude is not an assistant")
+	}
+	if row := rows(t, p)[".agents/skills/gabo-cycle#-"]; row.Engine != "shared" || row.SHA256 != agentslock.Hash([]byte("../../.gabo/skills/gabo-cycle")) {
+		t.Fatalf("main-session shared row = %+v", row)
+	}
+
+	// Claude and pi as assistants: both dirs get them.
+	p = project(map[string]string{"gabo.yaml": gaboYAML("claude", "[claude, pi]", "")})
+	build(t, p, "")
+	if got := linkTarget(p, ".claude/skills/gabo-cycle"); got != "../../.gabo/skills/gabo-cycle" {
+		t.Fatalf(".claude/skills/gabo-cycle -> %q", got)
+	}
+	if row := rows(t, p)[".claude/skills/gabo-cycle#-"]; row.Engine != "claude" {
+		t.Fatalf("main-session claude row = %+v", row)
+	}
+
+	// --engine claude while only pi assists: no main-session link anywhere.
+	p = project(nil)
+	build(t, p, "claude")
+	if p.Tree[".claude/skills/gabo-cycle"] != nil || p.Tree[".agents/skills/gabo-cycle"] != nil {
+		t.Fatal("main-session link created for a non-assistant engine")
+	}
+}
+
+// Slot links are not created by this step, but existing ones in the current
+// skill dirs are never removed: a gabo-tasks link there survives every
+// build. In a former dir the same link is a leftover of the move and goes,
+// as today.
+func TestExistingSlotLinksAreNotRemovedOrCreated(t *testing.T) {
+	t.Parallel()
+	p := project(nil) // slots.tasks is a SKILL.md adapter: gabo-tasks
+	link(p, ".claude/skills/gabo-tasks", "../../.gabo/skills/tasks")
+	link(p, ".agents/skills/gabo-tasks", "../../.gabo/skills/tasks")
+	link(p, ".pi/skills/gabo-tasks", "../../.gabo/skills/tasks")
+	set := build(t, p, "")
+	for _, path := range []string{".claude/skills/gabo-tasks", ".agents/skills/gabo-tasks"} {
+		if got := linkTarget(p, path); got != "../../.gabo/skills/tasks" {
+			t.Errorf("%s -> %q, want it kept", path, got)
+		}
+		if slices.Contains(set.Removals, path) {
+			t.Errorf("%s removed", path)
+		}
+	}
+	if p.Tree[".pi/skills/gabo-tasks"] != nil {
+		t.Error("the former-dir slot link was kept")
+	}
+	// Absent slot links stay absent: creating them is a later task.
+	p = project(nil)
+	build(t, p, "")
+	if p.Tree[".claude/skills/gabo-tasks"] != nil || p.Tree[".agents/skills/gabo-tasks"] != nil {
+		t.Fatal("a slot link was created")
 	}
 }
 

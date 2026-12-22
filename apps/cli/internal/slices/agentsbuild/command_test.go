@@ -27,7 +27,7 @@ func execute(t *testing.T, p *agentsbuildtest.Project, renderers []agentsbuild.R
 func TestBuildCommandPrintsNotesAndCounts(t *testing.T) {
 	t.Parallel()
 	p := project(map[string]string{".gabo/engines.probe.json": probeJSON("pi", "fail")})
-	want := "! pi: canary failed; prompts rendered inline\nclaude: 4 files\npi: 2 files\nshared: 1 files\nwrote .gabo/agents.lock\n"
+	want := "! pi: canary failed; prompts rendered inline\nclaude: 4 files\npi: 2 files\nshared: 2 files\nwrote .gabo/agents.lock\n"
 	if got := execute(t, p, fakes()); got != want {
 		t.Fatalf("output =\n%s\nwant\n%s", got, want)
 	}
@@ -35,7 +35,7 @@ func TestBuildCommandPrintsNotesAndCounts(t *testing.T) {
 
 func TestBuildCommandEngineFlagAndNothingBuilt(t *testing.T) {
 	t.Parallel()
-	if got, want := execute(t, project(nil), fakes(), "--engine", "pi"), "pi: 2 files\nshared: 1 files\nwrote .gabo/agents.lock\n"; got != want {
+	if got, want := execute(t, project(nil), fakes(), "--engine", "pi"), "pi: 2 files\nshared: 2 files\nwrote .gabo/agents.lock\n"; got != want {
 		t.Fatalf("output =\n%s\nwant\n%s", got, want)
 	}
 	want := "! claude: renderer por conectar; its files were not built\nnothing written\n"
