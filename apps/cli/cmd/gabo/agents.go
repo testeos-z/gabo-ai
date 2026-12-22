@@ -4,10 +4,8 @@ import (
 	"context"
 	"os"
 
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 	buildadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/version"
@@ -23,6 +21,6 @@ func agentsBuildFactory(runner kernel.Runner, build string, getwd func() (string
 		}
 		project := config.ProjectRoot(ctx, runner, wd)
 		return agentsbuild.NewUseCase(os.DirFS(project), buildadapters.Disk{Root: project},
-			agentslock.NewFileStore(osfs.FS{}, project), buildadapters.Renderers(), version.NewUseCase(build).Show().Version), nil
+			buildadapters.NewLock(project), buildadapters.Renderers(), version.NewUseCase(build).Show().Version), nil
 	}
 }

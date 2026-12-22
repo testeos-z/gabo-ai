@@ -233,6 +233,20 @@ func TestSkillsHoldTheConfiguredSlotAdaptersOfThePrompt(t *testing.T) {
 	}
 }
 
+// Slot adapters follow the prompt's order, as in the files built before this
+// intent, and an adapter that is no skill folder has no link to name.
+func TestSlotSkillsFollowThePromptAndNeedASkillFolder(t *testing.T) {
+	t.Parallel()
+	p := project(map[string]string{
+		"gabo.yaml":                         gaboYAML("claude", "pi", "  memory:\n    adapter: .gabo/skills/mem/SKILL.md\n  methodology:\n    adapter: docs/method.md\n"),
+		".gabo/agents/gabo-worker-coder.md": "Use `gabo-memory`, `gabo-methodology` and `gabo-tasks`.\n",
+	})
+	build(t, p, "")
+	if got := content(p, ".claude/agents/gabo-coder.md"); !strings.Contains(got, "\nskills: gabo-coder gabo-memory gabo-tasks\n") {
+		t.Fatalf("claude file =\n%s", got)
+	}
+}
+
 func TestFailedCanaryRendersInlineUntilItPasses(t *testing.T) {
 	t.Parallel()
 	p := project(map[string]string{".gabo/engines.probe.json": probeJSON("pi", "fail")})

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 )
 
 func readFile(t *testing.T, name string) string {
@@ -73,6 +75,42 @@ func TestDiskNeverLeavesTheProject(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Fatalf("outside dir holds %v", entries)
+	}
+}
+
+// The lock is written like every other file: inside the project only, and
+// replacing a link instead of following it.
+func TestLockNeverLeavesTheProject(t *testing.T) {
+	t.Parallel()
+	h := agentslock.Hash(nil)
+	rows := []agentslock.Row{{Path: "a.md", Engine: "pi", Agent: "a", GaboVersion: "1", RecipeHash: h, SHA256: h}}
+
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, ".gabo")); err != nil {
+		t.Fatal(err)
+	}
+	if NewLock(root).Save(rows) == nil {
+		t.Error("the lock was saved through a symlinked .gabo")
+	}
+
+	root = t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, ".gabo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "lock"), filepath.Join(root, agentslock.Path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewLock(root).Save(rows); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := NewLock(root).Load(); err != nil || len(got) != 1 || got[0] != rows[0] {
+		t.Fatalf("Load = %+v, %v", got, err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatalf("outside dir holds %v", entries)
+	}
+	if got, err := NewLock(t.TempDir()).Load(); err != nil || len(got) != 0 {
+		t.Fatalf("absent lock = %v, %v", got, err)
 	}
 }
 

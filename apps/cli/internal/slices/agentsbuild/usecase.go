@@ -335,17 +335,20 @@ func (in Inputs) agents(e Engine) []Agent {
 }
 
 // skills adds to the row's skills the fixed-name link gabo-<slot> of each
-// configured slot the prompt names, in slot order.
+// slot the prompt names, in prompt order. A slot whose adapter is no skill
+// folder has no such link.
 func (in Inputs) skills(row []string, prompt string) []string {
-	out := slices.Clone(row)
 	common, _ := agents.Split(prompt)
+	at := func(name string) int { return strings.Index(common, "`"+name+"`") }
+	var linked []string
 	for _, slot := range config.SlotNames {
 		name := "gabo-" + strings.ReplaceAll(slot, "_", "-")
-		if _, ok := in.Team.Config.Slots[slot]; ok && strings.Contains(common, "`"+name+"`") && !slices.Contains(out, name) {
-			out = append(out, name)
+		if path.Base(in.Team.Config.Slots[slot].Adapter) == "SKILL.md" && at(name) >= 0 && !slices.Contains(row, name) {
+			linked = append(linked, name)
 		}
 	}
-	return out
+	slices.SortFunc(linked, func(a, b string) int { return at(a) - at(b) })
+	return slices.Concat(row, linked)
 }
 
 // pointerBody is the one line of S3. An engine that cannot preload skills from

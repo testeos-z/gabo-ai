@@ -5,9 +5,11 @@ package adapters
 import (
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
 
@@ -38,6 +40,27 @@ func (d Disk) Write(name string, data []byte) error {
 // Link replaces name with a symlink to target.
 func (d Disk) Link(name, target string) error {
 	return d.replace(name, func(root *os.Root, tmp string) error { return root.Symlink(target, tmp) })
+}
+
+// NewLock returns the lock store of the project at root, confined like Disk.
+func NewLock(root string) agentslock.Store {
+	return agentslock.NewFileStore(confined{Disk{Root: root}}, "")
+}
+
+// confined is Disk as a kernel.FileSystem over project-relative names.
+type confined struct{ disk Disk }
+
+func (c confined) ReadFile(name string) ([]byte, error) {
+	root, err := os.OpenRoot(c.disk.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(name)
+}
+
+func (c confined) WriteFile(name string, data []byte) error {
+	return c.disk.Write(filepath.ToSlash(name), data)
 }
 
 // replace creates the new entry beside name and renames it into place, so name
