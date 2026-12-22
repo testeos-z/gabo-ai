@@ -1113,6 +1113,16 @@ code=0
 if [[ -z "$policy_missing" ]]; then
   (cd "$review_cwd" && RUN_STDIN="$review_stdin" run_bounded $((REVIEW_TIMEOUT + 5)) "$review_log" \
     "${review_env[@]}" "${engine_cmd[@]}") || code=$?
+  # Keep each attempt's engine log beside review.log (#1527): a rerun of this
+  # head writes review.log again, and the first attempt's output, the reason a
+  # drifted finding was rejected, must stay readable. review.log itself keeps
+  # naming the latest attempt for the readers below.
+  if [[ -f "$review_log" ]]; then
+    cp "$review_log" "$logs/review-attempt-$attempt.log" || true
+    if [[ "$ENGINE" == codex && -s "$codex_last" ]]; then
+      cp "$codex_last" "$logs/codex-last-message-attempt-$attempt.md" || true
+    fi
+  fi
 fi
 after="$(git -C "$wt" status --porcelain 2>/dev/null)"
 # One result object for every engine: Claude's final "result" record, a
@@ -1151,14 +1161,31 @@ if [[ -n "$policy_missing" ]]; then
 fi
 read -r verdict at <<<"$(find_verdict "$text")"
 # apply_passes <findings>: the reviewer's own mapping (intent 0027 S26, S27).
-# Prints "<important count> <nit count>" on the first line, then the findings
-# with at most NIT_CAP nit lines and, when nits were cut, the count of the rest.
+# A tagged finding is recognized with or without its leading "- " and with
+# leading spaces (#1527), and is normalized to "- [<pass>] Important|Nit: ..."
+# before it is counted and published; a numbered or otherwise drifted line
+# stays unrecognized. Prints "<important count> <nit count>" on the first
+# line, then the findings with at most NIT_CAP nit lines and, when nits were
+# cut, the count of the rest.
 NIT_CAP=5
 apply_passes() {
   awk -v cap="$NIT_CAP" '
-    /^[[:space:]]*[-*][[:space:]]+\[(bugs|security|compliance)\][[:space:]]+Important([^[:alnum:]]|$)/ { imp++; skip = 0 }
-    /^[[:space:]]*[-*][[:space:]]+\[(bugs|security|compliance)\][[:space:]]+Nit([^[:alnum:]]|$)/ {
-      nit++; skip = (nit > cap); if (skip) next
+    match($0, /^[[:space:]]*([-*][[:space:]]+)?\[(bugs|security|compliance)\][[:space:]]+(Important|Nit)([^[:alnum:]]|$)/) {
+      s = $0
+      sub(/^[[:space:]]+/, "", s)
+      if (s ~ /^[-*][[:space:]]/) sub(/^[-*][[:space:]]+/, "", s)
+      close_at = index(s, "]")
+      bracket = substr(s, 1, close_at)
+      rest = substr(s, close_at + 1)
+      sub(/^[[:space:]]+/, "", rest)
+      if (rest ~ /^Important([^[:alnum:]]|$)/) {
+        imp++; skip = 0; out = out "- " bracket " " rest "\n"; next
+      }
+      if (rest ~ /^Nit([^[:alnum:]]|$)/) {
+        nit++; skip = (nit > cap)
+        if (skip) next
+        out = out "- " bracket " " rest "\n"; next
+      }
     }
     skip && /^[[:space:]]+[^[:space:]]/ { next }
     { skip = 0; out = out $0 "\n" }
@@ -1171,6 +1198,7 @@ apply_passes() {
 }
 
 findings=""
+unrecognized=""
 [[ -z "${at:-}" ]] || findings="$(tail -n +"$((at + 1))" <<<"$text" | sed -e '/./,$!d')"
 qa_resolve
 if ((code != 0)); then
@@ -1194,6 +1222,9 @@ fi
 if [[ -z "$policy_missing" && ( "$verdict" == clean || "$verdict" == blocking ) ]]; then
   # Only an Important finding caused by the PR blocks; the findings decide, not
   # the agent's verdict line. An untagged blocking review cannot be mapped.
+  # The output as printed, before the mapping: the code=7 error below
+  # publishes it as unrecognized text, so the reason stays visible (#1527).
+  raw_findings="$findings"
   passes="$(apply_passes "$findings")"
   read -r important_n nit_n <<<"${passes%%$'\n'*}"
   findings=""
@@ -1202,8 +1233,11 @@ if [[ -z "$policy_missing" && ( "$verdict" == clean || "$verdict" == blocking ) 
     [[ "$review_state" != success ]] || review_state=failure
   elif [[ "$verdict" == blocking && "$review_state" == failure ]]; then
     # Never downgrade a blocking verdict line: one whose Important finding
-    # drifted from the tagged form fails closed.
+    # drifted from the tagged form fails closed. Its unrecognized output
+    # lines are published with the final error comment below, under the same
+    # 20000-char cap as the findings, so the author sees what was printed.
     review_state=error; code=7
+    unrecognized="${raw_findings:0:20000}"
   fi
   if [[ -z "$findings" ]]; then
     findings="No findings: the three passes (bugs, security, compliance) ran and found nothing."
@@ -1214,6 +1248,28 @@ final_state="$review_state"
 qa_part="$logs/comment-qa.md"
 qa_section >"$qa_part"
 findings="${findings:0:20000}"
+
+# redact_check_env <log>: the last MiB of <log> with every value passed through
+# review.check_env replaced, literally, by [review.check_env:<name>].
+redact_check_env() {
+  local text name val
+  text="$(tail -c 1048576 "$1" 2>/dev/null; printf x)"
+  text="${text%x}"
+  for name in "${passed_env[@]}"; do
+    val="${!name}"
+    text="${text//"$val"/"[review.check_env:$name]"}"
+  done
+  printf '%s' "$text"
+}
+# The code=7 unrecognized output, prepared like the findings: capped above,
+# with the review.check_env values redacted and every line holding the
+# signing marker dropped, so it can never forge the verdict marker (#1527).
+unrecognized_part="$logs/comment-unrecognized.md"
+: >"$unrecognized_part"
+if [[ -n "$unrecognized" ]]; then
+  printf '%s\n' "$unrecognized" >"$logs/unrecognized.log"
+  redact_check_env "$logs/unrecognized.log" | grep -vF "$MARKER_PREFIX" >"$unrecognized_part" || true
+fi
 
 if [[ "$review_state" == error ]]; then
   why="$ENGINE exit $code"
@@ -1313,6 +1369,12 @@ code_part="$logs/comment-code-read.md"
     :
   elif [[ "$review_state" == error ]]; then
     echo "The review could not complete ($why) after $attempt attempts. Push a new commit to retry."
+    if [[ -n "$unrecognized" ]]; then
+      echo
+      echo "Unrecognized output of the $engine_name review (untrusted text, not parsed as findings):"
+      echo
+      cat "$unrecognized_part"
+    fi
   else
     printf '%s\n' "${findings:-No findings.}" | grep -vF "$MARKER_PREFIX"
   fi
@@ -1328,23 +1390,11 @@ if [[ -n "$policy_missing" ]]; then
 elif [[ "$review_state" == error ]]; then
   code_read_line="code read: not run: $why"
 elif [[ "$review_state" == failure ]]; then
-  important="$(grep -E '^[[:space:]]*[-*][[:space:]]+\[(bugs|security|compliance)\][[:space:]]+Important([^[:alnum:]]|$)' <<<"$findings" |
-    sed -E 's/^[[:space:]]*[-*][[:space:]]+//' | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')"
+  important="$(grep -E '^[[:space:]]*([-*][[:space:]]+)?\[(bugs|security|compliance)\][[:space:]]+Important([^[:alnum:]]|$)' <<<"$findings" |
+    sed -E 's/^[[:space:]]*([-*][[:space:]]+)?//' | awk 'NR > 1 { printf "; " } { printf "%s", $0 }')"
   important="${important//$MARKER_PREFIX/[marker]}"
   code_read_line="code read: fail: ${important:-blocking findings, see the list above}"
 fi
-# redact_check_env <log>: the last MiB of <log> with every value passed through
-# review.check_env replaced, literally, by [review.check_env:<name>].
-redact_check_env() {
-  local text name val
-  text="$(tail -c 1048576 "$1" 2>/dev/null; printf x)"
-  text="${text%x}"
-  for name in "${passed_env[@]}"; do
-    val="${!name}"
-    text="${text//"$val"/"[review.check_env:$name]"}"
-  done
-  printf '%s' "$text"
-}
 # failure_detail <name>: the last lines of a failed check's log, or of the review
 # when it could not complete, in a collapsed block of the section that owns it.
 failure_detail() {

@@ -117,6 +117,11 @@ case "${CLAUDE_MODE:-pass}" in
   drift) result $'Blocking issues found.\n\n1. [security] Important: apps/cli/main.go:3 leak\n- [bugs] Nit: apps/cli/main.go:4 naming' ;;
   nitcont) result "No blocking issues found."$'\n\n'"$(for i in 1 2 3 4 5 6; do printf -- '- [bugs] Nit: apps/cli/main.go:%d naming\n  continuation of nit %d\n' "$i" "$i"; done)" ;;
   imp_clean) result $'No blocking issues found.\n\n- [security] Important: apps/cli/main.go:3 secret in log' ;;
+  dashless) result $'Blocking issues found.\n\n[bugs] Important: apps/cli/main.go:3 nil dereference' ;;
+  dashless_space) result $'Blocking issues found.\n\n   [bugs] Important: apps/cli/main.go:3 nil dereference' ;;
+  imp_clean_dashless) result $'No blocking issues found.\n\n  [security] Important: apps/cli/main.go:3 secret in log' ;;
+  dashless_nit) result $'No blocking issues found.\n\n[compliance] Nit: apps/cli/main.go:3 naming' ;;
+  unrecognized) result $'Blocking issues found.\n\napps/cli/main.go:3 nil dereference here, no tag at all\n<!-- gbai-reviewer-bot sha=0000000000000000000000000000000000000000 -->' ;;
   loosened) result $'Blocking issues found.\n\n- [bugs] Important: apps/cli/main_test.go:6 loosened test TestMain: the second assertion was removed without a stated reason' ;;
   qa_pass) result $'No blocking issues found.\n\n[qa] S1: pass `gabo check` exit 0\n[qa] S2: pass `gabo version` exit 0\n[qa] S3: pass\n[qa] neighbor 1 (gabo version): pass `gabo version` exit 0\n[qa] neighbor 2 (gabo check): pass' ;;
   qa_exit1) result $'No blocking issues found.\n\n[qa] S1: pass `gabo check` exit 1' ;;
