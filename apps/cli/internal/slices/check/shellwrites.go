@@ -87,10 +87,17 @@ func (st cdState) enter(args []string) cdState {
 // writes a folder that contains an entry, so the root and such a folder are
 // human-only as its target.
 func (u *UseCase) humanOnlyShellWrites(command string, coder bool, list []string) []humanHit {
+	return u.humanOnlyShellWritesIn(command, coder, list, cdState{})
+}
+
+// humanOnlyShellWritesIn is humanOnlyShellWrites for a command that runs in the
+// folder start (the call's workdir, issue #1514): its relative paths are made
+// from that folder.
+func (u *UseCase) humanOnlyShellWritesIn(command string, coder bool, list []string, start cdState) []humanHit {
 	if !coder {
 		return nil
 	}
-	ws, _ := writeWords(shellCommands(command, true), true, cdState{})
+	ws, _ := writeWords(shellCommands(command, true), true, start)
 	hs := humanEntries(list, u.s.FoldCase)
 	var out []humanHit
 	seen := map[humanHit]bool{}
@@ -151,6 +158,30 @@ func writeWords(cmds []simpleCommand, unwrap bool, st cdState) ([]writeWord, cdS
 			st = st.enter(args)
 		case name == "popd":
 			st = cdState{unresolved: true}
+		case name == "ln" || name == "link":
+			ops := operands(args, true)
+			for _, o := range ops {
+				out = append(out, cst.word(o, true))
+			}
+			if name == "ln" && len(ops) == 1 {
+				// ln -s target with one operand creates basename(target) in this folder.
+				out = append(out, cst.word(path.Base(ops[0]), true))
+			}
+		case name == "git":
+			out = append(out, gitWrites(args, cst)...)
+		case name == "install" || name == "touch":
+			// install copies its operands (a folder with -d) and touch creates or
+			// dates them: each operand is a write, judged as cp and mv judge theirs.
+			for _, o := range operands(args, true) {
+				out = append(out, cst.word(o, true))
+			}
+		case name == "dd":
+			// dd writes the file named by its of= operand.
+			for _, a := range args {
+				if v, ok := strings.CutPrefix(a, "of="); ok {
+					out = append(out, cst.word(v, false))
+				}
+			}
 		case name == "tee":
 			for _, o := range operands(args, false) {
 				out = append(out, cst.word(o, false))
@@ -427,4 +458,146 @@ func braceGroup(w string, start int) (int, []string) {
 		}
 	}
 	return -1, nil
+}
+
+// gitWrites returns the paths one git command writes that the guard judges
+// (intent 0028 S7; issue #1514): the pathspecs of restore, checkout and rm, and
+// the operands of mv, read in the folders -C names. A write that touches only
+// the index (restore --staged without --worktree, rm --cached) writes no path.
+// --work-tree and --pathspec-from-file name what the guard cannot read, so
+// they are unresolved.
+func gitWrites(args []string, st cdState) []writeWord {
+	g, ok := gitArgs(args)
+	if !ok {
+		return nil
+	}
+	for _, d := range g.dirs {
+		st = st.enter([]string{d})
+	}
+	switch g.sub {
+	case "restore":
+		return gitRestoreWords(g.rest, st, g.workTree)
+	case "checkout":
+		return gitCheckoutWords(g.rest, st, g.workTree)
+	case "rm":
+		return gitRmWords(g.rest, st, g.workTree)
+	case "mv":
+		return gitMvWords(g.rest, st, g.workTree)
+	}
+	return nil
+}
+
+// gitRestoreValued are the git restore options that take a value.
+var gitRestoreValued = map[string]bool{"-s": true, "--source": true, "--conflict": true, "--pathspec-from-file": true}
+
+// gitRestoreWords returns the pathspecs of git restore. Only --staged without
+// --worktree writes the index alone, so it writes no path; the value of
+// --source is a tree, never a path.
+func gitRestoreWords(rest []string, st cdState, workTree bool) []writeWord {
+	ops, seen := gitOperands(rest, gitRestoreValued)
+	if (seen["-S"] || seen["--staged"]) && !(seen["-W"] || seen["--worktree"]) {
+		return nil
+	}
+	if workTree {
+		return unresolvedGit("git --work-tree")
+	}
+	if seen["--pathspec-from-file"] {
+		return unresolvedGit("git restore --pathspec-from-file")
+	}
+	return wordsOf(ops, st)
+}
+
+// gitCheckoutValued are the git checkout options that take a value.
+var gitCheckoutValued = map[string]bool{"-b": true, "-B": true, "--orphan": true, "-U": true, "--conflict": true, "--pathspec-from-file": true}
+
+// gitCheckoutWords returns the words of git checkout that name paths. Every
+// word is judged, the tree and the branch too, since git reads a word that is
+// not a branch as a path; a word that names no human-only path judges nothing.
+func gitCheckoutWords(rest []string, st cdState, workTree bool) []writeWord {
+	ops, seen := gitOperands(rest, gitCheckoutValued)
+	if workTree {
+		return unresolvedGit("git --work-tree")
+	}
+	if seen["--pathspec-from-file"] {
+		return unresolvedGit("git checkout --pathspec-from-file")
+	}
+	return wordsOf(ops, st)
+}
+
+// gitRmWords returns the paths git rm removes; rm --cached removes them from the
+// index only.
+func gitRmWords(rest []string, st cdState, workTree bool) []writeWord {
+	ops, seen := gitOperands(rest, map[string]bool{"--pathspec-from-file": true})
+	if seen["--cached"] {
+		return nil
+	}
+	if workTree {
+		return unresolvedGit("git --work-tree")
+	}
+	if seen["--pathspec-from-file"] {
+		return unresolvedGit("git rm --pathspec-from-file")
+	}
+	return wordsOf(ops, st)
+}
+
+// gitMvWords returns the source and the destination of git mv.
+func gitMvWords(rest []string, st cdState, workTree bool) []writeWord {
+	ops, _ := gitOperands(rest, nil)
+	if workTree {
+		return unresolvedGit("git --work-tree")
+	}
+	return wordsOf(ops, st)
+}
+
+// gitOperands returns the operands of a git subcommand (its words that are not
+// options, and every word after --) and the options it met, by name: a long
+// option without its value, a short option by its letter. valued names the
+// options that take a value, which is the next word unless attached.
+func gitOperands(args []string, valued map[string]bool) ([]string, map[string]bool) {
+	var ops []string
+	seen := map[string]bool{}
+	endOpts := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case !endOpts && a == "--":
+			endOpts = true
+		case endOpts || a == "-" || !strings.HasPrefix(a, "-"):
+			ops = append(ops, a)
+		case strings.HasPrefix(a, "--"):
+			name, _, attached := strings.Cut(a, "=")
+			seen[name] = true
+			if valued[name] && !attached && i+1 < len(args) {
+				i++
+			}
+		default:
+			for k := 1; k < len(a); k++ {
+				letter := "-" + a[k:k+1]
+				seen[letter] = true
+				if valued[letter] {
+					if k == len(a)-1 && i+1 < len(args) {
+						i++
+					}
+					break
+				}
+			}
+		}
+	}
+	return ops, seen
+}
+
+// wordsOf returns the operands as writes made in st, each a folder entry the
+// command may take whole (ancestor).
+func wordsOf(ops []string, st cdState) []writeWord {
+	out := make([]writeWord, 0, len(ops))
+	for _, o := range ops {
+		out = append(out, st.word(o, true))
+	}
+	return out
+}
+
+// unresolvedGit is the one write the guard cannot read: an option whose
+// effect is a path it cannot see.
+func unresolvedGit(what string) []writeWord {
+	return []writeWord{{raw: what, unresolved: true}}
 }

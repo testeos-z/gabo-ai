@@ -37,11 +37,16 @@ func (u *UseCase) JudgeShell(call ShellCall) (ShellVerdict, error) {
 	default:
 		return ShellVerdict{}, err
 	}
-	coder := CoderSession(call.AgentID, u.s.Engine)
+	coder := CoderSession(call.AgentID, u.s.Engine, u.s.Session)
 	shell := u.judgeLock(cfg, config.LockShellGuard, ShellViolations(call.Command, coder))
 	release := u.judgeReleaseGate(cfg, call.Command, coder)
-	human := u.judgeLock(cfg, config.LockHumanOnlyPaths, humanOnlyViolations(u.humanOnlyShellWrites(call.Command, coder, cfg.Review.HumanOnlyPaths)))
-	credentials := u.judgeLock(cfg, config.LockCredentials, credentialViolations(u.shellCredentialTargets(call.Command, coder)))
+	// A call's workdir starts its relative paths (issue #1514); no workdir is the root.
+	start := cdState{}
+	if call.WorkDir != "" {
+		start = start.enter([]string{call.WorkDir})
+	}
+	human := u.judgeLock(cfg, config.LockHumanOnlyPaths, humanOnlyViolations(u.humanOnlyShellWritesIn(call.Command, coder, cfg.Review.HumanOnlyPaths, start)))
+	credentials := u.judgeLock(cfg, config.LockCredentials, credentialViolations(u.shellCredentialTargetsIn(call.Command, coder, start)))
 	return joinVerdicts(joinVerdicts(joinVerdicts(shell, release), human), credentials), nil
 }
 

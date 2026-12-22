@@ -154,11 +154,13 @@ func NewCommand(factory Factory) *cobra.Command {
 			"\"*** Move to:\" headers of a Codex apply_patch in tool_input.command. A patch\n" +
 			"that writes no file passes; empty stdin or stdin that is not such a JSON\n" +
 			"object exits 2 with one usage line.\n" +
-			"A write by a coder session (the call has an agent_id, or the engine gives none)\n" +
+			"A write by a coder session (the call has an agent_id, or the engine gives none, or\n" +
+			"the engine is OpenCode and GABO_SESSION is not main)\n" +
 			"to gabo.yaml, to .gabo/review/ or to a path under review.human_only_paths is\n" +
 			"judged by the\n" +
 			"human_only_paths lock: at block it exits 1 with one \"✗ human_only_paths: <rule>\"\n" +
-			"line and its \"next: a human edits this path\" line; at ask it exits 3; at warn\n" +
+			"line and its \"next:\" line (the route a coder reads: a human edits this path, or the\n" +
+			"owner's main session of Claude Code, Codex or OpenCode does); at ask it exits 3; at warn\n" +
 			"it records and passes; off passes. A gabo.yaml that cannot be read blocks such\n" +
 			"a write. A coder write to an existing test file (*_test.go, *.test.*, *_test.*,\n" +
 			"or a path under test/ or tests/) that the merge base with origin/<integration_branch>\n" +
@@ -182,14 +184,17 @@ func NewCommand(factory Factory) *cobra.Command {
 			"Hook mode, gabo check --pre-command < tool-call.json, judges one shell call before\n" +
 			"it runs, for the engines' shell-call hooks. It takes no arguments and reads the\n" +
 			"hook's tool-call JSON from stdin: the command of tool_input.command (a string, or\n" +
-			"an argv read as one command line) and the agent_id of a subagent call. The\n" +
+			"an argv read as one command line), the agent_id of a subagent call and the\n" +
+			"workdir of tool_input.workdir (a string; the relative paths of the command are\n" +
+			"read from that folder, and a folder the guard cannot read blocks them). The\n" +
 			"shell_guard lock judges every command of the line (a list, a pipe, a substitution\n" +
 			"or a group), unwraps one level of sh -c or bash -c, and writes no project file.\n" +
 			"The release_gate lock judges a tag, a publish, a release and a merge into main in\n" +
 			"every agent session, and every merge in a coder session (it reads the base of a\n" +
 			"merge's pull request through gh; an unreadable base blocks the merge).\n" +
 			"The human_only_paths lock judges a coder session's write to a human-only path (a\n" +
-			"redirect target, or an operand of tee, sed -i, cp, mv or rm), to gabo.yaml and to\n" +
+			"redirect target, or an operand of tee, sed -i, cp, mv, ln or rm, or a pathspec of\n" +
+			"git restore, checkout, rm or mv; git restore --staged alone writes no path), to gabo.yaml and to\n" +
 			".gabo/review/ (built in, whether or not it is listed).\n" +
 			"Exit 0 with no output when the call passes; 1 with one \"✗ shell_guard: <rule>\"\n" +
 			"line and its \"next: <route>\" line per violation when it is blocked; 3 when the\n" +
@@ -390,7 +395,7 @@ func judgePreWrite(cmd *cobra.Command, factory Factory, paths []string) error {
 	if err != nil {
 		return &ExitError{Code: ExitUsage, Err: err}
 	}
-	return printWrites(cmd, rep, uc.JudgeWrites(paths, WriteCall{AgentID: agentID, Engine: uc.s.Engine, CanAsk: true, Gated: rep.Failed}))
+	return printWrites(cmd, rep, uc.JudgeWrites(paths, WriteCall{AgentID: agentID, Engine: uc.s.Engine, Session: uc.s.Session, CanAsk: true, Gated: rep.Failed}))
 }
 
 // printWrites prints the stage gate's blocked lines, then the human-only

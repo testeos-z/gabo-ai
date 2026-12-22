@@ -414,17 +414,47 @@ func shellCommandString(args []string) (string, bool) {
 // git's global options: -C <dir> and -c <name=value> take a value, the
 // others stand alone.
 func gitSubcommand(args []string) (string, []string, bool) {
+	g, ok := gitArgs(args)
+	return g.sub, g.rest, ok
+}
+
+// gitCall is git's command line read past its global options: the folders -C
+// names in order, whether --work-tree is given, and the subcommand with the
+// words after it.
+type gitCall struct {
+	dirs     []string
+	workTree bool
+	sub      string
+	rest     []string
+}
+
+// gitArgs reads git's global options: -C <dir> names a folder, --work-tree
+// names one the guard cannot read, and -c, --git-dir and --namespace take a
+// value the guard skips.
+func gitArgs(args []string) (gitCall, bool) {
+	var g gitCall
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
-		case a == "-C" || a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace":
+		case a == "-C":
+			if i+1 < len(args) {
+				g.dirs = append(g.dirs, args[i+1])
+			}
+			i++
+		case a == "--work-tree" || strings.HasPrefix(a, "--work-tree="):
+			g.workTree = true
+			if a == "--work-tree" {
+				i++
+			}
+		case a == "-c" || a == "--git-dir" || a == "--namespace":
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
-			return a, args[i+1:], true
+			g.sub, g.rest = a, args[i+1:]
+			return g, true
 		}
 	}
-	return "", nil, false
+	return gitCall{}, false
 }
 
 // judgeGit judges a git command by its subcommand.
