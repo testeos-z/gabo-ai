@@ -42,6 +42,18 @@ func (d Disk) Link(name, target string) error {
 	return d.replace(name, func(root *os.Root, tmp string) error { return root.Symlink(target, tmp) })
 }
 
+// Remove deletes the entry at name inside the project. A symlink there is
+// removed itself, never its target, and a path out of the project through
+// ".." or a symlinked directory is refused.
+func (d Disk) Remove(name string) error {
+	root, err := os.OpenRoot(d.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return root.Remove(name)
+}
+
 // NewLock returns the lock store of the project at root, confined like Disk.
 func NewLock(root string) agentslock.Store {
 	return agentslock.NewFileStore(confined{Disk{Root: root}}, "")

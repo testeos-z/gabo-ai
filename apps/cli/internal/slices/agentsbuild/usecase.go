@@ -71,6 +71,9 @@ type Set struct {
 	Files []File
 	// Notes are lines for the user, printed as "! <note>".
 	Notes []string
+	// Removals are the leftover gabo links Apply deletes, sorted. Their
+	// previous lock rows are already out of Previous.
+	Removals []string
 	// Edited are the paths of Files whose content on disk differs from its
 	// row in the last lock, sorted. Shared files are left out: users edit them.
 	Edited []string
@@ -129,7 +132,30 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	for _, r := range renderers {
 		paths = append(paths, r.Engine().SharedFiles...)
 	}
+	// The links step also reads every link path it may write or remove: the
+	// desired links of the engines in runtimes, and every entry of the
+	// managed skill dirs, so a leftover gabo link is seen even with no row.
+	for _, c := range desiredLinks(in.engines(), unionSkills(catalogSkills(in.Spec), mainSessionSkills(in.Spec), slotLinkNames(in)), true) {
+		paths = append(paths, c.Path)
+	}
+	for _, dir := range managedSkillDirs {
+		entries, err := fs.ReadDir(tree, dir)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return Inputs{}, err
+		}
+		for _, e := range entries {
+			paths = append(paths, path.Join(dir, e.Name()))
+		}
+	}
+	seen := map[string]bool{}
 	for _, p := range paths {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
 		n, err := readNode(tree, p)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -242,16 +268,22 @@ func Compute(in Inputs, only string) (Set, error) {
 		}
 		engines = []string{only}
 	}
+	var enginesBuilt []string
 	for _, name := range engines {
 		i := slices.IndexFunc(in.Renderers, func(r Renderer) bool { return r.Engine().Name == name })
 		if i < 0 {
 			set.note(name + ": renderer por conectar; its files were not built")
 			continue
 		}
+		enginesBuilt = append(enginesBuilt, name)
 		if err := set.render(in, in.Renderers[i]); err != nil {
 			return Set{}, fmt.Errorf("%s: %w", name, err)
 		}
 	}
+	// The links step: skill links and CLAUDE.md for the built engines, and
+	// the leftover gabo links to remove (S4, S13). It runs only for engines
+	// with a renderer, like their files.
+	set.links(in, in.engines(), enginesBuilt, only)
 	slices.SortFunc(set.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(set.Files); i++ {
 		if a, b := set.Files[i-1], set.Files[i]; a.Path == b.Path {
@@ -413,10 +445,11 @@ func InlineBody(prompt, engine string) string {
 	return common + "\n" + agents.NotesHeading + engine + "\n\n" + body
 }
 
-// Apply writes the files of set, then the lock. A failed write leaves the
-// lock as it was; an empty set writes nothing.
+// Apply writes the files of set, removes its leftover links, then writes
+// the lock. A failed write or removal leaves the lock as it was; an empty
+// set writes and removes nothing.
 func Apply(w Writer, lock agentslock.Store, set Set) error {
-	if len(set.Files) == 0 {
+	if len(set.Files) == 0 && len(set.Removals) == 0 {
 		return nil
 	}
 	rows := set.Rows()
@@ -435,6 +468,11 @@ func Apply(w Writer, lock agentslock.Store, set Set) error {
 		}
 		if err != nil {
 			return fmt.Errorf("write %s: %w", f.Path, err)
+		}
+	}
+	for _, p := range set.Removals {
+		if err := w.Remove(p); err != nil {
+			return fmt.Errorf("remove %s: %w", p, err)
 		}
 	}
 	return lock.Save(rows)
@@ -486,6 +524,9 @@ func readNode(tree fs.FS, name string) (Node, error) {
 	if info.Mode()&fs.ModeSymlink != 0 {
 		target, err := fs.ReadLink(tree, name)
 		return Node{Link: target}, err
+	}
+	if info.IsDir() {
+		return Node{Dir: true}, nil
 	}
 	data, err := fs.ReadFile(tree, name)
 	return Node{Data: data}, err

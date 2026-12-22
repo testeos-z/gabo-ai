@@ -116,8 +116,9 @@ func fileTree(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-// Intent 0047 S2, S12: the wired command writes the agent files of every
-// engine with a renderer and the lock, nothing else, and the same bytes twice.
+// Intent 0047 S2, S12, S4, S13: the wired command writes the agent files of
+// every engine with a renderer, the skill links and CLAUDE.md, and the
+// lock, nothing else, and the same bytes twice.
 func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	sandbox, project := agentsProject(t)
 	// One modeled Pi agent, so .pi/subagents.json has a gabo entry and a
@@ -138,6 +139,26 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 			want = append(want, e.dir+"/"+id+e.ext)
 		}
 	}
+	var specSkills []string
+	for _, a := range spec.Agents {
+		for _, name := range a.Skills {
+			if !slices.Contains(specSkills, name) {
+				specSkills = append(specSkills, name)
+			}
+		}
+	}
+	if spec.MainSession != nil {
+		for _, name := range spec.MainSession.Skills {
+			if !slices.Contains(specSkills, name) {
+				specSkills = append(specSkills, name)
+			}
+		}
+	}
+	for _, name := range specSkills {
+		want = append(want, ".claude/skills/"+name, ".agents/skills/"+name)
+	}
+	// The one configured slot (tasks) and OpenCode's reviewer-config link.
+	want = append(want, ".claude/skills/gabo-tasks", ".agents/skills/gabo-tasks", ".agents/skills/gabo-reviewer-config", "CLAUDE.md")
 	slices.Sort(want)
 
 	before := fileTree(t, sandbox)
@@ -197,7 +218,33 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	var locked []string
 	for _, r := range rows {
 		locked = append(locked, r.Path)
-		data := strings.TrimPrefix(first["project/"+r.Path], "file ")
+		entry := first["project/"+r.Path]
+		data, isLink := strings.CutPrefix(entry, "link ")
+		if !isLink {
+			data = strings.TrimPrefix(entry, "file ")
+		}
+		if r.Agent == "-" { // a link row (S4, S13)
+			if r.SHA256 != agentslock.Hash([]byte(data)) {
+				t.Errorf("lock row of %s does not match its link target", r.Path)
+			}
+			// The slot link gabo-tasks points at its adapter folder
+			// (.gabo/skills/tasks in this project), not at a skill of its
+			// own name.
+			targetOf := func(dir string) string {
+				name := strings.TrimPrefix(r.Path, dir+"/")
+				if name == "gabo-tasks" {
+					name = "tasks"
+				}
+				return "../../.gabo/skills/" + name
+			}
+			ownedLink := r.Path == "CLAUDE.md" && r.Engine == "claude" && data == "AGENTS.md" ||
+				strings.HasPrefix(r.Path, ".claude/skills/") && r.Engine == "claude" && data == targetOf(".claude/skills") ||
+				strings.HasPrefix(r.Path, ".agents/skills/") && r.Engine == "shared" && data == targetOf(".agents/skills")
+			if !ownedLink || r.GaboVersion != "1.2.3" || r.BodyMode != "" {
+				t.Errorf("link lock row = %+v", r)
+			}
+			continue
+		}
 		if engine, shared := sharedEngines[r.Path]; shared {
 			// A shared row hashes the agent's entry bytes in the file,
 			// not the whole file (S9, S12).
