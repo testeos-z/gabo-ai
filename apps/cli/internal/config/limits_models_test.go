@@ -67,6 +67,10 @@ func TestLoadLayersAllowedModels(t *testing.T) {
 				// The ignored value is gone before the scalar warnings run.
 				expected = slices.DeleteFunc(expected, func(p string) bool { return strings.HasPrefix(p, tc.warnFile+":") })
 			}
+			// A surviving engine form gives the intent 0047 S19 warning.
+			if strings.HasPrefix(got.Key, "models.claude.") {
+				expected = append(expected, roleModelsWarning)
+			}
 			warnings := withoutDeprecation(t, res.Warnings, expected)
 			if tc.warnKey == "" {
 				if len(warnings) != 0 {

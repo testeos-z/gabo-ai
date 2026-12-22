@@ -188,14 +188,18 @@ func TestScalarShorthandWarningText(t *testing.T) {
 	}
 }
 
-// 0034 behavior kept: a project with only engine-form keys, or none, warns of
-// nothing.
-func TestEngineFormAndNoKeysDoNotWarn(t *testing.T) {
+// A project with no role keys, or only engine-form effort, warns of nothing;
+// engine-form models give the one intent 0047 S19 warning and no scalar one.
+func TestEngineFormGivesNoScalarWarning(t *testing.T) {
 	t.Parallel()
-	for _, extra := range []string{"", "models:\n  claude:\n    coder: m\n"} {
+	for extra, want := range map[string][]string{
+		"":                                      nil,
+		"effort:\n  claude:\n    coder: high\n": nil,
+		"models:\n  claude:\n    coder: m\n":    {roleModelsWarning},
+	} {
 		res := resolveWith(t, with(extra), "", "")
-		if len(res.Warnings) != 0 {
-			t.Errorf("warnings = %q, want none for %q", res.Warnings, extra)
+		if !slices.Equal(res.Warnings, want) {
+			t.Errorf("warnings = %q, want %q for %q", res.Warnings, want, extra)
 		}
 	}
 }
