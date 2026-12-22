@@ -123,6 +123,9 @@ type UseCase struct {
 	config  config.Reader
 	user    UserFS
 	s       Settings
+	// locked holds the files a row of .gabo/agents.lock covers (intent 0047
+	// S12): their stamps are not compared and they are not pre-lock files.
+	locked map[string]bool
 }
 
 // NewUseCase wires the use case: project is rooted at the project directory
@@ -151,8 +154,13 @@ func (u *UseCase) Run() (Report, error) {
 	}
 	stamp, hasStamp := u.checkStamp(&r)
 	u.checkCatalogCopies(&r, stamp, hasStamp)
+	rows, present := u.readLock(&r)
+	u.locked = lockedPaths(rows)
 	if ok {
 		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
+			return Report{}, err
+		}
+		if err := u.checkLock(&r, cfg, rows, present); err != nil {
 			return Report{}, err
 		}
 		u.checkModelKeys(&r, res)
@@ -399,8 +407,12 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				continue
 			}
 			for _, name := range names {
-				if err := u.checkAgentVersion(r, id, rt, path.Join(dir, name), stamp, hasStamp); err != nil {
-					return err
+				// The stamp rule is for files built before the lock (S12); a
+				// locked file has no stamp and its hash is checked by checkLock.
+				if file := path.Join(dir, name); !u.locked[file] {
+					if err := u.checkAgentVersion(r, id, rt, file, stamp, hasStamp); err != nil {
+						return err
+					}
 				}
 				if err := u.checkAgentSkills(r, cfg, rt, spec, id, path.Join(dir, name)); err != nil {
 					return err

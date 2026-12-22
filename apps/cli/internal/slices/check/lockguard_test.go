@@ -75,14 +75,14 @@ func TestLockGuardOrphan(t *testing.T) {
 func TestLockGuardRowWithoutFile(t *testing.T) {
 	t.Parallel()
 	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": ""}), configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "✗ .claude/agents/alpha.md has a lock row for alpha but no file", "next: gabo agents build")
+	wantFailed(t, r, "✗ .claude/agents/alpha.md: lock row for alpha but no file", "next: gabo agents build")
 }
 
 // S16: a file whose bytes differ from its lock hash fails with a rebuild step.
 func TestLockGuardHashDiffers(t *testing.T) {
 	t.Parallel()
 	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "✗ .claude/agents/alpha.md differs from its lock hash", "next: gabo agents build")
+	wantFailed(t, r, "✗ .claude/agents/alpha.md: differs from its lock hash", "next: gabo agents build")
 }
 
 // S16: a spec agent of a runtime with no lock row fails with a rebuild step.
@@ -91,7 +91,7 @@ func TestLockGuardMissingRow(t *testing.T) {
 	proj := lockOnly(t, with(project(), map[string]string{".claude/agents/alpha.md": alphaBody, ".claude/agents/beta.md": betaBody}),
 		lockRow(".claude/agents/alpha.md", "alpha", alphaBody))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "✗ agent beta (claude) has no lock row", "why: .claude/agents/beta.md", "next: gabo agents build")
+	wantFailed(t, r, "✗ .claude/agents/beta.md: no lock row for agent beta (claude)", "next: gabo agents build")
 }
 
 // S12: a file built before the lock (a gabo-version stamp and no row) is

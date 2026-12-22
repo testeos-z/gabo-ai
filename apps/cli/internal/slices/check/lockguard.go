@@ -1,0 +1,156 @@
+package check
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+)
+
+// NextLockBuild follows an agent file that has no lock row, differs from its
+// row or lacks its file (intent 0047 S16).
+const NextLockBuild = "next: gabo agents build"
+
+// NextOrphan follows an engine agent file with no agents.yaml row (S16).
+const NextOrphan = "next: remove the file, then run gabo agents build"
+
+// readLock reads .gabo/agents.lock (intent 0047 S12). present is true only
+// for a lock that exists and parses: a project without one is judged by the
+// stamp rules alone, as before the lock, and an unreadable lock is one failed
+// line with no rows.
+func (u *UseCase) readLock(r *Report) (rows []agentslock.Row, present bool) {
+	b, err := fs.ReadFile(u.project, agentslock.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false
+	}
+	if err != nil {
+		r.fail("✗ cannot read "+agentslock.Path+": "+err.Error(), NextLockBuild)
+		return nil, false
+	}
+	rows, err = agentslock.Parse(b)
+	if err != nil {
+		r.fail("✗ "+err.Error(), NextLockBuild)
+		return nil, false
+	}
+	return rows, true
+}
+
+// lockedPaths is the set of files a lock row covers: their stamps are not
+// compared, the lock is their version (S12).
+func lockedPaths(rows []agentslock.Row) map[string]bool {
+	out := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		out[row.Path] = true
+	}
+	return out
+}
+
+// agentDirOf is the agent directory of one runtime.
+type agentDirOf struct{ rt, dir string }
+
+// agentDirsOf returns the agent directory of each runtime of the config, once
+// per directory, in runtime order; a runtime whose skill cannot be read is
+// reported by checkAgents and has none here.
+func (u *UseCase) agentDirsOf(cfg config.Config) []agentDirOf {
+	var out []agentDirOf
+	for _, rt := range runtimesOf(cfg) {
+		meta, ok := u.runtimeMeta(rt)
+		if !ok || meta.AgentDir == "" || !insideRepo(meta.AgentDir) {
+			continue
+		}
+		dir := path.Clean(meta.AgentDir)
+		if slices.ContainsFunc(out, func(d agentDirOf) bool { return d.dir == dir }) {
+			continue
+		}
+		out = append(out, agentDirOf{rt: rt, dir: dir})
+	}
+	return out
+}
+
+// gaboFile reports whether an agent file is gabo's: it has a lock row, or
+// carries a stamp of an old build, or the engine line of one, or the pointer
+// to its canonical prompt (intent 0047 S3, S16).
+func gaboFile(b []byte, locked bool) bool {
+	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || bytes.Contains(b, []byte(agentspec.PromptsDir+"/"))
+}
+
+// checkLock is the single-list guard on the lock (intent 0047 S12, S16). An
+// agent file with a gabo identity and no agents.yaml row is an orphan, with
+// or without a lock. With a lock (present), per agent directory: a spec agent
+// file with no lock row is not built by the lock, and a file built before the
+// lock (a stamp, no row) is only a warning; per lock row in an agent
+// directory: its file must exist and hash to the row.
+func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row, present bool) error {
+	catalog, err := fs.Sub(u.project, CatalogDir)
+	if err != nil {
+		return err
+	}
+	spec, err := agentspec.Load(catalog)
+	if err != nil {
+		return nil // reported by checkAgents
+	}
+	known := spec.IDs()
+	if spec.MainSession != nil {
+		known = append(known, spec.MainSession.ID)
+	}
+	dirs := u.agentDirsOf(cfg)
+	byPath := make(map[string]agentslock.Row, len(rows))
+	for _, row := range rows {
+		byPath[row.Path] = row
+	}
+	for _, d := range dirs {
+		files, err := u.agentFiles(d.dir)
+		if err != nil {
+			return err
+		}
+		ids := slices.Collect(maps.Keys(files))
+		slices.Sort(ids)
+		for _, id := range ids {
+			for _, name := range files[id] {
+				file := path.Join(d.dir, name)
+				b, err := fs.ReadFile(u.project, file)
+				if err != nil {
+					return fmt.Errorf("read %s: %w", file, err)
+				}
+				_, locked := byPath[file]
+				switch {
+				case slices.Contains(known, id):
+					if locked || !present {
+						continue
+					}
+					if versionLine(b) != "none" {
+						r.warn(file + " built before agents.lock")
+						continue
+					}
+					r.fail(fmt.Sprintf("✗ %s: no lock row for agent %s (%s)", file, id, d.rt), NextLockBuild)
+				case slices.Contains(formerAgentIDs, id):
+					// checkFormerAgents reports a former agent's file.
+				case gaboFile(b, locked):
+					r.fail("✗ orphan agent file: "+file, NextOrphan)
+				}
+			}
+		}
+	}
+	for _, row := range rows {
+		if !present || row.Agent == "-" || !slices.ContainsFunc(dirs, func(d agentDirOf) bool { return d.dir == path.Dir(row.Path) }) {
+			continue
+		}
+		b, err := fs.ReadFile(u.project, row.Path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			r.fail("✗ "+row.Path+": lock row for "+row.Agent+" but no file", NextLockBuild)
+		case err != nil:
+			return fmt.Errorf("read %s: %w", row.Path, err)
+		case agentslock.Hash(b) != row.SHA256:
+			r.fail("✗ "+row.Path+": differs from its lock hash", NextLockBuild)
+		}
+	}
+	return nil
+}
