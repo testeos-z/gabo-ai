@@ -1,0 +1,207 @@
+package initcmd
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild/agentsbuildtest"
+)
+
+const (
+	migGabo = "runtimes:\n  coder: claude\n  reviewer: session\n  assistant: claude\n" +
+		"repo:\n  name: acme/app\n  integration_branch: dev\n" +
+		"review:\n  checks: [\"true\"]\n  human_only_paths: [gabo.yaml]\ncoder:\n  login: bot\nparallelism: 1\n" +
+		"slots:\n  tasks:\n    adapter: .gabo/skills/tasks/SKILL.md\n"
+	migSpec = `agents:
+  - id: gabo-worker-coder
+    role: Codes one task.
+    skills: [gabo-coder]
+    tools: [read, shell]
+    launched_by: main-session
+    template: agents/gabo-worker-coder.md
+main_session:
+  id: gabo-assistant
+  role: Talks to the owner.
+  skills: [gabo-cycle]
+  template: agents/gabo-assistant.md
+  block: agents/block.md
+`
+	migWorkerRel = ".claude/agents/gabo-worker-coder.md"
+	migStampedV  = "---\nname: gabo-worker-coder\ngabo-version: 0.22.0\n---\nold body\n"
+	migStampAt   = "20261222T100000Z"
+	migBackupDir = ".gabo/backup/agents-" + migStampAt
+)
+
+// migTree is a project's recipe and gabo.yaml, plus extra files, as the build reads it.
+func migTree(extra map[string]string) fstest.MapFS {
+	files := map[string]string{
+		"gabo.yaml": migGabo,
+		".gabo/skills/gabo-agent-templates/agents.yaml":                 migSpec,
+		".gabo/skills/gabo-agent-templates/agents/gabo-worker-coder.md": "x",
+		".gabo/skills/gabo-agent-templates/agents/gabo-assistant.md":    "x",
+		".gabo/skills/gabo-agent-templates/agents/block.md":             "x",
+		".gabo/skills/gabo-coder/SKILL.md":                              "x",
+		".gabo/skills/gabo-cycle/SKILL.md":                              "x",
+		".gabo/agents/gabo-worker-coder.md":                             "RULE coder.\n",
+		".gabo/agents/gabo-assistant.md":                                "RULE assistant.\n",
+	}
+	for k, v := range extra {
+		files[k] = v
+	}
+	tree := fstest.MapFS{}
+	for k, v := range files {
+		tree[k] = &fstest.MapFile{Data: []byte(v), Mode: 0o644}
+	}
+	return tree
+}
+
+// migLockBytes is the lock file of the given rows.
+func migLockBytes(t *testing.T, rows ...agentslock.Row) []byte {
+	t.Helper()
+	data, err := agentslock.Encode(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// migWorkerRow is the lock row init wrote for the worker file with the bytes "old body".
+func migWorkerRow() agentslock.Row {
+	return agentslock.Row{
+		Path: migWorkerRel, Engine: "claude", Agent: "gabo-worker-coder", GaboVersion: "0.22.0",
+		RecipeHash: agentslock.Hash([]byte("recipe")), SHA256: agentslock.Hash([]byte("old body")),
+		BodyMode: agentslock.Pointer,
+	}
+}
+
+// migUseCase is the init use case with the agent step over tree; the store
+// holds the project's gabo.yaml and every other file init writes.
+func migUseCase(t *testing.T, tree fstest.MapFS, s *memStore, replacePrelock bool) *UseCase {
+	t.Helper()
+	lock := tree[agentslock.Path]
+	var data []byte
+	if lock != nil {
+		data = lock.Data
+	}
+	return NewUseCase(s, catalog, Settings{
+		ProjectDir: root, Version: "0.23.0",
+		Agents: &Agents{
+			Tree:           tree,
+			Out:            &agentsbuildtest.Project{Tree: tree},
+			Lock:           &kerneltest.AgentsLock{Data: data},
+			Renderers:      []agentsbuild.Renderer{agentsbuildtest.NewRenderer("claude")},
+			ReplacePrelock: replacePrelock,
+			Now:            func() time.Time { return time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC) },
+		},
+	})
+}
+
+func TestAgentStepKeepsEditedFileWithWarning(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{
+		migWorkerRel:    "hand edited\n",
+		agentslock.Path: string(migLockBytes(t, migWorkerRow())),
+	})
+	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
+	if st.Failed || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept file and no failure", st)
+	}
+	want := "! " + migWorkerRel + " edited since the last build; left unchanged"
+	if !slices.Contains(st.Lines, want) {
+		t.Fatalf("lines = %v, want %q", st.Lines, want)
+	}
+	if got := string(tree[migWorkerRel].Data); got != "hand edited\n" {
+		t.Fatalf("edited file was overwritten: %q", got)
+	}
+}
+
+func TestAgentStepKeepsPrelockFileWithoutFlag(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{migWorkerRel: migStampedV})
+	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
+	if st.Failed || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept pre-lock file", st)
+	}
+	if !slices.ContainsFunc(st.Lines, func(l string) bool {
+		return strings.HasPrefix(l, "! "+migWorkerRel+" built before agents.lock")
+	}) {
+		t.Fatalf("lines = %v, want the built-before-agents.lock warning", st.Lines)
+	}
+	if got := string(tree[migWorkerRel].Data); got != migStampedV {
+		t.Fatalf("pre-lock file changed without the flag: %q", got)
+	}
+}
+
+func TestAgentStepReplacesPrelockFileWithFlagAndBacksItUp(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{migWorkerRel: migStampedV})
+	s := newStore(map[string]string{})
+	st := migUseCase(t, tree, s, true).agentStep("0.23.0")
+	if st.Failed || st.Kept != 0 {
+		t.Fatalf("step = %+v, want the pre-lock file replaced", st)
+	}
+	if got := string(tree[migBackupDir+"/"+migWorkerRel].Data); got != migStampedV {
+		t.Fatalf("backup = %q, want the old bytes under %s", got, migBackupDir)
+	}
+	if got := string(tree[migWorkerRel].Data); got == migStampedV {
+		t.Fatal("pre-lock file was not replaced with the flag")
+	}
+	if !strings.Contains(s.Files[gitignorePath], ".gabo/backup/\n") {
+		t.Fatalf(".gitignore = %q, want a .gabo/backup/ line", s.Files[gitignorePath])
+	}
+}
+
+func TestAgentStepSkipsWithoutAgents(t *testing.T) {
+	t.Parallel()
+	st := NewUseCase(newStore(map[string]string{}), catalog, Settings{ProjectDir: root}).agentStep("0.23.0")
+	if st.Failed || st.Kept != 0 || len(st.Lines) != 0 {
+		t.Fatalf("step without Agents = %+v, want nothing", st)
+	}
+}
+
+// A gabo.yaml or recipe that cannot build is a warning, as the engine step
+// is lenient about a partial config: init keeps its exit code (intent 0047 S15).
+func TestAgentStepMissingRecipeIsAWarningNotAFailure(t *testing.T) {
+	t.Parallel()
+	tree := fstest.MapFS{"gabo.yaml": {Data: []byte(migGabo)}}
+	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
+	if st.Failed || len(st.Lines) != 1 || !strings.HasPrefix(st.Lines[0], "! agents: not built: ") {
+		t.Fatalf("step = %+v, want one ! agents line and no failure", st)
+	}
+}
+
+func TestAgentStepSummaryCountsKeptFilesAtTheEnd(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{
+		migWorkerRel:    "hand edited\n",
+		agentslock.Path: string(migLockBytes(t, migWorkerRow())),
+	})
+	s := newStore(map[string]string{root + "/gabo.yaml": migGabo})
+	out, err := migUseCase(t, tree, s, false).withEngines(nil, true, version{0, 23, 0})
+	if err != nil {
+		t.Fatalf("withEngines: %v", err)
+	}
+	if len(out.Lines) == 0 || out.Lines[len(out.Lines)-1] != keptLine(1) {
+		t.Fatalf("last line = %q, want %q", out.Lines[len(out.Lines)-1], keptLine(1))
+	}
+}
+
+func TestGitignoreBackupLineIsAddedOnce(t *testing.T) {
+	t.Parallel()
+	s := newStore(map[string]string{})
+	u := NewUseCase(s, catalog, Settings{ProjectDir: root})
+	for range 2 {
+		if _, err := u.addGitignoreLine(".gabo/backup/"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := s.Files[gitignorePath]; got != ".gabo/backup/\n" {
+		t.Fatalf(".gitignore = %q, want one .gabo/backup/ line", got)
+	}
+}

@@ -7,7 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
 
 // Factory builds the init run lazily, so help never touches the filesystem.
@@ -16,7 +18,7 @@ type Factory func(ctx context.Context) (*Init, error)
 // NewCommand builds the `init` driving adapter. Its only flag is --yes, which
 // counts as no answer to the star and badge question (intent 0037 S11).
 func NewCommand(factory Factory) *cobra.Command {
-	var yes bool
+	var yes, replacePrelock bool
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Install the reviewer skill and copy the gabo skill catalog into this project",
@@ -62,12 +64,21 @@ func NewCommand(factory Factory) *cobra.Command {
 			"offers once to turn it on (yes by Enter): only after yes does it write the setting with gh api,\n" +
 			"read it back and record repo.delete_branch_on_merge; a no is recorded and nothing changes on the\n" +
 			"host; --yes, CI or piped input asks nothing and writes nothing.\n" +
-			"init never creates or edits " + ConfigFile + " or the user config.",
+			"init never creates or edits " + ConfigFile + " or the user config.\n" +
+			"With a valid " + ConfigFile + " it also renders the agent files of runtimes before the engine step,\n" +
+			"and migrates them with " + agentslock.Path + ": a file whose bytes match its lock row is replaced; an\n" +
+			"edited one is kept with a ! line; a stamped agent file with no lock row is kept with a ! line, and with\n" +
+			"--replace-prelock it is copied to " + agentsbuild.BackupDir("<timestamp>") + "/ and replaced. " + backupIgnore + " is\n" +
+			"added to .gitignore when a copy is made. A closing line says how many files were kept; the exit code\n" +
+			"does not change for kept files.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			uc, err := factory(cmd.Context())
 			if err != nil {
 				return err
+			}
+			if uc.Catalog != nil {
+				uc.Catalog.SetReplacePrelock(replacePrelock)
 			}
 			out, err := uc.Run(cmd.Context())
 			w := cmd.OutOrStdout()
@@ -112,5 +123,6 @@ func NewCommand(factory Factory) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star and badge question and the delete-branch-on-merge offer")
+	cmd.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+agentsbuild.BackupDir("<timestamp>"))
 	return cmd
 }

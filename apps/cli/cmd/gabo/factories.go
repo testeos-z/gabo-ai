@@ -19,6 +19,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/setupprompt"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
+	buildadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/basecommit"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check/adapters/gitindex"
@@ -101,6 +102,12 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			GH:          discoveryadapters.GH{Runner: runner, Dir: project},
 			Host:        discoveryadapters.GH{Runner: runner, Dir: project},
 		}
+		// The agent step reads the project through a root, so a link inside it
+		// never leads out of the project (intent 0047 S15).
+		tree, err := os.OpenRoot(project)
+		if err != nil {
+			return nil, err
+		}
 		return &initcmd.Init{
 			Updater:   updater,
 			Discovery: discovery,
@@ -114,6 +121,10 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			Catalog: initcmd.NewUseCase(osfs.FS{}, toFiles(embedded, ""), initcmd.Settings{
 				ProjectDir: project, Version: version, SetupPrompt: setupprompt.Text,
 				Pi: piProbe{project: project}, Prompts: prompts,
+				Agents: &initcmd.Agents{
+					Tree: tree.FS(), Out: buildadapters.Disk{Root: project},
+					Lock: buildadapters.NewLock(project), Renderers: buildadapters.Renderers(),
+				},
 			}),
 		}, nil
 	}
