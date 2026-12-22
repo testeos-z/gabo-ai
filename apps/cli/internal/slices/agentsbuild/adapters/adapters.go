@@ -1,0 +1,64 @@
+// Package adapters holds the driven adapters of the agents build: the project
+// on disk and one renderer per engine.
+package adapters
+
+import (
+	"os"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
+)
+
+var renderers []agentsbuild.Renderer
+
+// register adds an engine's renderer. Each engine file calls it from its own
+// init, so adding an engine changes no other file.
+func register(r agentsbuild.Renderer) { renderers = append(renderers, r) }
+
+// Renderers returns the registered renderers by engine name.
+func Renderers() []agentsbuild.Renderer {
+	out := slices.Clone(renderers)
+	slices.SortFunc(out, func(a, b agentsbuild.Renderer) int { return strings.Compare(a.Engine().Name, b.Engine().Name) })
+	return out
+}
+
+// Disk writes into the project at Root and never outside it, not even through
+// a symlinked directory.
+type Disk struct{ Root string }
+
+var _ agentsbuild.Writer = Disk{}
+
+// Write replaces the file at name; a symlink there is replaced, not followed.
+func (d Disk) Write(name string, data []byte) error {
+	return d.replace(name, func(root *os.Root, tmp string) error { return root.WriteFile(tmp, data, 0o644) })
+}
+
+// Link replaces name with a symlink to target.
+func (d Disk) Link(name, target string) error {
+	return d.replace(name, func(root *os.Root, tmp string) error { return root.Symlink(target, tmp) })
+}
+
+// replace creates the new entry beside name and renames it into place, so name
+// never holds a partial file.
+func (d Disk) replace(name string, create func(root *os.Root, tmp string) error) error {
+	root, err := os.OpenRoot(d.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+		return err
+	}
+	tmp := name + ".gabo-tmp"
+	_ = root.Remove(tmp) // left by an interrupted build
+	if err := create(root, tmp); err != nil {
+		return err
+	}
+	if err := root.Rename(tmp, name); err != nil {
+		_ = root.Remove(tmp)
+		return err
+	}
+	return nil
+}

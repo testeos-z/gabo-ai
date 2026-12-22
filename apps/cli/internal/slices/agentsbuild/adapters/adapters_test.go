@@ -1,0 +1,98 @@
+package adapters
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func readFile(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestDiskWritesFilesAndLinksWithTheirParents(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	d := Disk{Root: root}
+	for _, data := range []string{"long first content", "two"} {
+		if err := d.Write(".claude/agents/a.md", []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := readFile(t, filepath.Join(root, ".claude/agents/a.md")); got != "two" {
+		t.Fatalf("file = %q", got)
+	}
+	for range 2 { // a rerun replaces the link
+		if err := d.Link(".agents/skills/x", "../../.gabo/skills/x"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := os.Readlink(filepath.Join(root, ".agents/skills/x")); err != nil || got != "../../.gabo/skills/x" {
+		t.Fatalf("link = %q, %v", got, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, ".claude/agents"))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("leftover temp files: %v, %v", entries, err)
+	}
+}
+
+// A link at an agent path is replaced; its target, which gabo does not own,
+// keeps its bytes.
+func TestDiskReplacesALinkInsteadOfItsTarget(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	target := filepath.Join(root, "mine.md")
+	if err := os.WriteFile(target, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("mine.md", filepath.Join(root, "a.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Disk{Root: root}).Write("a.md", []byte("gabo")); err != nil {
+		t.Fatal(err)
+	}
+	if readFile(t, target) != "mine" || readFile(t, filepath.Join(root, "a.md")) != "gabo" {
+		t.Fatal("the write followed the link")
+	}
+}
+
+func TestDiskNeverLeavesTheProject(t *testing.T) {
+	t.Parallel()
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	d := Disk{Root: root}
+	if d.Write(".claude/a.md", nil) == nil || d.Write("../a.md", nil) == nil || d.Link(".claude/a.md", "x") == nil {
+		t.Fatal("a write left the project")
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatalf("outside dir holds %v", entries)
+	}
+}
+
+// TestRenderersOwnTheirD3Paths pins each registered renderer to the agent
+// directory and extension of its engine (intent 0047 D3).
+func TestRenderersOwnTheirD3Paths(t *testing.T) {
+	t.Parallel()
+	owned := map[string][2]string{
+		"claude": {".claude/agents", ".md"}, "opencode": {".opencode/agents", ".md"},
+		"codex": {".codex/agents", ".toml"}, "pi": {".pi/agents", ".md"},
+	}
+	seen := map[string]bool{}
+	for _, r := range Renderers() {
+		e := r.Engine()
+		if seen[e.Name] {
+			t.Errorf("two renderers for %s", e.Name)
+		}
+		seen[e.Name] = true
+		if want, ok := owned[e.Name]; !ok || want != [2]string{e.AgentDir, e.Ext} {
+			t.Errorf("%s renders %s/*%s, want %v", e.Name, e.AgentDir, e.Ext, want)
+		}
+	}
+}

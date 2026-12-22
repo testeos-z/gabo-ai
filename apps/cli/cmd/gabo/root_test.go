@@ -26,7 +26,7 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	if want := []string{"check", "config", "engines", "init", "outcome", "prompt", "reviewer", "update", "version", "worker"}; !slices.Equal(got, want) {
+	if want := []string{"agents", "check", "config", "engines", "init", "outcome", "prompt", "reviewer", "update", "version", "worker"}; !slices.Equal(got, want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}
 	var out bytes.Buffer
