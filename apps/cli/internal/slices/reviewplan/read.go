@@ -20,12 +20,25 @@ type Result struct {
 	BaseCommit string
 	HeadCommit string
 	Plan       Plan
+	// Worker is the worker profile of the PR body; nil when no body was given.
+	Worker *Worker
 }
 
 // Read resolves both refs, reads the policy at base, lists the changes of the
 // range and builds the plan. An unknown ref, a missing or invalid policy at
 // base, or an unreadable change list is an error.
 func (r Reader) Read(base, head string) (Result, error) {
+	return r.read(base, head, nil)
+}
+
+// ReadPR is Read for a PR with its body: the review type of the worker profile
+// the body names joins the rubrics (S7, D5). It only adds a rubric. A project
+// without review.profiles is reviewed as before (S14).
+func (r Reader) ReadPR(base, head, body string) (Result, error) {
+	return r.read(base, head, &body)
+}
+
+func (r Reader) read(base, head string, body *string) (Result, error) {
 	baseCommit, err := r.Repo.Commit(base)
 	if err != nil {
 		return Result{}, err
@@ -46,9 +59,18 @@ func (r Reader) Read(base, head string) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("changes of %s..%s: %w", base, head, err)
 	}
-	plan, err := Build(Input{Checks: cfg.Review.Checks, Profiles: cfg.Review.Profiles, Changes: changes})
+	in := Input{Checks: cfg.Review.Checks, Profiles: cfg.Review.Profiles, Changes: changes}
+	var worker *Worker
+	if body != nil {
+		w := Worker{Note: "no review.profiles"}
+		if len(in.Profiles) > 0 {
+			w = r.readWorker(baseCommit, *body)
+		}
+		worker, in.WorkerReview = &w, w.rubric()
+	}
+	plan, err := Build(in)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit, Plan: plan}, nil
+	return Result{Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit, Plan: plan, Worker: worker}, nil
 }

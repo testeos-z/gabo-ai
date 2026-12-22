@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,7 +16,7 @@ import (
 // PlanVersion is the version field of the `reviewer plan --json` object (intent 0046 S10).
 const PlanVersion = 1
 
-// NewPlanCommand builds `reviewer plan --base <ref> --head <ref> [--json]`, which
+// NewPlanCommand builds `reviewer plan --base <ref> --head <ref> [--pr-body <file>] [--json]`, which
 // prints the review plan of a commit range and runs no check (intent 0046 S10).
 func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 	cmd := &cobra.Command{
@@ -24,6 +25,8 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 		Long: "Print the review plan of the range base..head: the matched profiles, the checks\n" +
 			"that run, the checks skipped with their reasons, the full-list reason when the\n" +
 			"plan cannot narrow, and the rubrics. The policy is gabo.yaml at the base commit.\n" +
+			"--pr-body names a file with the PR body: its line \"worker profile: <profile>\" adds\n" +
+			"the review type that profile declares at the base commit, and never removes one.\n" +
 			"--json prints the same content as one object with a version field.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
@@ -31,7 +34,7 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 			base, _ := c.Flags().GetString("base")
 			head, _ := c.Flags().GetString("head")
 			asJSON, _ := c.Flags().GetBool("json")
-			res, err := reader.Read(base, head)
+			res, err := readPlan(c, reader, base, head)
 			if err != nil {
 				return err
 			}
@@ -47,10 +50,23 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 	}
 	cmd.Flags().String("base", "", "base ref: the policy is read at its commit")
 	cmd.Flags().String("head", "", "head ref of the range")
+	cmd.Flags().String("pr-body", "", "file with the PR body, read for its worker profile line")
 	cmd.Flags().Bool("json", false, "print one JSON object with a version field")
 	_ = cmd.MarkFlagRequired("base")
 	_ = cmd.MarkFlagRequired("head")
 	return cmd
+}
+
+func readPlan(c *cobra.Command, reader reviewplan.Reader, base, head string) (reviewplan.Result, error) {
+	if !c.Flags().Changed("pr-body") {
+		return reader.Read(base, head)
+	}
+	file, _ := c.Flags().GetString("pr-body")
+	body, err := os.ReadFile(file)
+	if err != nil {
+		return reviewplan.Result{}, fmt.Errorf("read the PR body: %w", err)
+	}
+	return reader.ReadPR(base, head, string(body))
 }
 
 // planView is the content both the text and the JSON output print.
@@ -66,6 +82,14 @@ type planView struct {
 	Rubrics    []string    `json:"rubrics"`
 	Checks     []checkView `json:"checks"`
 	Skipped    []skipView  `json:"skipped"`
+	Worker     *workerView `json:"worker,omitempty"`
+}
+
+// workerView is the worker profile of the PR body; note is why it was not used.
+type workerView struct {
+	Profile string `json:"profile"`
+	Review  string `json:"review"`
+	Note    string `json:"note"`
 }
 
 type checkView struct {
@@ -93,6 +117,10 @@ func newPlanView(res reviewplan.Result) planView {
 		Rubrics:    nonNil(p.Rubrics),
 		Checks:     []checkView{},
 		Skipped:    []skipView{},
+	}
+	if res.Worker != nil {
+		w := workerView(*res.Worker)
+		v.Worker = &w
 	}
 	for _, c := range p.Checks {
 		v.Checks = append(v.Checks, checkViewOf(c))
@@ -131,6 +159,11 @@ func writePlanText(w io.Writer, v planView) {
 		fmt.Fprintln(w, "full review: no")
 	}
 	fmt.Fprintf(w, "rubrics: %s\n", listOrNone(v.Rubrics))
+	if v.Worker != nil && v.Worker.Note != "" {
+		fmt.Fprintf(w, "worker profile: not used (%s)\n", v.Worker.Note)
+	} else if v.Worker != nil {
+		fmt.Fprintf(w, "worker profile: %s (%s)\n", v.Worker.Profile, v.Worker.Review)
+	}
 	fmt.Fprintln(w, "checks to run:")
 	if len(v.Checks) == 0 {
 		fmt.Fprintln(w, "  none")

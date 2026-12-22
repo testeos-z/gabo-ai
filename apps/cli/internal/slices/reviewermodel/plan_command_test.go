@@ -133,3 +133,53 @@ func TestPlanFailsOnAnUnknownRef(t *testing.T) {
 		t.Fatalf("plan error = %v, output %q; want an error that names nope", err, out)
 	}
 }
+
+// S7: --pr-body joins the review type of the worker profile read at the base,
+// through the real command and git.
+func TestPlanReadsTheWorkerProfileOfThePRBody(t *testing.T) {
+	t.Parallel()
+	dir := planFixture(t)
+	put := func(name, body string) {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	planGit(t, dir, "switch", "-q", "main")
+	put(".gabo/skills/gabo-agent-templates/agents.yaml", "agents:\n  - id: gabo-worker-design\n    skills: [gabo-profile-design]\n    profile: design\n")
+	put(".gabo/skills/gabo-profile-design/SKILL.md", "Review type: gabo-review-design\n")
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "profiles")
+	body := filepath.Join(t.TempDir(), "body.md")
+	run := func(text string) string {
+		t.Helper()
+		if err := os.WriteFile(body, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := runPlan(t, dir, "--base", "main", "--head", "feat", "--pr-body", body)
+		if err != nil {
+			t.Fatalf("plan: %v\n%s", err, out)
+		}
+		return out
+	}
+	out := run("Refs #1\r\nworker profile: design\r\n")
+	for _, want := range []string{"rubrics: gabo-review-rubric, gabo-review-design\n", "worker profile: design (gabo-review-design)\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	out = run("worker profile: ../../x\n")
+	for _, want := range []string{"rubrics: gabo-review-rubric\n", "worker profile: not used (the worker profile name is not valid)\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	out, err := runPlan(t, dir, "--base", "main", "--head", "feat")
+	if err != nil || strings.Contains(out, "worker profile") {
+		t.Errorf("without --pr-body the output names no worker profile: %v\n%s", err, out)
+	}
+}
