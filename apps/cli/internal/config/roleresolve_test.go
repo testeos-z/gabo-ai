@@ -178,13 +178,21 @@ func TestResolveRoleFromASingleFile(t *testing.T) {
 	}
 }
 
-// S14: the warning names the scalar key, the file and the engine form.
+// S14: the warning names the scalar key, the file and what replaces it: the
+// engine form for effort and provider, the tier keys for models, whose engine
+// form is deprecated too (intent 0047 S19).
 func TestScalarShorthandWarningText(t *testing.T) {
 	t.Parallel()
-	res := resolveWith(t, with("runtimes:\n  coder: codex\nmodels:\n  coder: m\n"), "", "")
-	want := projectFile + ": key \"models.coder\" is deprecated: use models.codex.coder"
-	if len(res.Warnings) != 1 || res.Warnings[0] != want {
-		t.Errorf("warnings = %q, want [%q]", res.Warnings, want)
+	for key, use := range map[string]string{
+		"models":   "models.agents and models.tiers",
+		"effort":   "effort.codex.coder",
+		"provider": "provider.codex.coder",
+	} {
+		res := resolveWith(t, with("runtimes:\n  coder: codex\n"+key+":\n  coder: m\n"), "", "")
+		want := projectFile + ": key \"" + key + ".coder\" is deprecated: use " + use
+		if len(res.Warnings) != 1 || res.Warnings[0] != want {
+			t.Errorf("warnings = %q, want [%q]", res.Warnings, want)
+		}
 	}
 }
 

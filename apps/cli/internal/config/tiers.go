@@ -58,7 +58,11 @@ type TierResolution struct {
 // engine; an unmapped tier resolves to session with a warning.
 // Resolution.ResolveAgent also reads the deprecated role keys.
 func (m ModelValues) ResolveAgent(id, engine string) TierResolution {
-	tier := m.Agents[id]
+	return m.ResolveTier(m.Agents[id], engine)
+}
+
+// ResolveTier returns the model a tier maps to on engine; "" is session.
+func (m ModelValues) ResolveTier(tier, engine string) TierResolution {
 	if tier == "" || tier == TierSession {
 		return TierResolution{Model: TierSession, Tier: TierSession}
 	}

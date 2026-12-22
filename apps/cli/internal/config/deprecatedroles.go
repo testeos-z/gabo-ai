@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // Deprecated role models and the Claude alias rule (intent 0047 S8, S19, D13).
@@ -24,17 +26,42 @@ var ClaudeTierAliases = []string{"haiku", "sonnet", "opus", "inherit"}
 // role value with its 0035 fallbacks (ResolveRole), else session. A deprecated
 // value has no Tier; Key names the key that set it.
 func (r Resolution) ResolveAgent(id, engine string) TierResolution {
-	m := r.Config.Models
+	return r.resolveAgent(r.Config.Models, id, engine, false)
+}
+
+// ResolveTeamAgent is ResolveAgent from the team layer alone (gabo.yaml, or
+// the one --config file): the only model a rendered file may carry (intent
+// 0047 S8), never a user-layer value.
+func (r Resolution) ResolveTeamAgent(id, engine string) TierResolution {
+	return r.resolveAgent(r.teamModels(), id, engine, true)
+}
+
+// teamModels decodes the models block of the team layer's document.
+func (r Resolution) teamModels() ModelValues {
+	var m ModelValues
+	for i, l := range r.Layers {
+		if !l.Found || i >= len(r.docs) || (l.Name != LayerProject && l.Name != LayerFlag) {
+			continue
+		}
+		if b, err := yaml.Marshal(r.docs[i]["models"]); err == nil {
+			// The layer already passed its schema, so this cannot fail.
+			_ = yaml.Unmarshal(b, &m)
+		}
+	}
+	return m
+}
+
+func (r Resolution) resolveAgent(m ModelValues, id, engine string, teamOnly bool) TierResolution {
 	role, isAgent := agentRole(id)
 	if m.Agents[id] != "" || !isAgent {
 		return m.ResolveAgent(id, engine)
 	}
-	v := r.ResolveRole(KindModels, engine, role)
+	v := r.resolveRole(KindModels, engine, role, teamOnly)
 	if v.Value == "" {
 		return m.ResolveAgent(id, engine)
 	}
 	if engine == "opencode" {
-		model, ok := r.opencodeModel(role, v.Value, false)
+		model, ok := r.opencodeModel(role, v.Value, teamOnly)
 		if !ok {
 			return TierResolution{Model: TierSession, Warning: fmt.Sprintf("%s: %s has no provider", v.Key, v.Value)}
 		}
