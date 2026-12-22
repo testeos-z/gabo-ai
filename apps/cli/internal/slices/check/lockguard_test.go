@@ -101,9 +101,31 @@ func TestLockGuardPreLockOnly(t *testing.T) {
 	proj := with(lockedProject(t, nil), map[string]string{".claude/agents/beta.md": "---\nname: beta\ngabo-version: 1.0.0\n---\nbody\n"})
 	proj = lockOnly(t, proj, lockRow(".claude/agents/alpha.md", "alpha", alphaBody))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "! .claude/agents/beta.md built before agents.lock", "✗ agent beta built with 1.0.0, catalog is 1.2.3: ask your agent to rebuild")
+	wantFailed(t, r, "✗ .claude/agents/beta.md: built before agents.lock", "next: gabo agents build", "✗ agent beta built with 1.0.0, catalog is 1.2.3: ask your agent to rebuild")
 	if strings.Contains(joined(r), "✗ agent alpha (claude): no gabo-version line") {
 		t.Fatalf("a locked file gets the stamp rule:\n%s", joined(r))
+	}
+}
+
+// S16: an engine file with the pointer of a rendered agent and no row is an
+// orphan, even with no stamp and no lock.
+func TestLockGuardOrphanPointerIdentity(t *testing.T) {
+	t.Parallel()
+	const pointer = "You are gabo-old (old). Engine: claude. Before any other step, read and follow .gabo/agents/gabo-old.md, including its \"Engine notes: claude\" section.\n"
+	proj := with(project(), map[string]string{".claude/agents/gabo-old.md": pointer})
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	wantFailed(t, r, "✗ orphan agent file: .claude/agents/gabo-old.md", "next: remove the file, then run gabo agents build")
+}
+
+// S16: a hand-written file that only mentions the canonical prompts is the
+// user's, not gabo's, and is no orphan.
+func TestLockGuardHandWrittenFileIsNotOrphan(t *testing.T) {
+	t.Parallel()
+	const notes = "# My notes\nSee .gabo/agents/alpha.md for the canonical rules.\n"
+	proj := with(project(), map[string]string{".claude/agents/notes.md": notes})
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	if strings.Contains(joined(r), "orphan agent file") {
+		t.Fatalf("a hand-written file is reported as an orphan:\n%s", joined(r))
 	}
 }
 
