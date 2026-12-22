@@ -109,6 +109,8 @@ func TestClaudeToolsFollowTheCapabilities(t *testing.T) {
 		"each capability": {[]string{"spawn", "skills", "web", "memory", "shell", "edit", "search", "read", "git", "tracker", "repository-host"},
 			"Read, Grep, Glob, Edit, Write, Bash, mcp__engram__*, WebFetch, WebSearch, Skill, Agent", nil},
 		"no spawn": {[]string{"read"}, "Read", nil},
+		"coder with spawn": {[]string{"read", "search", "edit", "shell", "git", "tracker", "repository-host", "skills", "spawn"},
+			"Read, Grep, Glob, Edit, Write, Bash, Skill, Agent", nil},
 		"shell reaches git": {[]string{"shell"}, "Bash",
 			[]string{"claude cannot restrict git", "claude cannot restrict tracker", "claude cannot restrict repository-host"}},
 		"git reaches the shell": {[]string{"git", "tracker", "repository-host"}, "Bash", []string{"claude cannot restrict shell"}},

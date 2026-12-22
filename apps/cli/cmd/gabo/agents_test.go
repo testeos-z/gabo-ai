@@ -184,6 +184,13 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 		if data := strings.TrimPrefix(first["project/"+r.Path], "file "); r.SHA256 != agentslock.Hash([]byte(data)) {
 			t.Errorf("lock row of %s does not match its bytes", r.Path)
 		}
+		owned := false
+		for _, e := range builtEngines {
+			owned = owned || r.Engine == e.name && r.Path == e.dir+"/"+r.Agent+e.ext
+		}
+		if !owned || r.GaboVersion != "1.2.3" || r.BodyMode != agentslock.Pointer {
+			t.Errorf("lock row = %+v", r)
+		}
 	}
 	slices.Sort(locked)
 	if !slices.Equal(locked, want) {
