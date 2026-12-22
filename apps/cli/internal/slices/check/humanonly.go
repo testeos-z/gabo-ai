@@ -40,6 +40,8 @@ func humanEntries(list []string, fold bool) []humanEntry {
 		add(e, false)
 	}
 	add("gabo.yaml", true)
+	// The reviewer's state folder is human-only with no entry listed (I0046 S13).
+	add(builtinReviewDir+"/", false)
 	return out
 }
 

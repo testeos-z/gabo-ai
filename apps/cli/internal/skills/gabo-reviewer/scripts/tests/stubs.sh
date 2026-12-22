@@ -263,6 +263,7 @@ case "${1:-}" in
     fi
     [[ "${GABO_UPGRADE_PR:-}" != 1 ]] || echo "upgrade PR: only config validated, human merge required"
     echo "ok: $args" ;;
+  reviewer) [[ "${2:-}" == plan && -f "$FIXTURE/plan.json" ]] || { echo "unexpected gabo call: $args" >&2; exit 3; }; cat "$FIXTURE/plan.json" ;;
   *) echo "unexpected gabo call: $args" >&2; exit 3 ;;
 esac
 GABO
@@ -357,6 +358,9 @@ go -C apps/cli test ./...}"
 #            docs/product/spec.md (the dev copies must still rule the review)
 #   session  apps/cli/main.go plus a gabo.yaml with runtimes.reviewer: session
 #            and runtimes.assistant: [claude, pi, codex, opencode]
+# docsproduct: the head adds only docs/product/plan-notes.md (S18 fixture). O_CHECK_SCRIPT=1
+# puts an executable .gabo/review/checks/check-links on the base; docsproduct
+# then also edits that script on the head (S5).
 # The base holds REVIEW.md and docs/product/spec.md unless O_NO_POLICY is set.
 # Sets BASE_SHA, DEV_SHA, HEAD_SHA, MERGE_SHA.
 make_origin() {
@@ -379,6 +383,13 @@ make_origin() {
     mkdir -p "$src/tests" && echo "echo run" >"$src/tests/run.sh"
   fi
   write_yaml "$src/gabo.yaml"
+  if [[ -n "${O_CHECK_SCRIPT:-}" ]]; then
+    mkdir -p "$src/.gabo/review/checks"
+    printf '#!/usr/bin/env bash
+echo "script-check base args=$*"
+' >"$src/.gabo/review/checks/check-links"
+    chmod 755 "$src/.gabo/review/checks/check-links"
+  fi
   printf -- '---\nname: gabo-coder\n---\nCoder rules.\n' >"$src/.gabo/skills/gabo-coder/SKILL.md"
   printf -- '---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\nRuntime.\n' \
     >"$src/.gabo/skills/gabo-runtime-claude/SKILL.md"
@@ -391,6 +402,12 @@ make_origin() {
   case "${O_PR:-code}" in
     code) printf 'package main\n\nfunc main() {}\n' >"$src/apps/cli/main.go" ;;
     docs) mkdir -p "$src/docs" && echo "# Notes" >"$src/docs/notes.md" ;;
+    docsproduct)
+      mkdir -p "$src/docs/product" && echo "# Plan notes" >"$src/docs/product/plan-notes.md"
+      [[ -z "${O_CHECK_SCRIPT:-}" ]] || printf '#!/usr/bin/env bash
+echo "script-check pr args=$*"
+' >"$src/.gabo/review/checks/check-links"
+      ;;
     skills) echo "Edited coder rules." >>"$src/.gabo/skills/gabo-coder/SKILL.md" ;;
     upgrade)
       echo "${O_HEAD_STAMP:-9.9.9}" >"$src/.gabo/VERSION"
