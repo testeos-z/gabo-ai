@@ -288,17 +288,17 @@ async function hooksFor(get: ((input: { sessionID: string }) => Promise<unknown>
 describe("session declared to gabo (issue #1514)", () => {
   test("a main session is declared main when get returns its own session with no parent", async () => {
     const h = await hooksFor(async () => ({ id: "s1" }));
-    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
     expect(calls()[0].session).toBe("main");
   });
 
   test("parentID null is a main session; parentID set or empty is a child", async () => {
     let h = await hooksFor(async () => ({ id: "s1", parentID: null }));
-    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
     h = await hooksFor(async () => ({ id: "s1", parentID: "p1" }));
-    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
     h = await hooksFor(async () => ({ id: "s1", parentID: "" }));
-    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent: "build" });
     expect(calls().map((c) => c.session)).toEqual(["main", "child", "child"]);
   });
 
@@ -343,7 +343,7 @@ describe("session declared to gabo (issue #1514)", () => {
 
   test("a write from the main session is declared main", async () => {
     const h = await hooksFor(async () => ({ id: "s1" }));
-    await h["execute.before"]({ tool: "write", input: { path: ".claude/agents/x.md" }, sessionID: "s1" });
+    await h["execute.before"]({ tool: "write", input: { path: ".claude/agents/x.md" }, sessionID: "s1", agent: "build" });
     const [call] = calls();
     expect(call.args).toEqual(["check", "--pre-write", ".claude/agents/x.md"]);
     expect(call.session).toBe("main");
@@ -381,5 +381,27 @@ describe("workdir of a shell call (issue #1514)", () => {
     const h = await hooksFor(undefined);
     await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1" });
     expect(JSON.parse(calls()[0].stdin)).toEqual({ tool_input: { command: "ls" } });
+  });
+});
+
+// C1 (issue #1514): a root session is main only when its hook event names an
+// owner agent: gabo-assistant, or an agent outside gabo's roles. Any other
+// gabo- agent, a missing or non-string agent, and a root session that no lookup
+// can confirm stay child.
+describe("main needs an owner agent (issue #1514, C1)", () => {
+  test.each([
+    ["gabo-assistant", "main"],
+    ["build", "main"],
+    ["gabo-worker-coder", "child"],
+    ["gabo-coder", "child"],
+    ["gabo-pm", "child"],
+    ["", "child"],
+    [42, "child"],
+    [undefined, "child"],
+  ])("a root session with agent %p is %s, for a shell call and a write", async (agent, want) => {
+    const h = await hooksFor(async () => ({ id: "s1" }));
+    await h["execute.before"]({ tool: "shell", input: { command: "ls" }, sessionID: "s1", agent });
+    await h["execute.before"]({ tool: "edit", input: { path: ".claude/agents/x.md" }, sessionID: "s1", agent });
+    expect(calls().map((c) => c.session)).toEqual([want, want]);
   });
 });

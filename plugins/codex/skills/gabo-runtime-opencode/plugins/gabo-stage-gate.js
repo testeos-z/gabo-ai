@@ -86,11 +86,19 @@ function warn(kind, problem) {
 const SESSION_LOOKUP_MS = 2000;
 
 // The session gabo judges a call for (GABO_SESSION): "main" only when the
-// lookup succeeded, returned this session (its id equals sessionID) and it has
-// no parentID (undefined or null); "child" in every other case, so a failed,
-// missing or mismatched lookup keeps the coder rules (issue #1514). It never
-// throws and never skips the gabo call.
-async function sessionOf(ctx, sessionID) {
+// session is a root session (its lookup finds no parent) and the hook event names
+// an owner agent: gabo-assistant, or an agent outside gabo's roles (build). Every
+// other gabo agent (gabo-coder, gabo-pm, ...), a missing or non-string agent, a
+// subagent, and a failed or slow lookup are "child". Known limit: a root session
+// started by other means (opencode run with no role agent, a script) counts as
+// main, as a claude -p session does for Claude Code.
+function ownerAgent(agent) {
+  if (typeof agent !== "string" || agent === "") return false;
+  return agent === "gabo-assistant" || !agent.startsWith("gabo-");
+}
+
+async function sessionOf(ctx, event) {
+  const sessionID = event?.sessionID;
   if (typeof sessionID !== "string" || sessionID === "") return "child";
   let timer;
   try {
@@ -100,8 +108,8 @@ async function sessionOf(ctx, sessionID) {
         timer = setTimeout(() => resolve(null), SESSION_LOOKUP_MS);
       }),
     ]);
-    if (info && typeof info === "object" && info.id === sessionID && info.parentID == null) return "main";
-    return "child";
+    if (!(info && typeof info === "object" && info.id === sessionID && info.parentID == null)) return "child";
+    return ownerAgent(event?.agent) ? "main" : "child";
   } catch {
     return "child";
   } finally {
@@ -197,7 +205,7 @@ export default {
     ctx.tool.hook("execute.before", async (event) => {
       const call = gaboCall(event?.tool, event?.input);
       if (!call) return;
-      const session = await sessionOf(ctx, event?.sessionID);
+      const session = await sessionOf(ctx, event);
       const result = await runGabo(spawn, call.args, call.stdin, cwd, session);
       if (result.error) {
         if (result.error.code === "ENOENT") {
