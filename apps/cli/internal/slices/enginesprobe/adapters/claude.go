@@ -104,10 +104,11 @@ func parseClaude(out []byte) evidence {
 				continue
 			}
 			var r struct {
+				Status  string          `json:"status"`
 				Model   string          `json:"resolvedModel"`
 				Content json.RawMessage `json:"content"`
 			}
-			if json.Unmarshal(ev.Result, &r) != nil || r.Content == nil {
+			if json.Unmarshal(ev.Result, &r) != nil || r.Content == nil && r.Status != "async_launched" {
 				r.Content = b.Content
 			}
 			e.launches[i].model, e.launches[i].text = r.Model, textOf(r.Content)

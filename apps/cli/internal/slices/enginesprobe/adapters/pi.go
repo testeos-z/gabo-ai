@@ -103,9 +103,8 @@ func parsePi(out []byte) evidence {
 				return
 			}
 			l, text, child := &e.launches[i], textOf(ev.Result.Content), ev.Result.Details.Agent
-			l.unknown = ev.Result.Details.Error == "unknown agent"
-			if ev.IsError {
-				l.refuse(text)
+			if failure := ev.Result.Details.Error; ev.IsError || failure != "" {
+				l.refuse(failure + "\n" + text)
 				return
 			}
 			if child.Model != "default" { // gentle-pi's word for "not reported"

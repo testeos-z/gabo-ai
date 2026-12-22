@@ -241,11 +241,20 @@ func spawnModel(call, agent, alt string) string {
 	return ""
 }
 
-// refusedAgents returns the launches that ended with no child. The error may
-// not name the agent, so it counts only for a call with one childless agent.
+// refusedAgents returns the spawns Codex refused. A refused model parameter
+// counts even if the session then launched the agent without it. Any other error
+// may not name the agent, so it counts only for a call with one childless agent.
 func refusedAgents(parent rollout, children []launch, alt string) []launch {
 	var out []launch
 	for id, call := range parent.calls {
+		if !strings.Contains(call, "agent_type") {
+			continue // not a spawn
+		}
+		l := launch{agent: agentLaunch, asked: spawnModel(call, agentLaunch, alt)}
+		if l.refuse(parent.outputs[id]); l.noChannel {
+			out = append(out, l)
+			continue
+		}
 		var childless []string
 		for _, a := range probeAgents {
 			if strings.Contains(call, a) && !slices.ContainsFunc(children, func(l launch) bool { return l.agent == a }) {
@@ -255,13 +264,8 @@ func refusedAgents(parent rollout, children []launch, alt string) []launch {
 		if len(childless) != 1 {
 			continue
 		}
-		o := parent.outputs[id]
-		l := launch{agent: childless[0], asked: spawnModel(call, childless[0], alt)}
-		if strings.Contains(o, "agent type is currently not available") || strings.Contains(o, "unknown agent_type") {
-			l.unknown = true
-		} else {
-			l.refuse(o)
-		}
+		l = launch{agent: childless[0], asked: spawnModel(call, childless[0], alt)}
+		l.refuse(parent.outputs[id])
 		out = append(out, l)
 	}
 	return out

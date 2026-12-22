@@ -183,10 +183,18 @@ type launch struct {
 // does not have: Claude, Codex (serde), OpenCode (Effect Schema), Pi. A refusal
 // of the model's value is not one: the parameter exists.
 var unknownModelArg = regexp.MustCompile("unexpected parameter `model`|unknown field `model`|" +
-	`Unexpected key[^\n]*\s+at \["model"\]|- model: unknown field`)
+	`Unexpected key[^\n]*\s+at \["model"\]|- model: (unknown field|must NOT have additional properties)`)
 
-// refuse records the error of a launch the engine refused.
+// unknownAgent matches how the engines refuse an agent they did not load.
+var unknownAgent = regexp.MustCompile(`(?i)unknown (sub)?agent|agent not found|no subagent named|agent type .*not (found|available)`)
+
+// refuse records the error of a launch the engine refused. An unknown agent is
+// proof that its file did not load, not a refused launch.
 func (l *launch) refuse(message string) {
+	if unknownAgent.MatchString(message) {
+		l.unknown = true
+		return
+	}
 	l.refused = true
 	l.noChannel = l.asked != "" && unknownModelArg.MatchString(message)
 }

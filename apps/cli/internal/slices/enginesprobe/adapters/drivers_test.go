@@ -324,6 +324,7 @@ func piCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kernel.Res
 				details = m{"error": "unknown agent"}
 			}
 			end := m{"type": "tool_execution_end", "toolCallId": id, "toolName": "subagent_run", "result": m{"content": text(r.text), "details": details}}
+			end["isError"] = b.missing(r.agent)
 			if msg := b.refused(r.agent); msg != "" {
 				end["isError"], end["result"] = true, m{"content": text(msg), "details": m{}}
 			}
@@ -588,5 +589,57 @@ func TestARefusedLaunch(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestRefuseTellsAnUnknownAgentFromARefusedLaunch(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		message string
+		want    launch
+	}{
+		{"Agent type 'gabo-probe-symlink' not found. Available agents: Explore", launch{unknown: true}},
+		{"Unknown agent: gabo-probe-symlink", launch{unknown: true}},
+		{"Unknown subagent: gabo-probe-symlink", launch{unknown: true}},
+		{"unknown agent_type 'gabo-probe-symlink'", launch{unknown: true}},
+		{"agent type is currently not available", launch{unknown: true}},
+		{`Error: no subagent named "gabo-probe-symlink". Known: none`, launch{unknown: true}},
+		{"- model: unknown field", launch{refused: true, noChannel: true}},
+		{"- model: must NOT have additional properties", launch{refused: true, noChannel: true}},
+		{"rate limited", launch{refused: true}},
+	} {
+		tc.want.asked = "m"
+		got := launch{asked: "m"}
+		if got.refuse(tc.message); got != tc.want {
+			t.Errorf("refuse(%q) = %+v, want %+v", tc.message, got, tc.want)
+		}
+	}
+}
+
+func TestCodexKeepsARefusedModelWhenTheSessionRetriesWithoutIt(t *testing.T) {
+	t.Parallel()
+	parent := rollout{
+		calls: map[string]string{
+			"1": spawnCall(fakeRun{agent: agentLaunch, asked: "m-two"}),
+			"2": spawnCall(fakeRun{agent: agentLaunch}),
+			"3": "tools.wait({names: [\"" + agentPointer + "\"]})",
+		},
+		outputs: map[string]string{"1": refusal["codex"]},
+	}
+	child := launch{agent: agentLaunch, model: "m-one"}
+	got := refusedAgents(parent, []launch{child}, "m-two")
+	if want := []launch{{agent: agentLaunch, asked: "m-two", refused: true, noChannel: true}}; !slices.Equal(got, want) {
+		t.Fatalf("refusedAgents() = %+v, want %+v", got, want)
+	}
+}
+
+func TestClaudeBackgroundLaunchIsNoAnswer(t *testing.T) {
+	t.Parallel()
+	e := parseClaude(jsonl(t,
+		m{"type": "assistant", "message": m{"content": []any{m{"type": "tool_use", "id": "1", "input": m{"subagent_type": agentPointer}}}}},
+		m{"type": "user", "message": m{"content": []any{m{"type": "tool_result", "tool_use_id": "1", "content": "Async agent launched"}}},
+			"tool_use_result": m{"status": "async_launched", "resolvedModel": "x"}}))
+	if got := e.phrase(agentPointer, "CANARY-x"); got != enginesprobe.NotRun(reasonNoAnswer) {
+		t.Fatalf("pointer = %q, want %q", got, reasonNoAnswer)
 	}
 }
