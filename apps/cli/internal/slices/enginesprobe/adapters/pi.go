@@ -41,7 +41,9 @@ type piEvent struct {
 	} `json:"result"`
 }
 
-// Probe runs the four checks in one session on the user's default model.
+// Probe launches three agents in the user's default model, then the per-launch
+// agent in a second session: its model must differ from the session model,
+// known only then.
 // --approve trusts the scratch project for this run only and saves nothing
 // (Pi docs/security.md).
 func (d pi) Probe(ctx context.Context, scratch string) (enginesprobe.Checks, error) {
@@ -55,21 +57,30 @@ func (d pi) Probe(ctx context.Context, scratch string) (enginesprobe.Checks, err
 	if err != nil {
 		return enginesprobe.Checks{}, err
 	}
-	alt := ""
+	var list []string
 	for line := range strings.Lines(string(models)) {
 		if f := strings.Fields(line); len(f) > 1 && f[0] != "provider" {
-			alt = f[0] + "/" + f[1]
-			break
+			list = append(list, f[0]+"/"+f[1])
 		}
 	}
-	out, err := d.run(ctx, kernel.Command{Dir: scratch, Args: []string{"--mode", "json", "--approve",
-		launchPrompt("subagent_run tool (mode is \"task\")", alt, probeAgents...)}})
+	e, err := d.session(ctx, scratch, "", agentSymlink, agentInherit, agentPointer)
 	if err != nil {
 		return enginesprobe.Checks{}, err
 	}
-	e := parsePi(out)
-	e.alt = alt
+	if e.alt = otherModel(list, e.session); e.alt != "" {
+		second, err := d.session(ctx, scratch, e.alt, agentLaunch)
+		if err != nil {
+			return enginesprobe.Checks{}, err
+		}
+		e.launches = append(e.launches, second.launches...)
+	}
 	return e.checks(c), nil
+}
+
+func (d pi) session(ctx context.Context, scratch, alt string, agents ...string) (evidence, error) {
+	out, err := d.run(ctx, kernel.Command{Dir: scratch, Args: []string{"--mode", "json", "--approve",
+		launchPrompt("subagent_run tool (mode is \"task\")", alt, agents...)}})
+	return parsePi(out), err
 }
 
 func parsePi(out []byte) evidence {
@@ -93,8 +104,10 @@ func parsePi(out []byte) evidence {
 			}
 			l, text, child := &e.launches[i], textOf(ev.Result.Content), ev.Result.Details.Agent
 			l.unknown = ev.Result.Details.Error == "unknown agent"
-			// The tool schema takes no extra property: Pi refuses the call.
-			l.noChannel = ev.IsError && l.asked != "" && strings.Contains(text, "Validation failed for tool") && strings.Contains(text, "- model:")
+			if ev.IsError {
+				l.refuse(text)
+				return
+			}
 			if child.Model != "default" { // gentle-pi's word for "not reported"
 				l.model = child.Model
 			}

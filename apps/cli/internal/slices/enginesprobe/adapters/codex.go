@@ -216,7 +216,7 @@ func (d codex) collect(e *evidence, thread string, start time.Time) error {
 			}
 		}
 	}
-	e.launches = append(e.launches, refusedAgents(parent, e.launches)...)
+	e.launches = append(e.launches, refusedAgents(parent, e.launches, e.alt)...)
 	return nil
 }
 
@@ -241,24 +241,28 @@ func spawnModel(call, agent, alt string) string {
 	return ""
 }
 
-// refusedAgents returns the agents Codex refused as unknown. The error may not
-// name the agent, so it counts only for a call with one childless agent.
-func refusedAgents(parent rollout, children []launch) []launch {
+// refusedAgents returns the launches that ended with no child. The error may
+// not name the agent, so it counts only for a call with one childless agent.
+func refusedAgents(parent rollout, children []launch, alt string) []launch {
 	var out []launch
 	for id, call := range parent.calls {
-		o := parent.outputs[id]
-		if !strings.Contains(o, "agent type is currently not available") && !strings.Contains(o, "unknown agent_type") {
-			continue
-		}
 		var childless []string
 		for _, a := range probeAgents {
 			if strings.Contains(call, a) && !slices.ContainsFunc(children, func(l launch) bool { return l.agent == a }) {
 				childless = append(childless, a)
 			}
 		}
-		if len(childless) == 1 {
-			out = append(out, launch{agent: childless[0], unknown: true})
+		if len(childless) != 1 {
+			continue
 		}
+		o := parent.outputs[id]
+		l := launch{agent: childless[0], asked: spawnModel(call, childless[0], alt)}
+		if strings.Contains(o, "agent type is currently not available") || strings.Contains(o, "unknown agent_type") {
+			l.unknown = true
+		} else {
+			l.refuse(o)
+		}
+		out = append(out, l)
 	}
 	return out
 }

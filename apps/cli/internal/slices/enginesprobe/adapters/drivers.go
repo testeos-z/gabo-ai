@@ -34,6 +34,7 @@ var probeAgents = []string{agentSymlink, agentInherit, agentLaunch, agentPointer
 // probe prompt is never recorded as an engine failure.
 const (
 	reasonNotLoaded   = "the engine loaded no probe agent"
+	reasonRefused     = "the engine refused the launch"
 	reasonNotLaunched = "the session did not launch the agent"
 	reasonNoAnswer    = "the agent returned no text"
 	reasonLeaked      = "the launch prompt already held the canary"
@@ -174,7 +175,37 @@ type launch struct {
 	model         string // model the child ran on
 	text          string // the child's answer
 	unknown       bool   // the engine knows no such agent
-	noChannel     bool   // the engine refused the model parameter
+	refused       bool   // the engine refused the launch for another reason
+	noChannel     bool   // it refused because it takes no model parameter
+}
+
+// unknownModelArg matches how each engine's tool schema refuses a parameter it
+// does not have: Claude, Codex (serde), OpenCode (Effect Schema), Pi. A refusal
+// of the model's value is not one: the parameter exists.
+var unknownModelArg = regexp.MustCompile("unexpected parameter `model`|unknown field `model`|" +
+	`Unexpected key[^\n]*\s+at \["model"\]|- model: unknown field`)
+
+// refuse records the error of a launch the engine refused.
+func (l *launch) refuse(message string) {
+	l.refused = true
+	l.noChannel = l.asked != "" && unknownModelArg.MatchString(message)
+}
+
+// otherModel returns a listed provider/model other than the session's, of the
+// same provider when there is one, or "".
+func otherModel(models []string, session string) string {
+	provider, _, _ := strings.Cut(session, "/")
+	other := ""
+	for _, m := range models {
+		switch {
+		case m == session:
+		case strings.HasPrefix(m, provider+"/"):
+			return m
+		case other == "":
+			other = m
+		}
+	}
+	return other
 }
 
 // evidence is what one probe collected.
@@ -195,7 +226,7 @@ func (e evidence) pick(agent string, wantModel bool) (best launch, found bool) {
 			continue
 		}
 		s := 0
-		if !l.unknown {
+		if !l.unknown && !l.refused {
 			s++
 		}
 		if (l.asked != "") == wantModel {
@@ -215,7 +246,7 @@ func (e evidence) known(agent string) (loaded, sure bool) {
 		return slices.Contains(e.loaded, agent), true
 	}
 	l, ok := e.pick(agent, agent == agentLaunch)
-	return ok && !l.unknown, ok
+	return ok && !l.unknown, ok && !l.refused
 }
 
 // checks maps the evidence to the four S14 checks.
@@ -239,6 +270,9 @@ func (e evidence) launched(agent string) (launch, enginesprobe.Status) {
 	l, ok := e.pick(agent, agent == agentLaunch)
 	if !ok {
 		return launch{}, enginesprobe.NotRun(reasonNotLaunched)
+	}
+	if l.refused {
+		return launch{}, enginesprobe.NotRun(reasonRefused)
 	}
 	return l, ""
 }
@@ -275,14 +309,14 @@ func (e evidence) inherits() enginesprobe.Status {
 
 func (e evidence) channel() enginesprobe.Status {
 	l, end := e.launched(agentLaunch)
-	refused := slices.ContainsFunc(e.launches, func(l launch) bool { return l.agent == agentLaunch && l.noChannel })
+	noChannel := slices.ContainsFunc(e.launches, func(l launch) bool { return l.agent == agentLaunch && l.noChannel })
 	switch {
+	case noChannel:
+		return enginesprobe.Fail
 	case e.alt == "" && end == enginesprobe.NotRun(reasonNotLaunched):
 		return enginesprobe.NotRun(reasonNoAlt) // nothing to launch it with
 	case end != "":
 		return end
-	case refused:
-		return enginesprobe.Fail
 	case e.alt == "" || e.same(e.session, e.alt):
 		return enginesprobe.NotRun(reasonNoAlt)
 	case l.asked == "" || !e.same(l.asked, e.alt):

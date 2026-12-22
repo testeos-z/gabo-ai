@@ -96,7 +96,11 @@ func parseClaude(out []byte) evidence {
 				e.launches = append(e.launches, launch{agent: b.Input.Agent, prompt: b.Input.Prompt, asked: b.Input.Model})
 			}
 			i, ok := index[b.ToolUseID]
-			if b.Type != "tool_result" || !ok || b.IsError {
+			if b.Type != "tool_result" || !ok {
+				continue
+			}
+			if b.IsError {
+				e.launches[i].refuse(textOf(b.Content))
 				continue
 			}
 			var r struct {

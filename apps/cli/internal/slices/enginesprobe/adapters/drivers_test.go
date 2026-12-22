@@ -39,6 +39,7 @@ type behavior struct {
 	noLaunches     bool   // the session launches nothing
 	noModelArg     bool   // the session forgets the per-launch model
 	inheritAsked   bool   // the session passes a model to the no-model agent
+	refuseLaunch   string // the engine refuses the per-launch agent with this error
 	leaked         bool   // the parent put the canary in the launch prompt
 }
 
@@ -129,6 +130,14 @@ func (b behavior) missing(agent string) bool {
 	return b.allMissing || b.symlinkMissing && agent == agentSymlink
 }
 
+// refused returns the error of a refused launch, or "".
+func (b behavior) refused(agent string) string {
+	if agent == agentLaunch {
+		return b.refuseLaunch
+	}
+	return ""
+}
+
 func text(s string) []any { return []any{m{"type": "text", "text": s}} }
 
 // engineCase plays one engine behind the runner port.
@@ -166,6 +175,10 @@ func claudeCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kernel
 			events = append(events, m{"type": "assistant", "message": m{"content": []any{m{"type": "tool_use", "id": id, "name": "Agent", "input": in}}}})
 			if b.missing(r.agent) {
 				events = append(events, m{"type": "user", "message": m{"content": []any{m{"type": "tool_result", "tool_use_id": id, "is_error": true, "content": "no such agent"}}}})
+				continue
+			}
+			if msg := b.refused(r.agent); msg != "" {
+				events = append(events, m{"type": "user", "message": m{"content": []any{m{"type": "tool_result", "tool_use_id": id, "is_error": true, "content": msg}}}})
 				continue
 			}
 			events = append(events, m{"type": "user", "message": m{"content": []any{m{"type": "tool_result", "tool_use_id": id, "content": text(r.text)}}},
@@ -225,6 +238,9 @@ func opencodeCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kern
 			if b.missing(r.agent) {
 				state = m{"status": "error", "input": in, "error": "unknown agent"}
 			}
+			if msg := b.refused(r.agent); msg != "" {
+				state = m{"status": "error", "input": in, "error": msg}
+			}
 			events = append(events, m{"type": "tool_use", "sessionID": "ses_parent", "part": m{"tool": "subagent", "state": state}})
 		}
 		return ok(jsonl(t, events...))
@@ -268,6 +284,10 @@ func codexCase(t *testing.T, home string, b behavior) func(kernel.Command) (kern
 				parent = append(parent, line("response_item", m{"type": "custom_tool_call_output", "call_id": id, "output": "agent type is currently not available"}))
 				continue
 			}
+			if msg := b.refused(r.agent); msg != "" {
+				parent = append(parent, line("response_item", m{"type": "custom_tool_call_output", "call_id": id, "output": text(msg)}))
+				continue
+			}
 			write(day+id+".jsonl", string(jsonl(t,
 				line("session_meta", m{"id": id, "parent_thread_id": "th-parent", "agent_role": r.agent}),
 				line("turn_context", m{"model": r.model}),
@@ -285,13 +305,16 @@ func piCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kernel.Res
 		case "--version":
 			return ok([]byte("1.10.0\n"))
 		case "--list-models":
-			return ok([]byte("provider  model  context\nprov      small  1M\n"))
+			return ok([]byte("provider  model  context\nprov      big    1M\nprov      small  1M\n"))
 		}
 		if b.launchModel == "session" {
 			b.launchModel = "prov/big"
 		}
 		events := []any{m{"type": "session"}, m{"type": "message_end", "message": m{"role": "assistant", "provider": "prov", "model": "big"}}}
 		for i, r := range play(t, c.Dir, ".pi/agents", ".md", "prov/big", "prov/small", b) {
+			if !strings.Contains(c.Args[len(c.Args)-1], "- "+r.agent) {
+				continue // this session was not asked to launch it
+			}
 			id, args := fmt.Sprint("p", i), m{"agent": r.agent, "task": r.prompt}
 			if r.asked != "" {
 				args["model"] = r.asked
@@ -300,8 +323,11 @@ func piCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kernel.Res
 			if b.missing(r.agent) {
 				details = m{"error": "unknown agent"}
 			}
-			events = append(events, m{"type": "tool_execution_start", "toolCallId": id, "toolName": "subagent_run", "args": args},
-				m{"type": "tool_execution_end", "toolCallId": id, "toolName": "subagent_run", "result": m{"content": text(r.text), "details": details}})
+			end := m{"type": "tool_execution_end", "toolCallId": id, "toolName": "subagent_run", "result": m{"content": text(r.text), "details": details}}
+			if msg := b.refused(r.agent); msg != "" {
+				end["isError"], end["result"] = true, m{"content": text(msg), "details": m{}}
+			}
+			events = append(events, m{"type": "tool_execution_start", "toolCallId": id, "toolName": "subagent_run", "args": args}, end)
 		}
 		return ok(jsonl(t, events...))
 	}
@@ -427,7 +453,7 @@ func TestOpencodeWithoutASecondModelSaysSo(t *testing.T) {
 	inner := opencodeCase(t, "", behavior{})
 	r := &kerneltest.Runner{Handle: func(c kernel.Command) (kernel.Result, error) {
 		if c.Args[0] == "models" {
-			return ok([]byte("other/x\nprov/big\n"))
+			return ok([]byte("prov/big\n"))
 		}
 		return inner(c)
 	}}
@@ -532,26 +558,35 @@ func TestCodexReadsAndNeverWritesTheTrustState(t *testing.T) {
 	}
 }
 
-func TestPiSchemaRejectionOfAModelIsNoChannel(t *testing.T) {
+// refusal is how each engine reports a tool parameter its schema does not know.
+var refusal = map[string]string{
+	"claude":   "InputValidationError: Agent failed: An unexpected parameter `model` was provided",
+	"opencode": "Invalid tool input: Unexpected key with value \"prov/small\"\n  at [\"model\"]",
+	"codex":    "failed to parse function arguments: unknown field `model`, expected `message`",
+	"pi":       "Validation failed for tool \"subagent_run\":\n  - model: unknown field\n\nReceived arguments:\n{}",
+}
+
+func TestARefusedLaunch(t *testing.T) {
 	t.Parallel()
-	inner := piCase(t, "", behavior{})
-	r := &kerneltest.Runner{Handle: func(c kernel.Command) (kernel.Result, error) {
-		res, err := inner(c)
-		if c.Args[0] != "--mode" {
-			return res, err
+	for _, e := range engineCases {
+		for _, tc := range []struct {
+			name, message string
+			want          enginesprobe.Status
+		}{
+			{"model parameter unknown", refusal[e.name], fail},
+			{"other reason", "the model is overloaded", enginesprobe.NotRun(reasonRefused)},
+		} {
+			t.Run(e.name+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+				home := t.TempDir()
+				r := &kerneltest.Runner{Handle: e.setup(t, home, behavior{refuseLaunch: tc.message})}
+				got, err := driver(t, e.name, home, r).Probe(context.Background(), t.TempDir())
+				want := allPass
+				want.LaunchModelChannel = tc.want
+				if err != nil || got != want {
+					t.Fatalf("checks = %+v, %v\nwant     %+v", got, err, want)
+				}
+			})
 		}
-		var out []string
-		for l := range strings.Lines(string(res.Stdout)) {
-			if strings.Contains(l, `"toolCallId":"p2"`) && strings.Contains(l, "tool_execution_end") {
-				l = string(jsonl(t, m{"type": "tool_execution_end", "toolCallId": "p2", "toolName": "subagent_run", "isError": true,
-					"result": m{"content": text("Validation failed for tool \"subagent_run\":\n  - model: must NOT have additional properties")}}))
-			}
-			out = append(out, l)
-		}
-		return kernel.Result{Stdout: []byte(strings.Join(out, ""))}, err
-	}}
-	got, err := driver(t, "pi", t.TempDir(), r).Probe(context.Background(), t.TempDir())
-	if err != nil || got.LaunchModelChannel != fail {
-		t.Fatalf("channel = %q, %v; want fail", got.LaunchModelChannel, err)
 	}
 }

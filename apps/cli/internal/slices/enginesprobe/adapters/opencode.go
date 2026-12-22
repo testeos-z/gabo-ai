@@ -23,7 +23,9 @@ type opencodeEvent struct {
 	Part      struct {
 		Tool  string `json:"tool"`
 		State struct {
-			Input struct {
+			Status string `json:"status"`
+			Error  string `json:"error"`
+			Input  struct {
 				Agent  string `json:"agent"`
 				Model  string `json:"model"`
 				Prompt string `json:"prompt"`
@@ -36,8 +38,8 @@ type opencodeEvent struct {
 }
 
 // Probe launches three agents in the user's default model, then continues the
-// session with the per-launch agent: its model is another one of the same
-// provider, known only once the session model is.
+// session with the per-launch agent: its model must differ from the
+// session model, known only then.
 func (d opencode) Probe(ctx context.Context, scratch string) (enginesprobe.Checks, error) {
 	c, err := writeAgents(scratch, d.bin, ".opencode/agents", ".md", func(_, body string) string {
 		return markdownAgent("description: gabo engine probe\nmode: subagent\npermissions:\n"+
@@ -71,13 +73,7 @@ func (d opencode) Probe(ctx context.Context, scratch string) (enginesprobe.Check
 	if err != nil {
 		return enginesprobe.Checks{}, err
 	}
-	provider, _, _ := strings.Cut(e.session, "/")
-	for _, m := range strings.Fields(string(models)) {
-		if strings.HasPrefix(m, provider+"/") && m != e.session {
-			e.alt = m
-			break
-		}
-	}
+	e.alt = otherModel(strings.Fields(string(models)), e.session)
 	if e.alt != "" {
 		if _, err := d.session(ctx, scratch, &e, launchPrompt("subagent tool", e.alt, agentLaunch), "--session", parent); err != nil {
 			return enginesprobe.Checks{}, err
@@ -119,7 +115,11 @@ func (d opencode) session(ctx context.Context, scratch string, e *evidence, prom
 			id = ev.SessionID
 		}
 		if s := ev.Part.State; ev.Type == "tool_use" && ev.Part.Tool == "subagent" {
-			e.launches = append(e.launches, launch{agent: s.Input.Agent, prompt: s.Input.Prompt, asked: s.Input.Model})
+			l := launch{agent: s.Input.Agent, prompt: s.Input.Prompt, asked: s.Input.Model}
+			if s.Status == "error" {
+				l.refuse(s.Error)
+			}
+			e.launches = append(e.launches, l)
 			children = append(children, s.Metadata.SessionID)
 		}
 	})
