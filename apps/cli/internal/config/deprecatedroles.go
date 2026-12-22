@@ -56,6 +56,12 @@ func (r Resolution) resolveAgent(m ModelValues, id, engine string, teamOnly bool
 	if m.Agents[id] != "" || !isAgent {
 		return m.ResolveAgent(id, engine)
 	}
+	if target, ok := agentAliases[id]; ok && m.Agents[target] != "" {
+		// The alias follows its target's tier model (intent 0047 T12): a
+		// deprecated role value does not outrank the target's own tier,
+		// exactly as on the target itself.
+		return m.ResolveAgent(id, engine)
+	}
 	v := r.resolveRole(KindModels, engine, role, teamOnly)
 	if v.Value == "" {
 		return m.ResolveAgent(id, engine)

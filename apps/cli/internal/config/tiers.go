@@ -57,7 +57,16 @@ type TierResolution struct {
 // alone: the agent's tier (session when unset), then that tier's mapping on the
 // engine; an unmapped tier resolves to session with a warning.
 // Resolution.ResolveAgent also reads the deprecated role keys.
+//
+// An alias of agentAliases follows the tier of its target while
+// models.agents does not name the alias itself: an unset or null entry
+// names nothing, an explicit tier or session does.
 func (m ModelValues) ResolveAgent(id, engine string) TierResolution {
+	if m.Agents[id] == "" {
+		if target, ok := agentAliases[id]; ok {
+			id = target
+		}
+	}
 	return m.ResolveTier(m.Agents[id], engine)
 }
 

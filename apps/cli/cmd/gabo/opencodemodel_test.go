@@ -52,7 +52,10 @@ func TestOpenCodeFileAgreesWithModelsResolve(t *testing.T) {
 		}
 		return files
 	}
-	for launch, wantModels := range map[string]int{"": 0, "pass": 0, "not run: por conectar": 0, "fail": 2} {
+	// fail carries the model in the files of gabo-worker-coder, its alias
+	// gabo-coder (which follows the target's tier, intent 0047 T12) and
+	// gabo-assistant.
+	for launch, wantModels := range map[string]int{"": 0, "pass": 0, "not run: por conectar": 0, "fail": 3} {
 		if launch == "" {
 			_ = os.Remove(filepath.Join(project, enginesprobe.ResultsPath))
 		} else {
