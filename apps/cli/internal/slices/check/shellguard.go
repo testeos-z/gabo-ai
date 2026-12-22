@@ -429,8 +429,8 @@ type gitCall struct {
 }
 
 // gitArgs reads git's global options: -C <dir> names a folder, --work-tree
-// names one the guard cannot read, and -c, --git-dir and --namespace take a
-// value the guard skips.
+// names one the guard cannot read, and -c, --git-dir, --namespace and --config-env take
+// a value the guard skips.
 func gitArgs(args []string) (gitCall, bool) {
 	var g gitCall
 	for i := 0; i < len(args); i++ {
@@ -446,7 +446,7 @@ func gitArgs(args []string) (gitCall, bool) {
 			if a == "--work-tree" {
 				i++
 			}
-		case a == "-c" || a == "--git-dir" || a == "--namespace":
+		case a == "-c" || a == "--git-dir" || a == "--namespace" || a == "--config-env":
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:

@@ -490,19 +490,27 @@ func gitWrites(args []string, st cdState) []writeWord {
 // gitRestoreValued are the git restore options that take a value.
 var gitRestoreValued = map[string]bool{"-s": true, "--source": true, "--conflict": true, "--pathspec-from-file": true}
 
+// gitRestoreLong are the long options of git restore that the guard reads by
+// their unique prefix (git's parse-options takes one). --staged is not here:
+// only its full name exempts a write, so an abbreviation of it blocks.
+var gitRestoreLong = []string{"--worktree", "--source", "--conflict", "--pathspec-from-file", "--pathspec-file-nul"}
+
 // gitRestoreWords returns the pathspecs of git restore. Only --staged without
 // --worktree writes the index alone, so it writes no path; the value of
 // --source is a tree, never a path.
 func gitRestoreWords(rest []string, st cdState, workTree bool) []writeWord {
-	ops, seen := gitOperands(rest, gitRestoreValued)
+	ops, seen, _ := gitOperands(rest, gitRestoreValued, gitRestoreLong)
 	if (seen["-S"] || seen["--staged"]) && !(seen["-W"] || seen["--worktree"]) {
 		return nil
 	}
 	if workTree {
 		return unresolvedGit("git --work-tree")
 	}
-	if seen["--pathspec-from-file"] {
+	if seen["--pathspec-from-file"] || seen["--pathspec-file-nul"] {
 		return unresolvedGit("git restore --pathspec-from-file")
+	}
+	if hasPathspecMagic(ops) {
+		return unresolvedGit("git restore pathspec magic")
 	}
 	return wordsOf(ops, st)
 }
@@ -510,65 +518,88 @@ func gitRestoreWords(rest []string, st cdState, workTree bool) []writeWord {
 // gitCheckoutValued are the git checkout options that take a value.
 var gitCheckoutValued = map[string]bool{"-b": true, "-B": true, "--orphan": true, "-U": true, "--conflict": true, "--pathspec-from-file": true}
 
+// gitCheckoutLong are the long options of git checkout that the guard reads by
+// their unique prefix.
+var gitCheckoutLong = []string{"--orphan", "--conflict", "--pathspec-from-file", "--pathspec-file-nul"}
+
 // gitCheckoutWords returns the words of git checkout that name paths (issue
-// #1514, D2). With --, only the words after it are paths; the words before it
-// are the tree and are not judged. Without --, an unreadable first operand is
-// a revision (HEAD~1, $B) and is not judged; every other operand is judged,
-// since git reads a word that is not a branch as a path.
+// #1514, D2 and C2). With --, only the words after it are paths; the words before
+// it are the tree and are not judged. Without --, an unreadable first operand is
+// a revision (HEAD~1, $B), and so is the first operand of a folder the guard
+// cannot read; every other operand is judged, since git reads a word that is not
+// a branch as a path. Pathspec magic blocks, including a first operand.
 func gitCheckoutWords(rest []string, st cdState, workTree bool) []writeWord {
-	ops, seen, dd := gitOperandsSplit(rest, gitCheckoutValued)
+	ops, seen, dd := gitOperands(rest, gitCheckoutValued, gitCheckoutLong)
 	if workTree {
 		return unresolvedGit("git --work-tree")
 	}
-	if seen["--pathspec-from-file"] {
+	if seen["--pathspec-from-file"] || seen["--pathspec-file-nul"] {
 		return unresolvedGit("git checkout --pathspec-from-file")
 	}
+	judged := ops
 	if dd >= 0 {
-		return wordsOf(ops[dd:], st)
+		judged = ops[dd:]
 	}
-	if len(ops) > 0 && unreadableWord(ops[0]) {
+	if hasPathspecMagic(judged) {
+		return unresolvedGit("git checkout pathspec magic")
+	}
+	if dd >= 0 {
+		return wordsOf(judged, st)
+	}
+	if len(ops) > 0 && (unreadableWord(ops[0]) || st.unresolved) {
 		ops = ops[1:]
 	}
 	return wordsOf(ops, st)
 }
 
+// gitRmLong are the long options of git rm that the guard reads by prefix.
+var gitRmLong = []string{"--pathspec-from-file", "--pathspec-file-nul"}
+
 // gitRmWords returns the paths git rm removes; rm --cached removes them from the
 // index only.
 func gitRmWords(rest []string, st cdState, workTree bool) []writeWord {
-	ops, seen := gitOperands(rest, map[string]bool{"--pathspec-from-file": true})
+	ops, seen, _ := gitOperands(rest, map[string]bool{"--pathspec-from-file": true}, gitRmLong)
 	if seen["--cached"] {
 		return nil
 	}
 	if workTree {
 		return unresolvedGit("git --work-tree")
 	}
-	if seen["--pathspec-from-file"] {
+	if seen["--pathspec-from-file"] || seen["--pathspec-file-nul"] {
 		return unresolvedGit("git rm --pathspec-from-file")
+	}
+	if hasPathspecMagic(ops) {
+		return unresolvedGit("git rm pathspec magic")
 	}
 	return wordsOf(ops, st)
 }
 
 // gitMvWords returns the source and the destination of git mv.
 func gitMvWords(rest []string, st cdState, workTree bool) []writeWord {
-	ops, _ := gitOperands(rest, nil)
+	ops, _, _ := gitOperands(rest, nil, nil)
 	if workTree {
 		return unresolvedGit("git --work-tree")
 	}
 	return wordsOf(ops, st)
 }
 
-// gitOperands returns the operands of a git subcommand (its words that are not
-// options, and every word after --) and the options it met, by name: a long
-// option without its value, a short option by its letter. valued names the
-// options that take a value, which is the next word unless attached.
-func gitOperands(args []string, valued map[string]bool) ([]string, map[string]bool) {
-	ops, seen, _ := gitOperandsSplit(args, valued)
-	return ops, seen
+// hasPathspecMagic reports whether a pathspec starts with ":", git's pathspec
+// magic (:/, :(top), :!), which names paths the guard cannot read.
+func hasPathspecMagic(words []string) bool {
+	for _, w := range words {
+		if strings.HasPrefix(w, ":") {
+			return true
+		}
+	}
+	return false
 }
 
-// gitOperandsSplit is gitOperands, and it also returns how many operands came
-// before the -- separator (-1 when the command has none).
-func gitOperandsSplit(args []string, valued map[string]bool) ([]string, map[string]bool, int) {
+// gitOperands returns the operands of a git subcommand (its words that are not
+// options, and every word after --), the options it met, by name, and how many
+// operands came before the -- separator (-1 without one). A long option may be
+// a unique prefix of one of long, as git's parse-options reads it; valued names
+// the options that take a value, which is the next word unless attached.
+func gitOperands(args []string, valued map[string]bool, long []string) ([]string, map[string]bool, int) {
 	var ops []string
 	seen := map[string]bool{}
 	endOpts := false
@@ -583,6 +614,7 @@ func gitOperandsSplit(args []string, valued map[string]bool) ([]string, map[stri
 			ops = append(ops, a)
 		case strings.HasPrefix(a, "--"):
 			name, _, attached := strings.Cut(a, "=")
+			name = gitLongName(name, long)
 			seen[name] = true
 			if valued[name] && !attached && i+1 < len(args) {
 				i++
@@ -601,6 +633,25 @@ func gitOperandsSplit(args []string, valued map[string]bool) ([]string, map[stri
 		}
 	}
 	return ops, seen, dd
+}
+
+// gitLongName returns the long option name names: a full name, or the one
+// option of long that name is a unique prefix of. A prefix of several stays as
+// it is, which git rejects as ambiguous.
+func gitLongName(name string, long []string) string {
+	match, n := name, 0
+	for _, l := range long {
+		if l == name {
+			return name
+		}
+		if strings.HasPrefix(l, name) {
+			match, n = l, n+1
+		}
+	}
+	if n == 1 {
+		return match
+	}
+	return name
 }
 
 // wordsOf returns the operands as writes made in st, each a folder entry the
