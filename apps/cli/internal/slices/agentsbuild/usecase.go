@@ -40,9 +40,13 @@ type Inputs struct {
 	Team  config.Resolution
 	Probe enginesprobe.Results
 	Lock  []agentslock.Row
-	// Current holds the locked paths and the renderers' SharedFiles that exist.
-	Current   map[string]Node
-	Renderers []Renderer
+	// Current holds the locked paths, the renderers' SharedFiles and the agent
+	// paths a build renders that exist.
+	Current map[string]Node
+	// Unreadable holds the rendered-only paths that exist but cannot be read
+	// (for example a link out of the project); only Migrate reads it.
+	Unreadable map[string]error
+	Renderers  []Renderer
 	// Version is the gabo version the lock records.
 	Version string
 }
@@ -103,7 +107,7 @@ func (s Set) Rows() []agentslock.Row {
 
 // Load reads the Inputs from a project tree. The tree is read only.
 func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
-	in := Inputs{Renderers: renderers, Version: version, Prompts: map[string]string{}, Current: map[string]Node{}}
+	in := Inputs{Renderers: renderers, Version: version, Prompts: map[string]string{}, Current: map[string]Node{}, Unreadable: map[string]error{}}
 	ro := readOnly{tree}
 	var err error
 	if in.Team, err = config.LoadFile(ro, configFile); err != nil {
@@ -125,11 +129,7 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	for _, r := range renderers {
 		paths = append(paths, r.Engine().SharedFiles...)
 	}
-	paths = append(paths, in.renderedPaths()...)
 	for _, p := range paths {
-		if _, ok := in.Current[p]; ok {
-			continue
-		}
 		n, err := readNode(tree, p)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -138,6 +138,22 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 			return Inputs{}, err
 		}
 		in.Current[p] = n
+	}
+	// A path only a build renders is read too (intent 0047 S15). One that
+	// cannot be read is recorded, not fatal: Migrate keeps it, and a build that
+	// does not migrate never reads Unreadable, so it behaves as before.
+	for _, p := range in.renderedPaths() {
+		if _, ok := in.Current[p]; ok {
+			continue
+		}
+		n, err := readNode(tree, p)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			in.Unreadable[p] = err
+		default:
+			in.Current[p] = n
+		}
 	}
 	return in, nil
 }

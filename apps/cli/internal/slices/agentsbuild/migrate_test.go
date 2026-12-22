@@ -1,7 +1,7 @@
 package agentsbuild_test
 
 import (
-	"io/fs"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -206,12 +206,38 @@ func TestLoadRefusesLinkOutOfProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
+	const linked = ".claude/agents/gabo-coder.md"
 	in, err := agentsbuild.Load(root.FS(), fakes(), "0.23.0")
-	if err == nil {
-		if n, ok := in.Current[".claude/agents/gabo-coder.md"]; ok && string(n.Data) == migUnstamp {
-			t.Fatal("Load read a file through a link that leaves the project")
-		}
-		t.Fatal("Load accepted a link that leaves the project; want an error")
+	if err != nil {
+		t.Fatalf("Load: %v; a rendered path behind a link is recorded, not fatal", err)
 	}
-	var _ fs.FS = root.FS()
+	if n, ok := in.Current[linked]; ok {
+		t.Fatalf("Load read %s through a link that leaves the project: %q", linked, n.Data)
+	}
+	if err := in.Unreadable[linked]; err == nil || !strings.Contains(err.Error(), "escape") {
+		t.Fatalf("Unreadable[%s] = %v, want the escape refusal", linked, err)
+	}
+}
+
+func TestMigrateKeepsRenderedPathThatCannotBeRead(t *testing.T) {
+	t.Parallel()
+	p := project(nil)
+	in, err := agentsbuild.Load(p.Tree, fakes(), "0.23.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Unreadable[migWorker] = errors.New("path escapes from parent")
+	set, err := agentsbuild.Compute(in, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := agentsbuild.Migrate(in, set, agentsbuild.MigrateOptions{ReplacePrelock: true, Stamp: migStamp})
+	if migReplaces(m.Set, migWorker) || !slices.Equal(m.Kept, []string{migWorker}) {
+		t.Fatalf("unreadable path: kept = %v; want kept", m.Kept)
+	}
+	if !slices.ContainsFunc(m.Set.Notes, func(n string) bool {
+		return strings.HasPrefix(n, migWorker+" cannot be read (path escapes from parent)")
+	}) {
+		t.Fatalf("notes = %v, want the cannot-be-read warning", m.Set.Notes)
+	}
 }

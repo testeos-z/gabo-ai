@@ -47,6 +47,12 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 	m.Set.Files = nil
 	m.Set.Notes = slices.Clone(set.Notes)
 	for _, f := range set.Files {
+		// A path that exists but cannot be read is never replaced: its bytes
+		// are unknown, and a link out of the project is never followed.
+		if err, bad := in.Unreadable[f.Path]; bad {
+			m.keep(f.Path, f.Path+" cannot be read ("+err.Error()+"); left unchanged")
+			continue
+		}
 		cur, exists := in.Current[f.Path]
 		if f.Shared || !exists {
 			m.Set.Files = append(m.Set.Files, f)
