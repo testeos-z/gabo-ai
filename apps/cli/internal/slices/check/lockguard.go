@@ -1,12 +1,12 @@
 package check
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
@@ -20,6 +20,16 @@ const NextLockBuild = "next: gabo agents build"
 
 // NextOrphan follows an engine agent file with no agents.yaml row (S16).
 const NextOrphan = "next: remove the file, then run gabo agents build"
+
+// NextPreLock follows an agent file built before the lock. gabo agents build
+// rewrites every file of its set and writes the lock, so it migrates such a
+// file today; gabo init --replace-prelock is not implemented yet (S15).
+const NextPreLock = "next: gabo agents build"
+
+// pointerRE is the pointer line of a rendered agent (intent 0047 S3): a file
+// that carries it is gabo's, a hand-written file that only names the
+// canonical prompts is not.
+var pointerRE = regexp.MustCompile(`Before any other step, read and follow ` + regexp.QuoteMeta(agentspec.PromptsDir) + `/\S+\.md, including its "Engine notes: `)
 
 // readLock reads .gabo/agents.lock (intent 0047 S12). present is true only
 // for a lock that exists and parses: a project without one is judged by the
@@ -76,9 +86,9 @@ func (u *UseCase) agentDirsOf(cfg config.Config) []agentDirOf {
 
 // gaboFile reports whether an agent file is gabo's: it has a lock row, or
 // carries a stamp of an old build, or the engine line of one, or the pointer
-// to its canonical prompt (intent 0047 S3, S16).
+// line of a rendered agent (intent 0047 S3, S16).
 func gaboFile(b []byte, locked bool) bool {
-	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || bytes.Contains(b, []byte(agentspec.PromptsDir+"/"))
+	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || pointerRE.Match(b)
 }
 
 // checkLock is the single-list guard on the lock (intent 0047 S12, S16). An
@@ -126,7 +136,7 @@ func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row,
 						continue
 					}
 					if versionLine(b) != "none" {
-						r.warn(file + " built before agents.lock")
+						r.fail("✗ "+file+": built before agents.lock", NextPreLock)
 						continue
 					}
 					r.fail(fmt.Sprintf("✗ %s: no lock row for agent %s (%s)", file, id, d.rt), NextLockBuild)
