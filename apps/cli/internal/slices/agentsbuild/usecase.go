@@ -124,6 +124,7 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	}
 	for _, r := range renderers {
 		paths = append(paths, r.Engine().SharedFiles...)
+		paths = append(paths, r.Engine().MainSessionFiles...)
 	}
 	for _, p := range paths {
 		n, err := readNode(tree, p)
@@ -211,6 +212,11 @@ func Compute(in Inputs, only string) (Set, error) {
 		if err := set.render(in, in.Renderers[i]); err != nil {
 			return Set{}, fmt.Errorf("%s: %w", name, err)
 		}
+	}
+	// One shared main-session block file for every block engine of the
+	// build set (Codex and Pi share it), never one file per renderer.
+	if err := set.mainSessionBlock(in, engines); err != nil {
+		return Set{}, err
 	}
 	slices.SortFunc(set.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(set.Files); i++ {

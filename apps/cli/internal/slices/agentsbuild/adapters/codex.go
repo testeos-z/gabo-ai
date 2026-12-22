@@ -32,9 +32,11 @@ type codexFile struct {
 }
 
 // Engine returns the paths of Codex. Its main session reads AGENTS.md, so it
-// has no agent file.
+// has no agent file. MainSessionFiles mirrors metadata.main_session.files
+// of gabo-runtime-codex exactly; the core writes the one shared block.
 func (Codex) Engine() agentsbuild.Engine {
-	return agentsbuild.Engine{Name: "codex", AgentDir: ".codex/agents", Ext: ".toml"}
+	return agentsbuild.Engine{Name: "codex", AgentDir: ".codex/agents", Ext: ".toml",
+		MainSessionFiles: []string{"AGENTS.override.md", "AGENTS.md"}}
 }
 
 // Render returns the TOML file, and a note for each capability the agent lacks

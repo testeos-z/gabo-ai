@@ -17,7 +17,9 @@ import (
 )
 
 // builtEngines are the engines with a renderer. A new renderer adds its row
-// here; the test below then expects its files, and until then none.
+// here; the test below then expects its files, and until then none. Codex
+// also renders the shared main-session block (intent 0047 T14): AGENTS.md
+// with one lock row for gabo-assistant, expected separately below.
 var builtEngines = []struct {
 	name, dir, ext string
 	mainSession    bool // the main session is an agent file of the engine
@@ -114,7 +116,8 @@ func fileTree(t *testing.T, dir string) map[string]string {
 }
 
 // Intent 0047 S2, S12: the wired command writes the agent files of every
-// engine with a renderer and the lock, nothing else, and the same bytes twice.
+// engine with a renderer, the shared main-session block file and the lock,
+// nothing else, and the same bytes twice.
 func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	sandbox, project := agentsProject(t)
 	spec, err := agentspec.Load(skills.Catalog())
@@ -163,7 +166,7 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 		}
 	}
 	slices.Sort(written)
-	expected := []string{"project/" + agentslock.Path}
+	expected := []string{"project/" + agentslock.Path, "project/AGENTS.md"}
 	for _, p := range want {
 		expected = append(expected, "project/"+p)
 	}
@@ -190,13 +193,26 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 		for _, e := range builtEngines {
 			owned = owned || r.Engine == e.name && r.Path == e.dir+"/"+r.Agent+e.ext
 		}
-		if !owned || r.GaboVersion != "1.2.3" || r.BodyMode != agentslock.Pointer {
+		// The shared main-session block (T14): one row, hashed over the
+		// block entry; here the file was created, so entry and file match.
+		if r.Path == "AGENTS.md" {
+			owned = r.Engine == "codex" && r.Agent == "gabo-assistant"
+		}
+		// Agent files carry body_mode pointer; the shared block entry has
+		// none, as a subagents.json entry does (S12).
+		modeOK := r.BodyMode == agentslock.Pointer
+		if r.Path == "AGENTS.md" {
+			modeOK = r.BodyMode == ""
+		}
+		if !owned || r.GaboVersion != "1.2.3" || !modeOK {
 			t.Errorf("lock row = %+v", r)
 		}
 	}
 	slices.Sort(locked)
-	if !slices.Equal(locked, want) {
-		t.Errorf("locked = %v\nwant %v", locked, want)
+	wantLocked := slices.Concat(want, []string{"AGENTS.md"})
+	slices.Sort(wantLocked)
+	if !slices.Equal(locked, wantLocked) {
+		t.Errorf("locked = %v\nwant %v", locked, wantLocked)
 	}
 
 	again, second := build()
