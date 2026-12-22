@@ -8,6 +8,7 @@ import (
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/setupprompt"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/configshow"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
@@ -57,6 +58,7 @@ func newRootCommand(d deps) *cobra.Command {
 	root.AddCommand(update.NewCommand(updateUseCase(version.NewUseCase(d.version).Show().Version, d.update)))
 	root.AddCommand(workers.NewCommand(workerFactory(d.runner, os.Getwd)))
 	root.AddCommand(reviewerModelCommand(d.runner, os.Getenv, os.Getwd))
+	root.AddCommand(agentsbuild.NewCommand(agentsBuildFactory(d.runner, d.version, os.Getwd)))
 	root.AddCommand(enginesprobe.NewCommand(enginesProbeFactory(d.runner, os.Getwd, os.UserHomeDir)))
 	root.AddCommand(modelsresolve.NewCommand(modelsresolve.NewUseCase(modelSources{d.runner, os.Getenv, os.Getwd})))
 	return root
