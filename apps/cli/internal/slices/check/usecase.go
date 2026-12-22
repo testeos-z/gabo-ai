@@ -26,6 +26,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
 // Project-relative locations (TRD 9.4).
@@ -366,7 +367,12 @@ func (u *UseCase) checkStamp(r *Report) (string, bool) {
 // (checkAgentEngine).
 func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, hasStamp bool) error {
 	cfg := res.Config
-	probe := u.readProbe(r)
+	// Only an OpenCode model depends on the probe (intent 0047 S8): a project
+	// without OpenCode never reads it, so a malformed probe file cannot fail it.
+	var probe engineconfig.Results
+	if slices.Contains(runtimesOf(cfg), "opencode") {
+		probe = u.readProbe(r)
+	}
 	checkVersionsComparable(r, hasStamp)
 	catalog, err := fs.Sub(u.project, CatalogDir)
 	if err != nil {

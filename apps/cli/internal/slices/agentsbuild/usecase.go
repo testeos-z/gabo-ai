@@ -38,7 +38,7 @@ type Inputs struct {
 	RecipeHash string
 	// Team is gabo.yaml alone: a user layer never reaches a file (S8).
 	Team  config.Resolution
-	Probe enginesprobe.Results
+	Probe engineconfig.Results
 	Lock  []agentslock.Row
 	// Current holds the locked paths and the renderers' SharedFiles that exist.
 	Current   map[string]Node
@@ -333,7 +333,7 @@ func (in Inputs) assistants() []string {
 
 // mode is Inline only for an engine whose recorded canary failed (D12).
 func (in Inputs) mode(engine string) agentslock.BodyMode {
-	if r, ok := in.Probe.Engine(engine); ok && r.Checks.PointerCanary == enginesprobe.Fail {
+	if r, ok := in.Probe.Engine(engine); ok && r.Checks.PointerCanary == engineconfig.Fail {
 		return agentslock.Inline
 	}
 	return agentslock.Pointer

@@ -14,83 +14,28 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 )
 
-// ResultsPath is the probe results file, relative to the project root.
-const ResultsPath = ".gabo/engines.probe.json"
+// The results types are pure and live in engineconfig (intent 0047 S14); the
+// probe re-exports them so its callers keep their names.
+const (
+	ResultsPath = engineconfig.ResultsPath
+	Pass        = engineconfig.Pass
+	Fail        = engineconfig.Fail
+)
 
 // Status is the result of one check: pass, fail or "not run: <reason>".
-type Status string
-
-const (
-	Pass Status = "pass"
-	Fail Status = "fail"
-
-	notRunPrefix = "not run: "
+type (
+	Status       = engineconfig.Status
+	Checks       = engineconfig.Checks
+	EngineResult = engineconfig.EngineResult
+	Results      = engineconfig.Results
 )
 
 // NotRun returns the status of a check that did not run, with its reason.
-func NotRun(reason string) Status { return Status(notRunPrefix + reason) }
-
-// Reason returns the reason of a not-run status, or "" for pass and fail.
-func (s Status) Reason() string {
-	r, ok := strings.CutPrefix(string(s), notRunPrefix)
-	if !ok {
-		return ""
-	}
-	return r
-}
-
-func (s Status) valid() bool { return s == Pass || s == Fail || s.Reason() != "" }
-
-// Checks holds the four S14 checks of one engine.
-type Checks struct {
-	// SymlinkedAgent is check (a): a symlinked agent file loads.
-	SymlinkedAgent Status `json:"symlinked_agent"`
-	// NoModelInherits is check (b): an agent with no model inherits the session model.
-	NoModelInherits Status `json:"no_model_inherits"`
-	// LaunchModelChannel is check (c): the per-launch model channel exists for subagents.
-	LaunchModelChannel Status `json:"launch_model_channel"`
-	// PointerCanary is check (d): a thin-pointer agent reads its canonical prompt.
-	PointerCanary Status `json:"pointer_canary"`
-}
-
-func allNotRun(reason string) Checks {
-	s := NotRun(reason)
-	return Checks{s, s, s, s}
-}
-
-func (c Checks) normalized() Checks {
-	for _, p := range []*Status{&c.SymlinkedAgent, &c.NoModelInherits, &c.LaunchModelChannel, &c.PointerCanary} {
-		if !p.valid() {
-			*p = NotRun("not reported")
-		}
-	}
-	return c
-}
-
-func (c Checks) line() string {
-	return fmt.Sprintf("symlinked_agent %s, no_model_inherits %s, launch_model_channel %s, pointer_canary %s",
-		c.SymlinkedAgent, c.NoModelInherits, c.LaunchModelChannel, c.PointerCanary)
-}
-
-// EngineResult is the last probe result of one engine.
-type EngineResult struct {
-	Version string `json:"version"`
-	Checks  Checks `json:"checks"`
-}
-
-// Results is the content of .gabo/engines.probe.json.
-type Results struct {
-	Engines map[string]EngineResult `json:"engines"`
-}
-
-// Engine returns the last result of one engine; ok is false when it was never probed.
-func (r Results) Engine(name string) (EngineResult, bool) {
-	e, ok := r.Engines[name]
-	return e, ok
-}
+func NotRun(reason string) Status { return engineconfig.NotRun(reason) }
 
 // Read returns the last probe results of the project. A missing file is "no
 // probe": found is false and err is nil. A malformed file is an error naming it.
@@ -175,7 +120,7 @@ func (u *UseCase) Run(ctx context.Context, only string) ([]string, error) {
 func (u *UseCase) probe(ctx context.Context, d Driver) (EngineResult, string, error) {
 	name := d.Engine()
 	notRun := func(version, reason string) (EngineResult, string, error) {
-		return EngineResult{Version: version, Checks: allNotRun(reason)}, name + ": not run: " + reason, nil
+		return EngineResult{Version: version, Checks: engineconfig.AllNotRun(reason)}, name + ": not run: " + reason, nil
 	}
 	version, ok, err := d.Version(ctx)
 	if errors.Is(err, ErrUnconnected) {
@@ -202,8 +147,8 @@ func (u *UseCase) probe(ctx context.Context, d Driver) (EngineResult, string, er
 	if err != nil {
 		return notRun(version, "probe error: "+err.Error())
 	}
-	checks = checks.normalized()
-	return EngineResult{Version: version, Checks: checks}, name + " " + version + ": " + checks.line(), nil
+	checks = checks.Normalized()
+	return EngineResult{Version: version, Checks: checks}, name + " " + version + ": " + checks.Line(), nil
 }
 
 func (u *UseCase) selected(only string) ([]Driver, error) {

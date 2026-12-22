@@ -9,8 +9,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
 )
 
 func init() { register(OpenCode{}) }
@@ -84,7 +84,7 @@ func (OpenCode) Render(a agentsbuild.Agent) ([]byte, []string, error) {
 	h.Permissions = append(h.Permissions, openCodeRule{"skill", "gabo-reviewer", "deny"})
 
 	// The launch carries the model unless the probe recorded that it cannot (S8).
-	if a.LaunchChannel == enginesprobe.Fail && a.Model.Model != config.TierSession {
+	if a.LaunchChannel == engineconfig.Fail && a.Model.Model != config.TierSession {
 		if strings.Contains(a.Model.Model, "/") {
 			h.Model = a.Model.Model
 		} else {

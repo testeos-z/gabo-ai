@@ -170,6 +170,31 @@ func TestCheckPiSubagentsModelDrift(t *testing.T) {
 	wantPassed(t, runPiTeam(t, user, extra, ""), PassedLine)
 }
 
+// Intent 0047 S8, S14: only an OpenCode project reads the engines probe, so a
+// malformed probe file fails a project with OpenCode and nothing else.
+func TestCheckMalformedProbeOnlyFailsAnOpencodeProject(t *testing.T) {
+	t.Parallel()
+	claude := claudeBuilt(t, "1.2.3")
+	claude[".gabo/engines.probe.json"] = file("{not json")
+	wantPassed(t, runModels(t, claude, goodUser(), validConfig, ""), PassedLine)
+
+	opencode := opencodeBuilt(t, "1.2.3")
+	opencode[".gabo/engines.probe.json"] = file("{not json")
+	rep := runModels(t, opencode, goodUser(), readTestdata(t, "gabo.yaml"), "")
+	if !rep.Failed || !strings.Contains(joined(rep), "✗ .gabo/engines.probe.json: ") {
+		t.Errorf("malformed probe in an OpenCode project: want a failed probe line, got:\n%s", joined(rep))
+	}
+}
+
+// Intent 0047 S6, S16: a Pi agent file carries no model key; a hand-edited
+// model line in .pi/agents fails with the S16 finding for that file.
+func TestCheckPiAgentFileHandEditedModelFails(t *testing.T) {
+	t.Parallel()
+	proj := piBuilt(t, "1.2.3")
+	editFile(t, proj, ".pi/agents/gabo-pm.md", "name: gabo-pm\n", "name: gabo-pm\nmodel: opus\n")
+	wantFailed(t, runPiTeam(t, proj, "", ""), driftLine(".pi/agents/gabo-pm.md"))
+}
+
 // Intent 0047 S16: a hand-edited model prints one finding that names the file
 // and the next step; an unchanged build passes.
 func TestCheckReportsModelDrift(t *testing.T) {

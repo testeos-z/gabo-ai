@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
 // piSubagentsFile is the Pi package's profile file: gabo writes the team model
@@ -19,18 +19,18 @@ const piSubagentsFile = ".pi/subagents.json"
 
 // readProbe returns the last engines probe (intent 0047 S14). A missing file is
 // no probe; a malformed one is one failed line and no probe.
-func (u *UseCase) readProbe(r *Report) enginesprobe.Results {
-	b, err := fs.ReadFile(u.project, enginesprobe.ResultsPath)
+func (u *UseCase) readProbe(r *Report) engineconfig.Results {
+	b, err := fs.ReadFile(u.project, engineconfig.ResultsPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		return enginesprobe.Results{}
+		return engineconfig.Results{}
 	}
-	var res enginesprobe.Results
+	var res engineconfig.Results
 	if err == nil {
 		err = json.Unmarshal(b, &res)
 	}
 	if err != nil {
-		r.fail("✗ "+enginesprobe.ResultsPath+": "+err.Error(), "next: gabo engines probe")
-		return enginesprobe.Results{}
+		r.fail("✗ "+engineconfig.ResultsPath+": "+err.Error(), "next: gabo engines probe")
+		return engineconfig.Results{}
 	}
 	return res
 }
@@ -41,12 +41,12 @@ func (u *UseCase) readProbe(r *Report) enginesprobe.Results {
 // only where the probe recorded no per-launch model channel. Codex and Pi carry
 // none: Pi's model is in .pi/subagents.json. Only the project config is
 // resolved, so a user-layer value never reaches the expectation.
-func expectedFileModel(res config.Resolution, probe enginesprobe.Results, engine, id string) string {
+func expectedFileModel(res config.Resolution, probe engineconfig.Results, engine, id string) string {
 	switch engine {
 	case "claude":
 		return "inherit"
 	case "opencode":
-		if e, _ := probe.Engine(engine); e.Checks.LaunchModelChannel != enginesprobe.Fail {
+		if e, _ := probe.Engine(engine); e.Checks.LaunchModelChannel != engineconfig.Fail {
 			return ""
 		}
 		m := res.ResolveTeamAgent(id, engine).Model
@@ -62,7 +62,7 @@ func expectedFileModel(res config.Resolution, probe enginesprobe.Results, engine
 // the resolver gives it (intent 0047 S8, S16). A file with no key reads "".
 // Pi's agent file has no native key row, so its model key is "model": a Pi
 // file must carry none either.
-func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, probe enginesprobe.Results, rt, id, file string) error {
+func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, probe engineconfig.Results, rt, id, file string) error {
 	keys, ok := config.NativeKeysFor(rt)
 	if !ok || path.Ext(file) != agentFileExt(rt) {
 		return nil
