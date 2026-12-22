@@ -3,7 +3,6 @@ package skills
 import (
 	"io/fs"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -15,14 +14,14 @@ import (
 // Canonical prompt texts that replace a per-engine or per-agent difference of
 // the spec 0047 section 0.2 inventory.
 const (
-	canonicalSkills   = "Skills: before any other work, load every skill your agent file names, unless your engine has already loaded them.\n\n" // P1
-	canonicalID       = "the agent named in your agent file"
-	canonicalRole     = ": your role is the one your agent file states. "
-	canonicalEngine   = "engine <engine>` instead, where `<engine>` is your engine, as stated in your agent file."                                                      // P2
-	canonicalReviewer = "<reviewer script>"                                                                                                                             // P3
-	canonicalTurns    = "Turn limit: read `wave.max_coder_turns` in `gabo.yaml` yourself; when it is set to <n>, stop at <n> turns and report STOPPED at turn limit.\n" // P6
-	codexLaunch       = "You launch no agent except the fresh-context verifier below: you run"                                                                          // P5
-	codexVerifierLead = "- Before you open the PR, run the fresh-context verifier"                                                                                      // P5
+	canonicalSkills        = "Skills: before any other work, load every skill your agent file names, unless your engine has already loaded them.\n\n" // P1
+	canonicalID            = "the agent named in your agent file"
+	canonicalRole          = ": your role is the one your agent file states. "
+	canonicalEngine        = "engine <engine>` instead, where `<engine>` is your engine, as stated in your agent file."                                                      // P2
+	canonicalReviewCommand = "gabo reviewer head <n> <sha>"                                                                                                                  // T20 (intent 0047 S11)
+	canonicalTurns         = "Turn limit: read `wave.max_coder_turns` in `gabo.yaml` yourself; when it is set to <n>, stop at <n> turns and report STOPPED at turn limit.\n" // P6
+	codexLaunch            = "You launch no agent except the fresh-context verifier below: you run"                                                                          // P5
+	codexVerifierLead      = "- Before you open the PR, run the fresh-context verifier"                                                                                      // P5
 )
 
 var promptEngines = []string{"claude", "codex", "opencode", "pi"}
@@ -96,7 +95,8 @@ func TestCanonicalPromptForEveryRow(t *testing.T) {
 // TestCanonicalPromptEqualsTodaysRenderedBody is the S17 byte comparison:
 // for every row and engine, the canonical prompt with that engine's notes
 // applied equals the template as the runtime skill renders it today, once
-// P1 (skills line), P2 (engine word), P3 (reviewer path, from the notes), P6
+// P1 (skills line), P2 (engine word), P3 (reviewer path: since intent 0047 T20
+// the coder names `gabo reviewer head`, and its notes hold no path), P6
 // (unset turn limit line), P7 (stamp lines) and the identity (carried by the
 // agent file pointer) are taken out on both sides.
 func TestCanonicalPromptEqualsTodaysRenderedBody(t *testing.T) {
@@ -139,6 +139,13 @@ func renderToday(t *testing.T, docs map[string]string, tpl string, r promptRow, 
 		body = strings.Replace(body, codexLaunch, fenced(t, codex, "codex-coder-launch"), 1)
 		body = replaceLine(t, body, codexVerifierLead, fenced(t, codex, "codex-coder-verifier"))
 	}
+	if isCoder(tpl) {
+		// T20 (intent 0047 S11): the review command is `gabo reviewer head`, with no bash and no script path.
+		body = strings.NewReplacer(
+			"one command through `bash`,", "one command,",
+			`bash "{{reviewer_script}}" head`, "gabo reviewer head",
+		).Replace(body)
+	}
 	body = strings.NewReplacer(
 		"{{turn_limit_line}}\n", "",
 		"{{id}}", r.id, "{{role}}", r.role, "{{engine}}", e,
@@ -152,8 +159,6 @@ func renderToday(t *testing.T, docs map[string]string, tpl string, r promptRow, 
 	return body
 }
 
-var reviewerNote = regexp.MustCompile("(?m)^Reviewer script: `([^`]+)`, written in place of `<reviewer script>` in the review command above\\.$")
-
 // applyCanonical reads a canonical prompt as the agent on engine e does: its
 // common text with the identity of its row and the notes of e applied.
 func applyCanonical(t *testing.T, prompt string, r promptRow, e string) string {
@@ -166,17 +171,15 @@ func applyCanonical(t *testing.T, prompt string, r promptRow, e string) string {
 	body = strings.NewReplacer(canonicalID, r.id, canonicalRole, ": "+r.role+" ",
 		canonicalEngine, "engine "+e+"` instead.", canonicalTurns, "").Replace(body)
 	n, has := notes[e]
-	if !strings.Contains(body, canonicalReviewer) {
+	if has && strings.Contains(n, "/scripts/") {
+		t.Fatalf("%s: engine notes of %s still hold a reviewer script path", r.id, e)
+	}
+	if !strings.Contains(body, canonicalReviewCommand) {
 		if has {
-			t.Fatalf("%s: engine notes without a reviewer placeholder", r.id)
+			t.Fatalf("%s: engine notes without a review command", r.id)
 		}
 		return body
 	}
-	m := reviewerNote.FindStringSubmatch(n)
-	if m == nil {
-		t.Fatalf("%s: no reviewer script note for %s", r.id, e)
-	}
-	body = strings.ReplaceAll(body, canonicalReviewer, m[1])
 	texts := fencedTexts(n)
 	switch e {
 	case "codex":
