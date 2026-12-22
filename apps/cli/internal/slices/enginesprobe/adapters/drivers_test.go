@@ -38,6 +38,7 @@ type behavior struct {
 	silentPointer  bool   // the pointer agent returns no text
 	noLaunches     bool   // the session launches nothing
 	noModelArg     bool   // the session forgets the per-launch model
+	inheritAsked   bool   // the session passes a model to the no-model agent
 	leaked         bool   // the parent put the canary in the launch prompt
 }
 
@@ -112,9 +113,13 @@ func play(t *testing.T, scratch, dir, ext, session, alt string, b behavior) []fa
 	if b.noModelArg {
 		asked = ""
 	}
+	inheritAsked := ""
+	if b.inheritAsked {
+		inheritAsked = alt
+	}
 	return []fakeRun{
 		{agentSymlink, "", session, canaryText.FindString(body(agentSymlink)), "go"},
-		{agentInherit, "", or(b.inheritModel, session), "OK", "go"},
+		{agentInherit, inheritAsked, or(b.inheritModel, session), "OK", "go"},
 		{agentLaunch, asked, or(b.launchModel, alt), "OK", "go"},
 		{agentPointer, "", session, pointer, prompt},
 	}
@@ -226,6 +231,15 @@ func opencodeCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kern
 	}
 }
 
+// spawnCall is a spawn as Codex records it in a code-mode tool call.
+func spawnCall(r fakeRun) string {
+	model := ""
+	if r.asked != "" {
+		model = fmt.Sprintf("model: %q, ", r.asked)
+	}
+	return fmt.Sprintf("await tools.spawn_agent({agent_type: %q, %smessage: %q});\n", r.agent, model, r.prompt)
+}
+
 func codexCase(t *testing.T, home string, b behavior) func(kernel.Command) (kernel.Result, error) {
 	write := func(name, body string) {
 		p := filepath.Join(home, ".codex", name)
@@ -249,7 +263,7 @@ func codexCase(t *testing.T, home string, b behavior) func(kernel.Command) (kern
 		parent := []any{line("session_meta", m{"id": "th-parent"}), line("turn_context", m{"model": "m-one"})}
 		for i, r := range play(t, c.Dir, ".codex/agents", ".toml", "m-one", "m-two", b) {
 			id := fmt.Sprint("c", i)
-			parent = append(parent, line("response_item", m{"type": "custom_tool_call", "call_id": id, "input": "spawn " + r.agent + " " + r.asked + " " + r.prompt}))
+			parent = append(parent, line("response_item", m{"type": "custom_tool_call", "call_id": id, "input": spawnCall(r)}))
 			if b.missing(r.agent) {
 				parent = append(parent, line("response_item", m{"type": "custom_tool_call_output", "call_id": id, "output": "agent type is currently not available"}))
 				continue
@@ -321,6 +335,8 @@ func TestDriversMapTheEngineOutputToTheFourChecks(t *testing.T) {
 		{"symlink not loaded", behavior{symlinkMissing: true}, with(func(c *enginesprobe.Checks) { c.SymlinkedAgent = fail })},
 		{"no agent loaded", behavior{allMissing: true}, enginesprobe.Checks{SymlinkedAgent: nr(reasonNotLoaded), NoModelInherits: nr(reasonNotLoaded), LaunchModelChannel: nr(reasonNotLoaded), PointerCanary: nr(reasonNotLoaded)}},
 		{"no inheritance", behavior{inheritModel: "prov/else"}, with(func(c *enginesprobe.Checks) { c.NoModelInherits = fail })},
+		{"model passed to the inheriting agent", behavior{inheritAsked: true}, with(func(c *enginesprobe.Checks) { c.NoModelInherits = nr(reasonModelArg) })},
+		{"other model passed to the inheriting agent", behavior{inheritAsked: true, inheritModel: "prov/else"}, with(func(c *enginesprobe.Checks) { c.NoModelInherits = nr(reasonModelArg) })},
 		{"launch model ignored", behavior{launchModel: "session"}, with(func(c *enginesprobe.Checks) { c.LaunchModelChannel = fail })},
 		{"launch model not passed", behavior{noModelArg: true}, with(func(c *enginesprobe.Checks) { c.LaunchModelChannel = nr(reasonNoModelArg) })},
 		{"pointer not read", behavior{noPointer: true}, with(func(c *enginesprobe.Checks) { c.PointerCanary = fail })},
@@ -418,6 +434,22 @@ func TestOpencodeWithoutASecondModelSaysSo(t *testing.T) {
 	got, err := driver(t, "opencode", t.TempDir(), r).Probe(context.Background(), t.TempDir())
 	if err != nil || got.LaunchModelChannel != enginesprobe.NotRun(reasonNoAlt) {
 		t.Fatalf("channel = %q, %v; want %q", got.LaunchModelChannel, err, reasonNoAlt)
+	}
+}
+
+func TestCodexReadsTheModelOfEachSpawn(t *testing.T) {
+	t.Parallel()
+	script := spawnCall(fakeRun{agent: agentInherit, prompt: "go"}) + spawnCall(fakeRun{agent: agentLaunch, asked: "m-two", prompt: "go"})
+	loop := `for (const [agent_type, model] of [["` + agentInherit + `"], ["` + agentLaunch + `", "m-two"]]) tools.spawn_agent({agent_type, model})`
+	for _, tc := range []struct{ name, call, agent, want string }{
+		{"one script, no model", script, agentInherit, ""},
+		{"one script, model", script, agentLaunch, "m-two"},
+		{"function call", `{"agent_type":"` + agentInherit + `","model":"m-x"}`, agentInherit, "m-x"},
+		{"a loop cannot tell, so it counts as passed", loop, agentInherit, "m-two"},
+	} {
+		if got := spawnModel(tc.call, tc.agent, "m-two"); got != tc.want {
+			t.Errorf("%s: spawnModel() = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

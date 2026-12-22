@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -210,13 +211,34 @@ func (d codex) collect(e *evidence, thread string, start time.Time) error {
 				continue
 			}
 			l.prompt += call
-			if l.agent == agentLaunch && e.alt != "" && strings.Contains(call, e.alt) {
-				l.asked = e.alt
+			if m := spawnModel(call, l.agent, e.alt); m != "" {
+				l.asked = m
 			}
 		}
 	}
 	e.launches = append(e.launches, refusedAgents(parent, e.launches)...)
 	return nil
+}
+
+var modelArg = regexp.MustCompile(`\bmodel["']?\s*:\s*["']([^"']+)`)
+
+// spawnModel returns the model a tool call passes to an agent, or "". One call
+// may be a script with several spawns, so each spawn is read alone. alt found
+// near the agent without a model argument (a loop) counts as passed: the check
+// then reads "not run", never a result it did not prove.
+func spawnModel(call, agent, alt string) string {
+	for _, spawn := range strings.Split(call, "spawn_agent") {
+		if !strings.Contains(spawn, agent) {
+			continue
+		}
+		if m := modelArg.FindStringSubmatch(spawn); m != nil {
+			return m[1]
+		}
+		if alt != "" && strings.Contains(spawn, alt) {
+			return alt
+		}
+	}
+	return ""
 }
 
 // refusedAgents returns the agents Codex refused as unknown. The error may not
