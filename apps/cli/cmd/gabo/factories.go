@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
@@ -71,6 +72,10 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 		if err != nil {
 			return nil, err
 		}
+		prompts, err := agents.Files()
+		if err != nil {
+			return nil, err
+		}
 		project := config.ProjectRoot(ctx, runner, wd)
 		var updater initcmd.Updater
 		if upd.binary != nil {
@@ -108,7 +113,7 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			}),
 			Catalog: initcmd.NewUseCase(osfs.FS{}, toFiles(embedded, ""), initcmd.Settings{
 				ProjectDir: project, Version: version, SetupPrompt: setupprompt.Text,
-				Pi: piProbe{project: project},
+				Pi: piProbe{project: project}, Prompts: prompts,
 			}),
 		}, nil
 	}

@@ -126,6 +126,7 @@ func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.
 	for _, f := range files {
 		proj[path.Join(CatalogDir, f.Path)] = &fstest.MapFile{Data: f.Data}
 	}
+	addPrompts(t, proj)
 	spec, err := agentspec.Load(skills.Catalog())
 	if err != nil {
 		t.Fatal(err)

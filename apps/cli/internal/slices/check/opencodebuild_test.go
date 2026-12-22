@@ -57,6 +57,7 @@ func opencodeBuiltModels(t *testing.T, version string, res *config.Resolution) f
 	for _, f := range files {
 		proj[path.Join(CatalogDir, f.Path)] = &fstest.MapFile{Data: f.Data}
 	}
+	addPrompts(t, proj)
 	proj[".opencode/opencode.jsonc"] = file(withJSONKey(readTestdata(t, "opencode.jsonc"), "default_agent", assistantID))
 	spec, err := agentspec.Load(skills.Catalog())
 	if err != nil {
