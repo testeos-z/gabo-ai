@@ -24,6 +24,7 @@ var builtEngines = []struct {
 }{
 	{"claude", ".claude/agents", ".md", true},
 	{"codex", ".codex/agents", ".toml", false},
+	{"opencode", ".opencode/agents", ".md", true},
 }
 
 // agentsProject writes a project that lists all four engines, with the
