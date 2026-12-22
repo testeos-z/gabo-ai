@@ -77,8 +77,8 @@ func project() fstest.MapFS {
 		".gabo/skills/gabo-runtime-claude/SKILL.md":         file(claudeSkill),
 		".gabo/agents/alpha.md":                             file("You lead.\n"),
 		".gabo/agents/beta.md":                              file("You follow.\n"),
-		".claude/agents/alpha.md":                           file("---\nname: alpha\ngabo-version: 1.2.3\n---\nbody\n"),
-		".claude/agents/beta.md":                            file("---\nname: beta\ngabo-version: 1.2.3\n---\nbody\n"),
+		".claude/agents/alpha.md":                           file("---\nname: alpha\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"),
+		".claude/agents/beta.md":                            file("---\nname: beta\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"),
 		".claude/settings.json":                             file(claudeKeysJSON),
 	}
 }
@@ -341,8 +341,8 @@ func TestAgentVersionLine(t *testing.T) {
 	tests := []struct {
 		name, content, want string
 	}{
-		{"matching", "---\ngabo-version: 1.2.3\n---\n", ""},
-		{"differing", "---\ngabo-version: 1.2.0\n---\n", "✗ agent beta built with 1.2.0, catalog is 1.2.3: ask your agent to rebuild"},
+		{"matching", "---\nmodel: inherit\ngabo-version: 1.2.3\n---\n", ""},
+		{"differing", "---\nmodel: inherit\ngabo-version: 1.2.0\n---\n", "✗ agent beta built with 1.2.0, catalog is 1.2.3: ask your agent to rebuild"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -445,7 +445,7 @@ func TestValidStampPrintsNoVersionLine(t *testing.T) {
 // S9: under GABO_UPGRADE_PR=1 none of the version lines prints.
 func TestUpgradePRSkipsTheVersionLines(t *testing.T) {
 	t.Parallel()
-	proj := with(project(), map[string]string{".gabo/VERSION": "", ".claude/agents/beta.md": "---\nname: beta\n---\n"})
+	proj := with(project(), map[string]string{".gabo/VERSION": "", ".claude/agents/beta.md": "---\nname: beta\nmodel: inherit\n---\n"})
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{UpgradePR: true})
 	wantPassed(t, r, UpgradePRLine)
 	if len(r.Lines) != 1 {
@@ -457,7 +457,7 @@ func TestCatalogVersionStamp(t *testing.T) {
 	t.Parallel()
 	older := with(project(), map[string]string{".gabo/VERSION": "1.0.0\n"})
 	for _, p := range []string{".claude/agents/alpha.md", ".claude/agents/beta.md"} {
-		older[p] = file("gabo-version: 1.0.0\n")
+		older[p] = file("---\nmodel: inherit\ngabo-version: 1.0.0\n---\n")
 	}
 	tests := []struct {
 		name   string

@@ -3,7 +3,7 @@ package agentsbuild
 import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
 // Engine is what the core needs to know about one engine. AgentDir, Ext and
@@ -51,7 +51,7 @@ type Agent struct {
 	// writes it only where S8 says so.
 	Model config.TierResolution
 	// LaunchChannel is the recorded probe check (c); empty without a probe.
-	LaunchChannel enginesprobe.Status
+	LaunchChannel engineconfig.Status
 }
 
 // Renderer turns agents into one engine's agent files. It is pure: no I/O,

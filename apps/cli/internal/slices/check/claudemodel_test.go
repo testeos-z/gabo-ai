@@ -20,14 +20,22 @@ func modelLine(res *config.Resolution, id string) string {
 	return engineModelLine(res, "claude", id)
 }
 
-// engineModelLine is the model frontmatter line of an agent for an engine, or
-// nothing.
+// engineModelLine is the model frontmatter line an agent file of engine carries
+// in a build of intent 0047 (S6, S8): Claude always reads inherit, a tier
+// reaching it at launch; OpenCode carries the resolved team model only where
+// the probe recorded no launch channel (opencodeBuiltModels writes that probe);
+// Codex and Pi carry no model key.
 func engineModelLine(res *config.Resolution, engine, id string) string {
-	if res == nil {
-		return ""
-	}
-	if key, value, ok := res.TeamModelSetting(engine, id); ok {
-		return config.FrontmatterLine(key, value) + "\n"
+	switch engine {
+	case "claude":
+		return "model: inherit\n"
+	case "opencode":
+		if res == nil {
+			return ""
+		}
+		if m := res.ResolveTeamAgent(id, engine); m.Model != config.TierSession && strings.Contains(m.Model, "/") {
+			return config.FrontmatterLine("model", m.Model) + "\n"
+		}
 	}
 	return ""
 }
@@ -53,32 +61,23 @@ func frontmatterOf(t *testing.T, proj fstest.MapFS, id string) []string {
 	return strings.Split(head, "\n")
 }
 
-// Intent 0035 S4, T9: with models.claude.coder m in gabo.yaml, gabo-coder.md
-// carries model: m and no other frontmatter key changes; every other file is
-// byte-identical to the build without the value.
-func TestClaudeBuildWritesTheTeamModel(t *testing.T) {
+// Intent 0047 S8: a team model never reaches a Claude file; every build reads
+// model: inherit after description, and the built set passes gabo check.
+func TestClaudeBuildNeverWritesTheTeamModel(t *testing.T) {
 	t.Parallel()
 	base := claudeBuilt(t, "1.2.3")
 	got := claudeBuiltModels(t, "1.2.3", teamConfig(t, "models:\n  claude:\n    coder: m\n"))
-	want := frontmatterOf(t, base, "gabo-coder")
 	have := frontmatterOf(t, got, "gabo-coder")
-	// model sits right after description; nothing else moves.
 	var expected []string
-	for _, l := range want {
+	for _, l := range frontmatterOf(t, base, "gabo-coder") {
 		expected = append(expected, l)
-		if strings.HasPrefix(l, "description:") {
-			expected = append(expected, "model: m")
-		}
 	}
-	if strings.Join(have, "\n") != strings.Join(expected, "\n") {
+	if strings.Join(have, "\n") != strings.Join(expected, "\n") || !contains(have, "model: inherit") {
 		t.Errorf("gabo-coder frontmatter =\n%s\nwant\n%s", strings.Join(have, "\n"), strings.Join(expected, "\n"))
 	}
 	for p, f := range base {
-		if p == ".claude/agents/gabo-coder.md" || p == ".claude/agents/gabo-worker-coder.md" {
-			continue
-		}
 		if string(got[p].Data) != string(f.Data) {
-			t.Errorf("%s changed by a coder-only model", p)
+			t.Errorf("%s differs from the build without the team model", p)
 		}
 	}
 	if rep := runModels(t, got, goodUser(), validConfig+"models:\n  claude:\n    coder: m\n", ""); rep.Failed {
@@ -104,11 +103,10 @@ func TestClaudeBuildUnsetAndOtherEngineWriteNothing(t *testing.T) {
 		}
 	}
 	got := claudeBuiltModels(t, "1.2.3", teamConfig(t, "models:\n  claude:\n    default: light\n    coder: heavy\n"))
-	if l := frontmatterOf(t, got, "gabo-pm"); !contains(l, "model: light") {
-		t.Errorf("gabo-pm frontmatter %v lacks the default model", l)
-	}
-	if l := frontmatterOf(t, got, "gabo-coder"); !contains(l, "model: heavy") || contains(l, "model: light") {
-		t.Errorf("gabo-coder frontmatter %v should carry the role model", l)
+	for _, id := range []string{"gabo-pm", "gabo-coder"} {
+		if l := frontmatterOf(t, got, id); !contains(l, "model: inherit") || contains(l, "model: heavy") || contains(l, "model: light") {
+			t.Errorf("%s frontmatter %v should read model: inherit only", id, l)
+		}
 	}
 }
 
