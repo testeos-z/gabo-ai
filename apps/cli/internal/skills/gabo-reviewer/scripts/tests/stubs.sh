@@ -329,6 +329,7 @@ go -C apps/cli test ./...}"
     done <<<"$checks"
     echo "  auto_merge: ${O_AUTO_MERGE:-false} # owner note"
     echo "  human_only_paths: [.github/, AGENTS.md, CLAUDE.md, gabo.yaml, .claude/]"
+    [[ -z "${O_PROFILES:-}" ]] || printf '  profiles:\n    - name: docs\n      paths: ["docs/**"]\n      checks: []\n'
     [[ -z "${O_PI_ENV:-}" ]] || echo "  pi_credential_env: $O_PI_ENV"
     if [[ -n "${O_CHECK_ENV:-}" ]]; then
       echo "  check_env:"
@@ -361,6 +362,7 @@ go -C apps/cli test ./...}"
 # docsproduct: the head adds only docs/product/plan-notes.md (S18 fixture). O_CHECK_SCRIPT=1
 # puts an executable .gabo/review/checks/check-links on the base; docsproduct
 # then also edits that script on the head (S5).
+# O_PROFILES=1 gives the base gabo.yaml one review.profiles entry, docs.
 # The base holds REVIEW.md and docs/product/spec.md unless O_NO_POLICY is set.
 # Sets BASE_SHA, DEV_SHA, HEAD_SHA, MERGE_SHA.
 make_origin() {

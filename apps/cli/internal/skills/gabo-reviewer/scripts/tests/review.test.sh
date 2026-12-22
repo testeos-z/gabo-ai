@@ -927,14 +927,14 @@ scenario t8mixed >/dev/null
 check "S7: a mixed PR names every matched rubric skill" bash -c "grep -qxF -- '- gabo-review-rubric' '$work/t8mixed/prompt_seen.txt' && grep -qxF -- '- gabo-review-design' '$work/t8mixed/prompt_seen.txt'"
 check "S6: a mixed plan names both rubrics" grep -qxF -- '- rubrics: `gabo-review-rubric, gabo-review-design`' "$work/t8mixed/posted_7.md"
 
-origin t8full O_PR=docsproduct
+origin t8full O_PR=docsproduct O_PROFILES=1
 mkdir -p "$work/t8full"
 jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: [], rubrics: ["gabo-review-rubric"], checks: [], skipped: []}' >"$work/t8full/plan.json"
 v="$(scenario t8full)"
 check "S6: a fail-closed plan says full list with its reason" grep -qxF -- '- full list: unmatched path: Makefile' "$work/t8full/posted_7.md"
 expect_match 'verdict=clean merge=' "$v" "S7: a fail-closed plan still runs the model review"
 
-origin t8bad O_PR=docsproduct
+origin t8bad O_PR=docsproduct O_PROFILES=1
 mkdir -p "$work/t8bad"
 echo "not json" >"$work/t8bad/plan.json"
 v="$(scenario t8bad)"
@@ -966,5 +966,51 @@ jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: [
 scenario t8ox REVIEWER_OPENCODE="$work/bin/opencode" >/dev/null
 check "S18: the OpenCode prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8ox/prompt_seen.txt"
 check "S18: the OpenCode run keeps its argv" grep -qE '^opencode run --standalone --format json --agent gabo-review --file ' "$work/t8ox/calls.log"
+
+echo "## #1515: a full list keeps the checks of the matched profiles (S4)"
+go_runs() { grep '^go-argc=' "$work/$1/calls.log" | sed -E 's/^go-argc=[0-9]+ args=//; s/ (cwd|head|HOME)=.*$//' | paste -sd'|'; }
+origin f1full O_PR=docsproduct O_PROFILES=1 O_CHECK_SCRIPT=1
+mkdir -p "$work/f1full"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go  -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}, {command: "go -C apps/cli version"}, {script: "check-links --strict", timeout: 7}], skipped: []}' >"$work/f1full/plan.json"
+v="$(scenario f1full)"
+expect_eq "go -C apps/cli build ./...|go -C apps/cli vet ./...|go -C apps/cli test ./...|go -C apps/cli version" "$(go_runs f1full)" "S4: review.checks in order, then the profile command, each once"
+check "S4: the profile's script check runs on a full list" grep -rqF "script-check base args=--strict" "$work/f1full/state/state/logs"
+check "S6: the profile's script check is listed as run" grep -qxF -- '- check run: `script check-links --strict` (passed)' "$work/f1full/posted_7.md"
+expect_match 'verdict=clean merge=' "$v" "S4: a full list with passing profile checks is clean"
+
+origin f1short O_PR=docsproduct O_PROFILES=1
+mkdir -p "$work/f1short"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli version"}], skipped: []}' >"$work/f1short/plan.json"
+scenario f1short >/dev/null
+expect_eq 4 "$(grep -c '^go-argc=' "$work/f1short/calls.log")" "S4: a full plan that omits review.checks still runs the whole list"
+
+mkdir -p "$work/f1fail"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{script: "absent-check"}], skipped: []}' >"$work/f1fail/plan.json"
+expect_match 'verdict=blocking' "$(scenario f1fail)" "S4: a failing profile check blocks a full-list head"
+
+mkdir -p "$work/f1bad"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: ["docs"], rubrics: [], checks: [{command: "go -C apps/cli version", timeout: 0}], skipped: []}' >"$work/f1bad/plan.json"
+scenario f1bad >/dev/null
+expect_eq "go -C apps/cli build ./...|go -C apps/cli vet ./...|go -C apps/cli test ./..." "$(go_runs f1bad)" "S8: an invalid full plan runs the whole review.checks list and nothing of the plan"
+
+mkdir -p "$work/f1type"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: [], checks: [{command: "go -C apps/cli vet ./..."}, {command: 7}], skipped: []}' >"$work/f1type/plan.json"
+scenario f1type >/dev/null
+expect_eq "go -C apps/cli build ./...|go -C apps/cli vet ./...|go -C apps/cli test ./..." "$(go_runs f1type)" "S8: a plan with a check that is not text runs the whole review.checks list"
+
+echo "## #1515: no review plan section without review.profiles (S14)"
+no_plan_section() { [[ -f "$work/$1/posted_7.md" ]] && ! grep -qF '### Review plan' "$work/$1/posted_7.md"; }
+origin f2none O_PR=docsproduct
+mkdir -p "$work/f2none"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f2none/plan.json"
+v="$(scenario f2none)"
+expect_match 'verdict=clean merge=' "$v" "S14: a project without profiles still gets its verdict"
+check "S14: no review plan section without profiles" no_plan_section f2none
+expect_eq 3 "$(grep -c '^go-argc=' "$work/f2none/calls.log")" "S14: the same three checks run, each once"
+mkdir -p "$work/f2bad"
+echo "not json" >"$work/f2bad/plan.json"
+scenario f2bad >/dev/null
+check "S14: no review plan section without profiles when the plan is unavailable" no_plan_section f2bad
+expect_eq 3 "$(grep -c '^go-argc=' "$work/f2bad/calls.log")" "S8: an unavailable plan without profiles runs the whole list"
 
 finish

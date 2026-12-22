@@ -72,7 +72,7 @@ review:
 - `checks`: command strings (split on whitespace, as `review.checks`) or `script: <name> [args...]` with an optional `timeout` in seconds. A script name is lower case letters, digits and dashes, starting with a letter or digit (`links`, `check-links`); `gabo check` refuses any other. Set `checks` or `full: true`, not both. An empty `checks: []` runs no check of its own.
 - `rubric`: `code`, `design`, `e2e` or `docs`; without one the profile uses `code`.
 - The plan matches the changed paths of the PR (a rename counts both paths, a deletion its old path). Its checks are the union of the matched profiles' checks, each once.
-- The plan runs the whole `review.checks` list (fail closed) when a changed path matches no profile, a matched profile is `full: true`, the PR changes `gabo.yaml` or anything under `.gabo/review/`, or the plan cannot be built.
+- The plan runs the whole `review.checks` list (fail closed) when a changed path matches no profile, a matched profile is `full: true`, the PR changes `gabo.yaml` or anything under `.gabo/review/`, or the plan cannot be built. With a valid plan, the checks of the matched profiles that `review.checks` does not list run after it, each once; without one, only `review.checks` runs.
 - The policy is read from the integration branch, never from the PR head: a PR that adds a profile does not apply it to its own review.
 - Script checks live in `.gabo/review/checks/<name>` on the integration branch. They run with the merge result as working directory and pass on exit 0.
 
