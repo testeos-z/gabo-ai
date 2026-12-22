@@ -16,7 +16,7 @@ The version is the gabo release you run. The plugin id is `gabo-stage-gate`. Kee
 
 ## Main session and workdir
 
-The plugin declares the owner's main session to gabo with `GABO_SESSION=main`, and every other call, including a subagent's and any call whose session lookup fails, with `GABO_SESSION=child`. Only `main` lets an OpenCode main session rebuild the agents of `.claude/agents/` and the other human-only paths; a subagent stays blocked. A shell call's `workdir` is sent to gabo, so a relative path is judged from that folder.
+The plugin declares a main session to gabo with `GABO_SESSION=main` only when the session is a root session (no parent) and its hook event names an owner agent: `gabo-assistant`, or an agent outside gabo's roles such as `build`. Every other call gets `GABO_SESSION=child`: a subagent's, a call from a gabo role agent (a coder, a PM), a call with no agent, and any call whose session lookup fails. `main` lifts the coder-only rules of `shell_guard`, `release_gate`, `credentials` and `test_files`, as Claude Code's main session does, and lets the human-only lock pass that session's edits to `.claude/agents/` and the other human-only paths; subagents stay blocked. Known limit: a root session started by other means (`opencode run` with no role agent, from a script) counts as main. A shell call's `workdir` is sent to gabo, so a relative path is judged from that folder.
 
 ## Requirements
 

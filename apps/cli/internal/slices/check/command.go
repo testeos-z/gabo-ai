@@ -193,8 +193,9 @@ func NewCommand(factory Factory) *cobra.Command {
 			"every agent session, and every merge in a coder session (it reads the base of a\n" +
 			"merge's pull request through gh; an unreadable base blocks the merge).\n" +
 			"The human_only_paths lock judges a coder session's write to a human-only path (a\n" +
-			"redirect target, or an operand of tee, sed -i, cp, mv, ln or rm, or a pathspec of\n" +
-			"git restore, checkout, rm or mv; git restore --staged alone writes no path), to gabo.yaml and to\n" +
+			"redirect target, or an operand of tee, sed -i, cp, mv, ln, rm, install or touch, a\n" +
+			"dd of= target, or a pathspec of git restore, checkout, rm or mv (git restore --staged\n" +
+			"alone writes no path), to gabo.yaml and to\n" +
 			".gabo/review/ (built in, whether or not it is listed).\n" +
 			"Exit 0 with no output when the call passes; 1 with one \"✗ shell_guard: <rule>\"\n" +
 			"line and its \"next: <route>\" line per violation when it is blocked; 3 when the\n" +
