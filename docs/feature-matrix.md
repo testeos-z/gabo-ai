@@ -18,6 +18,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo check` | full | full | full | full |
 | `gabo config show` | full | full | full | partial: a Pi role model is not applied and is set in the Pi profile (apps/cli/internal/config/rolerows.go) |
 | `gabo engines probe` | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) |
+| `gabo models resolve` | full | full | full | partial: Pi has no per-launch model channel, so --tier is not applied (apps/cli/internal/slices/modelsresolve/usecase.go) |
 | `gabo init` | full | full | full | partial: Pi keys are written only when a Pi subagent package is installed, and gabo refuses without one (docs/compatibility.md, Pi row; apps/cli/internal/slices/initcmd/engines.go) |
 | `gabo outcome new` | full | full | full | full |
 | `gabo outcome validate` | full | full | full | full |

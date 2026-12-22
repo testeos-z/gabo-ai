@@ -74,6 +74,31 @@ func TestDeprecatedRoleModelsResolve(t *testing.T) {
 	}
 }
 
+// Intent 0047 S8: the team resolution, the only one a file may carry, never
+// reads a user layer, for the tier keys and for the deprecated form.
+func TestResolveTeamAgentIgnoresTheUserLayers(t *testing.T) {
+	t.Parallel()
+	const user = "models:\n  agents: {gabo-pm: deep}\n  tiers: {pi: {fast: mine, deep: mine}}\n  pi: {coder: mine}\n"
+	res := resolveWith(t, with("models:\n  agents: {gabo-pm: fast}\n  tiers: {pi: {fast: team}}\n  pi: {coder: old}\n"), user, user)
+	for id, want := range map[string]TierResolution{
+		"gabo-pm":           {Model: "team", Tier: "fast", Key: "models.tiers.pi.fast"},
+		"gabo-worker-coder": {Model: "old", Key: "models.pi.coder"},
+		"gabo-frontend":     {Model: TierSession, Tier: TierSession},
+	} {
+		if got := res.ResolveTeamAgent(id, "pi"); got != want {
+			t.Errorf("ResolveTeamAgent(%s) = %+v, want %+v", id, got, want)
+		}
+	}
+	if got := res.ResolveAgent("gabo-pm", "pi").Model; got != "mine" {
+		t.Errorf("ResolveAgent(gabo-pm) = %q, want the user value", got)
+	}
+	// With no team models key the user layer still does not leak in.
+	res = resolveWith(t, with(""), "", user)
+	if got := res.ResolveTeamAgent("gabo-pm", "pi"); got.Model != TierSession {
+		t.Errorf("ResolveTeamAgent without team models = %+v, want session", got)
+	}
+}
+
 // S19: the warning is printed once, however many keys and layers use the form,
 // and only for a set models value.
 func TestDeprecatedRoleModelsWarnOnce(t *testing.T) {
