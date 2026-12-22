@@ -1,72 +1,28 @@
 package adapters
 
 import (
-	"flag"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
 
-var updateOpenCode = flag.Bool("update-opencode", false, "rewrite testdata/opencode")
-
-// buildOpenCode renders the embedded catalog and prompts for OpenCode. models
-// is appended to gabo.yaml; launch and canary are the recorded probe checks
-// (c) and (d), and an empty launch means no probe.
+// buildOpenCode renders the catalog project for OpenCode. models is appended to
+// gabo.yaml; launch and canary are the recorded probe checks (c) and (d), and an
+// empty launch means no probe.
 func buildOpenCode(t *testing.T, models, launch, canary string) (map[string]string, agentsbuild.Set) {
 	t.Helper()
-	tree := fstest.MapFS{}
-	put := func(name string, data []byte) { tree[name] = &fstest.MapFile{Data: data, Mode: 0o644} }
-	catalogFiles, err := skills.Files()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range catalogFiles {
-		put(path.Join(".gabo/skills", f.Path), f.Data)
-	}
-	prompts, err := agents.Files()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range prompts {
-		put(path.Join(agentspec.PromptsDir, f.Path), f.Data)
-	}
-	conf := "runtimes:\n  coder: opencode\n  reviewer: session\n  assistant: opencode\n" +
-		"repo:\n  name: acme/app\n  integration_branch: dev\n" +
-		"review:\n  checks: [\"true\"]\n  human_only_paths: [gabo.yaml]\ncoder:\n  login: bot\nparallelism: 1\nslots:\n"
-	for _, slot := range []string{"tasks", "repository_host", "memory", "methodology"} {
-		conf += "  " + slot + ":\n    adapter: .gabo/skills/" + slot + "/SKILL.md\n"
-	}
-	put("gabo.yaml", []byte(conf+models))
+	probe := ""
 	if launch != "" {
-		put(".gabo/engines.probe.json", []byte(`{"engines":{"opencode":{"version":"1","checks":{"symlinked_agent":"pass",`+
-			`"no_model_inherits":"pass","launch_model_channel":"`+launch+`","pointer_canary":"`+canary+`"}}}}`))
+		probe = probeResults("opencode", launch, canary)
 	}
-	in, err := agentsbuild.Load(tree, []agentsbuild.Renderer{OpenCode{}}, "0.23.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	set, err := agentsbuild.Compute(in, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	files := map[string]string{}
-	for _, f := range set.Files {
-		files[f.Path] = string(f.Data)
-	}
-	return files, set
+	return compute(t, catalogProject(t, "opencode", models, probe), OpenCode{})
 }
 
 type openCodeFile struct {
@@ -125,20 +81,8 @@ func renderOpenCode(t *testing.T, a agentsbuild.Agent) (openCodeFile, []string) 
 func TestOpenCodeGoldenFiles(t *testing.T) {
 	t.Parallel()
 	files, set := buildOpenCode(t, "", "", "")
-	dir := filepath.Join("testdata", "opencode")
+	goldenFiles(t, "opencode", files)
 	for name, got := range files {
-		golden := filepath.Join(dir, path.Base(name))
-		if *updateOpenCode {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if want := readFile(t, golden); got != want {
-			t.Errorf("%s differs:\n--- got\n%s\n--- want\n%s", name, got, want)
-		}
 		f := parseOpenCode(t, got)
 		if want := []string{"description", "mode", "permissions"}; !slices.Equal(f.keys, want) {
 			t.Errorf("%s: keys = %v, want %v", name, f.keys, want)
@@ -150,10 +94,6 @@ func TestOpenCodeGoldenFiles(t *testing.T) {
 		if f.Mode != mode {
 			t.Errorf("%s: mode = %s, want %s", name, f.Mode, mode)
 		}
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != len(files) {
-		t.Errorf("%d golden files for %d rendered files, %v", len(entries), len(files), err)
 	}
 	want := []string{"opencode cannot restrict git", "opencode cannot restrict tracker", "opencode cannot restrict repository-host"}
 	if !slices.Equal(set.Notes, want) {
@@ -210,14 +150,10 @@ func TestOpenCodeFailedCanaryKeepsTheHeaderAndInlinesThePrompt(t *testing.T) {
 	t.Parallel()
 	pointer, _ := buildOpenCode(t, "", "", "")
 	inline, _ := buildOpenCode(t, "", "pass", "fail")
-	prompts, err := agents.Files()
-	if err != nil {
-		t.Fatal(err)
-	}
 	const file = "gabo-worker-coder.md"
-	i := slices.IndexFunc(prompts, func(f catalog.File) bool { return f.Path == file })
+	prompt := catalogProject(t, "opencode", "", "")[agentspec.PromptsDir+"/"+file].Data
 	head, _, _ := strings.Cut(pointer[".opencode/agents/"+file], "\n---\n")
-	want := head + "\n---\n" + agentsbuild.InlineBody(string(prompts[i].Data), "opencode")
+	want := head + "\n---\n" + agentsbuild.InlineBody(string(prompt), "opencode")
 	if got := inline[".opencode/agents/"+file]; got != want {
 		t.Fatalf("inline file =\n%s\nwant\n%s", got, want)
 	}

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
@@ -17,39 +16,12 @@ import (
 // `gabo models resolve` says the file carries it, and a user-layer tier
 // changes no file.
 func TestOpenCodeFileAgreesWithModelsResolve(t *testing.T) {
-	project := configEnv(t, "", "")
-	put := func(name string, data []byte) {
-		p := filepath.Join(project, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	catalog, err := skills.Files()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range catalog {
-		put(".gabo/skills/"+f.Path, f.Data)
-	}
-	prompts, err := agents.Files()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range prompts {
-		put(agentspec.PromptsDir+"/"+f.Path, f.Data)
-	}
-	put("gabo.yaml", []byte(`runtimes: {coder: opencode, reviewer: session, assistant: opencode}
-repo: {name: acme/app, integration_branch: dev}
-review: {checks: ["true"], human_only_paths: [gabo.yaml]}
-parallelism: 1
-models:
+	_, project := agentsProject(t)
+	appendFile(t, filepath.Join(project, "gabo.yaml"), `models:
   agents: {gabo-worker-coder: fast, gabo-assistant: fast, gabo-pm: standard, gabo-frontend: deep}
   tiers:
     opencode: {fast: "acme/small#high", standard: noprovider}
-`))
+`)
 	run := func(args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
@@ -84,7 +56,7 @@ models:
 		if launch == "" {
 			_ = os.Remove(filepath.Join(project, enginesprobe.ResultsPath))
 		} else {
-			put(enginesprobe.ResultsPath, []byte(`{"engines":{"opencode":{"version":"1","checks":{"launch_model_channel":"`+launch+`"}}}}`))
+			writeFile(t, filepath.Join(project, enginesprobe.ResultsPath), `{"engines":{"opencode":{"version":"1","checks":{"launch_model_channel":"`+launch+`"}}}}`)
 		}
 		_ = os.Remove(filepath.Join(project, "gabo.local.yaml"))
 		files, models := build(), 0
@@ -105,7 +77,7 @@ models:
 		if models != wantModels {
 			t.Errorf("check (c) %q: %d files carry a model, want %d", launch, models, wantModels)
 		}
-		put("gabo.local.yaml", []byte("models:\n  agents: {gabo-worker-docs: fast}\n  tiers: {opencode: {fast: mine/own}}\n"))
+		writeFile(t, filepath.Join(project, "gabo.local.yaml"), "models:\n  agents: {gabo-worker-docs: fast}\n  tiers: {opencode: {fast: mine/own}}\n")
 		for id, data := range build() {
 			if data != files[id] {
 				t.Errorf("check (c) %q: gabo.local.yaml changed the file of %s:\n%s", launch, id, data)
