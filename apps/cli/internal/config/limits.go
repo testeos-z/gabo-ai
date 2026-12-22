@@ -164,8 +164,9 @@ func docScalarRoleEngines(merged map[string]any) map[string]string {
 
 // applyModelLimits enforces limits.allowed_models (intent 0035 S7, D6) on one
 // user layer's document: a models.<engine>.<role> value outside the engine's
-// list, and a 0034 scalar models.<role> whose role runs on that engine, is
-// removed so the next compliant layer applies. It returns one warning per
+// list, a 0034 scalar models.<role> whose role runs on that engine, and a
+// models.tiers.<engine>.<tier> value (intent 0047) outside the list, is
+// removed (each one) so the next compliant layer applies. It returns one warning per
 // removed value, sorted by key. An engine without a list is not restricted.
 func applyModelLimits(doc map[string]any, l Limits, roleEngines map[string]string, file string) []string {
 	var warnings []string
@@ -210,6 +211,21 @@ func modelLimitHits(doc map[string]any, l Limits, roleEngines map[string]string)
 			if v, ok := models[role].(string); ok && v != "" && roleEngines[role] == engine && !contains(allowed, v) {
 				ignore(models, role, "models."+role, v, limit)
 			}
+		}
+		// The tier models of intent 0047 S5 are models of the engine too.
+		tiers, _ := models["tiers"].(map[string]any)
+		if et, ok := tiers[engine].(map[string]any); ok {
+			for _, tier := range ModelTiers {
+				if v, ok := et[tier].(string); ok && v != "" && !contains(allowed, v) {
+					ignore(et, tier, "models.tiers."+engine+"."+tier, v, limit)
+				}
+			}
+			if len(et) == 0 {
+				delete(tiers, engine)
+			}
+		}
+		if tiers != nil && len(tiers) == 0 {
+			delete(models, "tiers")
 		}
 	}
 	return hits

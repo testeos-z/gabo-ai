@@ -143,7 +143,7 @@ func (c Config) validateRoleKeys() []error {
 	for _, kv := range []struct {
 		key string
 		v   EngineRoleValues
-	}{{"models", c.Models}, {"effort", c.Effort}, {"provider", c.Provider}} {
+	}{{"models", c.Models.EngineRoleValues}, {"effort", c.Effort}, {"provider", c.Provider}} {
 		check := func(key, value string) {
 			if credentialValue.MatchString(value) {
 				fail(key, "value looks like a credential; set a name, never a secret (R21)")
