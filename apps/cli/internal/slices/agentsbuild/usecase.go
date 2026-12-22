@@ -125,7 +125,11 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	for _, r := range renderers {
 		paths = append(paths, r.Engine().SharedFiles...)
 	}
+	paths = append(paths, in.renderedPaths()...)
 	for _, p := range paths {
+		if _, ok := in.Current[p]; ok {
+			continue
+		}
 		n, err := readNode(tree, p)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -136,6 +140,26 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 		in.Current[p] = n
 	}
 	return in, nil
+}
+
+// renderedPaths are the agent paths a build of every engine in runtimes would
+// render, so Load reads each one that exists and Migrate sees it (intent 0047
+// S15). It renders nothing.
+func (in Inputs) renderedPaths() []string {
+	var out []string
+	for _, name := range in.engines() {
+		i := slices.IndexFunc(in.Renderers, func(r Renderer) bool { return r.Engine().Name == name })
+		if i < 0 {
+			continue
+		}
+		e := in.Renderers[i].Engine()
+		for _, a := range in.agents(e) {
+			if a.ID == path.Base(a.ID) {
+				out = append(out, e.AgentDir+"/"+a.ID+e.Ext)
+			}
+		}
+	}
+	return out
 }
 
 func (in *Inputs) loadRecipe(tree fs.FS) error {
