@@ -14,6 +14,10 @@ Add the package to the `plugins` list of the project's OpenCode config (`opencod
 
 The version is the gabo release you run. The plugin id is `gabo-stage-gate`. Keep one copy of the plugin per project: a local `.opencode/plugins/gabo-stage-gate.js` with the same effect runs the hooks a second time.
 
+## Main session and workdir
+
+The plugin declares the owner's main session to gabo with `GABO_SESSION=main`, and every other call, including a subagent's and any call whose session lookup fails, with `GABO_SESSION=child`. Only `main` lets an OpenCode main session rebuild the agents of `.claude/agents/` and the other human-only paths; a subagent stays blocked. A shell call's `workdir` is sent to gabo, so a relative path is judged from that folder.
+
 ## Requirements
 
 - `gabo` on the `PATH` of the OpenCode process. Without it each call runs with one warning and gabo judges nothing.
