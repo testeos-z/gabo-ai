@@ -43,6 +43,36 @@ func TestDiskWritesFilesAndLinksWithTheirParents(t *testing.T) {
 	}
 }
 
+// Remove deletes a link inside the project and refuses to leave it through
+// a symlinked directory or a ".." path.
+func TestDiskRemovesALinkInsideTheProject(t *testing.T) {
+	t.Parallel()
+	root, outside := t.TempDir(), t.TempDir()
+	d := Disk{Root: root}
+	if err := d.Link(".pi/skills/gabo-x", "../../.gabo/skills/gabo-x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Remove(".pi/skills/gabo-x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".pi/skills/gabo-x")); !os.IsNotExist(err) {
+		t.Fatalf("link still there: %v", err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(outside, "victim")
+	if err := os.WriteFile(victim, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if d.Remove(".claude/victim") == nil || d.Remove("../victim") == nil {
+		t.Fatal("a remove left the project")
+	}
+	if readFile(t, victim) != "mine" {
+		t.Fatal("the remove followed the symlink")
+	}
+}
+
 // A link at an agent path is replaced; its target, which gabo does not own,
 // keeps its bytes.
 func TestDiskReplacesALinkInsteadOfItsTarget(t *testing.T) {

@@ -87,10 +87,12 @@ type Entry struct {
 	Data  []byte
 }
 
-// Node is what a project path holds: file bytes, or the target of a symlink.
+// Node is what a project path holds: file bytes, the target of a symlink,
+// or a directory (Dir).
 type Node struct {
 	Data []byte
 	Link string
+	Dir  bool
 }
 
 // hash is the sha256 the lock records: of the bytes, or of a link's target.
@@ -109,4 +111,7 @@ type Writer interface {
 	Write(path string, data []byte) error
 	// Link replaces path with a symlink holding target as given.
 	Link(path, target string) error
+	// Remove deletes the entry at path: a file or a symlink, never a
+	// non-empty directory. The build removes only gabo links this way.
+	Remove(path string) error
 }

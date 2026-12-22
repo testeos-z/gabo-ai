@@ -67,9 +67,25 @@ func TestCodexGoldenFiles(t *testing.T) {
 	if len(block) > 2048 || strings.Count(block, "GABO_ASSISTANT_START") != 1 {
 		t.Errorf("AGENTS.md block = %d bytes, markers %d", len(block), strings.Count(block, "GABO_ASSISTANT_START"))
 	}
-	if rows := set.Rows(); len(rows) != len(list)+1 {
+	// The skill and CLAUDE.md links (intent 0047 T13) have their own lock
+	// rows; this test counts the agent and main-session rows only.
+	linked := map[string]bool{}
+	for _, f := range set.Files {
+		if f.Link != "" {
+			linked[f.Path] = true
+		}
+	}
+	var rows []agentslock.Row
+	for _, r := range set.Rows() {
+		if !linked[r.Path] {
+			rows = append(rows, r)
+		}
+	}
+	if len(rows) != len(list)+1 {
 		t.Errorf("%d lock rows, want %d", len(rows), len(list)+1)
-	} else if r := rows[slices.IndexFunc(rows, func(r agentslock.Row) bool { return r.Path == "AGENTS.md" })]; r.Agent != "gabo-assistant" || r.Engine != "codex" || r.SHA256 != agentslock.Hash([]byte(block)) {
+	} else if i := slices.IndexFunc(rows, func(r agentslock.Row) bool { return r.Path == "AGENTS.md" }); i < 0 {
+		t.Error("no lock row for AGENTS.md")
+	} else if r := rows[i]; r.Agent != "gabo-assistant" || r.Engine != "codex" || r.SHA256 != agentslock.Hash([]byte(block)) {
 		t.Errorf("AGENTS.md lock row = %+v", r)
 	}
 	for _, a := range list {

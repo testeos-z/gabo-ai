@@ -45,6 +45,8 @@ type Project struct {
 	FailOn string
 	// Writes lists the written and linked paths in order.
 	Writes []string
+	// Removals lists the removed paths in order.
+	Removals []string
 }
 
 var _ agentsbuild.Writer = (*Project)(nil)
@@ -57,6 +59,16 @@ func (p *Project) Write(path string, data []byte) error {
 // Link stores a symlink.
 func (p *Project) Link(path, target string) error {
 	return p.put(path, &fstest.MapFile{Data: []byte(target), Mode: fs.ModeSymlink | 0o777})
+}
+
+// Remove deletes path from the tree.
+func (p *Project) Remove(path string) error {
+	if path == p.FailOn {
+		return fmt.Errorf("remove %s: refused by the fake", path)
+	}
+	p.Removals = append(p.Removals, path)
+	delete(p.Tree, path)
+	return nil
 }
 
 func (p *Project) put(path string, f *fstest.MapFile) error {

@@ -11,12 +11,12 @@ import (
 // The markers around the scoped main-session block (spec 0009 S3), and its
 // size ceiling (intent 0013 S16; intent 0047 T14).
 const (
-	assistantStart   = "<!-- GABO_ASSISTANT_START -->"
-	assistantEnd     = "<!-- GABO_ASSISTANT_END -->"
-	maxBlockBytes    = 2048
-	blockCreateFile  = "AGENTS.md"
-	blockScopeLine   = "Scope: this block applies only to the owner's interactive main session. A session started with a role prompt (any gabo agent, a reviewer prompt) or run headless (`codex exec`, `pi --print`) ignores this block and keeps its role."
-	blockEngineLine  = "Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`."
+	assistantStart  = "<!-- GABO_ASSISTANT_START -->"
+	assistantEnd    = "<!-- GABO_ASSISTANT_END -->"
+	maxBlockBytes   = 2048
+	blockCreateFile = "AGENTS.md"
+	blockScopeLine  = "Scope: this block applies only to the owner's interactive main session. A session started with a role prompt (any gabo agent, a reviewer prompt) or run headless (`codex exec`, `pi --print`) ignores this block and keeps its role."
+	blockEngineLine = "Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`."
 )
 
 // MainSessionBlock returns the scoped block for a main session with no

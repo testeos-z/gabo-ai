@@ -51,9 +51,9 @@ func sharedFiles(set agentsbuild.Set) []agentsbuild.File {
 func TestMainSessionBlockSharedByBothEngines(t *testing.T) {
 	t.Parallel()
 	p := project(map[string]string{
-		"gabo.yaml":   gaboYAML("codex", "[codex, pi]", ""),
-		"AGENTS.md":   "# Project\n\n" + oldBlock + "user tail\n",
-		"CLAUDE.md":   "# Claude\n\n" + oldBlock,
+		"gabo.yaml":                      gaboYAML("codex", "[codex, pi]", ""),
+		"AGENTS.md":                      "# Project\n\n" + oldBlock + "user tail\n",
+		"CLAUDE.md":                      "# Claude\n\n" + oldBlock,
 		".gabo/agents/gabo-assistant.md": "RULE assistant.\n",
 	})
 	set := build(t, p, "", blockRenderers()...)
@@ -194,8 +194,10 @@ func TestMainSessionBlockRefusesBrokenMarkersBeforeAnyWrite(t *testing.T) {
 	}
 }
 
-// No block engine listed as assistant writes no instructions file, and a
-// build never writes a settings key (intent 0010 stays with gabo init).
+// No block engine listed as assistant writes an AGENTS.md block, and a build
+// never writes a settings key (intent 0010 stays with gabo init). CLAUDE.md
+// is the links step's file (intent 0047 T13), not the block's, so it is not
+// checked here.
 func TestMainSessionBlockOnlyForAListedBlockEngine(t *testing.T) {
 	t.Parallel()
 	p := project(map[string]string{"gabo.yaml": gaboYAML("claude", "claude", "")})
@@ -205,7 +207,7 @@ func TestMainSessionBlockOnlyForAListedBlockEngine(t *testing.T) {
 		t.Fatalf("shared = %+v", shared)
 	}
 	for _, w := range p.Writes {
-		if strings.Contains(w, "settings") || w == "AGENTS.md" || w == "CLAUDE.md" {
+		if strings.Contains(w, "settings") || w == "AGENTS.md" {
 			t.Fatalf("wrote %s", w)
 		}
 	}
