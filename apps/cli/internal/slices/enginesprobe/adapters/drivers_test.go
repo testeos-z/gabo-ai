@@ -249,7 +249,7 @@ func codexCase(t *testing.T, home string, b behavior) func(kernel.Command) (kern
 		parent := []any{line("session_meta", m{"id": "th-parent"}), line("turn_context", m{"model": "m-one"})}
 		for i, r := range play(t, c.Dir, ".codex/agents", ".toml", "m-one", "m-two", b) {
 			id := fmt.Sprint("c", i)
-			parent = append(parent, line("response_item", m{"type": "custom_tool_call", "call_id": id, "input": "spawn " + r.agent + " " + r.asked}))
+			parent = append(parent, line("response_item", m{"type": "custom_tool_call", "call_id": id, "input": "spawn " + r.agent + " " + r.asked + " " + r.prompt}))
 			if b.missing(r.agent) {
 				parent = append(parent, line("response_item", m{"type": "custom_tool_call_output", "call_id": id, "output": "agent type is currently not available"}))
 				continue
@@ -353,9 +353,6 @@ func TestDriversMapTheEngineOutputToTheFourChecks(t *testing.T) {
 func TestALeakedCanaryProvesNothing(t *testing.T) {
 	t.Parallel()
 	for _, e := range engineCases {
-		if e.name == "codex" { // Codex rollouts do not expose the child's launch prompt.
-			continue
-		}
 		home := t.TempDir()
 		r := &kerneltest.Runner{Handle: e.setup(t, home, behavior{leaked: true})}
 		got, err := driver(t, e.name, home, r).Probe(context.Background(), t.TempDir())
@@ -392,6 +389,35 @@ func TestAFailedSessionIsAnErrorWithoutEngineOutput(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "exited 3") || strings.Contains(err.Error(), "secret-token") {
 			t.Fatalf("%s: error = %v, want the exit code and no engine output", e.name, err)
 		}
+	}
+}
+
+// It replaces the test of the unconnected drivers, which this package no longer
+// has: every engine now has a driver, so none reads "por conectar".
+func TestEveryEngineHasAConnectedDriver(t *testing.T) {
+	t.Parallel()
+	gone := &kerneltest.Runner{Err: &exec.Error{Name: "x", Err: exec.ErrNotFound}}
+	uc := enginesprobe.NewUseCase(&kerneltest.FS{}, OSScratch{}, Drivers(gone, "/home/dev", func(string) string { return "" }),
+		enginesprobe.Options{Project: "/p", Home: "/home/dev"})
+	lines, err := uc.Run(context.Background(), "")
+	want := []string{"claude: not run: not installed", "opencode: not run: not installed", "codex: not run: not installed", "pi: not run: not installed"}
+	if err != nil || !slices.Equal(lines, want) {
+		t.Fatalf("Run() = %q, %v; want %q", lines, err, want)
+	}
+}
+
+func TestOpencodeWithoutASecondModelSaysSo(t *testing.T) {
+	t.Parallel()
+	inner := opencodeCase(t, "", behavior{})
+	r := &kerneltest.Runner{Handle: func(c kernel.Command) (kernel.Result, error) {
+		if c.Args[0] == "models" {
+			return ok([]byte("other/x\nprov/big\n"))
+		}
+		return inner(c)
+	}}
+	got, err := driver(t, "opencode", t.TempDir(), r).Probe(context.Background(), t.TempDir())
+	if err != nil || got.LaunchModelChannel != enginesprobe.NotRun(reasonNoAlt) {
+		t.Fatalf("channel = %q, %v; want %q", got.LaunchModelChannel, err, reasonNoAlt)
 	}
 }
 

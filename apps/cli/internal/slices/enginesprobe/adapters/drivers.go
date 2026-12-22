@@ -277,6 +277,8 @@ func (e evidence) channel() enginesprobe.Status {
 	l, end := e.launched(agentLaunch)
 	refused := slices.ContainsFunc(e.launches, func(l launch) bool { return l.agent == agentLaunch && l.noChannel })
 	switch {
+	case e.alt == "" && end == enginesprobe.NotRun(reasonNotLaunched):
+		return enginesprobe.NotRun(reasonNoAlt) // nothing to launch it with
 	case end != "":
 		return end
 	case refused:
