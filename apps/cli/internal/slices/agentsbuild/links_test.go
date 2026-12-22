@@ -315,33 +315,84 @@ func TestMainSessionSkillLinksFollowTheAssistants(t *testing.T) {
 	}
 }
 
-// Slot links are not created by this step, but existing ones in the current
-// skill dirs are never removed: a gabo-tasks link there survives every
-// build. In a former dir the same link is a leftover of the move and goes,
-// as today.
-func TestExistingSlotLinksAreNotRemovedOrCreated(t *testing.T) {
+// Slot links are created like catalog links: gabo-<slot> in each built
+// engine's skill dir, pointing at the slot adapter folder relative to that
+// dir, under the same lock convention. An existing correct link is kept;
+// in a former dir the same link is a leftover of the move and goes, as
+// today — including when it points at a slot adapter folder outside the
+// catalog copy.
+func TestSlotLinks(t *testing.T) {
 	t.Parallel()
-	p := project(nil) // slots.tasks is a SKILL.md adapter: gabo-tasks
+	p := project(nil) // slots.tasks adapter .gabo/skills/tasks/SKILL.md
 	link(p, ".claude/skills/gabo-tasks", "../../.gabo/skills/tasks")
-	link(p, ".agents/skills/gabo-tasks", "../../.gabo/skills/tasks")
-	link(p, ".pi/skills/gabo-tasks", "../../.gabo/skills/tasks")
 	set := build(t, p, "")
-	for _, path := range []string{".claude/skills/gabo-tasks", ".agents/skills/gabo-tasks"} {
+	for path, engine := range map[string]string{".claude/skills/gabo-tasks": "claude", ".agents/skills/gabo-tasks": "shared"} {
 		if got := linkTarget(p, path); got != "../../.gabo/skills/tasks" {
-			t.Errorf("%s -> %q, want it kept", path, got)
+			t.Errorf("%s -> %q", path, got)
 		}
 		if slices.Contains(set.Removals, path) {
 			t.Errorf("%s removed", path)
 		}
+		if row := rows(t, p)[path+"#-"]; row.Engine != engine || row.SHA256 != agentslock.Hash([]byte("../../.gabo/skills/tasks")) {
+			t.Errorf("%s row = %+v", path, row)
+		}
+	}
+
+	// The adapter folder may live outside .gabo/skills: the link target is
+	// relative to the skill dir, and a former-dir link to that folder is a
+	// leftover gabo link.
+	conf := strings.Replace(gaboYAML("claude", "pi", ""), ".gabo/skills/tasks/SKILL.md", ".claude/skills/gabo-tasks-github/SKILL.md", 1)
+	p = project(map[string]string{"gabo.yaml": conf})
+	link(p, ".pi/skills/gabo-tasks", "../../.claude/skills/gabo-tasks-github")
+	build(t, p, "")
+	if got := linkTarget(p, ".claude/skills/gabo-tasks"); got != "gabo-tasks-github" {
+		t.Fatalf(".claude/skills/gabo-tasks -> %q", got)
+	}
+	if got := linkTarget(p, ".agents/skills/gabo-tasks"); got != "../../.claude/skills/gabo-tasks-github" {
+		t.Fatalf(".agents/skills/gabo-tasks -> %q", got)
 	}
 	if p.Tree[".pi/skills/gabo-tasks"] != nil {
-		t.Error("the former-dir slot link was kept")
+		t.Fatal("the former-dir slot link to an adapter folder was kept")
 	}
-	// Absent slot links stay absent: creating them is a later task.
+
+	// A methodology adapter given as a bare skill name resolves to its
+	// catalog folder (the rule gabo check applies).
+	p = project(map[string]string{"gabo.yaml": gaboYAML("claude", "pi", "  methodology:\n    adapter: gabo-methodology\n")})
+	build(t, p, "")
+	if got := linkTarget(p, ".claude/skills/gabo-methodology"); got != "../../.gabo/skills/gabo-methodology" {
+		t.Fatalf(".claude/skills/gabo-methodology -> %q", got)
+	}
+	if got := linkTarget(p, ".agents/skills/gabo-methodology"); got != "../../.gabo/skills/gabo-methodology" {
+		t.Fatalf(".agents/skills/gabo-methodology -> %q", got)
+	}
+}
+
+// OpenCode's reviewer-configuration link is a required catalog link in the
+// shared dir: an opencode build creates it (shared row), other builds do
+// not, and no build removes an existing one.
+func TestReviewerConfigLinkForOpenCode(t *testing.T) {
+	t.Parallel()
+	p := project(map[string]string{"gabo.yaml": gaboYAML("opencode", "pi", "")})
+	link(p, ".agents/skills/gabo-reviewer-config", "../../.gabo/skills/gabo-reviewer-config")
+	build(t, p, "", agentsbuildtest.NewRenderer("opencode"), agentsbuildtest.NewRenderer("pi"))
+	if got := linkTarget(p, ".agents/skills/gabo-reviewer-config"); got != "../../.gabo/skills/gabo-reviewer-config" {
+		t.Fatalf(".agents/skills/gabo-reviewer-config -> %q", got)
+	}
+	if row := rows(t, p)[".agents/skills/gabo-reviewer-config#-"]; row.Engine != "shared" || row.SHA256 != agentslock.Hash([]byte("../../.gabo/skills/gabo-reviewer-config")) {
+		t.Fatalf("reviewer-config row = %+v", row)
+	}
+	// Without opencode in runtimes the link is not required: a shared build
+	// removes it as a leftover, as the runtime builds did.
+	p = project(nil)
+	link(p, ".agents/skills/gabo-reviewer-config", "../../.gabo/skills/gabo-reviewer-config")
+	set := build(t, p, "")
+	if p.Tree[".agents/skills/gabo-reviewer-config"] != nil || !slices.Contains(set.Removals, ".agents/skills/gabo-reviewer-config") {
+		t.Fatalf("reviewer-config without opencode: removals %v", set.Removals)
+	}
 	p = project(nil)
 	build(t, p, "")
-	if p.Tree[".claude/skills/gabo-tasks"] != nil || p.Tree[".agents/skills/gabo-tasks"] != nil {
-		t.Fatal("a slot link was created")
+	if p.Tree[".agents/skills/gabo-reviewer-config"] != nil {
+		t.Fatal("reviewer-config link created without opencode")
 	}
 }
 

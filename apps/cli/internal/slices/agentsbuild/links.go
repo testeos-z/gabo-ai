@@ -1,6 +1,7 @@
 package agentsbuild
 
 import (
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -12,10 +13,11 @@ import (
 
 // The links step (intent 0047 S4, S13): where an engine reads a file whose
 // whole format matches a gabo source, the build links it instead of copying
-// it. Agent files are rendered, never linked. Slot skill links
-// (gabo-<slot>) are not created by this step (a later task owns them), but
-// existing ones are never removed either; main-session skill links are
-// created for the assistant engines, as the runtime skills created them.
+// it. Agent files are rendered, never linked. Main-session skill links are
+// created for the assistant engines and fixed-name slot links
+// (gabo-<slot>) for every built engine, pointing at the slot adapter
+// folder, as the runtime skills created them and gabo check validates;
+// OpenCode builds also link gabo-reviewer-config in the shared dir.
 //
 // Lock rows of links follow one convention, so whoever reads the lock needs
 // no per-engine case: agent is "-" on every row with no agent, engine is
@@ -82,17 +84,46 @@ func mainSessionSkills(spec agentspec.Spec) []string {
 	return slices.Clone(spec.MainSession.Skills)
 }
 
-// slotLinkNames is the fixed-name link of each slot whose adapter is a
-// skill folder (gabo-<slot>, underscores written as hyphens), as the
-// existing builds and gabo check name them.
+// slotAdapterFolder resolves slots.<slot>.adapter to its project folder,
+// as gabo check does: a methodology adapter may be a bare skill name read
+// from the catalog copy, any other adapter must be a <folder>/SKILL.md
+// inside the project.
+func slotAdapterFolder(in Inputs, slot string) (string, bool) {
+	adapter := path.Clean(strings.TrimSpace(in.Team.Config.Slots[slot].Adapter))
+	if slot == config.SlotMethodology && !strings.Contains(adapter, "/") && path.Ext(adapter) == "" {
+		adapter = path.Join(skillsDir, adapter, "SKILL.md")
+	}
+	if path.Base(adapter) != "SKILL.md" || !insideProject(adapter) {
+		return "", false
+	}
+	return path.Dir(adapter), true
+}
+
+// slotFolders is every configured slot's adapter folder.
+func slotFolders(in Inputs) []string {
+	var out []string
+	for _, slot := range config.SlotNames {
+		if folder, ok := slotAdapterFolder(in, slot); ok && !slices.Contains(out, folder) {
+			out = append(out, folder)
+		}
+	}
+	return out
+}
+
+// slotLinkNames is the fixed-name link of each slot with an adapter folder
+// (gabo-<slot>, underscores written as hyphens).
 func slotLinkNames(in Inputs) []string {
 	var out []string
 	for _, slot := range config.SlotNames {
-		if path.Base(in.Team.Config.Slots[slot].Adapter) == "SKILL.md" {
+		if _, ok := slotAdapterFolder(in, slot); ok {
 			out = append(out, "gabo-"+strings.ReplaceAll(slot, "_", "-"))
 		}
 	}
 	return out
+}
+
+func insideProject(p string) bool {
+	return !path.IsAbs(p) && !slices.Contains(strings.Split(p, "/"), "..") && fs.ValidPath(path.Clean(p))
 }
 
 func unionSkills(groups ...[]string) []string {
@@ -113,6 +144,7 @@ type linkCandidate struct {
 	Engine   string // the lock row's engine
 	Target   string // the link target, as written
 	Resolved string // the project-relative path Target resolves to
+	Slot     bool   // a fixed-name slot link: its path is gabo's own name, so an existing symlink there is gabo's previous link and is replaced
 }
 
 // desiredLinks is the link candidates of engines, one per path, sorted by
@@ -152,6 +184,59 @@ func desiredLinks(engines, skills []string, claudeMD bool) []linkCandidate {
 	return out
 }
 
+// slotCandidates is the fixed-name slot links of engines: gabo-<slot> in
+// each engine's skill dir pointing at the adapter folder, relative to that
+// dir. A slot whose adapter folder already is the link path needs no link.
+func slotCandidates(in Inputs, engines []string) []linkCandidate {
+	byPath := map[string]linkCandidate{}
+	for _, slot := range config.SlotNames {
+		folder, ok := slotAdapterFolder(in, slot)
+		if !ok {
+			continue
+		}
+		name := "gabo-" + strings.ReplaceAll(slot, "_", "-")
+		for _, engine := range engines {
+			dir, rowEngine, ok := skillDirOf(engine)
+			if !ok {
+				continue
+			}
+			p := dir + "/" + name
+			if p == folder {
+				continue
+			}
+			if _, dup := byPath[p]; !dup {
+				byPath[p] = linkCandidate{Path: p, Engine: rowEngine, Target: relFrom(dir, folder), Resolved: folder, Slot: true}
+			}
+		}
+	}
+	out := make([]linkCandidate, 0, len(byPath))
+	for _, c := range byPath {
+		out = append(out, c)
+	}
+	slices.SortFunc(out, func(a, b linkCandidate) int { return strings.Compare(a.Path, b.Path) })
+	return out
+}
+
+// relFrom returns the relative slash path from dir to target, both clean
+// and project-relative (the form gabo check requires of a skill link).
+func relFrom(dir, target string) string {
+	d := strings.Split(dir, "/")
+	t := strings.Split(target, "/")
+	i := 0
+	for i < len(d) && i < len(t) && d[i] == t[i] {
+		i++
+	}
+	parts := make([]string, 0, len(d)-i+len(t)-i)
+	for range d[i:] {
+		parts = append(parts, "..")
+	}
+	parts = append(parts, t[i:]...)
+	if len(parts) == 0 {
+		return "."
+	}
+	return strings.Join(parts, "/")
+}
+
 // links adds the files of the links step for the built engines, notes each
 // entry it must leave alone, and names the leftover gabo links to remove.
 // enginesAll is every engine in runtimes, built or por conectar: a link any
@@ -160,10 +245,13 @@ func desiredLinks(engines, skills []string, claudeMD bool) []linkCandidate {
 func (s *Set) links(in Inputs, enginesAll, enginesBuilt []string, only string) {
 	catalog := catalogSkills(in.Spec)
 	mainSession := mainSessionSkills(in.Spec)
-	// Protected from removal: every link any engine in runtimes needs or
-	// that another step owns — catalog and main-session skills, and the
-	// slot links this step does not create.
+	// Protected from removal: every link any engine in runtimes needs —
+	// catalog and main-session skills, slot links, and (with opencode in
+	// runtimes) the reviewer-configuration link.
 	protected := unionSkills(catalog, mainSession, slotLinkNames(in))
+	if slices.Contains(enginesAll, "opencode") {
+		protected = append(protected, "gabo-reviewer-config")
+	}
 	desiredAll := map[string]bool{}
 	for _, c := range desiredLinks(enginesAll, protected, true) {
 		desiredAll[c.Path] = true
@@ -192,6 +280,19 @@ func (s *Set) links(in Inputs, enginesAll, enginesBuilt []string, only string) {
 	for _, c := range desiredLinks(msEngines, mainSession, false) {
 		add(c)
 	}
+	for _, c := range slotCandidates(in, enginesBuilt) {
+		add(c)
+	}
+	// OpenCode's reviewer-configuration link lives in the shared dir and
+	// is required whenever opencode is built (runtime-opencode step 4).
+	if slices.Contains(enginesBuilt, "opencode") {
+		add(linkCandidate{
+			Path:     ".agents/skills/gabo-reviewer-config",
+			Engine:   "shared",
+			Target:   "../../.gabo/skills/gabo-reviewer-config",
+			Resolved: ".gabo/skills/gabo-reviewer-config",
+		})
+	}
 	s.linkRemovals(in, enginesBuilt, only, desiredAll, blocked)
 }
 
@@ -207,7 +308,7 @@ func (s *Set) addLink(current map[string]Node, c linkCandidate, blocked map[stri
 	}
 	if node.Link != "" {
 		resolved := resolveLink(c.Path, node.Link)
-		if node.Link == c.Target || resolved == c.Resolved || isCatalogPath(resolved) {
+		if node.Link == c.Target || resolved == c.Resolved || isCatalogPath(resolved) || (c.Slot && !path.IsAbs(node.Link)) {
 			s.Files = append(s.Files, File{Path: c.Path, Engine: c.Engine, Agent: "-", Link: c.Target})
 			return
 		}
@@ -244,12 +345,13 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 			s.Removals = append(s.Removals, p)
 		}
 	}
+	folders := slotFolders(in)
 	for _, r := range in.Lock {
 		if r.Agent != "-" || desiredAll[r.Path] || blocked[r.Path] || !owned(r.Path) {
 			continue
 		}
 		droppedRows[r.Path] = true
-		if node, ok := in.Current[r.Path]; ok && isGaboLink(r.Path, node, &r) {
+		if node, ok := in.Current[r.Path]; ok && isGaboLink(r.Path, node, &r, folders) {
 			add(r.Path)
 		}
 	}
@@ -257,7 +359,7 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 		if desiredAll[p] || blocked[p] || removed[p] || !owned(p) {
 			continue
 		}
-		if isGaboLink(p, node, nil) {
+		if isGaboLink(p, node, nil, folders) {
 			add(p)
 		}
 	}
@@ -267,10 +369,10 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 
 // isGaboLink reports whether node at p is a link gabo made: it still holds
 // the target its lock row records, or it is a gabo-* symlink pointing into
-// the catalog (or, for CLAUDE.md, to AGENTS.md) — the leftover rule gabo
-// check has always applied. A user symlink of any other name that points
-// into the catalog is the user's and stays.
-func isGaboLink(p string, node Node, row *agentslock.Row) bool {
+// the catalog or to a slot adapter folder (or, for CLAUDE.md, to AGENTS.md)
+// — the leftover rule gabo check has always applied. A user symlink of any
+// other name that points into the catalog is the user's and stays.
+func isGaboLink(p string, node Node, row *agentslock.Row, slotFolders []string) bool {
 	if node.Link == "" {
 		return false
 	}
@@ -283,7 +385,8 @@ func isGaboLink(p string, node Node, row *agentslock.Row) bool {
 	if !strings.HasPrefix(path.Base(p), "gabo-") {
 		return false
 	}
-	return isCatalogPath(resolveLink(p, node.Link))
+	resolved := resolveLink(p, node.Link)
+	return isCatalogPath(resolved) || slices.Contains(slotFolders, resolved)
 }
 
 // resolveLink is the project-relative path a symlink at p with target

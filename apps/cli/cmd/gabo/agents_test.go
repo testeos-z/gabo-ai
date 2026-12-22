@@ -157,7 +157,8 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 	for _, name := range specSkills {
 		want = append(want, ".claude/skills/"+name, ".agents/skills/"+name)
 	}
-	want = append(want, "CLAUDE.md")
+	// The one configured slot (tasks) and OpenCode's reviewer-config link.
+	want = append(want, ".claude/skills/gabo-tasks", ".agents/skills/gabo-tasks", ".agents/skills/gabo-reviewer-config", "CLAUDE.md")
 	slices.Sort(want)
 
 	before := fileTree(t, sandbox)
@@ -226,11 +227,19 @@ func TestAgentsBuildWritesTheSameProjectTwice(t *testing.T) {
 			if r.SHA256 != agentslock.Hash([]byte(data)) {
 				t.Errorf("lock row of %s does not match its link target", r.Path)
 			}
+			// The slot link gabo-tasks points at its adapter folder
+			// (.gabo/skills/tasks in this project), not at a skill of its
+			// own name.
+			targetOf := func(dir string) string {
+				name := strings.TrimPrefix(r.Path, dir+"/")
+				if name == "gabo-tasks" {
+					name = "tasks"
+				}
+				return "../../.gabo/skills/" + name
+			}
 			ownedLink := r.Path == "CLAUDE.md" && r.Engine == "claude" && data == "AGENTS.md" ||
-				strings.HasPrefix(r.Path, ".claude/skills/") && r.Engine == "claude" &&
-					data == "../../.gabo/skills/"+strings.TrimPrefix(r.Path, ".claude/skills/") ||
-				strings.HasPrefix(r.Path, ".agents/skills/") && r.Engine == "shared" &&
-					data == "../../.gabo/skills/"+strings.TrimPrefix(r.Path, ".agents/skills/")
+				strings.HasPrefix(r.Path, ".claude/skills/") && r.Engine == "claude" && data == targetOf(".claude/skills") ||
+				strings.HasPrefix(r.Path, ".agents/skills/") && r.Engine == "shared" && data == targetOf(".agents/skills")
 			if !ownedLink || r.GaboVersion != "1.2.3" || r.BodyMode != "" {
 				t.Errorf("link lock row = %+v", r)
 			}
