@@ -120,8 +120,8 @@ func (u *UseCase) checkPiSubagents(r *Report, res config.Resolution, ids []strin
 		if has == (want != "") && (!has || entry.Model == want) {
 			continue
 		}
-		r.fail(fmt.Sprintf("✗ %s model_profiles.%s differs from gabo.yaml; next: gabo agents build", piSubagentsFile, id),
-			fmt.Sprintf("why: %s has %s, the resolver gives %s", piSubagentsFile, modelOrNone(entry.Model), modelOrNone(want)))
+		r.fail(fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", piSubagentsFile),
+			fmt.Sprintf("why: model_profiles.%s has %s, the resolver gives %s", id, modelOrNone(entry.Model), modelOrNone(want)))
 	}
 	return nil
 }

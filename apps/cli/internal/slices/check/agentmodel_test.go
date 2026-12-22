@@ -144,21 +144,23 @@ func TestCheckPiSubagentsModelDrift(t *testing.T) {
 	t.Parallel()
 	const extra = "models:\n  agents:\n    gabo-coder: fast\n  tiers:\n    pi:\n      fast: opencode-go/x\n"
 	const subagents = ".pi/subagents.json"
-	const coderLine = "✗ .pi/subagents.json model_profiles.gabo-coder differs from gabo.yaml; next: gabo agents build"
+	const coderWhy = "why: model_profiles.gabo-coder has no model, the resolver gives opencode-go/x"
 
 	built := piBuiltModels(t, "1.2.3", piTeamConfig(t, extra))
 	wantPassed(t, runPiTeam(t, built, extra, ""), PassedLine)
 
 	edited := piBuiltModels(t, "1.2.3", piTeamConfig(t, extra))
 	editFile(t, edited, subagents, `"opencode-go/x"`, `"opencode-go/y"`)
-	wantFailed(t, runPiTeam(t, edited, extra, ""), coderLine)
+	wantFailed(t, runPiTeam(t, edited, extra, ""), driftLine(subagents))
 
 	missing := piBuiltModels(t, "1.2.3", nil)
-	wantFailed(t, runPiTeam(t, missing, extra, ""), coderLine)
+	rep := runPiTeam(t, missing, extra, "")
+	wantFailed(t, rep, driftLine(subagents), coderWhy)
 
 	stale := piBuiltModels(t, "1.2.3", piTeamConfig(t, ""))
 	editFile(t, stale, subagents, `"model_profiles": {}`, `"model_profiles": {"gabo-pm": {"model": "x"}}`)
-	wantFailed(t, runPiTeam(t, stale, "", ""), "✗ .pi/subagents.json model_profiles.gabo-pm differs from gabo.yaml; next: gabo agents build")
+	wantFailed(t, runPiTeam(t, stale, "", ""), driftLine(subagents),
+		"why: model_profiles.gabo-pm has x, the resolver gives no model")
 
 	user := fstest.MapFS{}
 	for name, f := range built {
