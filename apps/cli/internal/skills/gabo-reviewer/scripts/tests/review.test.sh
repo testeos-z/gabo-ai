@@ -834,4 +834,137 @@ check "resume with a non-numeric PR is refused" bash -c "! bash '$skill/reviewer
 check "SKILL.md documents the resume continuation" grep -qF 'resume <n> <sha>' "$src/../SKILL.md"
 check "README.md documents the resume continuation" grep -qF 'resume <pr> <sha>' "$src/../README.md"
 
+
+echo "## I0046 T7: the runner consumes the review plan (S2, S5, S8, S9, S14, S17, S18)"
+origin t7docs O_PR=docsproduct
+mkdir -p "$work/t7docs"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t7docs/plan.json"
+v="$(scenario t7docs)"
+expect_match 'verdict=clean merge=' "$v" "S18: a docs-only PR still gets its review and a verdict"
+expect_eq 1 "$(grep -c '^go-argc=' "$work/t7docs/calls.log")" "S17: only the planned check runs"
+check "S17: the planned check is go vet" grep -qF "args=go -C apps/cli vet ./..." "$work/t7docs/calls.log"
+check "S18: no build or test runs for a docs-only PR" bash -c "! grep -qE 'args=go -C apps/cli (build|test)' '$work/t7docs/calls.log'"
+check "S18: nothing outside the plan is started" bash -c "! grep -vE '^(gh |claude |cc-env |go-argc=|STATUS |gabo-call |check-env|check-vars|cc-vars)' '$work/t7docs/calls.log' | grep -q ."
+
+origin t7bad O_PR=docsproduct
+mkdir -p "$work/t7bad"
+echo "not json" >"$work/t7bad/plan.json"
+scenario t7bad >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7bad/calls.log")" "S8: an unreadable plan runs the whole review.checks list"
+expect_match '^plan unavailable \(unreadable' "$(cat "$work"/t7bad/state/state/logs/*/plan.log)" "S8: the fallback reason is recorded"
+
+origin t7missing O_PR=docsproduct
+scenario t7missing REVIEWER_GABO_BIN="$work/no-such-gabo" >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7missing/calls.log")" "S8: a missing binary runs the whole review.checks list"
+expect_match '^plan unavailable \(exit ' "$(cat "$work"/t7missing/state/state/logs/*/plan.log)" "S8: the reason names the failed plan command"
+
+origin t7slow O_PR=docsproduct
+mkdir -p "$work/t7slow"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{command: "sleep 3", timeout: 1}], skipped: []}' >"$work/t7slow/plan.json"
+v="$(scenario t7slow)"
+expect_eq 0 "$(grep -c '^go-argc=' "$work/t7slow/calls.log")" "S17: a planned check replaces the whole list"
+check "S9: a planned check runs with its own timeout" grep -rqF "timed out after 1s" "$work/t7slow/state/state/logs"
+expect_match 'verdict=blocking' "$v" "a planned check that times out blocks the head"
+
+origin t7script O_PR=docsproduct O_CHECK_SCRIPT=1
+mkdir -p "$work/t7script"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{script: "check-links --strict"}], skipped: []}' >"$work/t7script/plan.json"
+v="$(scenario t7script)"
+check "S9: a script check runs the integration-branch copy with its arguments" grep -rqF "script-check base args=--strict" "$work/t7script/state/state/logs"
+check "S5: the PR head copy of the script never runs" bash -c "! grep -rqF --include='check-*.log' 'script-check pr' '$work/t7script/state/state/logs'"
+expect_eq 0 "$(grep -c '^go-argc=' "$work/t7script/calls.log")" "S17: a script check replaces the list, no go check runs"
+
+mkdir -p "$work/t7noscript"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{script: "absent-check"}], skipped: []}' >"$work/t7noscript/plan.json"
+v="$(scenario t7noscript)"
+expect_match 'verdict=blocking' "$v" "S9: a planned script missing on the integration branch blocks the head"
+
+
+echo "## I0046 T7 review: the plan fallbacks are pinned (S8, S17)"
+origin t7full O_PR=docsproduct
+mkdir -p "$work/t7full"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: [], rubrics: [], checks: [], skipped: []}' >"$work/t7full/plan.json"
+scenario t7full >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7full/calls.log")" "S17: a full plan runs the whole review.checks list"
+expect_match '^full list: unmatched path: Makefile' "$(cat "$work"/t7full/state/state/logs/*/plan.log)" "S8: a full plan records its reason"
+
+origin t7version O_PR=docsproduct
+mkdir -p "$work/t7version"
+jq -n '{version: 2, full: false, full_reason: "", profiles: [], rubrics: [], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t7version/plan.json"
+scenario t7version >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7version/calls.log")" "S8: an unknown plan version runs the whole list"
+expect_match '^plan unavailable \(unreadable' "$(cat "$work"/t7version/state/state/logs/*/plan.log)" "S8: an unknown version records the fallback"
+
+origin t7frac O_PR=docsproduct
+mkdir -p "$work/t7frac"
+jq -n '{version: 1, full: false, full_reason: "", profiles: [], rubrics: [], checks: [{command: "go -C apps/cli vet ./...", timeout: 1.5}], skipped: []}' >"$work/t7frac/plan.json"
+scenario t7frac >/dev/null
+expect_eq 3 "$(grep -c '^go-argc=' "$work/t7frac/calls.log")" "S8: a non-integer timeout runs the whole list"
+
+echo "## I0046 T8: the review plan section and the rubrics in the prompt (S6, S7, S18)"
+origin t8docs O_PR=docsproduct
+mkdir -p "$work/t8docs"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: [{check: "go -C apps/cli build ./...", reason: "no matched profile needs it"}, {check: "go -C apps/cli test ./...", reason: "no matched profile needs it"}]}' >"$work/t8docs/plan.json"
+v="$(scenario t8docs)"
+expect_match 'verdict=clean merge=' "$v" "S7: a docs-only PR still gets its model review and a verdict"
+plan_order_ok() { local p c; p="$(grep -n -m1 '^### Review plan' "$1" | cut -d: -f1)"; c="$(grep -n -m1 '^### Checks' "$1" | cut -d: -f1)"; [[ -n "$p" && -n "$c" ]] && ((p > 1 && p < c)); }
+check "S6: the review plan follows the verdict line and precedes the checks" plan_order_ok "$work/t8docs/posted_7.md"
+check "S6: the plan names the matched profile" grep -qxF -- '- profiles: `docs`' "$work/t8docs/posted_7.md"
+check "S6: the plan names the rubric in effect" grep -qxF -- '- rubrics: `gabo-review-rubric`' "$work/t8docs/posted_7.md"
+check "S6: each check run is listed with its result" grep -qxF -- '- check run: `go -C apps/cli vet ./...` (passed)' "$work/t8docs/posted_7.md"
+check "S6: a skipped check is listed with its reason" grep -qxF -- '- skipped: `go -C apps/cli build ./...` (no matched profile needs it)' "$work/t8docs/posted_7.md"
+check "S6: a skipped test check never disappears" grep -qxF -- '- skipped: `go -C apps/cli test ./...` (no matched profile needs it)' "$work/t8docs/posted_7.md"
+check "S7: the prompt names the matched rubric skill" grep -qxF -- '- gabo-review-rubric' "$work/t8docs/prompt_seen.txt"
+check "S18: the prompt says the model runs nothing outside the review plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8docs/prompt_seen.txt"
+check "S18: the prompt carries the executed checks and results as data" bash -c "sed -n '/^----- BEGIN REVIEW PLAN CHECKS/,/^----- END REVIEW PLAN CHECKS/p' '$work/t8docs/prompt_seen.txt' | grep -qxF -- '- go -C apps/cli vet ./...: passed'"
+check "S18: the Claude argv stays Read, Grep, Glob and Bash" grep -qE '^claude .*--tools Read,Grep,Glob,Bash ' "$work/t8docs/calls.log"
+expect_eq 4 "$(grep -o 'Bash(' "$work/t8docs/calls.log" | wc -l)" "S18: Claude still allows only the four git commands"
+
+origin t8mixed O_PR=docsproduct
+mkdir -p "$work/t8mixed"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs", "frontend"], rubrics: ["gabo-review-rubric", "gabo-review-design"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8mixed/plan.json"
+scenario t8mixed >/dev/null
+check "S7: a mixed PR names every matched rubric skill" bash -c "grep -qxF -- '- gabo-review-rubric' '$work/t8mixed/prompt_seen.txt' && grep -qxF -- '- gabo-review-design' '$work/t8mixed/prompt_seen.txt'"
+check "S6: a mixed plan names both rubrics" grep -qxF -- '- rubrics: `gabo-review-rubric, gabo-review-design`' "$work/t8mixed/posted_7.md"
+
+origin t8full O_PR=docsproduct
+mkdir -p "$work/t8full"
+jq -n '{version: 1, full: true, full_reason: "unmatched path: Makefile", profiles: [], rubrics: ["gabo-review-rubric"], checks: [], skipped: []}' >"$work/t8full/plan.json"
+v="$(scenario t8full)"
+check "S6: a fail-closed plan says full list with its reason" grep -qxF -- '- full list: unmatched path: Makefile' "$work/t8full/posted_7.md"
+expect_match 'verdict=clean merge=' "$v" "S7: a fail-closed plan still runs the model review"
+
+origin t8bad O_PR=docsproduct
+mkdir -p "$work/t8bad"
+echo "not json" >"$work/t8bad/plan.json"
+v="$(scenario t8bad)"
+check "S6: an unavailable plan says full list with the fallback reason" grep -qE -- '^- full list: plan unavailable \(unreadable' "$work/t8bad/posted_7.md"
+check "S7: an unavailable plan still names the code rubric" grep -qxF -- '- gabo-review-rubric' "$work/t8bad/prompt_seen.txt"
+expect_match 'verdict=clean merge=' "$v" "S7: an unavailable plan still runs the model review"
+
+echo "# I0046 T8: each engine's prompt carries the S18 paragraph and its argv stays as today"
+origin t8pi O_REVIEWER=session O_ASSISTANT='[claude, pi]' O_PR=docsproduct
+mkdir -p "$work/t8pi"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8pi/plan.json"
+SCENARIO_ENGINE=pi scenario t8pi >/dev/null
+check "S18: the Pi prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8pi/prompt_seen.txt"
+check "S18: Pi has no bash tool" grep -qE '^pi .* --tools read,grep,find,ls --exclude-tools bash,edit,write,mcp__\* ' "$work/t8pi/calls.log"
+
+origin t8cx O_REVIEWER=codex O_PR=docsproduct
+mkdir -p "$work/t8cx"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8cx/plan.json"
+scenario t8cx >/dev/null
+check "S18: the Codex prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8cx/prompt_seen.txt"
+check "S18: Codex stays read-only" grep -qE '^codex exec .* -s read-only ' "$work/t8cx/calls.log"
+
+echo "1.0.0" >"$fake_home/.config/gabo/reviewer-isolation/opencode"
+mkdir -p "$fake_home/.local/share/opencode"
+echo '{"openai": {"type": "oauth"}}' >"$fake_home/.local/share/opencode/auth.json"
+origin t8ox O_REVIEWER=opencode O_PR=docsproduct
+mkdir -p "$work/t8ox"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli vet ./..."}], skipped: []}' >"$work/t8ox/plan.json"
+scenario t8ox REVIEWER_OPENCODE="$work/bin/opencode" >/dev/null
+check "S18: the OpenCode prompt says the model runs nothing outside the plan" grep -qF 'you run, start and install nothing outside the review plan' "$work/t8ox/prompt_seen.txt"
+check "S18: the OpenCode run keeps its argv" grep -qE '^opencode run --standalone --format json --agent gabo-review --file ' "$work/t8ox/calls.log"
+
 finish

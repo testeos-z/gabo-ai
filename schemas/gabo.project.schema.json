@@ -115,6 +115,37 @@
               "minItems": 1,
               "items": { "$ref": "#/$defs/relativePath" }
             },
+            "profiles": {
+              "description": "Review profiles (intent 0046 S1): each matches changed paths and names its checks, or every check with full: true, plus an optional rubric. The value rules (required keys, names, rubric names, one of checks or full) are checked by gabo check, which names each profile index.",
+              "type": ["array", "null"],
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string" },
+                  "paths": { "type": "array", "items": { "type": "string" } },
+                  "exclude": { "type": "array", "items": { "type": "string" } },
+                  "checks": {
+                    "type": ["array", "null"],
+                    "items": {
+                      "oneOf": [
+                        { "type": "string" },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "script": { "type": "string" },
+                            "timeout": { "type": "integer" }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "full": { "type": "boolean" },
+                  "rubric": { "type": "string" }
+                }
+              }
+            },
             "pi_credential_env": {
               "description": "Optional, read only by a pi reviewer: name of the environment variable whose value the review step gets instead of reusing the owner's Pi login. The value never enters the config (R21).",
               "type": ["string", "null"],
