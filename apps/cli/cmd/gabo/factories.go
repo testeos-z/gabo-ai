@@ -136,7 +136,7 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 // updateUseCase wires gabo update (#1440): the latest CLI release from the
 // GitHub release list, and the self-update of init run standalone, with the
 // same opt-outs, terminal and CI rules. have is the running version.
-func updateUseCase(have string, upd updateDeps) *update.UseCase {
+func updateUseCase(runner kernel.Runner, have string, upd updateDeps) *update.UseCase {
 	var updater update.Updater
 	if upd.binary != nil {
 		updater = selfupdate.NewUseCase(upd.releases, upd.binary,
@@ -152,7 +152,8 @@ func updateUseCase(have string, upd updateDeps) *update.UseCase {
 			})
 	}
 	latest := updateadapters.GitHubLatest{Releases: upd.releases, URL: updateadapters.ReleasesURL}
-	return update.NewUseCase(latest, updater, have)
+	project := updateadapters.Init{Binary: upd.binary, Dir: os.Getwd, Runner: runner}
+	return update.NewUseCase(latest, updater, have).WithInit(project)
 }
 
 // checkFactory builds the check run lazily. The project is the git top-level

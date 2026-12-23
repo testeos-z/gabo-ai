@@ -2,6 +2,7 @@ package update
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -41,5 +42,40 @@ func TestCommandRefusesArguments(t *testing.T) {
 	cmd.SetArgs([]string{"extra"})
 	if err := cmd.Execute(); err == nil {
 		t.Fatal("Execute() accepted an argument")
+	}
+}
+
+func TestRestartFailureSaysBinaryNewProjectNot(t *testing.T) {
+	t.Parallel()
+	var out bytes.Buffer
+	in := &fakeInit{project: true, err: errTest}
+	cmd := NewCommand(NewUseCase(fakeLatest{v: "0.21.0"}, &fakeUpdater{updated: true}, "0.20.0").WithInit(in))
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs([]string{})
+	if err := cmd.Execute(); err == nil {
+		t.Fatal("Execute() error = nil, want the restart error")
+	}
+	got := out.String()
+	if !strings.Contains(got, "binary is new") || !strings.Contains(got, "this project is not updated") || !strings.Contains(got, "run gabo init in it") {
+		t.Fatalf("output = %q, want the binary is new, the project is not, and gabo init named", got)
+	}
+}
+
+func TestRestartRunsOnlyAfterOutputIsPrinted(t *testing.T) {
+	t.Parallel()
+	var out bytes.Buffer
+	in := &fakeInit{project: true}
+	in.onRestart = func() {
+		if out.Len() == 0 {
+			t.Error("gabo init restarted before the update lines were printed")
+		}
+	}
+	cmd := NewCommand(NewUseCase(fakeLatest{v: "0.20.0"}, &fakeUpdater{}, "0.20.0").WithInit(in))
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	cmd.SetArgs([]string{})
+	if err := cmd.Execute(); err != nil || in.restarts != 1 {
+		t.Fatalf("Execute() = %v, restarts = %d; want one restart of gabo init", err, in.restarts)
 	}
 }
