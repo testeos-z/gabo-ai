@@ -101,12 +101,15 @@ func lockRow(lock []agentslock.Row, path string) (agentslock.Row, bool) {
 func BackupDir(stamp string) string { return ".gabo/backup/agents-" + stamp }
 
 // Backup copies each file to BackupDir(stamp)/<path> through w, in path
-// order, and returns that folder. A build calls it once per run before it
-// replaces files it must not lose (intent 0047 S15).
+// order, reads each copy back (S12), and returns that folder. A build calls it
+// once per run before it replaces files it must not lose (intent 0047 S15).
 func Backup(w Writer, stamp string, files map[string][]byte) (string, error) {
 	dir := BackupDir(stamp)
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		if err := w.Write(dir+"/"+p, files[p]); err != nil {
+			return "", fmt.Errorf("backup %s: %w", p, err)
+		}
+		if err := readBack(w, dir+"/"+p, Node{Data: files[p]}); err != nil {
 			return "", fmt.Errorf("backup %s: %w", p, err)
 		}
 	}
