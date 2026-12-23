@@ -47,9 +47,33 @@ type Project struct {
 	Writes []string
 	// Removals lists the removed paths in order.
 	Removals []string
+	// Mangle holds, per path, the bytes Read returns instead of what the
+	// tree holds: a read-back that differs from what was written.
+	Mangle map[string][]byte
 }
 
 var _ agentsbuild.Writer = (*Project)(nil)
+
+// Read returns what path holds without following a final link, as the
+// build reads it back.
+func (p *Project) Read(path string) (agentsbuild.Node, error) {
+	if b, ok := p.Mangle[path]; ok {
+		return agentsbuild.Node{Data: b}, nil
+	}
+	info, err := fs.Lstat(p.Tree, path)
+	if err != nil {
+		return agentsbuild.Node{}, err
+	}
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		target, err := fs.ReadLink(p.Tree, path)
+		return agentsbuild.Node{Link: target}, err
+	case info.IsDir():
+		return agentsbuild.Node{Dir: true}, nil
+	}
+	data, err := fs.ReadFile(p.Tree, path)
+	return agentsbuild.Node{Data: data}, err
+}
 
 // Write stores data as a regular file.
 func (p *Project) Write(path string, data []byte) error {
@@ -61,10 +85,14 @@ func (p *Project) Link(path, target string) error {
 	return p.put(path, &fstest.MapFile{Data: []byte(target), Mode: fs.ModeSymlink | 0o777})
 }
 
-// Remove deletes path from the tree.
+// Remove deletes path from the tree. A directory is refused, as the disk
+// writer refuses it.
 func (p *Project) Remove(path string) error {
 	if path == p.FailOn {
 		return fmt.Errorf("remove %s: refused by the fake", path)
+	}
+	if f := p.Tree[path]; f != nil && f.Mode.IsDir() {
+		return fmt.Errorf("remove %s: a directory is refused by the fake", path)
 	}
 	p.Removals = append(p.Removals, path)
 	delete(p.Tree, path)
