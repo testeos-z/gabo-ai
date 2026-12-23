@@ -1,0 +1,149 @@
+package engineconfig
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// testGuardCurrent stands for the stage-gate copy this binary renders.
+const testGuardCurrent = "// current stage gate\n"
+
+// formerGuardFiles are the seven former copies of the stage gate, one per
+// distinct blob in the history of the catalog copy; each is named by its digest.
+func formerGuardFiles(t *testing.T) map[string][]byte {
+	t.Helper()
+	paths, err := filepath.Glob("testdata/opencode-guard/*.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 7 {
+		t.Fatalf("former copies = %d, want 7", len(paths))
+	}
+	out := map[string][]byte{}
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(b)
+		if name := strings.TrimSuffix(filepath.Base(p), ".js"); name != hex.EncodeToString(sum[:]) {
+			t.Fatalf("%s holds other bytes than its name", p)
+		}
+		out[p] = b
+	}
+	return out
+}
+
+// Intent 0047 S23 d, D24: an untouched copy gives way to the plugins entry in a
+// release build; the copy is removed, the entry is written in the same run.
+func TestOpencodeGuardUntouchedCopyGivesWayToEntry(t *testing.T) {
+	t.Parallel()
+	res := opencodeRule(Input{
+		Files:                map[string][]byte{OpencodeStageGate: []byte(testGuardCurrent), "opencode.json": []byte("{}\n")},
+		Version:              "0.2.6",
+		OpencodeGuardCurrent: []byte(testGuardCurrent),
+	})
+	if !slices.Equal(res.Removals, []string{OpencodeStageGate}) {
+		t.Fatalf("removals = %q, want the untouched copy", res.Removals)
+	}
+	if _, ok := res.Writes[OpencodeStageGate]; ok {
+		t.Errorf("the copy is written as well as removed")
+	}
+	if got := pluginsOf(t, res.Writes["opencode.json"]); !slices.Equal(got, []string{pluginEntry}) {
+		t.Errorf("plugins = %q, want [%s]", got, pluginEntry)
+	}
+}
+
+// A copy of any former gabo release is untouched too (D24 with the history of
+// the catalog copy).
+func TestOpencodeGuardFormerCopyIsUntouched(t *testing.T) {
+	t.Parallel()
+	for path, b := range formerGuardFiles(t) {
+		res := opencodeRule(Input{
+			Files:                map[string][]byte{OpencodeStageGate: b, "opencode.json": []byte("{}\n")},
+			Version:              "0.2.6",
+			OpencodeGuardCurrent: []byte(testGuardCurrent),
+		})
+		if !slices.Equal(res.Removals, []string{OpencodeStageGate}) {
+			t.Errorf("%s: removals = %q, want the former copy", path, res.Removals)
+		}
+	}
+}
+
+// A development build has no published package: it refreshes an untouched copy
+// to the current render and writes no entry.
+func TestOpencodeGuardDevelopmentRefreshesUntouchedCopy(t *testing.T) {
+	t.Parallel()
+	for path, b := range formerGuardFiles(t) {
+		res := opencodeRule(Input{
+			Files:                map[string][]byte{OpencodeStageGate: b, "opencode.json": []byte("{}\n")},
+			Version:              "dev",
+			OpencodeGuardCurrent: []byte(testGuardCurrent),
+		})
+		if got := string(res.Writes[OpencodeStageGate]); got != testGuardCurrent {
+			t.Errorf("%s: copy after a development build = %q, want the current render", path, got)
+		}
+		if len(res.Removals) != 0 {
+			t.Errorf("%s: removals = %q, want none", path, res.Removals)
+		}
+		if b, ok := res.Writes["opencode.json"]; ok {
+			if got := pluginsOf(t, b); len(got) != 0 {
+				t.Errorf("%s: plugins = %q, want none", path, got)
+			}
+		}
+	}
+}
+
+// An edited copy is not gabo's to remove: it is kept, its step stays, and the
+// plugins entry is not written, so OpenCode never loads two guards.
+func TestOpencodeGuardEditedCopyKeepsAndBlocksEntry(t *testing.T) {
+	t.Parallel()
+	res := opencodeRule(Input{
+		Files:                map[string][]byte{OpencodeStageGate: []byte("edited by hand\n"), "opencode.json": []byte("{}\n")},
+		Version:              "0.2.6",
+		OpencodeGuardCurrent: []byte(testGuardCurrent),
+	})
+	if len(res.Removals) != 0 {
+		t.Errorf("removals = %q, want none for an edited copy", res.Removals)
+	}
+	if _, ok := res.Writes[OpencodeStageGate]; ok {
+		t.Errorf("an edited copy was rewritten")
+	}
+	if b, ok := res.Writes["opencode.json"]; ok {
+		if got := pluginsOf(t, b); len(got) != 0 {
+			t.Errorf("plugins = %q, want none while the edited copy is in place", got)
+		}
+	}
+	if !slices.ContainsFunc(res.Section.Steps, func(s string) bool { return strings.Contains(s, "delete "+OpencodeStageGate) }) {
+		t.Errorf("steps = %q, want the delete step", res.Section.Steps)
+	}
+}
+
+// D24: with an untouched copy and a gabo entry already in the config, the copy
+// is removed and the entry stays once, in a release and in a development build.
+func TestOpencodeGuardNeverTwoGuards(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"0.2.6", "dev"} {
+		res := opencodeRule(Input{
+			Files: map[string][]byte{
+				OpencodeStageGate: []byte(testGuardCurrent),
+				"opencode.json":   []byte(`{"plugins": ["` + pluginEntry + `"]}`),
+			},
+			Version:              version,
+			OpencodeGuardCurrent: []byte(testGuardCurrent),
+		})
+		if !slices.Equal(res.Removals, []string{OpencodeStageGate}) {
+			t.Errorf("version %s: removals = %q, want the untouched copy", version, res.Removals)
+		}
+		if b, ok := res.Writes["opencode.json"]; ok {
+			if got := pluginsOf(t, b); !slices.Equal(got, []string{pluginEntry}) {
+				t.Errorf("version %s: plugins = %q, want the one entry", version, got)
+			}
+		}
+	}
+}
