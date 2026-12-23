@@ -525,9 +525,10 @@ var gitCheckoutLong = []string{"--orphan", "--conflict", "--pathspec-from-file",
 // gitCheckoutWords returns the words of git checkout that name paths (issue
 // #1514, D2 and C2). With --, only the words after it are paths; the words before
 // it are the tree and are not judged. Without --, an unreadable first operand is
-// a revision (HEAD~1, $B), and so is the first operand of a folder the guard
-// cannot read; every other operand is judged, since git reads a word that is not
-// a branch as a path. Pathspec magic blocks, including a first operand.
+// a revision (HEAD~1, $B) and is not judged. In a folder the guard cannot read,
+// a readable first operand is judged by its spelling (issue #1561), since git
+// may read it as a path; every other operand is judged, since git reads a word
+// that is not a branch as a path. Pathspec magic blocks, including a first operand.
 func gitCheckoutWords(rest []string, st cdState, workTree bool) []writeWord {
 	ops, seen, dd := gitOperands(rest, gitCheckoutValued, gitCheckoutLong)
 	if workTree {
@@ -546,8 +547,18 @@ func gitCheckoutWords(rest []string, st cdState, workTree bool) []writeWord {
 	if dd >= 0 {
 		return wordsOf(judged, st)
 	}
-	if len(ops) > 0 && (unreadableWord(ops[0]) || st.unresolved) {
-		ops = ops[1:]
+	if len(ops) == 0 {
+		return nil
+	}
+	if unreadableWord(ops[0]) {
+		return wordsOf(ops[1:], st)
+	}
+	if st.unresolved {
+		// A readable first operand of an unreadable folder may be a revision or a
+		// path. It is judged by its spelling, not as unresolved, so a branch name
+		// passes and a human-only path still blocks (issue #1561).
+		first := writeWord{raw: ops[0], path: ops[0], ancestor: true}
+		return append([]writeWord{first}, wordsOf(ops[1:], st)...)
 	}
 	return wordsOf(ops, st)
 }
