@@ -134,9 +134,11 @@ func TestCodexFailedCanaryInlinesThePrompt(t *testing.T) {
 	t.Parallel()
 	tree := catalogProject(t, "codex", "", probeResults("codex", "pass", "fail"))
 	files, _ := compute(t, tree, Codex{})
+	pointers, _ := compute(t, catalogProject(t, "codex", "", ""), Codex{})
 	for _, a := range codexAgents(t) {
 		got := parseCodex(t, files[".codex/agents/"+a.ID+".toml"])
-		want := agentsbuild.InlineBody(string(tree[agentspec.PromptsDir+"/"+a.Prompt()].Data), "codex")
+		pointer, _ := parseCodex(t, pointers[".codex/agents/"+a.ID+".toml"])["developer_instructions"].(string)
+		want := identityOf(pointer) + agentsbuild.InlineBody(string(tree[agentspec.PromptsDir+"/"+a.Prompt()].Data), "codex")
 		if got["developer_instructions"] != want {
 			t.Errorf("%s: instructions =\n%s\nwant\n%s", a.ID, got["developer_instructions"], want)
 		}

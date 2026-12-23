@@ -81,7 +81,7 @@ func TestClaudeFailedCanaryKeepsTheHeaderAndInlinesThePrompt(t *testing.T) {
 	inline, _ := compute(t, catalogProject(t, "claude", "", probeResults("claude", "pass", "fail")), Claude{})
 	const file = ".claude/agents/gabo-worker-coder.md"
 	head, _, _ := strings.Cut(pointer[file], "\n---\n")
-	want := head + "\n---\n" + agentsbuild.InlineBody(string(tree[agentspec.PromptsDir+"/gabo-worker-coder.md"].Data), "claude")
+	want := head + "\n---\n" + identityOf(pointer[file]) + agentsbuild.InlineBody(string(tree[agentspec.PromptsDir+"/gabo-worker-coder.md"].Data), "claude")
 	if inline[file] != want {
 		t.Fatalf("inline file =\n%s\nwant\n%s", inline[file], want)
 	}

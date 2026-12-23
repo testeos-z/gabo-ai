@@ -33,6 +33,11 @@ const NextPreLock = "next: gabo init --replace-prelock"
 // canonical prompts is not.
 var pointerRE = regexp.MustCompile(`Before any other step, read and follow ` + regexp.QuoteMeta(agentspec.PromptsDir) + `/\S+\.md, including its "Engine notes: `)
 
+// inlineRE is the identity line that starts an inline body (intent 0047 S3,
+// D12), with its blank line after it: a file whose pointer canary failed
+// carries the canonical prompt instead of the pointer, behind this line.
+var inlineRE = regexp.MustCompile(`(?m)^You are \S+ \([^\n]+\)\. Engine: (claude|codex|opencode|pi)\.(?: Skills: [^\n]+\.)?\n\n`)
+
 // readLock reads .gabo/agents.lock (intent 0047 S12). present is true only
 // for a lock that exists and parses: a project without one is judged by the
 // stamp rules alone, as before the lock, and an unreadable lock is one failed
@@ -88,9 +93,9 @@ func (u *UseCase) agentDirsOf(cfg config.Config) []agentDirOf {
 
 // gaboFile reports whether an agent file is gabo's: it has a lock row, or
 // carries a stamp of an old build, or the engine line of one, or the pointer
-// line of a rendered agent (intent 0047 S3, S16).
+// line or the inline identity line of a rendered agent (intent 0047 S3, S16).
 func gaboFile(b []byte, locked bool) bool {
-	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || pointerRE.Match(b)
+	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || pointerRE.Match(b) || inlineRE.Match(b)
 }
 
 // checkLock is the single-list guard on the lock (intent 0047 S12, S16). An

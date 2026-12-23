@@ -28,6 +28,22 @@ func Renderers() []agentsbuild.Renderer {
 	return out
 }
 
+// inlineBody is the body an engine file gets for a.Body. An inline agent
+// (intent 0047 S3, D12) starts with one identity line, the id, role and engine
+// and, when the engine does not preload them, the skills, then one blank line
+// and the canonical prompt of a.Body byte for byte. A pointer agent is
+// returned as it is.
+func inlineBody(a agentsbuild.Agent, e agentsbuild.Engine) string {
+	if a.Mode != agentslock.Inline {
+		return a.Body
+	}
+	line := fmt.Sprintf("You are %s (%s). Engine: %s.", a.ID, a.Role, e.Name)
+	if !e.SkillsInHeader && len(a.Skills) > 0 {
+		line += " Skills: " + strings.Join(a.Skills, ", ") + "."
+	}
+	return line + "\n\n" + a.Body
+}
+
 // Disk writes into the project at Root and never outside it, not even through
 // a symlinked directory.
 type Disk struct{ Root string }
