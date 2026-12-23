@@ -15,30 +15,39 @@ Record of `gabo engines probe` (S14, D12) run on the build host for T21 (#1487).
 | engine | version | (a) symlinked_agent | (b) no_model_inherits | (c) launch_model_channel | (d) pointer_canary | ran? |
 |---|---|---|---|---|---|---|
 | Claude Code | 2.1.354 | pass | pass | pass | pass | yes, live (session `sonnet`/`haiku` as the probe asks) |
-| OpenCode | 2.6.6 | pass | pass | pass | pass | yes, live, on the build with the driver fix of this PR (see below) |
-| Pi | 1.10.0 | not run: the session did not launch the agent | same | same | same | yes, live, failed before any launch (see Causes) |
+| OpenCode | 2.6.6 | pass | pass | pass | pass | yes, live, on the build with the driver fix of this PR; rerun once more after the wait change |
+| Pi | 1.10.0 | pass | pass | not run: the session did not launch the agent | pass | yes, live, rerun by the wave assistant after the owner renewed the Pi login |
 | Codex | 0.174.0 | not run: trust /data/home/.local/share/gabo/probe/codex first | same | same | same | no. Pending the owner's trust step |
 
-## OpenCode: first run failed on the driver, not on OpenCode
+The Pi row is the rerun recorded in `/tmp/opencode/t021/project/.gabo/engines.probe.json`, attributed to the wave assistant. The earlier Pi run (before the login was renewed) failed with `OAuth refresh failed for openai`.
+
+## OpenCode: the first run failed on the driver, not on OpenCode
 
 The first live run (before the fix in this PR) reported every OpenCode check as `not run`, with the reasons "the agent returned no text" and "the engine did not report the model". The real output of OpenCode 2.6.6 showed the driver read the wrong places:
 
 - The child session ID of a subagent is at `state.metadata.metadata.sessionID`; the driver read `state.metadata.sessionID`, so no child was ever read.
 - `session.get` carries no `model`. The model is on each assistant message as `model: {id, providerID}`.
-- A background subagent can still be running when `opencode run` exits. Its newest message is `idle` once it has finished, so the driver now waits for that, for at most 3 minutes, before it reads the child.
-- `session.message.list` returns newest first, in pages (`limit`, `cursor`, `cursor.next`); the driver now follows the cursor.
+- A background subagent can still be running when `opencode run` exits. The driver now waits for it once with OpenCode's blocking wait, `experimental.session.wait` (`POST /api/experimental/session/{sessionID}/wait`, which returns at once when the session is idle), bounded by a 3-minute timeout, and then reads the child's messages once. A failed or timed-out wait is `not run` with its reason. **The endpoint is experimental** in OpenCode 2.6.6; it may change in a later OpenCode version, and the probe must then be updated.
+- `session.message.list` returns newest first, in pages (`limit`, `cursor`, `cursor.next`); the driver follows the cursor.
 
-After the fix, the OpenCode probe ran live against the same scratch project and passed all four checks. The session records of that run show the expected models: the probe's session and inherit child on the session model, and the per-launch child on the other model.
+The OpenCode probe then ran live against the same scratch project and passed all four checks, first before and then after the switch to the single wait call.
 
-## Causes of the `not run` results
+## Pi: the launch check (c) cause
 
-- **Pi:** cause verified by the wave assistant with a real call: `OAuth refresh failed for openai`. The owner must log in to Pi again; the probe cannot launch an agent until then. Pi stays `not run` in this record until a rerun after that login.
-- **OpenCode, first run:** cause verified: the driver defect described above. Not a quota or key issue in this run. (The earlier wave note about the OpenCode Go quota and an invalid Anthropic key was not needed to explain these results.)
+Pi's (c) check reads `not run: the session did not launch the agent`. The wave assistant investigated it with one bounded live diagnostic run: the second session of the probe's shape, with the per-launch model asked for.
+
+- The session ran on the Pi profile's default model. Its answer, verbatim in substance: the `subagent_run` tool "does not expose a `model` parameter", so it did not launch the agent.
+- The installed gentle-pi package confirms it: the `subagent_run` schema (`extensions/gentle-agents.ts`, around line 3467) declares `agent`, `task`, `label`, `context`, `work`, `workspace_root`, `repository_root` and `mode`, and no `model`.
+
+Cause: **verified**, and it is not a driver defect. Pi's `subagent_run` has no per-launch model parameter in the installed gentle-pi package, so the per-launch model channel (c) does not exist for Pi's subagents. The driver correctly reports that no launch happened; the reason text is generic. The driver was not changed for this.
+
+Consequence for the spec: S8 says that where a probe shows no per-launch channel for subagents, the renderer writes the resolved team model into the engine's native key. On Pi that applies, according to this evidence. I did not decide it here; this is a finding for the owner and for T10.
 
 ## Consequences for the spec
 
 - S8 (per-launch channel for OpenCode inside the Task tool): (c) is `pass` on OpenCode 2.6.6, so the per-launch model channel exists for subagents. T10 can take that branch for OpenCode. This is a finding, not an edit of the spec.
-- D12 / S3 (pointer or inline): OpenCode (d) is `pass`, so the pointer applies there. Claude Code (d) is `pass`. Pi and Codex have no (d) result yet, so their pointer or inline mode is undecided.
+- S8 for Pi: (c) has no channel (see above); the native-key fallback is the candidate, not decided here.
+- D12 / S3 (pointer or inline): (d) is `pass` on Claude Code, OpenCode and Pi, so the pointer applies there. Codex has no (d) result yet.
 
 ## Codex: pending owner step
 
@@ -56,6 +65,6 @@ The owner's step is to trust that path in the owner's Codex configuration, then 
 
 ## Owner steps
 
-1. Pi: log in to Pi again (the probe reported `OAuth refresh failed for openai`), then rerun `gabo engines probe --engine pi`.
-2. Codex: trust `/data/home/.local/share/gabo/probe/codex` in your Codex configuration, then rerun `gabo engines probe --engine codex` and record the four checks here.
+1. Codex: trust `/data/home/.local/share/gabo/probe/codex` in your Codex configuration, then rerun `gabo engines probe --engine codex` and record the four checks here.
+2. Pi (c): decide whether Pi's subagents get the native-key model fallback (S8), since gentle-pi's `subagent_run` takes no `model`.
 3. Decide whether `.gabo/engines.probe.json` is committed team data (intent question 1). It was not committed by this task.
