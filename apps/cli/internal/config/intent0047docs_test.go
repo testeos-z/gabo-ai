@@ -50,7 +50,7 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 		"one minor release",
 		"gabo init --replace-prelock",
 	})
-	note := readDoc(t, "docs/product/intents/0047-one-agent-list-for-every-engine/release-note.md")
+	note := readDoc(t, "docs/releases/v0.26.0.md")
 	requireAll(t, "release-note.md", note, []string{
 		"draft",
 		"not published",

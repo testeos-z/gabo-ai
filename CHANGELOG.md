@@ -2,9 +2,23 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.26.0 - 2026-12-23
+
+This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.26.0. Management reviews this text before any release. It ships intent 0046 (incremental reviewer) and intent 0047 (one agent list for every engine). Each project built by an earlier release needs `gabo init`, then `gabo init --replace-prelock` once.
+
+- Feat: `gabo agents build` and `gabo init` render the agents of Claude Code, OpenCode, Codex and Pi from one list, record each file in `.gabo/agents.lock` and keep edited files (intent 0047, issue #1466).
+- Feat: `models.tiers` and `models.agents` set the model per tier and per agent; `gabo models resolve` prints the model of a launch. `models.<engine>.<role>` is deprecated (intent 0047).
+- Feat: `gabo status` shows the state of each engine, `gabo engines probe` checks each installed engine, and `gabo update` runs `gabo init` in the current project after the update (intent 0047).
+- Feat: the reviewer runs only the checks that match the changed files, from `review.profiles` in `gabo.yaml` (intent 0046, issue #1453, PR #1511).
+- Fix: the OpenCode main session can rebuild the agents (PR #1516); the reviewer keeps profile checks in a full run (PR #1517); the shell guard judges `git checkout` in an unreadable folder (PR #1564); the reviewer accepts a tagged finding without its leading dash (PR #1534).
+
+Known limit: a failed `gabo init` is not undone automatically; the notes describe the manual rollback.
+
+[Release notes](docs/releases/v0.26.0.md)
+
 ## v0.22.2 - 2026-12-19
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.22.2. Management reviews this text before any release. This is the first release that carries `gabo update`; users on 0.20.0 or older update once by hand with `go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.22.2`.
+Published 2026-12-19: tag `apps/cli/v0.22.2`, a GitHub release and the npm packages `@gabo-ai/opencode@0.22.2` and `@gabo-ai/pi@0.22.2`. This is the first release that carries `gabo update`; users on 0.20.0 or older update once by hand with `go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.22.2`.
 
 - Feat: `gabo update` finds the latest published release and updates gabo when it is newer, with the signed-release checks; a same or older release changes nothing (PR #1441, issue #1440).
 - Feat: `gabo reviewer model` shows, lists and sets the reviewer's OpenCode model; a model outside the list is refused (PR #1444, issue #1443).
