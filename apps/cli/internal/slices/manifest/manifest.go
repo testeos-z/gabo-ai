@@ -28,6 +28,8 @@ const (
 	KindCanonicalPrompt Kind = "canonical-prompt"
 	// KindStamp is the version stamp .gabo/VERSION.
 	KindStamp Kind = "stamp"
+	// KindCatalogHash is the content hash .gabo/CATALOG_HASH of the catalog copy.
+	KindCatalogHash Kind = "catalog-hash"
 	// KindAgentFile is one agent file of one engine, rendered from the recipe.
 	KindAgentFile Kind = "agent-file"
 	// KindMainSessionFile is the main-session agent file of an engine that has one.
@@ -63,6 +65,7 @@ var Kinds = []KindInfo{
 	{KindCatalogSkill, "gabo init (catalog copy)", "gabo check (catalogcopy.go)"},
 	{KindCanonicalPrompt, "gabo init (catalog copy)", "gabo check (prompts.go)"},
 	{KindStamp, "gabo init (stamp)", "gabo check (facts.go, version note)"},
+	{KindCatalogHash, "gabo init (catalog hash)", "gabo init (hash compare before a catalog refresh)"},
 	{KindAgentFile, "gabo agents build (renderers)", "gabo check (lockguard.go)"},
 	{KindMainSessionFile, "gabo agents build (renderers)", "gabo check (mainsession.go)"},
 	{KindMainSessionBlock, "gabo agents build (mainsession.go)", "gabo check (mainsession.go)"},
@@ -122,6 +125,7 @@ type Manifest struct {
 const (
 	catalogDir = ".gabo/skills"
 	stampFile  = ".gabo/VERSION"
+	hashFile   = ".gabo/CATALOG_HASH"
 	lockFile   = agentslock.Path
 	claudeMD   = "CLAUDE.md"
 	// reviewerConfigSkill is the OpenCode reviewer-configuration link name.
@@ -145,6 +149,7 @@ func Compute(in Input) Manifest {
 		add(Piece{Path: catalogDir + "/" + name, Kind: KindCatalogSkill})
 	}
 	add(Piece{Path: stampFile, Kind: KindStamp})
+	add(Piece{Path: hashFile, Kind: KindCatalogHash})
 	add(Piece{Path: lockFile, Kind: KindLock})
 
 	// Canonical prompts: one per spec agent and main-session entry (S1).
