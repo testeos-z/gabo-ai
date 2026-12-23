@@ -1,29 +1,43 @@
 // Package update implements gabo update: it compares the running gabo with the
 // latest published release and, when that is newer, updates it through the
-// selfupdate slice (the same signed release check as gabo init).
+// selfupdate slice (the same signed release check as gabo init). Then it runs
+// gabo init of the installed binary in the current project (intent 0047 S26).
 package update
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 )
 
-// restartHint tells the owner what a standalone update leaves to do.
-const restartHint = "run gabo init in each project to refresh its catalog"
+// refusedCommand tells the owner how to get the update a refused run skipped
+// because of a terminal, CI or the opt-out.
+const refusedCommand = "to update, run gabo update from a terminal with CI and GABO_NO_SELF_UPDATE unset"
 
-// Output is what the command prints, one line each.
+// installCommand is the route for a build that cannot replace itself; the
+// release version is appended.
+const installCommand = "to update, install it with: go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v"
+
+// Output is what the command prints, one line each, and what it does next.
 type Output struct {
 	Lines []string
+	// Restart is true when gabo init of the installed binary must run in the
+	// current project, after Lines are printed: a successful restart replaces
+	// the process and does not return.
+	Restart bool
+	// Replaced is true when this run replaced the binary.
+	Replaced bool
 }
 
 // UseCase runs one gabo update.
 type UseCase struct {
 	latest  Latest
 	updater Updater
+	init    Init
 	have    string
 }
 
@@ -32,8 +46,17 @@ func NewUseCase(latest Latest, updater Updater, have string) *UseCase {
 	return &UseCase{latest: latest, updater: updater, have: have}
 }
 
+// WithInit wires the project check and the restart of gabo init. Without it no
+// project is found and nothing restarts.
+func (u *UseCase) WithInit(i Init) *UseCase {
+	u.init = i
+	return u
+}
+
 // Run returns the lines to print. Lookup failures, a build without a release
 // version and failed downloads are errors, and nothing changed in any of them.
+// A refused update (no terminal, CI, opt-out, package manager) changes nothing
+// and is an error too.
 func (u *UseCase) Run(ctx context.Context) (Output, error) {
 	if u.updater == nil {
 		return Output{}, errors.New("gabo update: self-update is not wired into this build")
@@ -51,19 +74,68 @@ func (u *UseCase) Run(ctx context.Context) (Output, error) {
 		return Output{}, fmt.Errorf("latest gabo release %q is not x.y.z; nothing changed", latest)
 	}
 	if want.compare(have) <= 0 {
-		return Output{Lines: []string{"gabo " + have.String() + " is up to date"}}, nil
+		return Output{Lines: []string{"gabo " + have.String() + " is up to date"}, Restart: u.inProject()}, nil
 	}
 	lines, updated, err := u.updater.Update(ctx, want.String(), have.String())
 	if err != nil {
 		return Output{Lines: lines}, err
 	}
 	if updated {
-		return Output{Lines: []string{restartHint}}, nil
+		return Output{Restart: u.inProject(), Replaced: true}, nil
 	}
 	for _, l := range lines {
 		if strings.HasPrefix(l, selfupdate.FailedPrefix) {
 			return Output{Lines: lines}, errors.New("gabo update failed")
 		}
 	}
+	if refused(lines) {
+		return Output{Lines: withCommand(lines, want.String())}, errors.New("gabo update: nothing changed")
+	}
 	return Output{Lines: lines}, nil
+}
+
+// Restart runs gabo init of the installed binary in the current project. It
+// returns only when the restart fails; replaced says whether the binary is new,
+// so the failure names what did and did not change.
+func (u *UseCase) Restart(ctx context.Context, replaced bool) (Output, error) {
+	err := u.init.Restart(ctx)
+	if err == nil {
+		return Output{}, nil
+	}
+	line := "this project is not updated: run gabo init in it"
+	if replaced {
+		line = "gabo binary is new but " + line
+	}
+	return Output{Lines: []string{line}}, fmt.Errorf("gabo update: restart gabo init: %w", err)
+}
+
+// inProject reports whether the current directory is a gabo project.
+func (u *UseCase) inProject() bool {
+	return u.init != nil && u.init.InProject()
+}
+
+// refused reports whether selfupdate skipped or could not run the update.
+func refused(lines []string) bool {
+	for _, l := range lines {
+		if strings.HasPrefix(l, selfupdate.SkippedPrefix) || strings.HasPrefix(l, selfupdate.UnavailablePrefix) || strings.HasPrefix(l, selfupdate.ManagedPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// withCommand adds the command that gets the update: the terminal run for a
+// skip, the install of the release for an unavailable self-update. A package
+// manager's reason line already names its upgrade command.
+func withCommand(lines []string, want string) []string {
+	out := slices.Clone(lines)
+	for _, l := range lines {
+		switch {
+		case strings.HasPrefix(l, selfupdate.SkippedPrefix):
+			return append(out, refusedCommand)
+		case strings.HasPrefix(l, selfupdate.UnavailablePrefix):
+			return append(out, installCommand+want)
+		}
+	}
+	return out
 }

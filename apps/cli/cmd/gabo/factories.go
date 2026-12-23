@@ -152,7 +152,8 @@ func updateUseCase(have string, upd updateDeps) *update.UseCase {
 			})
 	}
 	latest := updateadapters.GitHubLatest{Releases: upd.releases, URL: updateadapters.ReleasesURL}
-	return update.NewUseCase(latest, updater, have)
+	project := updateadapters.Init{Binary: upd.binary, Dir: os.Getwd}
+	return update.NewUseCase(latest, updater, have).WithInit(project)
 }
 
 // checkFactory builds the check run lazily. The project is the git top-level
