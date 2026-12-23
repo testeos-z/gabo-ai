@@ -10,6 +10,7 @@ This is a draft for owner review; not yet approved for publication, and not publ
 - Feat: `models.tiers` and `models.agents` set the model per tier and per agent; `gabo models resolve` prints the model of a launch. `models.<engine>.<role>` is deprecated (intent 0047).
 - Feat: `gabo status` shows the state of each engine, `gabo engines probe` checks each installed engine, and `gabo update` runs `gabo init` in the current project after the update (intent 0047).
 - Feat: the reviewer runs only the checks that match the changed files, from `review.profiles` in `gabo.yaml` (intent 0046, issue #1453, PR #1511).
+- Feat: `gabo init` adds the "Made with gabo-ai" badge by default through one pull request; `discoverability.badge: no` or closing it refuses it. The star is still asked (PR #1585, issue #1584).
 - Fix: the OpenCode main session can rebuild the agents (PR #1516); the reviewer keeps profile checks in a full run (PR #1517); the shell guard judges `git checkout` in an unreadable folder (PR #1564); the reviewer accepts a tagged finding without its leading dash (PR #1534).
 
 Known limit: a failed `gabo init` is not undone automatically; the notes describe the manual rollback.
