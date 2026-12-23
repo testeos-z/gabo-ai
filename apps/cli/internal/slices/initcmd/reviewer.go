@@ -149,11 +149,11 @@ func (r *Reviewer) write(dir string, v version) error {
 type Init struct {
 	Reviewer *Reviewer
 	Catalog  *UseCase
-	// Discovery is the star and badge question, asked after the lines above;
-	// nil skips it.
+	// Discovery is the star question and the badge pull request, after the
+	// lines above; nil skips both.
 	Discovery *Discovery
 	// MergeDelete is the delete-branch-on-merge offer, asked after the star
-	// and badge question; nil skips it.
+	// question and the badge; nil skips it.
 	MergeDelete *MergeDelete
 	// Updater is optional; without it a newer stamp only prints the upgrade
 	// command.

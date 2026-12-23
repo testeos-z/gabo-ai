@@ -409,8 +409,9 @@ func (c Config) validate(parallelismSet bool) error {
 	return withNextSetup(errors.Join(errs...), missing)
 }
 
-// Discoverability holds the answers to the star and badge question (intent
-// 0037 D2). An empty value means not asked yet.
+// Discoverability holds the star and badge answers (intent 0037 D2). An empty
+// star means not asked yet; an empty badge means the default, the badge is
+// added (issue #1584).
 type Discoverability struct {
 	Star  string `yaml:"star,omitempty"`
 	Badge string `yaml:"badge,omitempty"`
