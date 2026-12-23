@@ -31,7 +31,7 @@ func fixtureSpec() agentspec.Spec {
 			{ID: "gabo-pm", Role: "pm", Skills: []string{"gabo-pm-skill"}, Template: "pm.md"},
 			{ID: "gabo-coder", Role: "coder", Skills: []string{"gabo-coder-skill"}, Template: "coder.md"},
 		},
-		MainSession: &agentspec.MainSessionEntry{ID: "gabo-assistant", Role: "main", Skills: []string{"gabo-assistant"}, Template: "assistant.md", Block: "block.md"},
+		MainSession: &agentspec.MainSessionEntry{ID: "gabo-assistant", Role: "main", Skills: []string{"gabo-assistant"}, Template: "gabo-assistant.md"},
 	}
 }
 

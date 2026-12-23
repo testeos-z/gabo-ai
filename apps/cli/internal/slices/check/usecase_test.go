@@ -37,12 +37,12 @@ const spec = `agents:
     role: first
     tools: [read]
     launched_by: main-session
-    template: agents/alpha.md
+    template: alpha.md
   - id: beta
     role: second
     tools: [read]
     launched_by: alpha
-    template: agents/beta.md
+    template: beta.md
 `
 
 const claudeSkill = "---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n  agent_skills: frontmatter:skills\n---\nbody\n"
@@ -72,8 +72,6 @@ func project() fstest.MapFS {
 		"REVIEW.md":     file("# Review policy\n"),
 		".gabo/VERSION": file("1.2.3\n"),
 		".gabo/skills/gabo-agent-templates/agents.yaml":     file(spec),
-		".gabo/skills/gabo-agent-templates/agents/alpha.md": file("gabo-version: {{gabo_version}}\n"),
-		".gabo/skills/gabo-agent-templates/agents/beta.md":  file("gabo-version: {{gabo_version}}\n"),
 		".gabo/skills/gabo-runtime-claude/SKILL.md":         file(claudeSkill),
 		".gabo/agents/alpha.md":                             file("You lead.\n"),
 		".gabo/agents/beta.md":                              file("You follow.\n"),

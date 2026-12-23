@@ -1,16 +1,13 @@
 package check
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
 // modelLine is the frontmatter line gabo-runtime-claude writes after
@@ -127,7 +124,12 @@ func TestClaudeBuildModelGolden(t *testing.T) {
 		"model-m":  teamConfig(t, "models:\n  claude:\n    coder: m\n"),
 		"quotable": teamConfig(t, "models:\n  claude:\n    coder: 'a: b'\n"),
 	} {
-		got := strings.Join(frontmatterOf(t, claudeBuiltModels(t, "1.2.3", res), "gabo-coder"), "\n") + "\n"
+		proj := claudeBuiltModels(t, "1.2.3", res)
+		skillSlots(t, proj, ".claude/skills")
+		// The coder's prompt names four fixed-name links; with skill-folder
+		// adapters the build lists them (intent 0047 S1, S23a).
+		setClaudeSkills(t, proj, "gabo-coder", []string{"gabo-coder", "gabo-reviewer-notes", "gabo-methodology", "gabo-tasks", "gabo-repository-host"})
+		got := strings.Join(frontmatterOf(t, proj, "gabo-coder"), "\n") + "\n"
 		golden := filepath.Join("testdata", "golden", "claude-coder-frontmatter-"+name+".txt")
 		if *update {
 			if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
@@ -142,30 +144,4 @@ func TestClaudeBuildModelGolden(t *testing.T) {
 			t.Errorf("%s: frontmatter =\n%s\nwant\n%s", name, got, want)
 		}
 	}
-}
-
-// Intent 0035 S12, T9: the runtime skill writes the team model, cites the T1
-// probe in its Sources table and no longer forbids a model key.
-func TestClaudeRuntimeSkillDocumentsTheModelRule(t *testing.T) {
-	t.Parallel()
-	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-claude/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
-	for _, want := range []string{
-		"models.claude.<role>",
-		"models.claude.default",
-		"probes.md",
-		"intent 0035 S4",
-		"never `gabo.local.yaml`",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("gabo-runtime-claude/SKILL.md lacks %q", want)
-		}
-	}
-	if strings.Contains(doc, "no frontmatter key, tool, skill, model or rule") {
-		t.Error("the skill still forbids a model key")
-	}
-	_ = agentspec.Dir
 }

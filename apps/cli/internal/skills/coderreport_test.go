@@ -58,7 +58,7 @@ func TestCoderSkillNamesTheReportContract(t *testing.T) {
 
 func TestCoderTemplateNamesTheReportFields(t *testing.T) {
 	t.Parallel()
-	doc := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
+	doc := canonicalPrompts(t)[promptsPrefix+"gabo-worker-coder.md"]
 	for _, s := range []string{
 		"one fenced `toon` block", "`odd`", "`spec`", "`contract`", "`tests`", "`integration`",
 		"`checks`", "`commits`", "`rdd`", "`verifier`",
@@ -78,8 +78,6 @@ func TestCoderCopiesStayByteIdentical(t *testing.T) {
 	pairs := [][2]string{
 		{"apps/cli/internal/skills/gabo-coder/SKILL.md", ".gabo/skills/gabo-coder/SKILL.md"},
 		{"apps/cli/internal/skills/gabo-coder/SKILL.md", "plugins/codex/skills/gabo-coder/SKILL.md"},
-		{"apps/cli/internal/skills/gabo-agent-templates/agents/gabo-worker-coder.md", ".gabo/skills/gabo-agent-templates/agents/gabo-worker-coder.md"},
-		{"apps/cli/internal/skills/gabo-agent-templates/agents/gabo-worker-coder.md", "plugins/codex/skills/gabo-agent-templates/agents/gabo-worker-coder.md"},
 	}
 	for _, p := range pairs {
 		if readRepoDoc(t, p[0]) != readRepoDoc(t, p[1]) {

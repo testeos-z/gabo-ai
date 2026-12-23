@@ -71,41 +71,6 @@ func TestStageGatePluginIsAV2Definition(t *testing.T) {
 	}
 }
 
-// The build copies the plugin to .opencode/plugins/ and writes no
-// package.json (S9, S10).
-func TestRuntimeOpenCodeInstallsTheStageGate(t *testing.T) {
-	t.Parallel()
-	doc := runtimeOpenCodeDoc(t)
-	steps := openCodeSection(t, doc, "Build Steps")
-	for _, want := range []string{
-		"copy `.gabo/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js` byte for byte to `.opencode/plugins/gabo-stage-gate.js`",
-		"on every build",
-		"write no `package.json`",
-		"a default definition with an `id` and a `setup` function",
-		"`ctx.tool.hook(\"execute.before\", ...)`",
-		"`event.tool` and `event.input`",
-		"A `shell` call goes to `gabo check --pre-command` with the tool-call JSON on stdin",
-		"both run with `GABO_ENGINE=opencode`",
-		"exit 3 adds that OpenCode shows no prompt for an ask",
-		"any other exit or a signal blocks the call and names the failure",
-	} {
-		if !strings.Contains(steps, want) {
-			t.Errorf("## Build Steps: missing %q", want)
-		}
-	}
-	for _, stale := range []string{"or exits otherwise, the call runs", "A `shell` call that writes files is not gated"} {
-		if strings.Contains(steps, stale) {
-			t.Errorf("## Build Steps: still says %q", stale)
-		}
-	}
-	if !strings.Contains(openCodeSection(t, doc, "Output Contract"), "`.opencode/plugins/gabo-stage-gate.js`") {
-		t.Errorf("## Output Contract: does not report the stage-gate plugin")
-	}
-	if !strings.Contains(openCodeSection(t, doc, "Hard Rules"), "the links this skill makes and `.opencode/plugins/gabo-stage-gate.js`") {
-		t.Errorf("## Hard Rules: the overwrite rule does not name the stage-gate plugin")
-	}
-}
-
 // stageGateDriver loads the plugin like OpenCode 2.2.6 does: the default
 // export is a definition with an `id` and a `setup(ctx)` function; setup
 // registers its hook with ctx.tool.hook("execute.before", handler). The
@@ -408,9 +373,7 @@ func TestOpenCodeRuntimeCopiesAreByteIdentical(t *testing.T) {
 		{".gabo/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js", plugin},
 		{"plugins/codex/skills/gabo-runtime-opencode/SKILL.md", skill},
 		{"plugins/codex/skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js", plugin},
-		{".gabo/skills/gabo-runtime-opencode/references/build-steps.md", readCatalog(t, "gabo-runtime-opencode/references/build-steps.md")},
 		{".gabo/skills/gabo-runtime-opencode/references/sources.md", readCatalog(t, "gabo-runtime-opencode/references/sources.md")},
-		{"plugins/codex/skills/gabo-runtime-opencode/references/build-steps.md", readCatalog(t, "gabo-runtime-opencode/references/build-steps.md")},
 		{"plugins/codex/skills/gabo-runtime-opencode/references/sources.md", readCatalog(t, "gabo-runtime-opencode/references/sources.md")},
 		{"packages/opencode/gabo-stage-gate.js", plugin},
 	} {

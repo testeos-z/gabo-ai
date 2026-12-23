@@ -11,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -44,7 +45,7 @@ func claudeBuiltModels(t *testing.T, version string, res *config.Resolution) fst
 		t.Fatal(err)
 	}
 	for _, a := range spec.Agents {
-		body, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+		body, err := fs.ReadFile(agents.FS(), a.Prompt())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,11 +92,8 @@ func claudeFrontmatter(a agentspec.Agent, template, version, model string) strin
 		}
 	}
 	list := slices.Clone(a.Skills)
-	for _, l := range [][2]string{{"{{methodology}}", "gabo-methodology"}, {"{{adapter:tasks}}", "gabo-tasks"}, {"{{adapter:repository_host}}", "gabo-repository-host"}, {"{{adapter:memory}}", "gabo-memory"}} {
-		if strings.Contains(template, l[0]) {
-			list = append(list, l[1])
-		}
-	}
+	// The build lists a fixed-name link only when its slot adapter is a skill
+	// folder (intent 0047 S1); the default fixture has none.
 	var b strings.Builder
 	b.WriteString("---\nname: " + a.ID + "\ndescription: '" + strings.ReplaceAll(a.Role, "'", "''") + "'\n" + model + "tools: " + strings.Join(tools, ", ") + "\n")
 	if len(list) > 0 {
@@ -163,7 +161,7 @@ func TestClaudeBuiltSetWithTheMainSessionAgentPassesCheck(t *testing.T) {
 	if spec.MainSession == nil {
 		t.Fatal("embedded spec has no main_session entry")
 	}
-	body, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, spec.MainSession.Template))
+	body, err := fs.ReadFile(agents.FS(), spec.MainSession.Prompt())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +206,7 @@ func TestClaudeBuiltSetWithoutReviewerLinkFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantFailed(t, rep, "✗ reviewer link "+userLink+" missing", NextLink)
+	wantFailed(t, rep, "✗ reviewer link "+userLink+" missing", NextReviewerLink)
 }
 
 // setClaudeSkills rewrites the frontmatter skills list of a built agent.
@@ -243,8 +241,10 @@ func TestClaudeBuiltAgentSkills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			proj := claudeBuilt(t, "1.2.3")
+			slots := skillSlots(t, proj, ".claude/skills")
+			withLinks(t, func(id string, l []string) { setClaudeSkills(t, proj, id, l) })
 			setClaudeSkills(t, proj, "gabo-pm", tt.list)
-			r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+			r := run(t, proj, configFiles{projectFile: withSlots(validConfig, slots)}, Settings{})
 			wantSkillLines(t, r, ".claude/agents/gabo-pm.md", tt.want)
 		})
 	}
@@ -254,18 +254,24 @@ func TestClaudeBuiltAgentSkills(t *testing.T) {
 func TestClaudeBuiltAgentSkillsAcceptAdapterName(t *testing.T) {
 	t.Parallel()
 	proj := claudeBuilt(t, "1.2.3")
-	slots := memoryAdapterSlot(t, proj, ".claude/skills")
-	setClaudeSkills(t, proj, "gabo-pm", []string{"gabo-pm", "gabo-plan-reviewer", "gabo-tasks", "gabo-repository-host", "gabo-memory-engram"})
-	r := run(t, proj, configFiles{projectFile: validConfig + "slots:\n" + slots}, Settings{})
+	slots := skillSlots(t, proj, ".claude/skills")
+	withLinks(t, func(id string, l []string) { setClaudeSkills(t, proj, id, l) })
+	// Each adapter's frontmatter name, not its link, is what the agent lists.
+	setClaudeSkills(t, proj, "gabo-pm", []string{"gabo-pm", "gabo-plan-reviewer", "gabo-tasks-engram", "gabo-repository-host-engram", "gabo-memory-engram"})
+	r := run(t, proj, configFiles{projectFile: withSlots(validConfig, slots)}, Settings{})
 	wantSkillLines(t, r, ".claude/agents/gabo-pm.md", nil)
 	wantPassed(t, r, PassedLine)
 }
 
 // The fixed-name links come from the template in the project catalog copy:
-// a gabo-pm template without {{adapter:memory}} makes gabo-memory extra.
+// a gabo-pm prompt without `gabo-memory` makes gabo-memory extra.
 func TestClaudeBuiltAgentSkillsFollowTheProjectTemplate(t *testing.T) {
 	t.Parallel()
-	proj := withoutMemorySlot(t, claudeBuilt(t, "1.2.3"))
-	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	proj := claudeBuilt(t, "1.2.3")
+	slots := skillSlots(t, proj, ".claude/skills")
+	withLinks(t, func(id string, l []string) { setClaudeSkills(t, proj, id, l) })
+	proj = withoutMemorySlot(t, proj)
+	setClaudeSkills(t, proj, "gabo-pm", pmSkills) // lists gabo-memory: the prompt no longer names it
+	r := run(t, proj, configFiles{projectFile: withSlots(validConfig, slots)}, Settings{})
 	wantSkillLines(t, r, ".claude/agents/gabo-pm.md", []string{"✗ agent gabo-pm (claude): skill gabo-memory not in the agent spec"})
 }

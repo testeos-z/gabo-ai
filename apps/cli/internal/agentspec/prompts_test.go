@@ -35,10 +35,10 @@ func TestCapabilitiesRejectAnUnknownOne(t *testing.T) {
 // workers share one (intent 0047 S1).
 func TestPromptFileFollowsTheTemplate(t *testing.T) {
 	t.Parallel()
-	if got := (Agent{ID: "gabo-coder", Template: "agents/gabo-worker-coder.md"}).Prompt(); got != "gabo-worker-coder.md" {
+	if got := (Agent{ID: "gabo-coder", Template: "gabo-worker-coder.md"}).Prompt(); got != "gabo-worker-coder.md" {
 		t.Fatalf("alias Prompt() = %q", got)
 	}
-	if got := (MainSessionEntry{ID: "gabo-assistant", Template: "agents/gabo-assistant.md"}).Prompt(); got != "gabo-assistant.md" {
+	if got := (MainSessionEntry{ID: "gabo-assistant", Template: "gabo-assistant.md"}).Prompt(); got != "gabo-assistant.md" {
 		t.Fatalf("main session Prompt() = %q", got)
 	}
 }
@@ -57,20 +57,20 @@ func TestCheckPromptsReportsMissingAndSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompts := fstest.MapFS{
-		"lead.md":      {Data: []byte("You lead.\n")},
-		"worker.md":    {Data: []byte("You are {{id}}.\n")},
-		"assistant.md": {Data: []byte("You assist.\n")},
+		"gabo-pm.md":        {Data: []byte("You lead.\n")},
+		"gabo-dev-lead.md":  {Data: []byte("You are {{id}}.\n")},
+		"gabo-assistant.md": {Data: []byte("You assist.\n")},
 	}
 	got := CheckPrompts(prompts, spec)
 	want := []PromptProblem{
-		{File: "worker.md", Problem: ProblemSlot},
-		{File: "checker.md", Problem: ProblemMissing},
+		{File: "gabo-dev-lead.md", Problem: ProblemSlot},
+		{File: "gabo-plan-reviewer.md", Problem: ProblemMissing},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("CheckPrompts = %+v, want %+v", got, want)
 	}
-	prompts["worker.md"] = &fstest.MapFile{Data: []byte("You work.\n")}
-	prompts["checker.md"] = &fstest.MapFile{Data: []byte("You check.\n")}
+	prompts["gabo-dev-lead.md"] = &fstest.MapFile{Data: []byte("You work.\n")}
+	prompts["gabo-plan-reviewer.md"] = &fstest.MapFile{Data: []byte("You check.\n")}
 	if got := CheckPrompts(prompts, spec); len(got) != 0 {
 		t.Fatalf("CheckPrompts on a full set = %+v", got)
 	}
@@ -85,13 +85,13 @@ func TestCheckPromptsReportsAnUnreadablePrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompts := fstest.MapFS{
-		"lead.md":           {Data: []byte("You lead.\n")},
-		"worker.md/part.md": {Data: []byte("x")},
-		"checker.md":        {Data: []byte("You check.\n")},
-		"assistant.md":      {Data: []byte("You assist.\n")},
+		"gabo-pm.md":               {Data: []byte("You lead.\n")},
+		"gabo-dev-lead.md/part.md": {Data: []byte("x")},
+		"gabo-plan-reviewer.md":    {Data: []byte("You check.\n")},
+		"gabo-assistant.md":        {Data: []byte("You assist.\n")},
 	}
 	got := CheckPrompts(prompts, spec)
-	if len(got) != 1 || got[0].File != "worker.md" || !strings.HasPrefix(got[0].Problem, ProblemUnreadable+": ") {
+	if len(got) != 1 || got[0].File != "gabo-dev-lead.md" || !strings.HasPrefix(got[0].Problem, ProblemUnreadable+": ") {
 		t.Fatalf("CheckPrompts = %+v", got)
 	}
 }

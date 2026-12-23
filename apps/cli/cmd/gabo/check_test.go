@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -80,12 +80,12 @@ func checkProject(t *testing.T, version string) string {
 	for _, a := range spec.Agents {
 		// The skills list of gabo-runtime-claude: spec skills, then the
 		// fixed-name links the template names (intent 0008 S1).
-		tmpl, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+		tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
 		if err != nil {
 			t.Fatal(err)
 		}
 		list := slices.Clone(a.Skills)
-		for _, l := range [][2]string{{"{{methodology}}", "gabo-methodology"}, {"{{adapter:tasks}}", "gabo-tasks"}, {"{{adapter:repository_host}}", "gabo-repository-host"}, {"{{adapter:memory}}", "gabo-memory"}} {
+		for _, l := range [][2]string{{"`gabo-methodology`", "gabo-methodology"}, {"`gabo-tasks`", "gabo-tasks"}, {"`gabo-repository-host`", "gabo-repository-host"}, {"`gabo-memory`", "gabo-memory"}} {
 			if strings.Contains(string(tmpl), l[0]) {
 				list = append(list, l[1])
 			}

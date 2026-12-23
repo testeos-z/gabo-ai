@@ -17,8 +17,12 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
-// NextLink follows a missing or wrong skill or reviewer link.
+// NextLink follows a missing or wrong skill link: the build makes those.
 const NextLink = "next: ask your agent to make the links with the runtime skill, then rerun gabo check"
+
+// NextReviewerLink follows a missing or wrong user-level reviewer link: the
+// build does not make it, gabo init does (intent 0047 S23 c).
+const NextReviewerLink = "next: run gabo init to make the reviewer link, then rerun gabo check"
 
 // reviewerScript is the script the gabo-coder agent runs through the link.
 const reviewerScript = "scripts/reviewer.sh"
@@ -290,16 +294,16 @@ func (u *UseCase) checkReviewerLink(r *Report, rt, declared string) {
 	why := "why: the gabo-coder agent runs " + filepath.Join(link, reviewerScript) + "; link it to " + dir + " (runtime " + rt + ")"
 	mode, err := u.user.Lstat(link)
 	if err != nil {
-		r.fail("✗ reviewer link "+link+" missing", why, NextLink)
+		r.fail("✗ reviewer link "+link+" missing", why, NextReviewerLink)
 		return
 	}
 	if mode&fs.ModeSymlink == 0 {
-		r.fail("✗ reviewer link "+link+" is not a link to "+dir, why, NextLink)
+		r.fail("✗ reviewer link "+link+" is not a link to "+dir, why, NextReviewerLink)
 		return
 	}
 	target, err := u.user.ReadLink(link)
 	if err != nil {
-		r.fail("✗ reviewer link "+link+" cannot be read: "+err.Error(), why, NextLink)
+		r.fail("✗ reviewer link "+link+" cannot be read: "+err.Error(), why, NextReviewerLink)
 		return
 	}
 	resolved := target
@@ -307,7 +311,7 @@ func (u *UseCase) checkReviewerLink(r *Report, rt, declared string) {
 		resolved = filepath.Join(filepath.Dir(link), resolved)
 	}
 	if filepath.Clean(resolved) != dir {
-		r.fail("✗ reviewer link "+link+" points to "+target+", not "+dir, why, NextLink)
+		r.fail("✗ reviewer link "+link+" points to "+target+", not "+dir, why, NextReviewerLink)
 		return
 	}
 	if _, err := u.user.Stat(filepath.Join(link, reviewerScript)); err != nil {
@@ -418,6 +422,26 @@ func relTo(dir, target string) string {
 // expand replaces ${NAME:-default}, ${NAME} and $NAME with getenv; an unset
 // or empty NAME takes the (expanded) default. It reports false when a NAME
 // without a default is unset or empty.
+// closingBrace returns the index in s of the brace that closes a ${ already
+// open before s, counting a nested ${ as one level, so a default may hold its
+// own ${...} (the Pi reviewer link does). It returns -1 when none closes.
+func closingBrace(s string) int {
+	depth := 0
+	for j := 0; j < len(s); j++ {
+		switch {
+		case s[j] == '$' && j+1 < len(s) && s[j+1] == '{':
+			depth++
+			j++
+		case s[j] == '}':
+			if depth == 0 {
+				return j
+			}
+			depth--
+		}
+	}
+	return -1
+}
+
 func expand(s string, getenv func(string) string) (string, bool) {
 	ok := true
 	var b strings.Builder
@@ -427,7 +451,7 @@ func expand(s string, getenv func(string) string) (string, bool) {
 			continue
 		}
 		if s[i+1] == '{' {
-			end := strings.IndexByte(s[i+2:], '}')
+			end := closingBrace(s[i+2:])
 			if end < 0 {
 				b.WriteString(s[i:])
 				break

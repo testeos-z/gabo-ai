@@ -95,8 +95,8 @@ func TestAssistantStartsWavesOnlyOnUnclaimedIntents(t *testing.T) {
 		t.Error("gabo-assistant Decision Gates: the cycle launch does not pass `resume`")
 	}
 	const line = "- Start a wave only on an intent no other session has claimed; the skill holds the claim rules."
-	tpls := agentTemplates(t)
-	for _, name := range []string{mainTemplate, mainBlock} {
+	tpls := canonicalPrompts(t)
+	for _, name := range []string{mainTemplate} {
 		if !strings.Contains(tpls[name], line) {
 			t.Errorf("%s: missing %q", name, line)
 		}

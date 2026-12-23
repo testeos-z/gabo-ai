@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -186,7 +187,7 @@ func (w *world) sample() {
 		// The agent file lists its spec skills and the fixed-name links its
 		// template names (gabo check compares both).
 		listed := slices.Clone(a.Skills)
-		tmpl, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+		tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
 		w.must(err)
 		for _, m := range templateSlotRE.FindAllStringSubmatch(string(tmpl), -1) {
 			link := "gabo-methodology"
