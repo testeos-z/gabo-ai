@@ -68,9 +68,10 @@ type Renderer interface {
 type SharedRenderer interface {
 	Renderer
 	// RenderShared returns the whole new content of the engine's SharedFiles.
-	// current holds the declared files that exist. A file it does not return
-	// is left alone.
-	RenderShared(agents []Agent, current map[string]Node) (files []SharedFile, notes []string, err error)
+	// current holds the declared files that exist; lock holds the rows of the
+	// last build, which tell a gabo part from a local one. A file it does not
+	// return is left alone.
+	RenderShared(agents []Agent, current map[string]Node, lock []agentslock.Row) (files []SharedFile, notes []string, err error)
 }
 
 // SharedFile is the new content of a file gabo shares with the user.
@@ -101,6 +102,17 @@ func (n Node) hash() string {
 		return agentslock.Hash([]byte(n.Link))
 	}
 	return agentslock.Hash(n.Data)
+}
+
+// canonical returns what the lock hashes for a file of engine: its bytes
+// without the engine's local lines (intent 0047 S9), and those lines. A link
+// or a directory is returned as it is, with no local lines.
+func (n Node) canonical(engine string) (Node, []byte) {
+	if n.Link != "" || n.Dir {
+		return n, nil
+	}
+	canon, locals := agentslock.Canonical(engine, n.Data)
+	return Node{Data: canon}, locals
 }
 
 // Writer changes the project. Paths are slash-separated and relative to the

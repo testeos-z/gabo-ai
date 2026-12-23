@@ -9,6 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
@@ -139,11 +140,14 @@ func piGrant(capabilities []string) (tools, open []string, err error) {
 	return tools, open, nil
 }
 
-// RenderShared returns the whole new .pi/subagents.json: model_profiles
-// gains the resolved team model of each modeled agent and loses the entry
-// of each agent at session, while every other key and every non-gabo entry
-// keeps its exact bytes (S9). One lock entry per gabo entry written.
-func (Pi) RenderShared(agents []agentsbuild.Agent, current map[string]agentsbuild.Node) ([]agentsbuild.SharedFile, []string, error) {
+// RenderShared returns the whole new .pi/subagents.json. An entry of
+// model_profiles is a gabo default only while its bytes are the ones the lock
+// recorded for that agent (intent 0047 S9, owner answer L8): then the team
+// model of the agent replaces it, or removes it when the agent is at session.
+// Any other entry is local: it is kept byte for byte, and the team model only
+// fills an agent with no entry. Every other key and every non-gabo entry keeps
+// its exact bytes. One lock entry per gabo entry written.
+func (Pi) RenderShared(agents []agentsbuild.Agent, current map[string]agentsbuild.Node, lock []agentslock.Row) ([]agentsbuild.SharedFile, []string, error) {
 	top := map[string]json.RawMessage{}
 	profiles := map[string]json.RawMessage{}
 	if node, ok := current[piSubagentsPath]; ok {
@@ -169,9 +173,27 @@ func (Pi) RenderShared(agents []agentsbuild.Agent, current map[string]agentsbuil
 			delete(top, piSubagentsPathKey)
 		}
 	}
+	// The lock hash of each gabo entry of the last build, by agent id.
+	written := map[string]string{}
+	for _, r := range lock {
+		if r.Path == piSubagentsPath && r.Engine == "pi" {
+			written[r.Agent] = r.SHA256
+		}
+	}
+	// An entry the lock does not vouch for is local (S9): it is never changed
+	// or removed, and the team model does not replace it. With no lock row
+	// nothing is vouched for, so a pre-lock entry is kept too.
+	gabo := func(id string) bool {
+		raw, ok := profiles[id]
+		hash, vouched := written[id]
+		return ok && vouched && agentslock.Hash(raw) == hash
+	}
 	// Entries are built in agent order, so lock rows follow the spec.
 	modeled := map[string][]byte{}
 	for _, a := range agents {
+		if _, ok := profiles[a.ID]; ok && !gabo(a.ID) {
+			continue
+		}
 		if a.Model.Model == "" || a.Model.Model == config.TierSession {
 			delete(profiles, a.ID)
 			continue
