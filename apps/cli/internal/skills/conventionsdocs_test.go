@@ -7,7 +7,7 @@ import "testing"
 // its kinds, the person and company conventions with their destinations and the
 // owner's approval, report-only by default, the two convention and status files,
 // the claim comment machine field, gabo-status for Claude Code and Pi only, and
-// the agent rebuild after gabo init.
+// the upgrade after gabo init (intent 0047: gabo init rebuilds the agent files).
 func TestPublicDocsDescribeConventionsAndStatus(t *testing.T) {
 	t.Parallel()
 	requireIn(t, "README.md", repoFile(t, "README.md"), []string{
@@ -33,7 +33,7 @@ func TestPublicDocsDescribeConventionsAndStatus(t *testing.T) {
 		"shipped and probed for Claude Code and Pi only",
 		"Codex and OpenCode",
 		"not covered or probed in v1",
-		"after `gabo init`, ask your agent to rebuild",
+		"Upgrading: `gabo init` (also run by `gabo update`) adds the new skill links and rebuilds the agent files",
 	})
 	requireIn(t, "docs/releases/v0.8.0.md", repoFile(t, "docs/releases/v0.8.0.md"), []string{
 		"### Learned conventions and the status table (intent 0036)",
