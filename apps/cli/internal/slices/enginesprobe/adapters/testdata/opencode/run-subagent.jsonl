@@ -1,0 +1,3 @@
+{"type":"step_start","sessionID":"ses_parent_fx","part":{"sessionID":"ses_parent_fx","type":"step-start"}}
+{"type":"tool_use","sessionID":"ses_parent_fx","part":{"sessionID":"ses_parent_fx","tool":"subagent","state":{"status":"completed","input":{"agent":"gabo-probe-inherit","prompt":"Do your task."},"metadata":{"content":[{"type":"text","text":"The subagent is working in the background (sessionID: ses_child_fx)."}],"metadata":{"sessionID":"ses_child_fx","status":"running","truncated":false}}}}}
+{"type":"step_finish","sessionID":"ses_parent_fx","part":{"sessionID":"ses_parent_fx","type":"step-finish","reason":"tool-calls"}}
