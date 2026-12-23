@@ -28,6 +28,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/configshow"
 	discoveryadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/discoverability/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
+	initadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/update"
@@ -110,6 +111,7 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 		}
 		return &initcmd.Init{
 			Updater:   updater,
+			Status:    statusTable{factory: statusFactory(runner, version, os.Getenv, os.Getwd, os.UserHomeDir)},
 			Discovery: discovery,
 			MergeDelete: &initcmd.MergeDelete{
 				Store: osfs.FS{}, ProjectDir: project, Interactive: interactive, In: in,
@@ -121,6 +123,7 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			Catalog: initcmd.NewUseCase(osfs.FS{}, toFiles(embedded, ""), initcmd.Settings{
 				ProjectDir: project, Version: version, SetupPrompt: setupprompt.Text,
 				Pi: piProbe{project: project}, Prompts: prompts,
+				Links: initadapters.UserLinks{}, ReviewerDir: dir, Getenv: os.Getenv,
 				Agents: &initcmd.Agents{
 					Tree: tree.FS(), Out: buildadapters.Disk{Root: project},
 					Lock: buildadapters.NewLock(project), Renderers: buildadapters.Renderers(),

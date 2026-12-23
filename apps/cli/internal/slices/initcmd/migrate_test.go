@@ -1,6 +1,7 @@
 package initcmd
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -117,8 +118,8 @@ func TestAgentStepKeepsEditedFileWithWarning(t *testing.T) {
 		agentslock.Path: string(migLockBytes(t, migWorkerRow())),
 	})
 	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
-	if st.Failed || st.Kept != 1 {
-		t.Fatalf("step = %+v, want one kept file and no failure", st)
+	if st.Failed || !st.Blocked || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept edited file that blocks the run (D16)", st)
 	}
 	want := "! " + migWorkerRel + " edited since the last build; left unchanged"
 	if !slices.Contains(st.Lines, want) {
@@ -133,8 +134,8 @@ func TestAgentStepKeepsPrelockFileWithoutFlag(t *testing.T) {
 	t.Parallel()
 	tree := migTree(map[string]string{migWorkerRel: migStampedV})
 	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
-	if st.Failed || st.Kept != 1 {
-		t.Fatalf("step = %+v, want one kept pre-lock file", st)
+	if st.Failed || !st.Blocked || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept pre-lock file that blocks the run (D16)", st)
 	}
 	if !slices.ContainsFunc(st.Lines, func(l string) bool {
 		return strings.HasPrefix(l, "! "+migWorkerRel+" built before agents.lock")
@@ -143,6 +144,22 @@ func TestAgentStepKeepsPrelockFileWithoutFlag(t *testing.T) {
 	}
 	if got := string(tree[migWorkerRel].Data); got != migStampedV {
 		t.Fatalf("pre-lock file changed without the flag: %q", got)
+	}
+}
+
+// A file with no lock row and no stamp is kept with its warning, and the exit
+// code does not change (intent 0047 S15, D18 c).
+func TestAgentStepUnlockedFileWarnsWithoutExitChange(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{migWorkerRel: "hand written\n"})
+	st := migUseCase(t, tree, newStore(map[string]string{}), true).agentStep("0.23.0")
+	if st.Failed || st.Blocked || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept file that only warns", st)
+	}
+	if !slices.ContainsFunc(st.Lines, func(l string) bool {
+		return strings.HasPrefix(l, "! "+migWorkerRel+" is not in agents.lock")
+	}) {
+		t.Fatalf("lines = %v, want the not-in-agents.lock warning", st.Lines)
 	}
 }
 
@@ -234,8 +251,8 @@ func TestAgentStepSummaryCountsKeptFilesAtTheEnd(t *testing.T) {
 	})
 	s := newStore(map[string]string{root + "/gabo.yaml": migGabo})
 	out, err := migUseCase(t, tree, s, false).withEngines(nil, true, version{0, 23, 0})
-	if err != nil {
-		t.Fatalf("withEngines: %v", err)
+	if !errors.Is(err, ErrEngineFailures) {
+		t.Fatalf("withEngines error = %v, want ErrEngineFailures: an edited file blocks the run (D16)", err)
 	}
 	if len(out.Lines) == 0 || out.Lines[len(out.Lines)-1] != keptLine(1) {
 		t.Fatalf("last line = %q, want %q", out.Lines[len(out.Lines)-1], keptLine(1))

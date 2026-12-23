@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/setupprompt"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -155,7 +157,12 @@ func runInit(t *testing.T, project, version string) (string, error) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Chdir(project)
 	var out bytes.Buffer
-	root := newRootCommand(deps{version: version})
+	// No command runs: the status table of init asks the runner for engine
+	// versions, and every answer is "not installed".
+	runner := &kerneltest.Runner{Handle: func(kernel.Command) (kernel.Result, error) {
+		return kernel.Result{}, errors.New("not installed in the test")
+	}}
+	root := newRootCommand(deps{version: version, runner: runner})
 	root.SetOut(&out)
 	root.SetArgs([]string{"init"})
 	err := root.Execute()

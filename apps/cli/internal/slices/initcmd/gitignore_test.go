@@ -66,3 +66,24 @@ func TestInitGitignorePreservesExistingContent(t *testing.T) {
 		})
 	}
 }
+
+// dropStore accepts a write of .gitignore and keeps none of it, as a store
+// that loses the bytes would.
+type dropStore struct{ *memStore }
+
+func (d dropStore) WriteFile(name string, data []byte) error {
+	if name == gitignorePath {
+		return nil
+	}
+	return d.memStore.WriteFile(name, data)
+}
+
+// The backup line is read back after it is written (intent 0047 S12): a line
+// that did not persist is an error, never a success.
+func TestGitignoreLineIsReadBack(t *testing.T) {
+	t.Parallel()
+	u := NewUseCase(dropStore{newStore(map[string]string{})}, catalog, Settings{ProjectDir: root})
+	if _, err := u.addGitignoreLine(".gabo/backup/"); err == nil {
+		t.Fatal("a .gitignore line that did not persist was reported as written")
+	}
+}

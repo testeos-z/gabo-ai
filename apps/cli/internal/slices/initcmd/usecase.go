@@ -49,6 +49,12 @@ type Settings struct {
 	// Agents renders the agent files before the engine step and migrates them
 	// with agents.lock (intent 0047 S15); nil skips it.
 	Agents *Agents
+	// Links writes the user-level reviewer links (intent 0047 S23 c); nil
+	// skips the step. ReviewerDir is the target of each link and Getenv
+	// expands the declared link path (HOME, CLAUDE_CONFIG_DIR).
+	Links       UserLinks
+	ReviewerDir string
+	Getenv      func(string) string
 }
 
 // Output is the human-readable report.
@@ -116,7 +122,7 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 			}
 			return u.withEngines([]string{
 				"catalog refreshed " + bin.String() + ": content differs from the embedded catalog",
-				"next: ask your agent to rebuild the agents, then run gabo check",
+				"next: run gabo check",
 			}, hasConfig, bin)
 		}
 		current, err := u.promptsCurrent()
@@ -146,7 +152,7 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 	}
 	return u.withEngines([]string{
 		"catalog updated " + old + " → " + bin.String(),
-		"next: ask your agent to rebuild the agents, then run gabo check",
+		"next: run gabo check",
 	}, hasConfig, bin)
 }
 
@@ -173,10 +179,12 @@ func (u *UseCase) withEngines(lines []string, hasConfig bool, bin version) (Outp
 	lines = append(lines, ag.Lines...)
 	report := u.engineStep(set, assistant, configMode(b), bin.String())
 	lines = append(lines, strings.Split(strings.TrimSuffix(report.Render(), "\n"), "\n")...)
+	links, linksFailed := u.reviewerLinkStep(set)
+	lines = append(lines, links...)
 	if ag.Kept > 0 {
 		lines = append(lines, keptLine(ag.Kept))
 	}
-	if ag.Failed || report.Failed() {
+	if ag.Failed || ag.Blocked || report.Failed() || linksFailed {
 		return Output{Lines: lines}, ErrEngineFailures
 	}
 	return Output{Lines: lines}, nil

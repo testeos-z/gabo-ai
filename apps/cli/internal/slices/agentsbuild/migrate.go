@@ -3,8 +3,10 @@ package agentsbuild
 import (
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 )
@@ -30,16 +32,20 @@ type Migration struct {
 	Set Set
 	// Kept are the paths left unchanged, sorted.
 	Kept []string
+	// Blocking are the kept paths that make the run fail (D16): an edited
+	// file and a pre-lock file without the flag. Other kept paths only warn.
+	Blocking []string
 	// Backup maps each pre-lock file to replace to its old bytes; Backup
 	// copies them before Apply runs.
 	Backup map[string][]byte
 }
 
 // Migrate decides, for each file of set that already exists, whether init
-// replaces it (intent 0047 S15, D10). An untouched locked file is replaced;
-// an edited one is kept with a warning; a stamped file with no lock row is
-// kept with a warning, or with opt.ReplacePrelock replaced after a backup; any
-// other unlocked file is kept with a warning. Shared files keep the merge of
+// replaces it (intent 0047 S15, D10, D18). A file whose bytes already equal
+// the render gets its lock row. An untouched locked file is replaced; an
+// edited one is kept and blocks (D16). A stamped file with no lock row is kept
+// and blocks, or with opt.ReplacePrelock replaced after a backup. Any other
+// unlocked file is kept with a warning only. Shared files keep the merge of
 // their renderer. Migrate reads its inputs only.
 func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 	m := Migration{Backup: map[string][]byte{}}
@@ -50,11 +56,16 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 		// A path that exists but cannot be read is never replaced: its bytes
 		// are unknown, and a link out of the project is never followed.
 		if err, bad := in.Unreadable[f.Path]; bad {
-			m.keep(f.Path, f.Path+" cannot be read ("+err.Error()+"); left unchanged")
+			m.keep(f.Path, f.Path+" cannot be read ("+err.Error()+"); left unchanged", false)
 			continue
 		}
 		cur, exists := in.Current[f.Path]
 		if f.Shared || !exists {
+			m.Set.Files = append(m.Set.Files, f)
+			continue
+		}
+		if !f.Shared && cur.hash() == (Node{Data: f.Data, Link: f.Link}).hash() {
+			// Already what this binary renders: only the lock row is missing.
 			m.Set.Files = append(m.Set.Files, f)
 			continue
 		}
@@ -63,7 +74,13 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 				m.Set.Files = append(m.Set.Files, f)
 				continue
 			}
-			m.keep(f.Path, f.Path+" edited since the last build; left unchanged")
+			m.keep(f.Path, f.Path+" edited since the last build; left unchanged", true)
+			continue
+		}
+		// A link into the catalog is gabo's own, with or without a row; the
+		// build replaces it (S23 e). Another link is never replaced (see Load).
+		if f.Link != "" && cur.Link != "" && catalogLink(f.Path, cur.Link) {
+			m.Set.Files = append(m.Set.Files, f)
 			continue
 		}
 		stamped := cur.Link == "" && stampRE.Match(cur.Data)
@@ -73,18 +90,30 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 			m.Set.Files = append(m.Set.Files, f)
 			m.Set.note(fmt.Sprintf("%s built before agents.lock; replaced, its old copy is in %s/%s", f.Path, BackupDir(opt.Stamp), f.Path))
 		case stamped:
-			m.keep(f.Path, f.Path+" built before agents.lock; left unchanged, run gabo init --replace-prelock to replace it")
+			m.keep(f.Path, f.Path+" built before agents.lock; left unchanged, run gabo init --replace-prelock to replace it", true)
 		default:
-			m.keep(f.Path, f.Path+" is not in agents.lock and has no gabo-version stamp; left unchanged")
+			m.keep(f.Path, f.Path+" is not in agents.lock and has no gabo-version stamp; left unchanged", false)
 		}
 	}
+	m.Set.Blocking = m.Blocking
 	return m
 }
 
-// keep records path as kept and adds its warning line.
-func (m *Migration) keep(path, note string) {
+// keep records path as kept, adds its warning line, and records it as blocking
+// when the run must fail.
+func (m *Migration) keep(path, note string, blocking bool) {
 	m.Kept = append(m.Kept, path)
 	m.Set.note(note)
+	if blocking {
+		m.Blocking = append(m.Blocking, path)
+	}
+}
+
+// catalogLink reports whether the link at linkPath with the given target
+// points into the project's skill catalog, which only gabo writes.
+func catalogLink(linkPath, target string) bool {
+	resolved := path.Clean(path.Join(path.Dir(linkPath), target))
+	return strings.HasPrefix(resolved, skillsDir+"/")
 }
 
 // lockRow returns the lock row of a non-shared path.
