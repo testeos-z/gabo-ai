@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
@@ -44,6 +45,12 @@ func (u *UseCase) checkEngineKeys(r *Report, cfg config.Config) error {
 		}
 		if len(lines) > 0 {
 			r.failAt(Finding{Engine: engine, Piece: keyFiles[engine], Class: "settings"}, lines...)
+		}
+	}
+	// The OpenCode stage-gate copy and a plugins entry never both load (S23 d).
+	if slices.Contains(set, engineconfig.Opencode) {
+		if line := opencodeGuardLine(u.project); line != "" {
+			r.failAt(Finding{Engine: engineconfig.Opencode, Piece: engineconfig.OpencodeStageGate, Class: "settings"}, line)
 		}
 	}
 	return u.checkGuardrails(r, string(cfg.Mode), set)

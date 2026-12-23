@@ -77,6 +77,8 @@ func (m *memStore) Lstat(name string) (fs.FileMode, error) {
 
 func (m *memStore) RemoveAll(dir string) error {
 	m.Removed = append(m.Removed, dir)
+	// A removed file is itself an entry of the fake, not only a child of dir.
+	delete(m.Files, dir)
 	for name := range m.Files {
 		if strings.HasPrefix(name, dir+"/") {
 			delete(m.Files, name)

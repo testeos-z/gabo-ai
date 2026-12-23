@@ -95,8 +95,68 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 			m.keep(f.Path, f.Path+" is not in agents.lock and has no gabo-version stamp; left unchanged", false)
 		}
 	}
+	m.formerAgents(in, set, opt)
 	m.Set.Blocking = m.Blocking
 	return m
+}
+
+// formerAgentPaths are the agent files two former runtime skills wrote: gabo-cycle
+// and gabo-reviewer under .claude/agents and .opencode/agents (build step 3 of
+// gabo-runtime-claude and gabo-runtime-opencode). No build renders them now.
+var formerAgentPaths = []string{
+	".claude/agents/gabo-cycle.md",
+	".claude/agents/gabo-reviewer.md",
+	".opencode/agents/gabo-cycle.md",
+	".opencode/agents/gabo-reviewer.md",
+}
+
+// formerAgents removes each former agent file only while it is untouched (intent
+// 0047 S23 e): its lock row and its bytes match, or, with no row, it is a
+// stamped pre-lock file replaced after a backup (S15, D10). Anything else is
+// kept with its warning: an edited or pre-lock file blocks the run (D16), a
+// link, a directory or an unstamped file does not.
+func (m *Migration) formerAgents(in Inputs, set Set, opt MigrateOptions) {
+	for _, p := range formerAgentPaths {
+		if err, bad := in.Unreadable[p]; bad {
+			m.keep(p, p+" cannot be read ("+err.Error()+"); left unchanged", false)
+			continue
+		}
+		cur, exists := in.Current[p]
+		if !exists || slices.ContainsFunc(set.Files, func(f File) bool { return f.Path == p }) {
+			continue
+		}
+		if cur.Link != "" || cur.Dir {
+			m.keep(p, p+" is not a file gabo wrote; left unchanged", false)
+			continue
+		}
+		if row, ok := lockRow(in.Lock, p); ok {
+			if cur.hash() == row.SHA256 {
+				m.removeFormer(p)
+			} else {
+				m.keep(p, p+" edited since the last build; left unchanged", true)
+			}
+			continue
+		}
+		if !stampRE.Match(cur.Data) {
+			m.keep(p, p+" is not in agents.lock and has no gabo-version stamp; left unchanged", false)
+			continue
+		}
+		if !opt.ReplacePrelock {
+			m.keep(p, p+" built before agents.lock; left unchanged, run gabo init --replace-prelock to remove it", true)
+			continue
+		}
+		m.Backup[p] = cur.Data
+		m.removeFormer(p)
+		m.Set.note(fmt.Sprintf("%s built before agents.lock; removed, its old copy is in %s/%s", p, BackupDir(opt.Stamp), p))
+	}
+	slices.Sort(m.Set.Removals)
+}
+
+// removeFormer names a former agent file for removal and drops its lock row
+// from the rows the build keeps.
+func (m *Migration) removeFormer(p string) {
+	m.Set.Removals = append(m.Set.Removals, p)
+	m.Set.Previous = slices.DeleteFunc(m.Set.Previous, func(r agentslock.Row) bool { return r.Path == p })
 }
 
 // keep records path as kept, adds its warning line, and records it as blocking

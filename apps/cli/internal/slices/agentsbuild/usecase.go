@@ -139,6 +139,7 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 		paths = append(paths, r.Engine().SharedFiles...)
 		paths = append(paths, r.Engine().MainSessionFiles...)
 	}
+
 	// The links step also reads every link path it may write or remove: the
 	// desired links of the engines in runtimes, and every entry of the
 	// managed skill dirs, so a leftover gabo link is seen even with no row.
@@ -175,7 +176,9 @@ func Load(tree fs.FS, renderers []Renderer, version string) (Inputs, error) {
 	// A path only a build renders is read too (intent 0047 S15). One that
 	// cannot be read is recorded, not fatal: Migrate keeps it, and a build that
 	// does not migrate never reads Unreadable, so it behaves as before.
-	for _, p := range in.renderedPaths() {
+	// The former agent files are read here too, so Migrate can remove the
+	// untouched ones (intent 0047 S23 e); one behind a link is recorded, not fatal.
+	for _, p := range append(in.renderedPaths(), formerAgentPaths...) {
 		if _, ok := in.Current[p]; ok {
 			continue
 		}
