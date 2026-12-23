@@ -1,0 +1,156 @@
+slot-link	.agents/skills/gabo-agent-host	shared	
+skill-link	.agents/skills/gabo-assistant	shared	
+skill-link	.agents/skills/gabo-coder	shared	
+skill-link	.agents/skills/gabo-cycle	shared	
+skill-link	.agents/skills/gabo-db-master	shared	
+skill-link	.agents/skills/gabo-dev-lead	shared	
+slot-link	.agents/skills/gabo-direct-sessions	shared	
+skill-link	.agents/skills/gabo-frontend	shared	
+slot-link	.agents/skills/gabo-memory	shared	
+slot-link	.agents/skills/gabo-methodology	shared	
+slot-link	.agents/skills/gabo-notifications	shared	
+skill-link	.agents/skills/gabo-plan-reviewer	shared	
+skill-link	.agents/skills/gabo-pm	shared	
+skill-link	.agents/skills/gabo-profile-design	shared	
+skill-link	.agents/skills/gabo-profile-docs	shared	
+skill-link	.agents/skills/gabo-profile-math	shared	
+slot-link	.agents/skills/gabo-repository-host	shared	
+skill-link	.agents/skills/gabo-reviewer-config	shared	
+skill-link	.agents/skills/gabo-reviewer-notes	shared	
+slot-link	.agents/skills/gabo-reviewer-placement	shared	
+skill-link	.agents/skills/gabo-status	shared	
+skill-link	.agents/skills/gabo-status-task	shared	
+skill-link	.agents/skills/gabo-status-wave	shared	
+slot-link	.agents/skills/gabo-tasks	shared	
+skill-link	.agents/skills/gabo-wave-report	shared	
+skill-link	.agents/skills/gabo-workers	shared	
+main-session-file	.claude/agents/gabo-assistant.md	claude	gabo-assistant
+agent-file	.claude/agents/gabo-coder.md	claude	gabo-coder
+agent-file	.claude/agents/gabo-db-master.md	claude	gabo-db-master
+agent-file	.claude/agents/gabo-dev-lead.md	claude	gabo-dev-lead
+agent-file	.claude/agents/gabo-frontend.md	claude	gabo-frontend
+agent-file	.claude/agents/gabo-plan-reviewer.md	claude	gabo-plan-reviewer
+agent-file	.claude/agents/gabo-pm.md	claude	gabo-pm
+agent-file	.claude/agents/gabo-worker-coder.md	claude	gabo-worker-coder
+agent-file	.claude/agents/gabo-worker-design.md	claude	gabo-worker-design
+agent-file	.claude/agents/gabo-worker-docs.md	claude	gabo-worker-docs
+agent-file	.claude/agents/gabo-worker-math.md	claude	gabo-worker-math
+engine-settings	.claude/settings.json	claude	
+slot-link	.claude/skills/gabo-agent-host	claude	
+skill-link	.claude/skills/gabo-assistant	claude	
+skill-link	.claude/skills/gabo-coder	claude	
+skill-link	.claude/skills/gabo-cycle	claude	
+skill-link	.claude/skills/gabo-db-master	claude	
+skill-link	.claude/skills/gabo-dev-lead	claude	
+slot-link	.claude/skills/gabo-direct-sessions	claude	
+skill-link	.claude/skills/gabo-frontend	claude	
+slot-link	.claude/skills/gabo-memory	claude	
+slot-link	.claude/skills/gabo-methodology	claude	
+slot-link	.claude/skills/gabo-notifications	claude	
+skill-link	.claude/skills/gabo-plan-reviewer	claude	
+skill-link	.claude/skills/gabo-pm	claude	
+skill-link	.claude/skills/gabo-profile-design	claude	
+skill-link	.claude/skills/gabo-profile-docs	claude	
+skill-link	.claude/skills/gabo-profile-math	claude	
+slot-link	.claude/skills/gabo-repository-host	claude	
+skill-link	.claude/skills/gabo-reviewer-notes	claude	
+slot-link	.claude/skills/gabo-reviewer-placement	claude	
+skill-link	.claude/skills/gabo-status	claude	
+skill-link	.claude/skills/gabo-status-task	claude	
+skill-link	.claude/skills/gabo-status-wave	claude	
+slot-link	.claude/skills/gabo-tasks	claude	
+skill-link	.claude/skills/gabo-wave-report	claude	
+skill-link	.claude/skills/gabo-workers	claude	
+agent-file	.codex/agents/gabo-coder.toml	codex	gabo-coder
+agent-file	.codex/agents/gabo-db-master.toml	codex	gabo-db-master
+agent-file	.codex/agents/gabo-dev-lead.toml	codex	gabo-dev-lead
+agent-file	.codex/agents/gabo-frontend.toml	codex	gabo-frontend
+agent-file	.codex/agents/gabo-plan-reviewer.toml	codex	gabo-plan-reviewer
+agent-file	.codex/agents/gabo-pm.toml	codex	gabo-pm
+agent-file	.codex/agents/gabo-worker-coder.toml	codex	gabo-worker-coder
+agent-file	.codex/agents/gabo-worker-design.toml	codex	gabo-worker-design
+agent-file	.codex/agents/gabo-worker-docs.toml	codex	gabo-worker-docs
+agent-file	.codex/agents/gabo-worker-math.toml	codex	gabo-worker-math
+engine-settings	.codex/config.toml	codex	
+stamp	.gabo/VERSION		
+lock	.gabo/agents.lock		
+canonical-prompt	.gabo/agents/gabo-assistant.md		
+canonical-prompt	.gabo/agents/gabo-db-master.md		
+canonical-prompt	.gabo/agents/gabo-dev-lead.md		
+canonical-prompt	.gabo/agents/gabo-frontend.md		
+canonical-prompt	.gabo/agents/gabo-plan-reviewer.md		
+canonical-prompt	.gabo/agents/gabo-pm.md		
+canonical-prompt	.gabo/agents/gabo-worker-coder.md		
+canonical-prompt	.gabo/agents/gabo-worker-profile.md		
+catalog-skill	.gabo/skills/gabo-adapter-writer		
+catalog-skill	.gabo/skills/gabo-agent-host-local		
+catalog-skill	.gabo/skills/gabo-agent-host-railway-orca		
+catalog-skill	.gabo/skills/gabo-agent-templates		
+catalog-skill	.gabo/skills/gabo-assistant		
+catalog-skill	.gabo/skills/gabo-coder		
+catalog-skill	.gabo/skills/gabo-config-writer		
+catalog-skill	.gabo/skills/gabo-contract-agent-host		
+catalog-skill	.gabo/skills/gabo-contract-direct-sessions		
+catalog-skill	.gabo/skills/gabo-contract-memory		
+catalog-skill	.gabo/skills/gabo-contract-methodology		
+catalog-skill	.gabo/skills/gabo-contract-notifications		
+catalog-skill	.gabo/skills/gabo-contract-repository-host		
+catalog-skill	.gabo/skills/gabo-contract-reviewer-placement		
+catalog-skill	.gabo/skills/gabo-contract-tasks		
+catalog-skill	.gabo/skills/gabo-cycle		
+catalog-skill	.gabo/skills/gabo-db-master		
+catalog-skill	.gabo/skills/gabo-dev-lead		
+catalog-skill	.gabo/skills/gabo-direct-sessions-orca		
+catalog-skill	.gabo/skills/gabo-doc-guide		
+catalog-skill	.gabo/skills/gabo-eval-runner		
+catalog-skill	.gabo/skills/gabo-frontend		
+catalog-skill	.gabo/skills/gabo-plan-reviewer		
+catalog-skill	.gabo/skills/gabo-pm		
+catalog-skill	.gabo/skills/gabo-profile-design		
+catalog-skill	.gabo/skills/gabo-profile-docs		
+catalog-skill	.gabo/skills/gabo-profile-math		
+catalog-skill	.gabo/skills/gabo-review-design		
+catalog-skill	.gabo/skills/gabo-review-e2e		
+catalog-skill	.gabo/skills/gabo-review-rubric		
+catalog-skill	.gabo/skills/gabo-reviewer-config		
+catalog-skill	.gabo/skills/gabo-reviewer-notes		
+catalog-skill	.gabo/skills/gabo-reviewer-placement-local		
+catalog-skill	.gabo/skills/gabo-runtime-builder		
+catalog-skill	.gabo/skills/gabo-runtime-claude		
+catalog-skill	.gabo/skills/gabo-runtime-codex		
+catalog-skill	.gabo/skills/gabo-runtime-opencode		
+catalog-skill	.gabo/skills/gabo-runtime-pi		
+catalog-skill	.gabo/skills/gabo-setup		
+catalog-skill	.gabo/skills/gabo-standards		
+catalog-skill	.gabo/skills/gabo-status		
+catalog-skill	.gabo/skills/gabo-status-task		
+catalog-skill	.gabo/skills/gabo-status-wave		
+catalog-skill	.gabo/skills/gabo-wave-report		
+catalog-skill	.gabo/skills/gabo-workers		
+main-session-file	.opencode/agents/gabo-assistant.md	opencode	gabo-assistant
+agent-file	.opencode/agents/gabo-coder.md	opencode	gabo-coder
+agent-file	.opencode/agents/gabo-db-master.md	opencode	gabo-db-master
+agent-file	.opencode/agents/gabo-dev-lead.md	opencode	gabo-dev-lead
+agent-file	.opencode/agents/gabo-frontend.md	opencode	gabo-frontend
+agent-file	.opencode/agents/gabo-plan-reviewer.md	opencode	gabo-plan-reviewer
+agent-file	.opencode/agents/gabo-pm.md	opencode	gabo-pm
+agent-file	.opencode/agents/gabo-worker-coder.md	opencode	gabo-worker-coder
+agent-file	.opencode/agents/gabo-worker-design.md	opencode	gabo-worker-design
+agent-file	.opencode/agents/gabo-worker-docs.md	opencode	gabo-worker-docs
+agent-file	.opencode/agents/gabo-worker-math.md	opencode	gabo-worker-math
+engine-settings	.opencode/opencode.json	opencode	
+opencode-guard	.opencode/plugins/gabo-stage-gate.js	opencode	
+agent-file	.pi/agents/gabo-coder.md	pi	gabo-coder
+agent-file	.pi/agents/gabo-db-master.md	pi	gabo-db-master
+agent-file	.pi/agents/gabo-dev-lead.md	pi	gabo-dev-lead
+agent-file	.pi/agents/gabo-frontend.md	pi	gabo-frontend
+agent-file	.pi/agents/gabo-plan-reviewer.md	pi	gabo-plan-reviewer
+agent-file	.pi/agents/gabo-pm.md	pi	gabo-pm
+agent-file	.pi/agents/gabo-worker-coder.md	pi	gabo-worker-coder
+agent-file	.pi/agents/gabo-worker-design.md	pi	gabo-worker-design
+agent-file	.pi/agents/gabo-worker-docs.md	pi	gabo-worker-docs
+agent-file	.pi/agents/gabo-worker-math.md	pi	gabo-worker-math
+engine-settings	.pi/settings.json	pi	
+shared-entry	.pi/subagents.json	pi	
+main-session-block	AGENTS.md	shared	gabo-assistant	alt=AGENTS.override.md
+instructions-link	CLAUDE.md	claude	
