@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"encoding/json"
 	"io/fs"
 	"slices"
 	"strings"
@@ -249,8 +250,35 @@ func piCompute(t *testing.T, models, current string) (map[string]string, agentsb
 	tree := catalogProject(t, "pi", models, "")
 	if current != "" {
 		tree[piSubagentsPath] = &fstest.MapFile{Data: []byte(current), Mode: 0o644}
+		tree[agentslock.Path] = &fstest.MapFile{Data: piGaboLock(t, current), Mode: 0o644}
 	}
 	return compute(t, tree, Pi{})
+}
+
+// piGaboLock is the lock of a build that wrote the gabo entries of current:
+// one row per entry whose id starts with gabo-, hashing the entry's bytes. The
+// other entries are the user's and have no row (intent 0047 S9, owner L8).
+func piGaboLock(t *testing.T, current string) []byte {
+	t.Helper()
+	var top struct {
+		ModelProfiles map[string]json.RawMessage `json:"model_profiles"`
+	}
+	if err := json.Unmarshal([]byte(current), &top); err != nil {
+		t.Fatal(err)
+	}
+	var rows []agentslock.Row
+	for id, raw := range top.ModelProfiles {
+		if !strings.HasPrefix(id, "gabo-") {
+			continue
+		}
+		rows = append(rows, agentslock.Row{Path: piSubagentsPath, Engine: "pi", Agent: id,
+			GaboVersion: "0.23.0", RecipeHash: agentslock.Hash([]byte("recipe")), SHA256: agentslock.Hash(raw)})
+	}
+	data, err := agentslock.Encode(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 func piModelProfiles(t *testing.T, files map[string]string) string {
@@ -416,13 +444,115 @@ func TestPiSubagentsRejectsWhatItCannotMerge(t *testing.T) {
 		"profiles not object":    {Data: []byte("{\"model_profiles\": []}\n")},
 		"a symlink to elsewhere": {Link: "elsewhere.json"},
 	} {
-		if _, _, err := (Pi{}).RenderShared([]agentsbuild.Agent{agent}, map[string]agentsbuild.Node{piSubagentsPath: node}); err == nil {
+		if _, _, err := (Pi{}).RenderShared([]agentsbuild.Agent{agent}, map[string]agentsbuild.Node{piSubagentsPath: node}, nil); err == nil {
 			t.Errorf("%s: merged without an error", name)
 		}
 	}
 	// An empty file is an empty object.
-	files, notes, err := (Pi{}).RenderShared([]agentsbuild.Agent{agent}, map[string]agentsbuild.Node{piSubagentsPath: {Data: []byte(" \n")}})
+	files, notes, err := (Pi{}).RenderShared([]agentsbuild.Agent{agent}, map[string]agentsbuild.Node{piSubagentsPath: {Data: []byte(" \n")}}, nil)
 	if err != nil || notes != nil || len(files) != 1 || string(files[0].Data) != "{}\n" {
 		t.Errorf("empty file: files = %+v, notes = %q, err = %v", files, notes, err)
+	}
+}
+
+// piComputeLock builds with the lock of lock (nil for none) over the current
+// subagents.json, so a test chooses which entries the lock vouches for.
+func piComputeLock(t *testing.T, models, current string, lock []byte) (map[string]string, agentsbuild.Set) {
+	t.Helper()
+	tree := catalogProject(t, "pi", models, "")
+	tree[piSubagentsPath] = &fstest.MapFile{Data: []byte(current), Mode: 0o644}
+	if lock != nil {
+		tree[agentslock.Path] = &fstest.MapFile{Data: lock, Mode: 0o644}
+	}
+	return compute(t, tree, Pi{})
+}
+
+// Intent 0047 S9, owner answer L8: an entry that the lock does not vouch for is
+// local. The team model never replaces it, a session agent never loses it, and
+// the team model only fills an agent with no entry.
+func TestPiSubagentsLocalEntriesAreKept(t *testing.T) {
+	t.Parallel()
+	const local = `{
+  "model_profiles": {
+    "gabo-pm": {"model": "my/local"},
+    "gabo-worker-coder": {"model": "my/coder"}
+  }
+}
+`
+	const teamFast = "models:\n  agents:\n    gabo-pm: fast\n    gabo-worker-coder: fast\n    gabo-coder: fast\n  tiers:\n    pi:\n      fast: pi-fast\n"
+	const teamSession = "models:\n  agents:\n    gabo-pm: session\n    gabo-worker-coder: session\n"
+	const filled = `{
+  "model_profiles": {
+    "gabo-coder": {
+      "model": "pi-fast"
+    },
+    "gabo-pm": {"model": "my/local"},
+    "gabo-worker-coder": {"model": "my/coder"}
+  }
+}
+`
+	for name, models := range map[string]string{"team model": teamFast, "session": teamSession, "no config": ""} {
+		files, set := piComputeLock(t, models, local, nil)
+		want := local
+		if models == teamFast {
+			// Only the agent with no entry takes the team model.
+			want = filled
+		}
+		if got := piModelProfiles(t, files); got != want {
+			t.Errorf("%s: subagents.json =\n%s\nwant\n%s", name, got, want)
+		}
+		for _, r := range set.Rows() {
+			if r.Path == piSubagentsPath && r.Agent != "gabo-coder" {
+				t.Errorf("%s: lock row for a local entry: %+v", name, r)
+			}
+		}
+	}
+}
+
+// Intent 0047 S9, owner answer L8: a gabo entry the user changed by hand no
+// longer holds the bytes the lock vouches for, so it is local and kept.
+func TestPiSubagentsEditedGaboEntryIsLocal(t *testing.T) {
+	t.Parallel()
+	const written = "{\n  \"model_profiles\": {\n    \"gabo-pm\": {\"model\": \"pi-fast\"}\n  }\n}\n"
+	const edited = "{\n  \"model_profiles\": {\n    \"gabo-pm\": {\"model\": \"my/local\"}\n  }\n}\n"
+	const teamSession = "models:\n  agents:\n    gabo-pm: session\n"
+	files, _ := piComputeLock(t, teamSession, edited, piGaboLock(t, written))
+	if got := piModelProfiles(t, files); got != edited {
+		t.Errorf("subagents.json =\n%s\nwant the local value kept:\n%s", got, edited)
+	}
+}
+
+// Intent 0047 S9: a pre-lock subagents.json with gabo entries and no lock is
+// all local: nothing is vouched for, so nothing is changed or removed.
+func TestPiSubagentsPreLockEntriesAreKept(t *testing.T) {
+	t.Parallel()
+	files, set := piComputeLock(t, "", piFixture, nil)
+	if got := piModelProfiles(t, files); got != piFixture {
+		t.Errorf("pre-lock subagents.json changed:\n%s", got)
+	}
+	for _, r := range set.Rows() {
+		if r.Path == piSubagentsPath {
+			t.Errorf("lock row for a kept entry: %+v", r)
+		}
+	}
+}
+
+// A rewrite of an agent file keeps its local frontmatter lines and the lock
+// hashes the rendered bytes without them (intent 0047 S9).
+func TestPiAgentFileLocalLinesSurviveTheMigration(t *testing.T) {
+	t.Parallel()
+	tree := catalogProject(t, "pi", "", "")
+	const file = ".pi/agents/gabo-pm.md"
+	plain, _ := compute(t, tree, Pi{})
+	local := strings.Replace(plain[file], "\n---\n", "\nmodel: my/local\nthinking: high\n---\n", 1)
+	if local == plain[file] {
+		t.Fatalf("no frontmatter to edit in\n%s", plain[file])
+	}
+	canon, locals := agentslock.Canonical("pi", []byte(local))
+	if string(canon) != plain[file] || string(locals) != "model: my/local\nthinking: high\n" {
+		t.Fatalf("Canonical = %q, %q", canon, locals)
+	}
+	if got := string(agentslock.RestoreLocal(canon, locals)); got != local {
+		t.Fatalf("RestoreLocal =\n%s\nwant\n%s", got, local)
 	}
 }

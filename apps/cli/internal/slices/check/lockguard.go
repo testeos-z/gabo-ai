@@ -109,6 +109,13 @@ func gaboFile(b []byte, locked bool) bool {
 	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || pointerRE.Match(b) || inlineRE.Match(b)
 }
 
+// canonicalBytes is what the lock hashes of a file of engine: its bytes
+// without the engine's local lines (intent 0047 S9, owner answer L8).
+func canonicalBytes(engine string, b []byte) []byte {
+	canon, _ := agentslock.Canonical(engine, b)
+	return canon
+}
+
 // checkLock is the single-list guard on the lock (intent 0047 S12, S16). An
 // agent file with a gabo identity and no agents.yaml row is an orphan, with
 // or without a lock. With a lock (present), per agent directory: a spec agent
@@ -176,7 +183,7 @@ func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row,
 			r.failAt(Finding{Engine: row.Engine, Piece: row.Path, Class: "missing"}, "✗ "+row.Path+": lock row for "+row.Agent+" but no file", NextLockBuild)
 		case err != nil:
 			return fmt.Errorf("read %s: %w", row.Path, err)
-		case agentslock.Hash(b) != row.SHA256:
+		case agentslock.Hash(canonicalBytes(row.Engine, b)) != row.SHA256:
 			r.failAt(Finding{Engine: row.Engine, Piece: row.Path, Class: "edited"}, "✗ "+row.Path+": differs from its lock hash", nextMoveEdit(row.Agent))
 		}
 	}
