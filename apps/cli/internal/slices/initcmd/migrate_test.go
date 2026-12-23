@@ -1,6 +1,8 @@
 package initcmd
 
 import (
+	"bytes"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -117,8 +119,8 @@ func TestAgentStepKeepsEditedFileWithWarning(t *testing.T) {
 		agentslock.Path: string(migLockBytes(t, migWorkerRow())),
 	})
 	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
-	if st.Failed || st.Kept != 1 {
-		t.Fatalf("step = %+v, want one kept file and no failure", st)
+	if st.Failed || !st.Blocked || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept edited file that blocks the run (D16)", st)
 	}
 	want := "! " + migWorkerRel + " edited since the last build; left unchanged"
 	if !slices.Contains(st.Lines, want) {
@@ -133,8 +135,8 @@ func TestAgentStepKeepsPrelockFileWithoutFlag(t *testing.T) {
 	t.Parallel()
 	tree := migTree(map[string]string{migWorkerRel: migStampedV})
 	st := migUseCase(t, tree, newStore(map[string]string{}), false).agentStep("0.23.0")
-	if st.Failed || st.Kept != 1 {
-		t.Fatalf("step = %+v, want one kept pre-lock file", st)
+	if st.Failed || !st.Blocked || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept pre-lock file that blocks the run (D16)", st)
 	}
 	if !slices.ContainsFunc(st.Lines, func(l string) bool {
 		return strings.HasPrefix(l, "! "+migWorkerRel+" built before agents.lock")
@@ -143,6 +145,22 @@ func TestAgentStepKeepsPrelockFileWithoutFlag(t *testing.T) {
 	}
 	if got := string(tree[migWorkerRel].Data); got != migStampedV {
 		t.Fatalf("pre-lock file changed without the flag: %q", got)
+	}
+}
+
+// A file with no lock row and no stamp is kept with its warning, and the exit
+// code does not change (intent 0047 S15, D18 c).
+func TestAgentStepUnlockedFileWarnsWithoutExitChange(t *testing.T) {
+	t.Parallel()
+	tree := migTree(map[string]string{migWorkerRel: "hand written\n"})
+	st := migUseCase(t, tree, newStore(map[string]string{}), true).agentStep("0.23.0")
+	if st.Failed || st.Blocked || st.Kept != 1 {
+		t.Fatalf("step = %+v, want one kept file that only warns", st)
+	}
+	if !slices.ContainsFunc(st.Lines, func(l string) bool {
+		return strings.HasPrefix(l, "! "+migWorkerRel+" is not in agents.lock")
+	}) {
+		t.Fatalf("lines = %v, want the not-in-agents.lock warning", st.Lines)
 	}
 }
 
@@ -234,8 +252,8 @@ func TestAgentStepSummaryCountsKeptFilesAtTheEnd(t *testing.T) {
 	})
 	s := newStore(map[string]string{root + "/gabo.yaml": migGabo})
 	out, err := migUseCase(t, tree, s, false).withEngines(nil, true, version{0, 23, 0})
-	if err != nil {
-		t.Fatalf("withEngines: %v", err)
+	if !errors.Is(err, ErrEngineFailures) {
+		t.Fatalf("withEngines error = %v, want ErrEngineFailures: an edited file blocks the run (D16)", err)
 	}
 	if len(out.Lines) == 0 || out.Lines[len(out.Lines)-1] != keptLine(1) {
 		t.Fatalf("last line = %q, want %q", out.Lines[len(out.Lines)-1], keptLine(1))
@@ -253,5 +271,71 @@ func TestGitignoreBackupLineIsAddedOnce(t *testing.T) {
 	}
 	if got := s.Files[gitignorePath]; got != ".gabo/backup/\n" {
 		t.Fatalf(".gitignore = %q, want one .gabo/backup/ line", got)
+	}
+}
+
+// failingWriter lets the first left writes through and fails the next one, as a
+// run stopped midway does.
+type failingWriter struct {
+	agentsbuild.Writer
+	left int
+}
+
+func (f *failingWriter) Write(path string, data []byte) error {
+	if f.left == 0 {
+		return errors.New("run stopped (test)")
+	}
+	f.left--
+	return f.Writer.Write(path, data)
+}
+
+// claudeWithMainSession renders the worker and the main session, two files.
+func claudeWithMainSession() []agentsbuild.Renderer {
+	r := agentsbuildtest.NewRenderer("claude")
+	r.Traits.MainSessionFile, r.Traits.SkillsInHeader = true, true
+	return []agentsbuild.Renderer{r}
+}
+
+// Intent 0047 S22: a run stopped before its end (the lock is written last) is
+// completed by the next init: the files match a clean run and the lock is written.
+func TestStoppedRunIsCompletedByTheNextInit(t *testing.T) {
+	clean := migTree(nil)
+	cleanLock := &kerneltest.AgentsLock{}
+	cu := NewUseCase(newStore(map[string]string{}), catalog, Settings{ProjectDir: root, Version: "0.23.0",
+		Agents: &Agents{Tree: clean, Out: &agentsbuildtest.Project{Tree: clean}, Lock: cleanLock,
+			Renderers: claudeWithMainSession()}})
+	if st := cu.agentStep("0.23.0"); st.Failed {
+		t.Fatalf("clean run: %+v", st)
+	}
+
+	tree := migTree(nil)
+	lock := &kerneltest.AgentsLock{}
+	stopped := NewUseCase(newStore(map[string]string{}), catalog, Settings{ProjectDir: root, Version: "0.23.0",
+		Agents: &Agents{Tree: tree, Out: &failingWriter{Writer: &agentsbuildtest.Project{Tree: tree}, left: 1}, Lock: lock,
+			Renderers: claudeWithMainSession()}})
+	if st := stopped.agentStep("0.23.0"); !st.Failed {
+		t.Fatalf("the stopped run did not stop: %+v", st)
+	}
+	if lock.Saves != 0 {
+		t.Fatal("the lock was written by the stopped run; it must be written last")
+	}
+
+	again := &kerneltest.AgentsLock{}
+	next := NewUseCase(newStore(map[string]string{}), catalog, Settings{ProjectDir: root, Version: "0.23.0",
+		Agents: &Agents{Tree: tree, Out: &agentsbuildtest.Project{Tree: tree}, Lock: again,
+			Renderers: claudeWithMainSession()}})
+	if st := next.agentStep("0.23.0"); st.Failed || st.Blocked {
+		t.Fatalf("the next init did not complete the project: %+v", st)
+	}
+	if !bytes.Equal(again.Data, cleanLock.Data) {
+		t.Fatalf("lock after the next init differs from a clean run:\n%s\n--- clean:\n%s", again.Data, cleanLock.Data)
+	}
+	for p, f := range clean {
+		if p == agentslock.Path {
+			continue
+		}
+		if got := tree[p]; got == nil || !bytes.Equal(got.Data, f.Data) {
+			t.Fatalf("%s after the next init differs from a clean run", p)
+		}
 	}
 }

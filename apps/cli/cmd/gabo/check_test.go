@@ -33,15 +33,15 @@ review:
   human_only_paths: [.github/]
 slots:
   tasks:
-    adapter: .gabo/skills/gabo-contract-tasks/examples/tasks-gh.md
+    adapter: .gabo/skills/gabo-contract-tasks/SKILL.md
   repository_host:
-    adapter: .gabo/skills/gabo-contract-repository-host/examples/host-github.md
+    adapter: .gabo/skills/gabo-contract-repository-host/SKILL.md
   memory:
-    adapter: .gabo/skills/gabo-contract-memory/examples/memory-engram.md
+    adapter: .gabo/skills/gabo-contract-memory/SKILL.md
   methodology:
-    adapter: .gabo/skills/gabo-contract-methodology/examples/methodology-tdd.md
+    adapter: .gabo/skills/gabo-contract-methodology/SKILL.md
   reviewer_placement:
-    adapter: .gabo/skills/gabo-contract-reviewer-placement/examples/reviewer-local.md
+    adapter: .gabo/skills/gabo-contract-reviewer-placement/SKILL.md
 `
 
 // checkProject runs the real `gabo init` at version, then adds gabo.yaml, a

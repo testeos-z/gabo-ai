@@ -164,3 +164,20 @@ func statusCatalogNames() ([]string, error) {
 	slices.Sort(out)
 	return out, nil
 }
+
+// statusTable ends an init run with the table of gabo status (intent 0047 S22):
+// the same report, read the same way, and its failure is the exit code.
+type statusTable struct{ factory status.Factory }
+
+// Table runs the status report of the project and returns its text and failure.
+func (s statusTable) Table(ctx context.Context) (string, bool, error) {
+	uc, err := s.factory(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	rep, err := uc.Run(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	return rep.Text(), rep.Failed(), nil
+}

@@ -15,6 +15,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
@@ -79,6 +80,9 @@ type Set struct {
 	// Edited are the paths of Files whose content on disk differs from its
 	// row in the last lock, sorted. Shared files are left out: users edit them.
 	Edited []string
+	// Blocking are the paths a migration kept that make the run fail (D16):
+	// they are named again here so the caller can exit 1 after the lock.
+	Blocking []string
 	// Previous are the rows of the last lock, without those of the built
 	// engines whose path is gone.
 	Previous   []agentslock.Row
@@ -467,9 +471,8 @@ func Apply(w Writer, lock agentslock.Store, set Set) error {
 	if err != nil {
 		return err
 	}
-	// Open decision (intent 0047, owner): S15 covers hand-edited files only for
-	// init and update. Until it is settled for build, every file of the set is
-	// replaced, the ones in set.Edited too. This loop is the one place to change.
+	// The caller passes the files the migration allows (Migrate): an edited or
+	// pre-lock file is never in set.Files, so it is never replaced here.
 	for _, f := range set.Files {
 		var err error
 		if f.Link != "" {
@@ -521,6 +524,26 @@ func readBack(w Writer, path string, want Node) error {
 	return nil
 }
 
+// BackupIgnore is the .gitignore line of the backup folders (intent 0047 S15).
+const BackupIgnore = ".gabo/backup/"
+
+// BackupStamp names a backup folder of one run, as the wave ids do.
+const BackupStamp = "20060102T150405Z"
+
+// BackupFolder is the backup folder of a run, for the help text.
+const BackupFolder = ".gabo/backup/agents-<timestamp>/"
+
+// Options are the choices of a build over existing agent files (intent 0047
+// S15, D18). The zero value keeps every edited or pre-lock file.
+type Options struct {
+	// ReplacePrelock replaces a stamped file with no lock row, after a backup.
+	ReplacePrelock bool
+	// Ignore adds one .gitignore entry; it is called once when a backup is made.
+	Ignore func(entry string) error
+	// Now stamps the backup folder; nil means time.Now.
+	Now func() time.Time
+}
+
 // UseCase is a whole build over one project.
 type UseCase struct {
 	tree      fs.FS
@@ -528,6 +551,7 @@ type UseCase struct {
 	lock      agentslock.Store
 	renderers []Renderer
 	version   string
+	opt       Options
 }
 
 // NewUseCase returns a build that reads tree and writes through out and lock,
@@ -536,7 +560,17 @@ func NewUseCase(tree fs.FS, out Writer, lock agentslock.Store, renderers []Rende
 	return &UseCase{tree: tree, out: out, lock: lock, renderers: renderers, version: version}
 }
 
-// Run loads, computes and applies the build, and returns what it wrote.
+// WithOptions returns the use case with the given options.
+func (u *UseCase) WithOptions(o Options) *UseCase {
+	u.opt = o
+	return u
+}
+
+// SetReplacePrelock sets agents build --replace-prelock (S15).
+func (u *UseCase) SetReplacePrelock(on bool) { u.opt.ReplacePrelock = on }
+
+// Run loads, computes and migrates the build (Migrate), writes the backups of
+// the pre-lock files it replaces, applies the rest and returns what it wrote.
 func (u *UseCase) Run(only string) (Set, error) {
 	in, err := Load(u.tree, u.renderers, u.version)
 	if err != nil {
@@ -546,7 +580,23 @@ func (u *UseCase) Run(only string) (Set, error) {
 	if err != nil {
 		return Set{}, err
 	}
-	return set, Apply(u.out, u.lock, set)
+	now := u.opt.Now
+	if now == nil {
+		now = time.Now
+	}
+	stamp := now().UTC().Format(BackupStamp)
+	m := Migrate(in, set, MigrateOptions{ReplacePrelock: u.opt.ReplacePrelock, Stamp: stamp})
+	if len(m.Backup) > 0 {
+		if _, err := Backup(u.out, stamp, m.Backup); err != nil {
+			return Set{}, err
+		}
+		if u.opt.Ignore != nil {
+			if err := u.opt.Ignore(BackupIgnore); err != nil {
+				return Set{}, err
+			}
+		}
+	}
+	return m.Set, Apply(u.out, u.lock, m.Set)
 }
 
 // readOnly is a project tree as a kernel.FileSystem that refuses writes.

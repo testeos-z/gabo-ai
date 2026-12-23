@@ -440,25 +440,19 @@ func TestDroppedFileKeepsItsPreviousRow(t *testing.T) {
 	}
 }
 
-// The set names the files whose bytes left their lock row. Replacing them is
-// the behavior of today, an open decision of the owner (see Apply).
-func TestEditedFilesAreNamedAndReplaced(t *testing.T) {
+// The set names the files whose bytes left their lock row. An edited file is
+// kept, not replaced (intent 0047 D18 a); TestBuildKeepsEditedLockedFile checks
+// the bytes and the exit.
+func TestEditedFilesAreNamed(t *testing.T) {
 	t.Parallel()
 	const edited = ".pi/agents/gabo-coder.md"
 	p := project(nil)
 	if set := build(t, p, ""); len(set.Edited) != 0 {
 		t.Fatalf("first build: edited = %v", set.Edited)
 	}
-	built := content(p, edited)
 	p.Tree[edited].Data = []byte("my own text")
 	if set := build(t, p, ""); !slices.Equal(set.Edited, []string{edited}) {
 		t.Fatalf("edited = %v, want %s", set.Edited, edited)
-	}
-	if got := content(p, edited); got != built {
-		t.Fatalf("file after the build =\n%s", got)
-	}
-	if set := build(t, p, ""); len(set.Edited) != 0 {
-		t.Fatalf("after the build: edited = %v", set.Edited)
 	}
 }
 

@@ -10,11 +10,12 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
 
-// backupStamp names the backup folder of a run, as the wave ids do.
-const backupStamp = "20060102T150405Z"
-
-// backupIgnore is the .gitignore line of the backup folders (intent 0047 S15).
-const backupIgnore = ".gabo/backup/"
+// backupStamp names the backup folder of a run; backupIgnore is its .gitignore
+// line (intent 0047 S15). Both are the build's (agentsbuild).
+const (
+	backupStamp  = agentsbuild.BackupStamp
+	backupIgnore = agentsbuild.BackupIgnore
+)
 
 // Agents is the agent step of init (intent 0047 S15, D10): it renders the
 // agent files of runtimes before the engine step, so the lock migration
@@ -40,6 +41,8 @@ type agentsStep struct {
 	Kept int
 	// Failed is true when the step could not build or write the agent files.
 	Failed bool
+	// Blocked is true when an edited or pre-lock file was kept: the run exits 1 (D16).
+	Blocked bool
 }
 
 // agentStep renders the agent files and applies the lock migration (S15). A
@@ -87,7 +90,7 @@ func (u *UseCase) agentStep(version string) agentsStep {
 	for _, n := range m.Set.Notes {
 		lines = append(lines, "! "+n)
 	}
-	return agentsStep{Lines: lines, Kept: len(m.Kept)}
+	return agentsStep{Lines: lines, Kept: len(m.Kept), Blocked: len(m.Blocking) > 0}
 }
 
 // keptLine closes the output of an init that kept agent files (intent 0047 S15).
