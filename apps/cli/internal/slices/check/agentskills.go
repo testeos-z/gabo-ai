@@ -117,13 +117,13 @@ func (u *UseCase) checkAgentSkills(r *Report, cfg config.Config, rt string, spec
 	}
 	missing, duplicate, extra := compareSkills(want, meta.AgentSkills.skills(b))
 	for _, s := range missing {
-		r.fail(fmt.Sprintf("✗ agent %s (%s): skill %s missing", id, rt, s), "why: "+file, NextRebuild)
+		r.failAt(invalidAgent(rt, file), fmt.Sprintf("✗ agent %s (%s): skill %s missing", id, rt, s), "why: "+file, NextRebuild)
 	}
 	for _, s := range duplicate {
-		r.fail(fmt.Sprintf("✗ agent %s (%s): skill %s listed twice", id, rt, s), "why: "+file, NextRebuild)
+		r.failAt(invalidAgent(rt, file), fmt.Sprintf("✗ agent %s (%s): skill %s listed twice", id, rt, s), "why: "+file, NextRebuild)
 	}
 	for _, s := range extra {
-		r.fail(fmt.Sprintf("✗ agent %s (%s): skill %s not in the agent spec", id, rt, s), "why: "+file, NextRebuild)
+		r.failAt(invalidAgent(rt, file), fmt.Sprintf("✗ agent %s (%s): skill %s not in the agent spec", id, rt, s), "why: "+file, NextRebuild)
 	}
 	return nil
 }

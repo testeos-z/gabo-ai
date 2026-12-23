@@ -1,6 +1,8 @@
 package check
 
 import (
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -174,5 +176,39 @@ func TestReportFindingResultFailOrWarn(t *testing.T) {
 	}
 	if got := r.Findings[1]; got.Result != "warn" || got.Text != "! thing is odd" {
 		t.Fatalf("warning finding = %+v", got)
+	}
+}
+
+// S20: every class check emits is listed in Classes, so gabo status can count
+// it. The test reads the package sources, so a new literal class fails here
+// until it is listed and counted in gabo status.
+func TestEveryEmittedClassIsListed(t *testing.T) {
+	t.Parallel()
+	listed := map[string]bool{}
+	for _, c := range Classes {
+		if listed[c] {
+			t.Fatalf("class %q listed twice", c)
+		}
+		listed[c] = true
+	}
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`Class:\s*"([^"]*)"`)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+			if !listed[m[1]] {
+				t.Fatalf("%s emits class %q, which is not in Classes", name, m[1])
+			}
+		}
 	}
 }

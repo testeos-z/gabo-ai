@@ -68,7 +68,9 @@ func (u *UseCase) checkGuardrails(r *Report, mode string, set []string) error {
 	warning, failure := engineconfig.GuardrailsCheck(set, in)
 	switch {
 	case failure != "":
-		r.fail(failure)
+		// The guardrails file is read for pi only (GuardrailsChecked), so the
+		// failure belongs to the pi row (S20).
+		r.failAt(Finding{Engine: engineconfig.Pi, Piece: engineconfig.GuardrailsFile, Class: "guard"}, failure)
 	case warning != "":
 		r.warn(warning)
 	}

@@ -12,10 +12,8 @@ type Finding struct {
 	// Piece is the file or project piece the finding judges; empty when none.
 	Piece string
 	// Class is what the judgement found wrong with the piece, for the counts
-	// of gabo status (intent 0047 S20): "missing", "edited", "pre-lock",
-	// "no-row", "orphan", "stale" (built with another version), "unstamped"
-	// (no version line), "not-compared" (no valid catalog stamp), "model",
-	// "link", "settings" or "main-session"; empty when the finding has no class.
+	// of gabo status (intent 0047 S20); the list is Classes. Empty when the
+	// finding has no class.
 	Class string
 	// Result is "fail" (blocks the check, D16) or "warn" (exit code unchanged).
 	Result string
@@ -23,6 +21,19 @@ type Finding struct {
 	Text string
 	// Next is the "next:" line of the finding, empty when it has none.
 	Next string
+}
+
+// Classes lists every Finding class check emits (intent 0047 S20). gabo status
+// must count each one in a cell: "missing", "edited", "pre-lock", "no-row",
+// "orphan", "model" and "invalid" (agent file content) in the agents cell;
+// "stale" (built with another version) and "unstamped" (no version line) in
+// the agents cell too; "not-compared" (no valid catalog stamp) in the stale
+// cell; "link" in links; "settings", "main-session" in settings; "guard" in
+// guard. A test fails when check emits a class that is not listed here.
+var Classes = []string{
+	"edited", "pre-lock", "missing", "orphan", "no-row", "model", "stale",
+	"unstamped", "not-compared", "invalid", "link", "settings", "main-session",
+	"guard",
 }
 
 // nextOf returns the "next:" line among the detail lines of a finding, or,
@@ -44,4 +55,10 @@ func nextOf(text string, lines []string) string {
 // (intent 0047 S16, question 16).
 func nextMoveEdit(id string) string {
 	return "next: move the edit into .gabo/agents/" + id + ".md, delete the file, then gabo init"
+}
+
+// invalidAgent is the finding of an agent file whose content is wrong for its
+// engine: it counts in that engine's agents cell (S20).
+func invalidAgent(engine, file string) Finding {
+	return Finding{Engine: engine, Piece: file, Class: "invalid"}
 }
