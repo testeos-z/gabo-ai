@@ -17,7 +17,7 @@ Record of `gabo engines probe` (S14, D12) run on the build host for T21 (#1487).
 | Claude Code | 2.1.354 | pass | pass | pass | pass | yes, live (session `sonnet`/`haiku` as the probe asks) |
 | OpenCode | 2.6.6 | pass | pass | pass | pass | yes, live, on the build with the driver fix of this PR; rerun once more after the wait change |
 | Pi | 1.10.0 | pass | pass | not run: the session did not launch the agent | pass | yes, live, rerun by the wave assistant after the owner renewed the Pi login |
-| Codex | 0.174.0 | not run: trust /data/home/.local/share/gabo/probe/codex first | same | same | same | no. Pending the owner's trust step |
+| Codex | 0.180.0 | fail | pass | pass | not run: the Codex sandbox cannot start on this host | yes, live, on the trusted scratch folder (the owner trusted it); Codex moved from 0.174.0 to 0.180.0 |
 
 The Pi row is the rerun recorded in `/tmp/opencode/t021/project/.gabo/engines.probe.json`, attributed to the wave assistant. The earlier Pi run (before the login was renewed) failed with `OAuth refresh failed for openai`.
 
@@ -47,17 +47,20 @@ Consequence for the spec: S8 says that where a probe shows no per-launch channel
 
 - S8 (per-launch channel for OpenCode inside the Task tool): (c) is `pass` on OpenCode 2.6.6, so the per-launch model channel exists for subagents. T10 can take that branch for OpenCode. This is a finding, not an edit of the spec.
 - S8 for Pi: (c) has no channel (see above); the native-key fallback is the candidate, not decided here.
-- D12 / S3 (pointer or inline): (d) is `pass` on Claude Code, OpenCode and Pi, so the pointer applies there. Codex has no (d) result yet.
+- D12 / S3 (pointer or inline): (d) is `pass` on Claude Code, OpenCode and Pi, so the pointer applies there. Codex (d) is `not run` on this host (the sandbox cannot start), so Codex's pointer or inline mode is undecided by this probe.
 
-## Codex: pending owner step
+## Codex 0.180.0: the probe's own result
 
-The probe prints this exact line on an untrusted scratch project (exit 0):
+The owner trusted the scratch folder; the wave assistant ran the probe once, live, with the rebuilt binary. Codex moved from 0.174.0 (the earlier run, which could not run until trusted) to 0.180.0.
 
-```
-codex: not run: trust /data/home/.local/share/gabo/probe/codex first
-```
+- symlinked_agent: fail. Codex answered `agent type is currently not available` for the symlinked agent file only; the three plain files loaded (no_model_inherits and launch_model_channel passed on the same run). Code check: gabo writes Codex agent files as regular files (the Codex renderer in `agentsbuild/adapters/codex.go`, and the links step: agent files are rendered, never linked). This check is read only by `gabo status` (`status/usecase.go`); it does not change any rendered file. A real fail, recorded as such.
+- pointer_canary: not run, `the Codex sandbox cannot start on this host`. The pointer child ran its read in the read-only sandbox; the sandbox could not start on this host (bwrap: no permissions to create a new namespace), and the escalation was rejected. The probe no longer counts that as a failed read: the rule matches only that bwrap output, only when the child's answer and its tool output hold no canary. A child that read the canary and answered wrong is still `fail` (a test covers it). The probe keeps its read-only sandbox; it does not switch to a full-access sandbox.
 
-The owner's step is to trust that path in the owner's Codex configuration, then rerun `gabo engines probe --engine codex`. gabo does not edit the Codex config. Codex stays pending until that rerun records a result here.
+Consequence: `agents build` renders the pointer, not the inline form, only when pointer_canary is `fail`; `not run` keeps the pointer. Codex's pointer is therefore not yet confirmed by the probe on this host.
+
+## Codex: assistant's manual run (not the probe)
+
+Separate from the probe result above, the wave assistant ran one agent in the same scratch folder with the sandbox set to full access (`--sandbox danger-full-access`). That child read `.gabo/agents/gabo-probe-pointer.md` and returned the exact canary phrase. This shows the pointer works on this host when the sandbox is not used. It is a manual run; it is not a probe check and does not change the pointer_canary result.
 
 ## Wave-task-per-role evidence (S17)
 
@@ -65,7 +68,7 @@ The owner's step is to trust that path in the owner's Codex configuration, then 
 
 ## Owner steps
 
-1. Codex: trust `/data/home/.local/share/gabo/probe/codex` in your Codex configuration, then rerun `gabo engines probe --engine codex` and record the four checks here.
+1. Codex: decide the symlinked_agent fail (a real finding: Codex refuses the symlinked agent file only) and how the host's sandbox limit affects pointer_canary. The probe's read-only sandbox stays.
 2. Pi (c): decide whether Pi's subagents get the native-key model fallback (S8), since gentle-pi's `subagent_run` takes no `model`.
 3. Decide whether `.gabo/engines.probe.json` is committed team data (intent question 1). It was not committed by this task.
 
