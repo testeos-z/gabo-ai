@@ -147,3 +147,25 @@ func TestOpencodeGuardNeverTwoGuards(t *testing.T) {
 		}
 	}
 }
+
+// Intent 0047 S23: an entry gabo did not make is left unchanged and reported as
+// a plain line; S23 names no failure for it, so the run does not fail.
+func TestOpencodePluginForeignEntryIsReportedAndLeft(t *testing.T) {
+	t.Parallel()
+	src := `{"plugins": ["other-plugin@1.0.0", "@gabo-ai/opencode@0.2.5"]}`
+	const line = `left plugins entry "other-plugin@1.0.0" in opencode.json: not made by gabo; left unchanged`
+	for _, version := range []string{"0.2.6", "dev"} {
+		res := opencodeRule(Input{Files: map[string][]byte{"opencode.json": []byte(src)}, Version: version})
+		if !slices.Contains(res.Section.Lines, line) {
+			t.Errorf("version %s: lines = %q, want %q", version, res.Section.Lines, line)
+		}
+		if (Report{Sections: []Section{res.Section}}).Failed() {
+			t.Errorf("version %s: the foreign entry fails the run", version)
+		}
+		if b, ok := res.Writes["opencode.json"]; ok {
+			if got := pluginsOf(t, b); !slices.Contains(got, "other-plugin@1.0.0") {
+				t.Errorf("version %s: plugins = %q, the foreign entry was removed", version, got)
+			}
+		}
+	}
+}

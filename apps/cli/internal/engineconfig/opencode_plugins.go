@@ -43,6 +43,12 @@ func opencodePlugins(in Input, res Result) Result {
 	version := strings.TrimPrefix(in.Version, "v")
 	release := isRelease(version)
 	entry := exists && HasOpencodeEntry(src)
+	// An entry gabo did not make stays as it is and is reported (intent 0047 S23).
+	if exists {
+		for _, name := range foreignOpencodePlugins(src) {
+			res.Section.Lines = append(res.Section.Lines, `left plugins entry "`+name+`" in `+file+`: not made by gabo; left unchanged`)
+		}
+	}
 	if guard, copied := in.Files[OpencodeStageGate]; copied {
 		if !OpencodeGuardUntouched(guard, in.OpencodeGuardCurrent) {
 			res.Section.Lines = append(res.Section.Lines, "no "+OpencodePackage+" plugins entry: "+OpencodeStageGate+" is in place and both would load the stage gate")

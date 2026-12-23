@@ -66,6 +66,33 @@ func guardRefreshedLine(file string) string {
 	return "refreshed " + file + ": a development build holds the current stage gate"
 }
 
+// foreignOpencodePlugins returns the plugins entries of the config src that gabo
+// did not make, in order: a string as its name, any other value compacted. A
+// config that does not parse, or has no plugins array, has none.
+func foreignOpencodePlugins(src []byte) []string {
+	top, reason := opencodeTop(src)
+	if reason != "" {
+		return nil
+	}
+	m, found := top.member(src, opencodePluginsKey)
+	if !found || src[m.valStart] != '[' {
+		return nil
+	}
+	var out []string
+	for _, it := range scanContainer(src, m.valStart).items {
+		raw := src[it.start:it.end]
+		var name string
+		if json.Unmarshal(raw, &name) != nil {
+			out = append(out, compactJSON(raw))
+			continue
+		}
+		if !namesOpencodePackage(name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // withoutLine returns lines without every line equal to line.
 func withoutLine(lines []string, line string) []string {
 	return slices.DeleteFunc(lines, func(l string) bool { return l == line })
