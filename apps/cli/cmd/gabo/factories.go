@@ -190,6 +190,7 @@ func checkFactory(runner kernel.Runner, version string, getenv func(string) stri
 			Index:        gitindex.Git{Runner: runner, Dir: project},
 			Task:         getenv(check.EnvTask),
 			Engine:       getenv(check.EnvEngine),
+			Session:      getenv(check.EnvSession),
 		}), nil
 	}
 }

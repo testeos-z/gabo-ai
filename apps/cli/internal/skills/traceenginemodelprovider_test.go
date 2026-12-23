@@ -47,6 +47,17 @@ func TestCoderPRBodyTraceEngineModelProvider(t *testing.T) {
 	}
 }
 
+// Intent 0046 S7 (#1515): the coder names the task's worker profile right after
+// the engine, model and provider lines, in the form the reviewer reads.
+func TestCoderPRBodyNamesTheWorkerProfile(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-coder", readCatalog(t, "gabo-coder/SKILL.md"), []string{
+		"After those three lines the PR body holds one line `worker profile: <profile>`",
+		"the one your handoff names, else `coder`",
+		"never removes a check or a rubric",
+	})
+}
+
 func TestCycleLedgerTraceEngineModelProvider(t *testing.T) {
 	t.Parallel()
 	doc := readCycleSkill(t)
