@@ -100,7 +100,7 @@ func (OpenCode) Render(a agentsbuild.Agent) ([]byte, []string, error) {
 	if err := errors.Join(enc.Encode(h), enc.Close()); err != nil {
 		return nil, nil, err
 	}
-	b.WriteString("---\n" + a.Body)
+	b.WriteString("---\n" + inlineBody(a, OpenCode{}.Engine()))
 	return b.Bytes(), notes, nil
 }
 

@@ -117,6 +117,17 @@ func TestLockGuardOrphanPointerIdentity(t *testing.T) {
 	wantFailed(t, r, "✗ orphan agent file: .claude/agents/gabo-old.md", "next: remove the file, then run gabo agents build")
 }
 
+// S3, D12: an inline body (a failed pointer canary) starts with its identity
+// line and carries the canonical prompt, so it is gabo's and, with no row, an
+// orphan, as a pointer file is.
+func TestLockGuardOrphanInlineIdentity(t *testing.T) {
+	t.Parallel()
+	const inline = "You are gabo-old (old). Engine: claude. Skills: gabo-coder.\n\n# Canonical rules\nRead the project config.\n"
+	proj := with(project(), map[string]string{".claude/agents/gabo-old.md": "---\nname: gabo-old\n---\n" + inline})
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	wantFailed(t, r, "✗ orphan agent file: .claude/agents/gabo-old.md", "next: remove the file, then run gabo agents build")
+}
+
 // S16: a hand-written file that only mentions the canonical prompts is the
 // user's, not gabo's, and is no orphan.
 func TestLockGuardHandWrittenFileIsNotOrphan(t *testing.T) {

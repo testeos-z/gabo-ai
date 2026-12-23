@@ -155,7 +155,7 @@ func TestOpenCodeFailedCanaryKeepsTheHeaderAndInlinesThePrompt(t *testing.T) {
 	const file = "gabo-worker-coder.md"
 	prompt := catalogProject(t, "opencode", "", "")[agentspec.PromptsDir+"/"+file].Data
 	head, _, _ := strings.Cut(pointer[".opencode/agents/"+file], "\n---\n")
-	want := head + "\n---\n" + agentsbuild.InlineBody(string(prompt), "opencode")
+	want := head + "\n---\n" + identityOf(pointer[".opencode/agents/"+file]) + agentsbuild.InlineBody(string(prompt), "opencode")
 	if got := inline[".opencode/agents/"+file]; got != want {
 		t.Fatalf("inline file =\n%s\nwant\n%s", got, want)
 	}
