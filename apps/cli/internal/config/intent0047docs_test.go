@@ -47,15 +47,15 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 		"one minor release",
 		"gabo init --replace-prelock",
 	})
-	note := readDoc(t, "docs/releases/v0.26.0.md")
-	requireAll(t, "docs/releases/v0.26.0.md", note, []string{
+	note := readDoc(t, "docs/product/intents/0047-one-agent-list-for-every-engine/release-note.md")
+	requireAll(t, "release-note.md", note, []string{
 		"draft",
 		"not published",
 		"intent 0047",
 		"intent 0046",
 		"`models.tiers`",
 		"`models.agents`",
-		"`models.<engine>.<role>` is deprecated; use models.agents and models.tiers",
+		"models.<engine>.<role> is deprecated; use models.agents and models.tiers",
 		"one minor release",
 		"`gabo agents build`",
 		"`gabo status`",
