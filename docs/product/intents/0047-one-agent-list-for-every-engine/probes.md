@@ -32,8 +32,8 @@ After the fix, the OpenCode probe ran live against the same scratch project and 
 
 ## Causes of the `not run` results
 
-- **Pi:** cause verified by the owner with a real call: `OAuth refresh failed for openai`. The owner must log in to Pi again; the probe cannot launch an agent until then. Pi stays `not run` in this record until a rerun after that login.
-- **OpenCode, first run:** cause verified: the driver defect described above. Not a quota or key issue in this run. (The owner's earlier note about the OpenCode Go quota and an invalid Anthropic key was not needed to explain these results.)
+- **Pi:** cause verified by the wave assistant with a real call: `OAuth refresh failed for openai`. The owner must log in to Pi again; the probe cannot launch an agent until then. Pi stays `not run` in this record until a rerun after that login.
+- **OpenCode, first run:** cause verified: the driver defect described above. Not a quota or key issue in this run. (The earlier wave note about the OpenCode Go quota and an invalid Anthropic key was not needed to explain these results.)
 
 ## Consequences for the spec
 
