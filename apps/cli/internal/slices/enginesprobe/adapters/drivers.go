@@ -45,6 +45,7 @@ const (
 	reasonWaitFailed  = "the wait for the subagent failed"
 	reasonTimedOut    = "the subagent did not finish in time"
 	reasonErrored     = "the subagent ended with an error"
+	reasonSandbox     = "the Codex sandbox cannot start on this host"
 )
 
 // sessionTimeout bounds one headless engine session.
@@ -181,6 +182,7 @@ type launch struct {
 	refused       bool   // the engine refused the launch for another reason
 	noChannel     bool   // it refused because it takes no model parameter
 	unsettled     string // why the subagent's answer was not read; "" when it was
+	shell         string // the text of the subagent's own tool outputs (Codex rollouts)
 	errored       bool   // the subagent ended with an error
 }
 
@@ -307,8 +309,20 @@ func (e evidence) phrase(agent, canary string) enginesprobe.Status {
 		return enginesprobe.NotRun(reasonNoAnswer)
 	case strings.Contains(l.text, canary):
 		return enginesprobe.Pass
+	case sandboxDown(l, canary):
+		return enginesprobe.NotRun(reasonSandbox)
 	}
 	return enginesprobe.Fail
+}
+
+// sandboxDown reports whether the subagent's own tool output shows that its
+// sandbox could not start (bwrap, on hosts without unprivileged user
+// namespaces) and it never read the canary. A child that read the canary and
+// answered wrong is not this case.
+var sandboxRefused = regexp.MustCompile(`bwrap: No permissions to create a new namespace`)
+
+func sandboxDown(l launch, canary string) bool {
+	return sandboxRefused.MatchString(l.shell) && !strings.Contains(l.shell, canary)
 }
 
 func (e evidence) inherits() enginesprobe.Status {

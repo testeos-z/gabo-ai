@@ -1,0 +1,6 @@
+{"type": "session_meta", "payload": {"id": "01a2a38b-1e72-7411-bad5-9dd4a2ecd74e", "cwd": "/scratch/gabo-probe/codex", "cli_version": "0.180.0"}}
+{"type": "turn_context", "payload": {"model": "gpt-fixture-main"}}
+{"type": "response_item", "payload": {"type": "function_call", "call_id": "c0", "name": "spawn_agent", "arguments": "{\"task_name\": \"symlink\", \"agent_type\": \"gabo-probe-symlink\", \"fork_turns\": \"none\", \"message\": \"<removed>\"}"}}
+{"type": "response_item", "payload": {"type": "function_call_output", "call_id": "c0", "output": "agent type is currently not available"}}
+{"type": "response_item", "payload": {"type": "function_call", "call_id": "c1", "name": "spawn_agent", "arguments": "{\"task_name\": \"inherit\", \"agent_type\": \"gabo-probe-inherit\", \"fork_turns\": \"none\", \"message\": \"<removed>\"}"}}
+{"type": "response_item", "payload": {"type": "function_call_output", "call_id": "c1", "output": "{\"task_name\":\"/root/inherit\"}"}}

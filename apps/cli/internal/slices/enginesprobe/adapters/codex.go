@@ -154,6 +154,7 @@ type rolloutLine struct {
 type rollout struct {
 	id, parent, role, model, answer string
 	calls, outputs                  map[string]string // by call ID
+	shell                           string            // every tool output, in order
 }
 
 func parseRollout(b []byte) rollout {
@@ -171,6 +172,7 @@ func parseRollout(b []byte) rollout {
 			r.calls[p.CallID] = p.Input + p.Arguments
 		case p.Type == "custom_tool_call_output" || p.Type == "function_call_output":
 			r.outputs[p.CallID] = textOf(p.Output)
+			r.shell += r.outputs[p.CallID] + "\n"
 		}
 	})
 	return r
@@ -196,7 +198,7 @@ func (d codex) collect(e *evidence, thread string, start time.Time) error {
 		case r.id == thread:
 			parent = r
 		case r.parent == thread:
-			e.launches = append(e.launches, launch{agent: r.role, model: r.model, text: r.answer})
+			e.launches = append(e.launches, launch{agent: r.role, model: r.model, text: r.answer, shell: r.shell})
 		}
 		return nil
 	})
