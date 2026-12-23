@@ -169,3 +169,41 @@ func TestOpencodePluginForeignEntryIsReportedAndLeft(t *testing.T) {
 		}
 	}
 }
+
+// Security: a foreign plugins entry is reported by name only. A value that is
+// not a plain package name (an object, a tuple, a URL with credentials or a
+// query token) prints as a redacted placeholder, and no secret reaches a line.
+func TestOpencodePluginForeignEntryRedactsSecrets(t *testing.T) {
+	t.Parallel()
+	const (
+		objSecret   = "SECRETOBJ123"
+		tupleSecret = "SECRETTUP456"
+		urlSecret   = "SECRETURL789"
+		querySecret = "SECRETQRY000"
+	)
+	src := `{"plugins": [` +
+		`{"name": "obj-plugin", "options": {"token": "` + objSecret + `"}}, ` +
+		`["tuple-plugin", {"apiKey": "` + tupleSecret + `"}], ` +
+		`"https://user:` + urlSecret + `@example.com/p.js", ` +
+		`"https://example.com/p.js?token=` + querySecret + `"` +
+		`]}`
+	res := opencodeRule(Input{Files: map[string][]byte{"opencode.json": []byte(src)}, Version: "0.2.6"})
+	for _, l := range res.Section.Lines {
+		for _, s := range []string{objSecret, tupleSecret, urlSecret, querySecret} {
+			if strings.Contains(l, s) {
+				t.Errorf("line %q carries the secret %s", l, s)
+			}
+		}
+	}
+	const object = `left plugins entry "<redacted object entry>" in opencode.json: not made by gabo; left unchanged`
+	if !slices.Contains(res.Section.Lines, object) {
+		t.Errorf("lines = %q, want the redacted object line %q", res.Section.Lines, object)
+	}
+	if b, ok := res.Writes["opencode.json"]; ok {
+		for _, s := range []string{objSecret, tupleSecret, urlSecret, querySecret} {
+			if !strings.Contains(string(b), s) {
+				t.Errorf("the entry holding %s was removed from the config", s)
+			}
+		}
+	}
+}

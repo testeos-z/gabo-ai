@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"regexp"
 	"slices"
 )
 
@@ -66,9 +67,12 @@ func guardRefreshedLine(file string) string {
 	return "refreshed " + file + ": a development build holds the current stage gate"
 }
 
-// foreignOpencodePlugins returns the plugins entries of the config src that gabo
-// did not make, in order: a string as its name, any other value compacted. A
-// config that does not parse, or has no plugins array, has none.
+// foreignOpencodePlugins returns a label for each plugins entry of the config
+// src that gabo did not make, in order. A string prints as its name only when
+// it is a plain npm package name (name, scope and version); anything else, an
+// object, a tuple, a URL with credentials or a query token, prints as a
+// redacted placeholder that names only its JSON kind, so no secret reaches a
+// line. A config that does not parse, or has no plugins array, has none.
 func foreignOpencodePlugins(src []byte) []string {
 	top, reason := opencodeTop(src)
 	if reason != "" {
@@ -83,14 +87,36 @@ func foreignOpencodePlugins(src []byte) []string {
 		raw := src[it.start:it.end]
 		var name string
 		if json.Unmarshal(raw, &name) != nil {
-			out = append(out, compactJSON(raw))
+			out = append(out, redactedEntry(raw))
 			continue
 		}
-		if !namesOpencodePackage(name) {
+		if namesOpencodePackage(name) {
+			continue
+		}
+		if plainPluginName.MatchString(name) {
 			out = append(out, name)
+		} else {
+			out = append(out, redactedEntry(nil))
 		}
 	}
 	return out
+}
+
+// plainPluginName is the npm package spelling of a plugin entry: an optional
+// scope, a name and an optional version, lower case, no URL, no query, no
+// credentials.
+var plainPluginName = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[a-z0-9][a-z0-9._+-]*)?$`)
+
+// redactedEntry is the label of an entry whose value is not printed: the JSON
+// kind of raw, or a plain redacted entry when raw is nil.
+func redactedEntry(raw []byte) string {
+	switch {
+	case len(raw) > 0 && raw[0] == '{':
+		return "<redacted object entry>"
+	case len(raw) > 0 && raw[0] == '[':
+		return "<redacted array entry>"
+	}
+	return "<redacted entry>"
 }
 
 // withoutLine returns lines without every line equal to line.
