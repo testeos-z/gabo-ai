@@ -46,7 +46,7 @@ The amended S8, S10 and S11 supersede, for the badge only, every earlier text of
 | S11 | a no is recorded | the project writes `discoverability.badge: no` itself; a closed badge pull request is also a refusal |
 | D1 | one question, once per project for the badge | automatic with opt-out |
 | D2 | an absent key means "not asked yet" | an absent `discoverability.badge` means the default: add the badge |
-| intent.md, Goals | nothing is edited without that yes | the pull request opens by default, and the project accepts or closes it |
+| intent.md, Desired outcome | nothing is edited without that yes | the pull request opens by default, and the project accepts or closes it |
 | plan.md, T9, T11, T12, T13 and the owner decisions | never automatic; no terminal, `--yes` and piped input open no pull request | those runs open it; only `CI` does not. The tasks are closed and their text is history |
 
 ## 2. Design
