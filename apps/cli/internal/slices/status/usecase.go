@@ -154,15 +154,12 @@ func Build(in Input) Report {
 		if p.Next == "" {
 			p.Next = "next: gabo check"
 		}
+		// One finding is one problem: a piece several engines read names all of
+		// them in the problem and counts once in each of their rows (S20).
 		owners := attribute(f, byPath, inUse, in.Engines)
-		if len(owners) == 0 {
-			r.Problems = append(r.Problems, p)
-			continue
-		}
+		p.Engine = strings.Join(owners, ", ")
+		r.Problems = append(r.Problems, p)
 		for _, e := range owners {
-			q := p
-			q.Engine = e
-			r.Problems = append(r.Problems, q)
 			if f.Result == "fail" {
 				counts[e].add(f.Class)
 			}
@@ -191,7 +188,7 @@ func Build(in Input) Report {
 		row.Loads = loads(row.Engine, row.Version, in)
 		if row.Version == notInstalled {
 			r.Problems = append(r.Problems, Problem{Engine: row.Engine, Result: "warn",
-				Text: "! " + row.Engine + " is not installed on this machine",
+				Text: "! not installed on this machine",
 				Next: "next: install " + row.Engine + " on this machine, or gabo status shows its loads as not run"})
 		}
 		r.Engines = append(r.Engines, *row)

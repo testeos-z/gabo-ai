@@ -227,8 +227,40 @@ func TestStatusWarningsKeepExitZero(t *testing.T) {
 	if open.Version != "not installed" || open.Loads != "not run: not installed" {
 		t.Fatalf("opencode row = %+v", open)
 	}
-	if !strings.Contains(rep.Text(), "! opencode is not installed on this machine") {
+	// The engine is printed once, by the row prefix; the text says what is wrong.
+	if !strings.Contains(rep.Text(), "opencode: ! not installed on this machine") {
 		t.Fatalf("no warning line:\n%s", rep.Text())
+	}
+	if strings.Contains(rep.Text(), "opencode is not installed") || strings.Contains(rep.Text(), "opencode: ! opencode") {
+		t.Fatalf("the engine name is printed twice:\n%s", rep.Text())
+	}
+}
+
+// S20: a finding on a piece that several engines read is one problem with one
+// next step, naming the engines it belongs to, and it counts once per engine.
+func TestStatusSharedPieceFindingIsOneProblem(t *testing.T) {
+	t.Parallel()
+	in := fixture(t)
+	in.Findings = []Finding{{Piece: ".agents/skills/gabo-pm-skill", Class: "link", Result: "fail",
+		Text: "✗ skill link .agents/skills/gabo-pm-skill missing", Next: "next: gabo init"}}
+	rep := Build(in)
+	if len(rep.Problems) != len(in.Findings) {
+		t.Fatalf("want %d problem for %d finding, got %d:\n%s", len(in.Findings), len(in.Findings), len(rep.Problems), rep.Text())
+	}
+	if got := rep.Problems[0].Engine; got != "codex, opencode, pi" {
+		t.Fatalf("problem engine = %q, want codex, opencode, pi", got)
+	}
+	for _, row := range rep.Engines {
+		want := "ok"
+		if row.Engine == "codex" || row.Engine == "opencode" || row.Engine == "pi" {
+			want = "1 failing"
+		}
+		if row.Links != want {
+			t.Fatalf("row %s links = %q, want %q", row.Engine, row.Links, want)
+		}
+	}
+	if n := strings.Count(rep.Text(), "next:"); n != 1 {
+		t.Fatalf("want one next: line, got %d:\n%s", n, rep.Text())
 	}
 }
 
