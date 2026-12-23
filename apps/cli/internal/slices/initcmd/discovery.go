@@ -126,8 +126,12 @@ func (d *Discovery) badge(ctx context.Context, project []byte) []string {
 	if p.Repo.Name == "" || p.Repo.IntegrationBranch == "" {
 		return nil
 	}
-	return badgeLines(discoverability.ProposeBadge(ctx, discoverability.Answer(p.Discoverability.Badge),
-		discoverability.BadgeRequest{Repo: p.Repo.Name, Base: p.Repo.IntegrationBranch}, d.Host))
+	res := discoverability.ProposeBadge(ctx, discoverability.Answer(p.Discoverability.Badge),
+		discoverability.BadgeRequest{Repo: p.Repo.Name, Base: p.Repo.IntegrationBranch}, d.Host)
+	if res.Outcome == discoverability.BadgeOtherRepo {
+		return []string{fmt.Sprintf("badge pull request: nothing opened, repo.name in %s is %s but this clone is of %s", ConfigFile, p.Repo.Name, res.Remote)}
+	}
+	return badgeLines(res)
 }
 
 func badgeLines(res discoverability.BadgeResult) []string {

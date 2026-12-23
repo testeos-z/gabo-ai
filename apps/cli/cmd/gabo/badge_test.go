@@ -33,7 +33,7 @@ func TestInitBadgeDependsOnCI(t *testing.T) {
 			t.Chdir(project)
 			asked := false
 			runner := &kerneltest.Runner{Handle: func(cmd kernel.Command) (kernel.Result, error) {
-				if cmd.Name == "gh" && strings.HasPrefix(strings.Join(cmd.Args, " "), "pr list -R o/r") {
+				if cmd.Name == "gh" && strings.HasPrefix(strings.Join(cmd.Args, " "), "repo view") {
 					asked = true
 				}
 				return kernel.Result{}, errors.New("not installed in the test")

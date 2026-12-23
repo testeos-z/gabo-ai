@@ -41,6 +41,7 @@ const (
 	BadgeSkipped         BadgeOutcome = "skipped"          // a recorded no: nothing written (S11)
 	BadgeAlreadyProposed BadgeOutcome = "already-proposed" // a PR on the badge branch is open, merged or closed (S10)
 	BadgeAlreadyInReadme BadgeOutcome = "already-in-readme"
+	BadgeOtherRepo       BadgeOutcome = "other-repo" // gabo.yaml names another repository than the clone's: nothing written
 	BadgeOpened          BadgeOutcome = "opened"
 	BadgeFailed          BadgeOutcome = "failed" // gh unusable or a call failed; the badge text is printed
 )
@@ -55,6 +56,7 @@ type BadgeRequest struct {
 type BadgeResult struct {
 	Outcome BadgeOutcome
 	PRURL   string
+	Remote  string // the repository of the clone, set with BadgeOtherRepo
 	Text    string // the badge text, always set
 	Err     error
 }
@@ -87,7 +89,9 @@ func InsertBadge(readme string) (string, bool) {
 // ProposeBadge opens one pull request that adds the badge to the project README
 // unless answer is no (S10, amended by issue #1584). A no and an unusable host
 // write nothing (S11). A pull request on the badge branch in any state opens no
-// other: a closed one is a refusal.
+// other: a closed one is a refusal. gabo.yaml comes with the clone, so its
+// repository is used only when it is the one the clone comes from: a cloned
+// project must not make gabo write to another repository of the user.
 func ProposeBadge(ctx context.Context, answer Answer, req BadgeRequest, host HostRunner) BadgeResult {
 	res := BadgeResult{Text: BadgeText()}
 	if !BadgeWanted(answer) {
@@ -97,6 +101,16 @@ func ProposeBadge(ctx context.Context, answer Answer, req BadgeRequest, host Hos
 	fail := func(err error) BadgeResult {
 		res.Outcome = BadgeFailed
 		res.Err = err
+		return res
+	}
+
+	remote, err := host.Run(ctx, "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+	if err != nil {
+		return fail(err)
+	}
+	if remote = strings.TrimSpace(remote); !strings.EqualFold(remote, req.Repo) {
+		res.Outcome = BadgeOtherRepo
+		res.Remote = remote
 		return res
 	}
 

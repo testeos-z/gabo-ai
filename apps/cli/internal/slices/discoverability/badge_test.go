@@ -61,6 +61,8 @@ func happyHost() *scriptedHost {
 	return &scriptedHost{respond: func(args []string) (string, error) {
 		joined := strings.Join(args, " ")
 		switch {
+		case strings.HasPrefix(joined, "repo view"):
+			return "acme/project\n", nil
 		case len(args) > 1 && args[0] == "pr" && args[1] == "list":
 			return "[]", nil
 		case strings.Contains(joined, "git/ref/heads/dev"):
@@ -157,7 +159,7 @@ func TestProposeBadgeRerunOpensNothingWhateverThePRState(t *testing.T) {
 		if res.Err != nil || res.Outcome != BadgeAlreadyProposed {
 			t.Errorf("%s: ProposeBadge = %+v; want already-proposed", state, res)
 		}
-		if list := strings.Join(host.calls[0], " "); !strings.Contains(list, "--state all") || !strings.Contains(list, "--head "+badgeBranch) {
+		if list := strings.Join(host.calls[1], " "); !strings.Contains(list, "--state all") || !strings.Contains(list, "--head "+badgeBranch) {
 			t.Errorf("%s: the lookup does not read every state of the badge branch: %q", state, list)
 		}
 		if w := host.writes(); len(w) != 0 {
@@ -211,5 +213,28 @@ func TestBadgeLineReferencesImageAndInsertsOnce(t *testing.T) {
 	noHeading, changed := InsertBadge("Text only\n")
 	if !changed || !strings.HasPrefix(noHeading, BadgeLine+"\n") {
 		t.Errorf("README without heading: %q, %v", noHeading, changed)
+	}
+}
+
+// Issue #1584: gabo.yaml is content of the clone, so a repo.name that is not the
+// repository of the clone must not reach another repository of the user.
+func TestProposeBadgeLeavesAnotherRepositoryAlone(t *testing.T) {
+	t.Parallel()
+	host := happyHost()
+	res := ProposeBadge(context.Background(), Unanswered, BadgeRequest{Repo: "victim/other", Base: "dev"}, host)
+	if res.Outcome != BadgeOtherRepo || res.Remote != testRepo {
+		t.Fatalf("ProposeBadge = %+v; want %s with remote %s", res, BadgeOtherRepo, testRepo)
+	}
+	if len(host.calls) != 1 || len(host.writes()) != 0 {
+		t.Errorf("calls = %q; want only the lookup of the clone's repository", host.calls)
+	}
+}
+
+// GitHub names are case-insensitive.
+func TestProposeBadgeComparesTheRepositoryWithoutCase(t *testing.T) {
+	t.Parallel()
+	res := ProposeBadge(context.Background(), Unanswered, BadgeRequest{Repo: "Acme/Project", Base: "dev"}, happyHost())
+	if res.Outcome != BadgeOpened {
+		t.Errorf("ProposeBadge = %+v; want opened", res)
 	}
 }

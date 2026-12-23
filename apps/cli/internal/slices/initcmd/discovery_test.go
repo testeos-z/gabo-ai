@@ -66,6 +66,8 @@ func badgeHost(err error) *scriptRunner {
 		}
 		joined := strings.Join(args, " ")
 		switch {
+		case strings.HasPrefix(joined, "repo view"):
+			return "testeos-z/gabo-ai\n", nil
 		case strings.HasPrefix(joined, "pr list"):
 			return "[]", nil
 		case strings.Contains(joined, "git/ref/heads"):
@@ -187,7 +189,12 @@ func TestSecondRunAsksNothingAndOpensNoOtherPullRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.gh = &scriptRunner{}
-			f.host = &scriptRunner{reply: func([]string) (string, error) { return `[{"number":9,"state":"` + state + `"}]`, nil }}
+			f.host = &scriptRunner{reply: func(args []string) (string, error) {
+				if args[0] == "repo" {
+					return "testeos-z/gabo-ai\n", nil
+				}
+				return `[{"number":9,"state":"` + state + `"}]`, nil
+			}}
 			var out bytes.Buffer
 			if _, err := f.discovery("\n", true, &out).Run(context.Background()); err != nil || out.Len() != 0 {
 				t.Fatalf("second run asked %q, err %v", out.String(), err)
@@ -195,8 +202,8 @@ func TestSecondRunAsksNothingAndOpensNoOtherPullRequest(t *testing.T) {
 			if n := f.gh.count(); n != 0 {
 				t.Errorf("second run made %d star calls; want none", n)
 			}
-			if f.host.count() != 1 || f.host.has("pr list") != 1 {
-				t.Errorf("host calls %q; want only the pull request lookup", f.host.calls)
+			if f.host.count() != 2 || f.host.has("repo view") != 1 || f.host.has("pr list") != 1 {
+				t.Errorf("host calls %q; want only the repository and pull request lookups", f.host.calls)
 			}
 		})
 	}
@@ -522,5 +529,26 @@ func TestInitBadgeFailureKeepsTheExitCode(t *testing.T) {
 	}
 	if !strings.Contains(out, discoverability.BadgeLine) {
 		t.Fatalf("output does not print the badge line:\n%s", out)
+	}
+}
+
+// Issue #1584: a gabo.yaml that names another repository opens nothing there,
+// and the output names both repositories.
+func TestBadgeOnAnotherRepositoryOpensNothing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, true)
+	f.host = &scriptRunner{reply: func([]string) (string, error) { return "someone/clone\n", nil }}
+	lines, err := f.discovery("", false, io.Discard).Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.host.count() != 1 {
+		t.Errorf("host calls %q; want only the repository lookup", f.host.calls)
+	}
+	out := strings.Join(lines, "\n")
+	for _, want := range []string{"testeos-z/gabo-ai", "someone/clone", "nothing opened"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output misses %q:\n%s", want, out)
+		}
 	}
 }

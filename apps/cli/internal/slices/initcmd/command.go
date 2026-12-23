@@ -62,7 +62,8 @@ func NewCommand(factory Factory) *cobra.Command {
 			"At a terminal, init then asks one question about starring the gabo-ai repository (yes by Enter,\n" +
 			"asked once); --yes, CI or piped input counts as no answer and records nothing.\n" +
 			"Without a question, it opens one pull request that adds the Made with gabo-ai badge line to the\n" +
-			"project README, when gabo.yaml names repo.name and repo.integration_branch and the README has no\n" +
+			"project README, when gabo.yaml names repo.name and repo.integration_branch, repo.name is the\n" +
+			"repository this clone comes from (gh repo view) and the README has no\n" +
 			"badge. Closing it refuses the badge; discoverability.badge: no in gabo.yaml turns it off; with CI\n" +
 			"set nothing is opened. --yes and a run without a terminal do open it.\n" +
 			"Then, when gabo.yaml names repo.name and the host's delete-branch-on-merge setting is off, it\n" +
@@ -162,7 +163,7 @@ func NewCommand(factory Factory) *cobra.Command {
 			return finish(nil)
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star question and the delete-branch-on-merge offer")
+	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star question and the delete-branch-on-merge offer; the badge pull request still opens")
 	cmd.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+agentsbuild.BackupDir("<timestamp>"))
 	return cmd
 }
