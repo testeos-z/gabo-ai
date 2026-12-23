@@ -68,8 +68,9 @@ type Agents struct {
 	NoRow    int `json:"no_row"`
 	Model    int `json:"model"`
 	// Stale counts agent files built with another gabo version. gabo check
-	// judges it for files with no lock row; a locked file is judged by its hash.
-	Stale int `json:"stale"`
+	// judges it for files with no lock row and only with a valid catalog stamp;
+	// nil (JSON null, text "stale not judged") when that judgement did not run.
+	Stale *int `json:"stale"`
 }
 
 // Row is one engine in use. Each cell is "ok", a count of failing findings,
@@ -168,6 +169,9 @@ func Build(in Input) Report {
 		}
 	}
 
+	// Stale is judged only with a valid catalog stamp: check says so with its
+	// "not-compared" finding, and without one a stale count is never 0 (S20).
+	stampJudged := !slices.ContainsFunc(in.Findings, func(f Finding) bool { return f.Class == "not-compared" })
 	for _, row := range rows {
 		c := counts[row.Engine]
 		row.Agents.Edited = c.edited
@@ -176,7 +180,10 @@ func Build(in Input) Report {
 		row.Agents.Orphan = c.orphan
 		row.Agents.NoRow = c.noRow
 		row.Agents.Model = c.model
-		row.Agents.Stale = c.stale
+		if stampJudged {
+			n := c.stale
+			row.Agents.Stale = &n
+		}
 		row.Links = cell(c.links)
 		row.Settings = cell(c.settings)
 		row.Guard = guardCell(row.Engine, m)
@@ -222,7 +229,7 @@ func (r Report) Text() string {
 	}
 	_ = tw.Flush()
 	fmt.Fprintf(&b, "catalog: %d/%d skills present\n", r.Catalog.Present, r.Catalog.Expected)
-	fmt.Fprintln(&b, "stale: agent files built with another gabo version (a locked file is judged by its hash)")
+	fmt.Fprintln(&b, "stale: agent files built with another gabo version; not judged without a valid catalog stamp, and a locked file is judged by its hash")
 	for _, p := range r.Problems {
 		if p.Engine != "" {
 			fmt.Fprintf(&b, "%s: %s\n", p.Engine, p.Text)
@@ -385,10 +392,16 @@ func stripNext(text string) string {
 func agentsCell(a Agents) string {
 	s := fmt.Sprintf("%d/%d", a.Present, a.Expected)
 	var parts []string
+	switch {
+	case a.Stale == nil:
+		parts = append(parts, "stale not judged")
+	case *a.Stale > 0:
+		parts = append(parts, fmt.Sprintf("stale %d", *a.Stale))
+	}
 	for _, p := range []struct {
 		name string
 		n    int
-	}{{"edited", a.Edited}, {"pre-lock", a.PreLock}, {"stale", a.Stale}, {"missing", a.Missing}, {"orphan", a.Orphan}, {"no-row", a.NoRow}, {"model", a.Model}} {
+	}{{"edited", a.Edited}, {"pre-lock", a.PreLock}, {"missing", a.Missing}, {"orphan", a.Orphan}, {"no-row", a.NoRow}, {"model", a.Model}} {
 		if p.n > 0 {
 			parts = append(parts, fmt.Sprintf("%s %d", p.name, p.n))
 		}

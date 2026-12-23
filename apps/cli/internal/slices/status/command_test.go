@@ -58,6 +58,21 @@ func TestStatusUsageExitTwo(t *testing.T) {
 	}
 }
 
+// S20: the output does not depend on GABO_ENGINE: every value, and none, gives
+// the same bytes from the same project (a non-terminal buffer, as in a pipe).
+func TestStatusEnvironmentEngineDoesNotChangeOutput(t *testing.T) {
+	src := &fakeSource{in: fixture(t)}
+	t.Setenv("GABO_ENGINE", "")
+	want, _ := run(t, src)
+	for _, engine := range []string{"claude", "codex", "opencode", "pi", "unknown-engine"} {
+		t.Setenv("GABO_ENGINE", engine)
+		got, _ := run(t, src)
+		if got != want {
+			t.Fatalf("GABO_ENGINE=%s changes the output:\n%s\n---\n%s", engine, want, got)
+		}
+	}
+}
+
 // S20: a run reads the project once through the read-only port and prints the
 // report; a complete project exits 0.
 func TestStatusWritesNothing(t *testing.T) {

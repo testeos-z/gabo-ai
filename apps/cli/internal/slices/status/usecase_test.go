@@ -278,11 +278,36 @@ func TestStatusStaleCountsOtherVersionBuilds(t *testing.T) {
 		if row.Engine == "claude" {
 			want = 1
 		}
-		if row.Agents.Stale != want {
-			t.Fatalf("row %s stale = %d, want %d", row.Engine, row.Agents.Stale, want)
+		if row.Agents.Stale == nil || *row.Agents.Stale != want {
+			t.Fatalf("row %s stale = %v, want %d", row.Engine, row.Agents.Stale, want)
 		}
 	}
 	if !strings.Contains(rep.Text(), "claude: ✗ agent gabo-pm built with 0.16.0") {
 		t.Fatalf("the claude row does not show its stale file:\n%s", rep.Text())
+	}
+}
+
+// S20: a stale count is not judged without a valid catalog stamp: it reads
+// "not judged" in the text and null in the JSON, never 0.
+func TestStatusStaleNotJudgedWithoutStamp(t *testing.T) {
+	t.Parallel()
+	in := fixture(t)
+	in.Findings = []Finding{{Piece: "", Class: "not-compared", Result: "fail",
+		Text: "✗ agent versions not compared: no valid catalog stamp", Next: "next: run gabo init"}}
+	rep := Build(in)
+	for _, row := range rep.Engines {
+		if row.Agents.Stale != nil {
+			t.Fatalf("row %s stale = %d, want not judged", row.Engine, *row.Agents.Stale)
+		}
+	}
+	if !strings.Contains(rep.Text(), "stale not judged") {
+		t.Fatalf("text does not say stale is not judged:\n%s", rep.Text())
+	}
+	b, err := rep.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"stale": null`) {
+		t.Fatalf("JSON does not hold null for a stale count not judged:\n%s", b)
 	}
 }
