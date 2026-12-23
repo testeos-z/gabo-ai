@@ -21,7 +21,7 @@ const (
 
 // Where the answers are stored (D2): the person answer in the user layer, the
 // project answer in gabo.yaml. gabo init records only the star answer; the
-// project writes the badge key itself.
+// badge key is written by hand, and gabo init only reads it.
 const (
 	StarKey  = "discoverability.star"
 	BadgeKey = "discoverability.badge"
