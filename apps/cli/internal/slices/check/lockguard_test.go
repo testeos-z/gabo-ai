@@ -78,11 +78,12 @@ func TestLockGuardRowWithoutFile(t *testing.T) {
 	wantFailed(t, r, "✗ .claude/agents/alpha.md: lock row for alpha but no file", "next: gabo agents build")
 }
 
-// S16: a file whose bytes differ from its lock hash fails with a rebuild step.
+// S16: a file whose bytes differ from its lock hash fails with the step that
+// moves the edit into the canonical prompt (intent 0047 question 16).
 func TestLockGuardHashDiffers(t *testing.T) {
 	t.Parallel()
 	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "✗ .claude/agents/alpha.md: differs from its lock hash", "next: gabo agents build")
+	wantFailed(t, r, "✗ .claude/agents/alpha.md: differs from its lock hash", "next: move the edit into .gabo/agents/alpha.md, delete the file, then gabo init")
 }
 
 // S16: a spec agent of a runtime with no lock row fails with a rebuild step.
@@ -113,6 +114,17 @@ func TestLockGuardOrphanPointerIdentity(t *testing.T) {
 	t.Parallel()
 	const pointer = "You are gabo-old (old). Engine: claude. Before any other step, read and follow .gabo/agents/gabo-old.md, including its \"Engine notes: claude\" section.\n"
 	proj := with(project(), map[string]string{".claude/agents/gabo-old.md": pointer})
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	wantFailed(t, r, "✗ orphan agent file: .claude/agents/gabo-old.md", "next: remove the file, then run gabo agents build")
+}
+
+// S3, D12: an inline body (a failed pointer canary) starts with its identity
+// line and carries the canonical prompt, so it is gabo's and, with no row, an
+// orphan, as a pointer file is.
+func TestLockGuardOrphanInlineIdentity(t *testing.T) {
+	t.Parallel()
+	const inline = "You are gabo-old (old). Engine: claude. Skills: gabo-coder.\n\n# Canonical rules\nRead the project config.\n"
+	proj := with(project(), map[string]string{".claude/agents/gabo-old.md": "---\nname: gabo-old\n---\n" + inline})
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
 	wantFailed(t, r, "✗ orphan agent file: .claude/agents/gabo-old.md", "next: remove the file, then run gabo agents build")
 }

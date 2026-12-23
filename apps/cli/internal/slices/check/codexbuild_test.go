@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -75,28 +76,18 @@ func codexBuiltModels(t *testing.T, version string, res *config.Resolution) fste
 	if err != nil {
 		t.Fatal(err)
 	}
-	fill := strings.NewReplacer(
-		"{{gabo_version}}", version, "{{methodology}}", "gabo-methodology",
-		"{{adapter:tasks}}", "gabo-tasks", "{{adapter:repository_host}}", "gabo-repository-host",
-		"{{adapter:memory}}", "gabo-memory",
-		"{{reviewer_script}}", "$HOME/.agents/skills/gabo-reviewer/scripts/reviewer.sh",
-	)
 	for _, a := range spec.Agents {
-		tmpl, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+		tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, rest, _ := strings.Cut(string(tmpl), "\n")
-		body := strings.NewReplacer("{{id}}", a.ID, "{{role}}", a.Role).Replace(fill.Replace(strings.TrimPrefix(rest, "\n")))
+		body := strings.TrimPrefix(rest, "\n")
 		list := slices.Clone(a.Skills)
-		for _, l := range [][2]string{{"{{methodology}}", "gabo-methodology"}, {"{{adapter:tasks}}", "gabo-tasks"}, {"{{adapter:repository_host}}", "gabo-repository-host"}, {"{{adapter:memory}}", "gabo-memory"}} {
-			if strings.Contains(string(tmpl), l[0]) {
-				list = append(list, l[1])
-			}
-		}
+		// No fixed-name link: the default fixture has no skill-folder slot adapter (intent 0047 S1).
 		body = strings.TrimRight(body, "\n") + "\n"
 		if len(list) > 0 {
-			body += "\nLoad these skills by name before work: " + strings.Join(list, ", ") + ".\n"
+			body += "\nSkills: " + strings.Join(list, ", ") + ".\n"
 		}
 		proj[".codex/agents/"+a.ID+".toml"] = file("# gabo-version: " + version + "\n" +
 			`name = "` + a.ID + "\"\n" +
@@ -130,7 +121,13 @@ func codexUser() userFS {
 
 func runCodex(t *testing.T, proj fs.FS, user UserFS, version string) Report {
 	t.Helper()
-	rep, err := NewUseCase(proj, configFiles{projectFile: codexConfig}, user,
+	return runCodexCfg(t, proj, codexConfig, user, version)
+}
+
+// runCodexCfg is runCodex with the project config cfg.
+func runCodexCfg(t *testing.T, proj fs.FS, cfg string, user UserFS, version string) Report {
+	t.Helper()
+	rep, err := NewUseCase(proj, configFiles{projectFile: cfg}, user,
 		Settings{Version: version, Layers: layers(), Getenv: env("HOME", home), ReviewerDir: reviewerDir}).Run()
 	if err != nil {
 		t.Fatal(err)
@@ -239,10 +236,10 @@ func TestCodexBuiltAgentsParseAsTOML(t *testing.T) {
 		if versionLine([]byte(doc)) != "1.2.3" {
 			t.Errorf("%s: gabo-version %s", a.ID, versionLine([]byte(doc)))
 		}
-		if len(a.Skills) > 0 && !strings.Contains(kv["developer_instructions"], "\nLoad these skills by name before work: "+a.Skills[0]) {
+		if len(a.Skills) > 0 && !strings.Contains(kv["developer_instructions"], "\nSkills: "+a.Skills[0]) {
 			t.Errorf("%s: no skill line in developer_instructions", a.ID)
 		}
-		if _, line, ok := strings.Cut(kv["developer_instructions"], "\nLoad these skills by name before work: "); ok {
+		if _, line, ok := strings.Cut(kv["developer_instructions"], "\nSkills: "); ok {
 			line, _, _ = strings.Cut(line, "\n")
 			if slices.Contains(strings.Split(strings.TrimSuffix(line, "."), ", "), "gabo-reviewer") {
 				t.Errorf("%s: loads gabo-reviewer", a.ID)
@@ -324,12 +321,12 @@ func setCodexSkills(t *testing.T, proj fstest.MapFS, id string, list []string) {
 	var out []string
 	found := false
 	for line := range strings.SplitSeq(string(proj[name].Data), "\n") {
-		if strings.HasPrefix(line, "Load these skills by name before work: ") {
+		if strings.HasPrefix(line, "Skills: ") {
 			found = true
 			if len(list) == 0 {
 				continue
 			}
-			line = "Load these skills by name before work: " + strings.Join(list, ", ") + "."
+			line = "Skills: " + strings.Join(list, ", ") + "."
 		}
 		out = append(out, line)
 	}
@@ -348,8 +345,10 @@ func TestCodexBuiltAgentSkills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			proj := codexBuilt(t, "1.2.3")
+			slots := skillSlots(t, proj, ".agents/skills")
+			withLinks(t, func(id string, l []string) { setCodexSkills(t, proj, id, l) })
 			setCodexSkills(t, proj, "gabo-pm", tt.list)
-			wantSkillLines(t, runCodex(t, proj, codexUser(), "1.2.3"), ".codex/agents/gabo-pm.toml", tt.want)
+			wantSkillLines(t, runCodexCfg(t, proj, withSlots(codexConfig, slots), codexUser(), "1.2.3"), ".codex/agents/gabo-pm.toml", tt.want)
 		})
 	}
 }
@@ -358,9 +357,10 @@ func TestCodexBuiltAgentSkills(t *testing.T) {
 func TestCodexBuiltAgentSkillsAcceptAdapterName(t *testing.T) {
 	t.Parallel()
 	proj := codexBuilt(t, "1.2.3")
-	slots := memoryAdapterSlot(t, proj, ".agents/skills")
-	setCodexSkills(t, proj, "gabo-pm", []string{"gabo-pm", "gabo-plan-reviewer", "gabo-tasks", "gabo-repository-host", "gabo-memory-engram"})
-	rep, err := NewUseCase(proj, configFiles{projectFile: codexConfig + slots}, codexUser(),
+	slots := skillSlots(t, proj, ".agents/skills")
+	withLinks(t, func(id string, l []string) { setCodexSkills(t, proj, id, l) })
+	setCodexSkills(t, proj, "gabo-pm", []string{"gabo-pm", "gabo-plan-reviewer", "gabo-tasks-engram", "gabo-repository-host-engram", "gabo-memory-engram"})
+	rep, err := NewUseCase(proj, configFiles{projectFile: withSlots(codexConfig, slots)}, codexUser(),
 		Settings{Version: "1.2.3", Layers: layers(), Getenv: env("HOME", home), ReviewerDir: reviewerDir}).Run()
 	if err != nil {
 		t.Fatal(err)
@@ -370,10 +370,14 @@ func TestCodexBuiltAgentSkillsAcceptAdapterName(t *testing.T) {
 }
 
 // The fixed-name links come from the template in the project catalog copy:
-// a gabo-pm template without {{adapter:memory}} makes gabo-memory extra.
+// a gabo-pm prompt without `gabo-memory` makes gabo-memory extra.
 func TestCodexBuiltAgentSkillsFollowTheProjectTemplate(t *testing.T) {
 	t.Parallel()
-	proj := withoutMemorySlot(t, codexBuilt(t, "1.2.3"))
-	wantSkillLines(t, runCodex(t, proj, codexUser(), "1.2.3"), ".codex/agents/gabo-pm.toml",
+	proj := codexBuilt(t, "1.2.3")
+	slots := skillSlots(t, proj, ".agents/skills")
+	withLinks(t, func(id string, l []string) { setCodexSkills(t, proj, id, l) })
+	proj = withoutMemorySlot(t, proj)
+	setCodexSkills(t, proj, "gabo-pm", pmSkills) // lists gabo-memory: the prompt no longer names it
+	wantSkillLines(t, runCodexCfg(t, proj, withSlots(codexConfig, slots), codexUser(), "1.2.3"), ".codex/agents/gabo-pm.toml",
 		[]string{"✗ agent gabo-pm (codex): skill gabo-memory not in the agent spec"})
 }

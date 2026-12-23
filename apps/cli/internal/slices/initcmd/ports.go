@@ -21,6 +21,19 @@ type Store interface {
 	Lstat(name string) (fs.FileMode, error)
 }
 
+// UserLinks writes the user-level reviewer link of an engine (intent 0047
+// S23 c). Its paths are absolute and outside the project; nothing else goes
+// through it.
+type UserLinks interface {
+	// Lstat returns the mode of path without following a final symlink, or an
+	// error matching fs.ErrNotExist.
+	Lstat(path string) (fs.FileMode, error)
+	// Readlink returns the target of the symlink at path.
+	Readlink(path string) (string, error)
+	// Symlink creates path as a link to target, creating its parent folders.
+	Symlink(target, path string) error
+}
+
 // Updater replaces the running gabo with exactly version want of a newer
 // catalog stamp and re-executes init (TRD 9.4). updated is false when nothing
 // changed, with lines that say why; when true the binary was replaced and

@@ -22,20 +22,19 @@ const (
     skills: [gabo-coder]
     tools: [read, shell]
     launched_by: main-session
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
   - id: gabo-coder
     role: Codes one task.
     skills: [gabo-coder]
     tools: [read, shell]
     launched_by: main-session
     alias_of: gabo-worker-coder
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
 main_session:
   id: gabo-assistant
   role: Talks to the owner.
   skills: [gabo-cycle]
-  template: agents/gabo-assistant.md
-  block: agents/block.md
+  template: gabo-assistant.md
 `
 	coderCommon = "RULE common. Use `gabo-tasks` and `gabo-memory`.\n"
 	piNotes     = "\n## Engine notes: pi\n\nRULE pi.\n"
@@ -60,9 +59,6 @@ func project(files map[string]string) *agentsbuildtest.Project {
 	all := map[string]string{
 		"gabo.yaml": gaboYAML("claude", "pi", ""),
 		".gabo/skills/gabo-agent-templates/agents.yaml":                 specYAML,
-		".gabo/skills/gabo-agent-templates/agents/gabo-worker-coder.md": "x",
-		".gabo/skills/gabo-agent-templates/agents/gabo-assistant.md":    "x",
-		".gabo/skills/gabo-agent-templates/agents/block.md":             "x",
 		".gabo/skills/gabo-coder/SKILL.md":                              "x",
 		".gabo/skills/gabo-cycle/SKILL.md":                              "x",
 		".gabo/agents/gabo-worker-coder.md":                             coderPrompt,
@@ -440,25 +436,19 @@ func TestDroppedFileKeepsItsPreviousRow(t *testing.T) {
 	}
 }
 
-// The set names the files whose bytes left their lock row. Replacing them is
-// the behavior of today, an open decision of the owner (see Apply).
-func TestEditedFilesAreNamedAndReplaced(t *testing.T) {
+// The set names the files whose bytes left their lock row. An edited file is
+// kept, not replaced (intent 0047 D18 a); TestBuildKeepsEditedLockedFile checks
+// the bytes and the exit.
+func TestEditedFilesAreNamed(t *testing.T) {
 	t.Parallel()
 	const edited = ".pi/agents/gabo-coder.md"
 	p := project(nil)
 	if set := build(t, p, ""); len(set.Edited) != 0 {
 		t.Fatalf("first build: edited = %v", set.Edited)
 	}
-	built := content(p, edited)
 	p.Tree[edited].Data = []byte("my own text")
 	if set := build(t, p, ""); !slices.Equal(set.Edited, []string{edited}) {
 		t.Fatalf("edited = %v, want %s", set.Edited, edited)
-	}
-	if got := content(p, edited); got != built {
-		t.Fatalf("file after the build =\n%s", got)
-	}
-	if set := build(t, p, ""); len(set.Edited) != 0 {
-		t.Fatalf("after the build: edited = %v", set.Edited)
 	}
 }
 

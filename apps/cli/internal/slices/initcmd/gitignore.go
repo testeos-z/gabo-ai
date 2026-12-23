@@ -51,5 +51,18 @@ func (u *UseCase) addGitignoreLine(entry string) (bool, error) {
 	if err := u.store.WriteFile(u.path(gitignoreFile), []byte(out)); err != nil {
 		return false, fmt.Errorf("write %s: %w", gitignoreFile, err)
 	}
+	back, err := u.store.ReadFile(u.path(gitignoreFile))
+	if err != nil {
+		return false, fmt.Errorf("read back %s: %w", gitignoreFile, err)
+	}
+	if string(back) != out {
+		return false, fmt.Errorf("read back %s: it does not hold the %s line that was written", gitignoreFile, entry)
+	}
 	return true, nil
+}
+
+// AddGitignoreLine makes sure the .gitignore of the project at dir lists entry
+// (intent 0047 S15, the backup folder). It is the same write init makes.
+func AddGitignoreLine(store Store, dir, entry string) (bool, error) {
+	return (&UseCase{store: store, s: Settings{ProjectDir: dir}}).addGitignoreLine(entry)
 }

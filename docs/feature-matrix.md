@@ -36,6 +36,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo reviewer head` | full | full | full | full |
 | `gabo reviewer checks new` | full | full | full | full |
 | `gabo reviewer checks list` | full | full | full | full |
+| `gabo status` | full | full | full | full |
 | `gabo version` | full | full | full | full |
 | `gabo worker add` | full | full | full | full |
 | `gabo worker list` | full | full | full | full |
@@ -86,6 +87,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-setup` | full | full | full | full |
 | `gabo-standards` | full | full | full | full |
 | `gabo-status` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status/SKILL.md) | full |
+| `gabo-status-setting` | full | full | full | full |
 | `gabo-status-wave` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-wave/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-wave/SKILL.md) | full |
 | `gabo-status-task` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-task/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-task/SKILL.md) | full |
 | `gabo-wave-report` | full | full | full | full |

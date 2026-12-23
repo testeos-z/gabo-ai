@@ -17,8 +17,10 @@ const (
 	projectFile = "/src/p/gabo.yaml"
 )
 
-// validConfig sets every required key; both runtimes are claude.
-const validConfig = `repo:
+// bareConfig sets every required key; both runtimes are claude. It has no
+// review.profiles, so it is the project that gets the unset warning (intent
+// 0047 S25).
+const bareConfig = `repo:
   name: o/r
   integration_branch: dev
 runtimes:
@@ -31,18 +33,27 @@ review:
   human_only_paths: [.github/]
 `
 
+// validConfig is bareConfig with one profile, so the baseline of the tests
+// is a configured project and prints no unset warning (intent 0047 S25).
+const validConfig = bareConfig + `  profiles:
+    - name: all
+      paths: ["**"]
+      full: true
+      rubric: code
+`
+
 // spec lists two agents; the project's catalog copy is the only source.
 const spec = `agents:
   - id: alpha
     role: first
     tools: [read]
     launched_by: main-session
-    template: agents/alpha.md
+    template: alpha.md
   - id: beta
     role: second
     tools: [read]
     launched_by: alpha
-    template: agents/beta.md
+    template: beta.md
 `
 
 const claudeSkill = "---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n  agent_skills: frontmatter:skills\n---\nbody\n"
@@ -72,8 +83,6 @@ func project() fstest.MapFS {
 		"REVIEW.md":     file("# Review policy\n"),
 		".gabo/VERSION": file("1.2.3\n"),
 		".gabo/skills/gabo-agent-templates/agents.yaml":     file(spec),
-		".gabo/skills/gabo-agent-templates/agents/alpha.md": file("gabo-version: {{gabo_version}}\n"),
-		".gabo/skills/gabo-agent-templates/agents/beta.md":  file("gabo-version: {{gabo_version}}\n"),
 		".gabo/skills/gabo-runtime-claude/SKILL.md":         file(claudeSkill),
 		".gabo/agents/alpha.md":                             file("You lead.\n"),
 		".gabo/agents/beta.md":                              file("You follow.\n"),

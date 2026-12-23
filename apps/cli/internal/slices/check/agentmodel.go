@@ -78,7 +78,7 @@ func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, probe engine
 	have := agentModelValue(rt, b, key)
 	want := expectedFileModel(res, probe, rt, id)
 	if have != want {
-		r.fail(fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", file),
+		r.failAt(Finding{Engine: rt, Piece: file, Class: "model"}, fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", file),
 			fmt.Sprintf("why: %s has %s, the resolver gives %s", file, modelOrNone(have), modelOrNone(want)))
 	}
 	return nil
@@ -120,7 +120,7 @@ func (u *UseCase) checkPiSubagents(r *Report, res config.Resolution, ids []strin
 		if has == (want != "") && (!has || entry.Model == want) {
 			continue
 		}
-		r.fail(fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", piSubagentsFile),
+		r.failAt(Finding{Engine: "pi", Piece: piSubagentsFile, Class: "model"}, fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", piSubagentsFile),
 			fmt.Sprintf("why: model_profiles.%s has %s, the resolver gives %s", id, modelOrNone(entry.Model), modelOrNone(want)))
 	}
 	return nil

@@ -44,6 +44,7 @@ var DRI = map[string]string{
 	"gabo-runtime-pi":                  "Leo",
 	"gabo-setup":                       "Leo",
 	"gabo-standards":                   "Leo",
+	"gabo-status-setting":              "Leo",
 	"gabo-status-task":                 "Leo",
 	"gabo-status-wave":                 "Leo",
 	"gabo-status":                      "Leo",

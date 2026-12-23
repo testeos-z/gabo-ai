@@ -20,6 +20,7 @@ func NewCommand(factory Factory) *cobra.Command {
 		Short: "Build the engines' agent files from the one agent list",
 	}
 	var engine string
+	var replacePrelock bool
 	build := &cobra.Command{
 		Use:   "build",
 		Short: "Render the agent files of every engine in runtimes",
@@ -29,14 +30,18 @@ func NewCommand(factory Factory) *cobra.Command {
 			"the user file never reach an agent file.\n\n" +
 			"Each file points its agent to the canonical prompt. An engine whose\n" +
 			"pointer_canary failed in the last gabo engines probe gets the prompt inline.\n" +
-			"An existing agent file at a rendered path is replaced. --engine builds one\n" +
-			"engine and leaves the others as they are.",
+			"An agent file is replaced only when its bytes are the ones the lock recorded.\n" +
+			"An edited file is kept and the command exits 1. A stamped file with no lock row\n" +
+			"is kept and exits 1 until --replace-prelock replaces it, after a copy to\n" +
+			BackupFolder + "; a file with no lock row and no stamp is kept with a ! line.\n" +
+			"--engine builds one engine and leaves the others as they are.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			uc, err := factory(cmd.Context())
 			if err != nil {
 				return err
 			}
+			uc.SetReplacePrelock(replacePrelock)
 			set, err := uc.Run(engine)
 			if err != nil {
 				return err
@@ -47,7 +52,7 @@ func NewCommand(factory Factory) *cobra.Command {
 			}
 			if len(set.Files) == 0 && len(set.Removals) == 0 {
 				fmt.Fprintln(out, "nothing written")
-				return nil
+				return keptError(set)
 			}
 			count := map[string]int{}
 			var engines []string
@@ -64,10 +69,19 @@ func NewCommand(factory Factory) *cobra.Command {
 				fmt.Fprintln(out, "removed "+p)
 			}
 			fmt.Fprintln(out, "wrote "+agentslock.Path)
-			return nil
+			return keptError(set)
 		},
 	}
 	build.Flags().StringVar(&engine, "engine", "", "build only this engine (claude, codex, opencode, pi)")
+	build.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+BackupFolder)
 	cmd.AddCommand(build)
 	return cmd
+}
+
+// keptError is the exit of a build that kept an edited or pre-lock file (D16).
+func keptError(set Set) error {
+	if len(set.Blocking) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d agent file(s) kept unchanged; read the ! lines above", len(set.Blocking))
 }

@@ -13,83 +13,80 @@
 #                assistant's main session, which has no agent file)
 #   profile      optional: the worker profile (intent 0041 S8); the row lists skill
 #                gabo-profile-<profile>, which declares a done contract
-#   template     body template, relative to this directory
+#   template     canonical prompt file name (intent 0047 S1), in .gabo/agents
 #   alias_of     optional: the id of the agent this row resolves to for one
-#                minor release (intent 0041 S9); built from the same template
+#                minor release (intent 0041 S9); built from the same canonical prompt
 #
 # main_session is the owner's main-session entry (spec 0009 D4), built only
 # for the engine in runtimes.assistant and never one of the agents above:
-#   id, role, skills, template  as above
-#   block        the scoped block for an instructions file, relative to this
-#                directory, for engines with no project default agent
+#   id, role, skills, template  as above; its scoped block is built from text
 agents:
   - id: gabo-pm
     role: Directiva product manager; writes the PRD, each intent and its spec, and opens plan-change proposals.
     skills: [gabo-pm, gabo-plan-reviewer]
     tools: [read, search, edit, shell, web, tracker, repository-host, memory, skills]
     launched_by: main-session
-    template: agents/gabo-pm.md
+    template: gabo-pm.md
   - id: gabo-dev-lead
     role: Directiva dev lead; writes the TRD, each intent's plan and the task issues with dependencies.
     skills: [gabo-dev-lead, gabo-plan-reviewer]
     tools: [read, search, edit, shell, web, tracker, repository-host, memory, skills]
     launched_by: main-session
-    template: agents/gabo-dev-lead.md
+    template: gabo-dev-lead.md
   - id: gabo-db-master
     role: Directiva database master; designs the DB configuration, schema, migrations and the data doc.
     skills: [gabo-db-master]
     tools: [read, search, edit, shell, web, memory, skills]
     launched_by: main-session
-    template: agents/gabo-db-master.md
+    template: gabo-db-master.md
   - id: gabo-frontend
     role: Directiva frontend; designs UX and UI, components, design tokens and the app flow.
     skills: [gabo-frontend]
     tools: [read, search, edit, shell, web, memory, skills]
     launched_by: main-session
-    template: agents/gabo-frontend.md
+    template: gabo-frontend.md
   - id: gabo-plan-reviewer
     role: Fresh clean-context reviewer of one plan-change proposal; returns agree or a counter-proposal. Read-only.
     skills: [gabo-plan-reviewer]
     tools: [read, search, shell]
     launched_by: main-session
-    template: agents/gabo-plan-reviewer.md
+    template: gabo-plan-reviewer.md
   - id: gabo-worker-coder
     role: Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge.
     skills: [gabo-coder, gabo-reviewer-notes]
     tools: [read, search, edit, shell, git, tracker, repository-host, skills]
     launched_by: main-session
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
   - id: gabo-coder
     role: Coder for one task in its own worktree; implements test-first, opens the PR, requests review and closes the task after the merge.
     skills: [gabo-coder, gabo-reviewer-notes]
     tools: [read, search, edit, shell, git, tracker, repository-host, skills]
     launched_by: main-session
     alias_of: gabo-worker-coder
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
   - id: gabo-worker-design
     role: Design worker for one task; checks the DESIGN.md rules the task names and reports each rule id as pass or fail.
     skills: [gabo-profile-design]
     tools: [read, search, edit, shell, skills]
     launched_by: main-session
     profile: design
-    template: agents/gabo-worker-profile.md
+    template: gabo-worker-profile.md
   - id: gabo-worker-math
     role: Math worker for one task; checks formulas and numeric results against the rubric the task names.
     skills: [gabo-profile-math]
     tools: [read, search, shell, skills]
     launched_by: main-session
     profile: math
-    template: agents/gabo-worker-profile.md
+    template: gabo-worker-profile.md
   - id: gabo-worker-docs
     role: Docs worker for one task; writes or checks documentation against the rubric the task names and the repository check.
     skills: [gabo-profile-docs]
     tools: [read, search, edit, shell, git, skills]
     launched_by: main-session
     profile: docs
-    template: agents/gabo-worker-profile.md
+    template: gabo-worker-profile.md
 main_session:
   id: gabo-assistant
   role: The owner's single point of contact in the main session; hands work off only for a named reason.
   skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task, gabo-workers]
-  template: agents/gabo-assistant.md
-  block: agents/gabo-assistant-block.md
+  template: gabo-assistant.md

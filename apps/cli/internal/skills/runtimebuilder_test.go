@@ -3,7 +3,6 @@ package skills
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -63,7 +62,7 @@ func TestRuntimeBuilderBuildsBeforeItWrites(t *testing.T) {
 	mustContain(t, doc,
 		"`.gabo/runtimes/gabo-runtime-<engine>/SKILL.md`", "`metadata.agent_dir`",
 		"`gabo init` never removes it", "Never place `gabo-reviewer` in the project",
-		"`gabo-runtime-claude`", "`gabo-runtime-pi`", "no Go change",
+		"`gabo-runtime-claude`", "`gabo-runtime-pi`", "`gabo agents build --engine <engine>`",
 	)
 	_, steps, ok := strings.Cut(doc, "## Build Steps")
 	if !ok {
@@ -71,7 +70,7 @@ func TestRuntimeBuilderBuildsBeforeItWrites(t *testing.T) {
 	}
 	steps, _, _ = strings.Cut(steps, "\n## ")
 	last := -1
-	for _, s := range []string{"**Probe.**", "**Spec agents.**", "**Check.**", "**Write the runtime skill.**"} {
+	for _, s := range []string{"**Build.**", "**Probe.**", "**Check.**", "**Write the runtime skill.**"} {
 		i := strings.Index(steps, s)
 		if i < 0 {
 			t.Errorf("## Build Steps: missing step %s", s)
@@ -81,47 +80,6 @@ func TestRuntimeBuilderBuildsBeforeItWrites(t *testing.T) {
 			t.Errorf("## Build Steps: step %s out of order", s)
 		}
 		last = i
-	}
-}
-
-// The written runtime skill has the shape of the shipped ones (T052, T053):
-// the same sections, a tool map row for every capability and a fill for
-// every template slot.
-func TestRuntimeBuilderNamesTheRuntimeSkillShape(t *testing.T) {
-	t.Parallel()
-	doc := runtimeBuilderDoc(t)
-	_, shape, ok := strings.Cut(doc, "## Runtime Skill Shape")
-	if !ok {
-		t.Fatalf("%s: no ## Runtime Skill Shape section", runtimeBuilder)
-	}
-	shape, _, _ = strings.Cut(shape, "\n## ")
-	for _, s := range []string{
-		"`## Activation Contract`", "`## Hard Rules`", "`## Sources`", "`## Tool Map`",
-		"`## Fixed-Name Links`", "`## Build Steps`", "`## Output Contract`",
-		"`gabo-version`", "`metadata.agent_dir`",
-	} {
-		if !strings.Contains(shape, s) {
-			t.Errorf("## Runtime Skill Shape: missing %s", s)
-		}
-	}
-	for _, c := range []string{"read", "search", "edit", "shell", "git", "tracker", "repository-host", "memory", "web", "skills"} {
-		if !strings.Contains(shape, "`"+c+"`") {
-			t.Errorf("## Runtime Skill Shape: capability %s not named", c)
-		}
-	}
-	// intent 0015 S6, D7: ten capability rows, none mapped to a launch tool.
-	mustContainIn(t, runtimeBuilder+" Runtime Skill Shape", shape,
-		"one row per capability, `read`, `search`, `edit`, `shell`, `git`, `tracker`, `repository-host`, `memory`, `web`, `skills` (ten rows)",
-		"maps none to a launch tool",
-		"`<agent_dir>/gabo-cycle.<ext>` and `<agent_dir>/gabo-reviewer.<ext>`",
-		"only when the file carries a `gabo-version` line",
-		"every `main_session.skills` entry",
-	)
-	mustLackIn(t, runtimeBuilder+" Runtime Skill Shape", shape, "`web`, `skills`, `subagents`")
-	for _, s := range append(slices.Clone(agentSlots), engineSlot) {
-		if !strings.Contains(shape, "`{{"+s+"}}`") {
-			t.Errorf("## Runtime Skill Shape: does not say how to fill {{%s}}", s)
-		}
 	}
 }
 
@@ -154,18 +112,6 @@ func assertEngineConfigRule(t *testing.T, name, doc string, retired ...string) {
 	}
 }
 
-// The builder's engine-config rule is narrowed (intent 0004 S8, D7): no
-// install or upgrade, only the project-level keys gabo needs to operate.
-func TestRuntimeBuilderNarrowsTheEngineConfigRule(t *testing.T) {
-	t.Parallel()
-	doc := runtimeBuilderDoc(t)
-	assertEngineConfigRule(t, runtimeBuilder, doc,
-		"Never edit the engine's own config files, project or global",
-		"Never install, upgrade or configure the engine",
-	)
-	mustContain(t, doc, "Never install or upgrade the engine")
-}
-
 // A runtime skill the builder writes declares where its agent files keep
 // their skill list and name, in the forms gabo check reads (intent 0008 D1).
 func TestRuntimeBuilderTeachesAgentPlaces(t *testing.T) {
@@ -187,15 +133,9 @@ func TestRuntimeBuilderTeachesTheMainSessionMetadata(t *testing.T) {
 	t.Parallel()
 	mustContain(t, runtimeBuilderDoc(t),
 		"`metadata.main_session`",
-		"`kind: agent` with `config` (the project config files in resolution order) and `key` (the JSON key)",
-		"`kind: block` with `files` (the instructions files in resolution order)",
-		"`<agent_dir>/gabo-assistant.<ext>`",
-		"joined with \" or \"",
+		"`kind: agent` with `config` and `key`",
+		"`kind: block` with `files`",
 		"report that `<engine>` has no main-session entry",
-		"`! runtime <engine>: gabo-runtime-<engine> declares no metadata.main_session; main-session entry not checked for <engine> (flexible tier)`",
-		"`✗ <file>: gabo assistant entry missing for <engine>`",
-		"Main-Session Entry", "`main_session.template`", "`main_session.block`",
-		"removes the gabo entry of every other full-tier engine",
 	)
 }
 
@@ -212,69 +152,6 @@ func runtimeBuilderLine(t *testing.T, marker string) string {
 	return ""
 }
 
-// intent 0010 S5, D4 A: gabo init writes the engine config keys of the
-// full-tier engines; a builder-written runtime skill keeps writing its own
-// main-session key for kind: agent, the one exception (flexible tier, PRD
-// R32, TRD D28), and never removes another engine's key, which gabo init
-// removes.
-func TestRuntimeBuilderKeepsTheFlexibleTierKeyWrite(t *testing.T) {
-	t.Parallel()
-	rule := runtimeBuilderLine(t, "Engine config (intent 0004 S8, D7)")
-	for _, s := range []string{
-		"`gabo init` writes the engine config keys of the full-tier engines (intent 0010 S5)",
-		"step 6",
-	} {
-		if !strings.Contains(rule, s) {
-			t.Errorf("engine-config rule: missing %q", s)
-		}
-	}
-	step := runtimeBuilderLine(t, "6. **Main-session entry.**")
-	for _, s := range []string{
-		"the one key merged into the first existing file of `config`",
-		"the one exception to \"`gabo init` writes every engine config key\"",
-		"flexible tier", "PRD R32", "TRD D28", "intent 0010 D4",
-		"never removes Claude Code's `agent` key or OpenCode's `default_agent` key: `gabo init` removes them",
-	} {
-		if !strings.Contains(step, s) {
-			t.Errorf("step 6: missing %q", s)
-		}
-	}
-}
-
-// intent 0013 S4, S6: a builder-written runtime skill fills {{engine}} with
-// its own engine, builds its main-session entry when its engine is listed in
-// runtimes.assistant (keeping its own key write, intent 0010 D4) and never
-// removes a listed engine's entry, so rebuilds in either order keep both.
-func TestRuntimeBuilderBuildsEveryListedEntry(t *testing.T) {
-	t.Parallel()
-	step5 := runtimeBuilderLine(t, "5. **Spec agents.**")
-	for _, s := range []string{
-		"`gabo-engine: <engine>`",
-		"without its first two lines `gabo-version: …` and `gabo-engine: …` and the blank line after them",
-	} {
-		if !strings.Contains(step5, s) {
-			t.Errorf("step 5: missing %q", s)
-		}
-	}
-	step6 := runtimeBuilderLine(t, "6. **Main-session entry.**")
-	for _, s := range []string{
-		"When `<engine>` is listed in `runtimes.assistant` (one engine or a list, intent 0013 S4)",
-		"every other full-tier engine not listed in `runtimes.assistant`",
-		"never removes the entry of another engine listed in `runtimes.assistant`",
-		"with `runtimes.assistant: [claude, <engine>]`, rebuilding either engine first leaves both entries",
-		"keeps writing its own key while `<engine>` is listed (intent 0010 D4)",
-	} {
-		if !strings.Contains(step6, s) {
-			t.Errorf("step 6: missing %q", s)
-		}
-	}
-	mustContain(t, runtimeBuilderDoc(t),
-		"`{{engine}}` as `<engine>`, the engine as written in `gabo.yaml`",
-		"the main-session entry when `<engine>` is listed in `runtimes.assistant` and the removal of every other full-tier engine's gabo entry not listed in `runtimes.assistant`",
-	)
-	mustLackIn(t, runtimeBuilder, runtimeBuilderDoc(t), "When `runtimes.assistant` is `<engine>`")
-}
-
 // intent 0015 S6, D7: how the main session launches an agent is an engine
 // fact for the refusal and the probe, not a capability row.
 func TestRuntimeBuilderKeepsLaunchOutOfTheCapabilities(t *testing.T) {
@@ -282,7 +159,7 @@ func TestRuntimeBuilderKeepsLaunchOutOfTheCapabilities(t *testing.T) {
 	doc := runtimeBuilderDoc(t)
 	mustContainIn(t, runtimeBuilder, doc,
 		"how the main session launches an agent",
-		"is an engine fact for the refusal and the probe, not a capability row",
+		"no capability row (intent 0015 D7)",
 	)
 	mustLackIn(t, runtimeBuilder, doc, "the `subagents` row and the probe")
 }
@@ -294,18 +171,17 @@ func TestRuntimeBuilderKeepsLaunchOutOfTheCapabilities(t *testing.T) {
 // message lists.
 func TestRuntimeBuilderStopsOnlyOnTheThreeRejections(t *testing.T) {
 	t.Parallel()
-	step7 := runtimeBuilderLine(t, "7. **Check.**")
-	mustContainIn(t, runtimeBuilder+" step 7", step7,
+	step5 := runtimeBuilderLine(t, "5. **Check.**")
+	mustContainIn(t, runtimeBuilder+" step 5", step5,
 		"`^[a-z][a-z0-9-]*$`",
 		"lower case letters, digits and `-`, starting with a letter",
 		"the same name as in `gabo.yaml` and in `gabo-runtime-<engine>`",
 		"rejects the name as malformed",
 		"rejects the role (`runtimes.reviewer` accepts only `claude`, `codex`, `pi` and `opencode`)",
 		"rejects the skill (its message names `gabo-runtime-<engine>`)",
-		"keep the agent files and links, delete the stub, and write no runtime skill",
-		"fix every failure this build caused and rerun until it passes",
+		"fix every failure this change caused and rerun until it passes",
 	)
-	mustLackIn(t, runtimeBuilder+" step 7", step7,
+	mustLackIn(t, runtimeBuilder+" step 5", step5,
 		"the installed gabo accepts only the runtimes its message lists")
 }
 

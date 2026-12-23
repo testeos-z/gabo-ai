@@ -154,7 +154,7 @@ func TestCompatibilityPiSectionGrantsNameTheFourOutsidePaths(t *testing.T) {
 // against the installed versions, Pi 1.5.2 and gentle-pi 4.7.0, and dated.
 func TestRuntimePiSourcesAreCheckedAgainstTheInstalledVersions(t *testing.T) {
 	t.Parallel()
-	requireIn(t, runtimePi+" Sources", piSectionOf(t, runtimePiDoc(t), "## Sources"), []string{
+	requireIn(t, runtimePi+" Sources", readCatalog(t, "gabo-runtime-pi/references/sources.md"), []string{
 		"Checked 2026-11-13 against Pi 1.5.2 and the subagent package 4.7.0",
 		"memory package 0.7.0 `index.ts` `ENGRAM_TOOLS`",
 		"Pi 1.5.2 `dist/core/resource-loader.js` (line 130)",

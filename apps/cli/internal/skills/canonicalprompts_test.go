@@ -1,8 +1,6 @@
 package skills
 
 import (
-	"io/fs"
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -89,37 +87,6 @@ func TestCanonicalPromptForEveryRow(t *testing.T) {
 	}
 	if strings.HasPrefix(agentspec.PromptsDir, ".agents") {
 		t.Fatalf("PromptsDir %q is discovered by Pi as agents", agentspec.PromptsDir)
-	}
-}
-
-// TestCanonicalPromptEqualsTodaysRenderedBody is the S17 byte comparison:
-// for every row and engine, the canonical prompt with that engine's notes
-// applied equals the template as the runtime skill renders it today, once
-// P1 (skills line), P2 (engine word), P3 (reviewer path: since intent 0047 T20
-// the coder names `gabo reviewer head`, and its notes hold no path), P6
-// (unset turn limit line), P7 (stamp lines) and the identity (carried by the
-// agent file pointer) are taken out on both sides.
-func TestCanonicalPromptEqualsTodaysRenderedBody(t *testing.T) {
-	t.Parallel()
-	docs := embeddedByPath(t)
-	for e, r := range reviewerScripts {
-		if !strings.Contains(docs[r.doc], "`"+r.path+"`") {
-			t.Fatalf("%s: reviewer path of %s not in %s", e, r.path, r.doc)
-		}
-	}
-	for _, r := range promptRows(t) {
-		tpl := docs[path.Join(agentspec.Dir, r.template)]
-		b, err := fs.ReadFile(agents.FS(), r.prompt)
-		if err != nil {
-			t.Fatalf("%s: %v", r.id, err)
-		}
-		for _, e := range promptEngines {
-			want := renderToday(t, docs, tpl, r, e)
-			got := applyCanonical(t, string(b), r, e)
-			if got != want {
-				t.Errorf("%s on %s: canonical prompt differs from today's rendered body\n--- canonical\n%s\n--- today\n%s", r.id, e, got, want)
-			}
-		}
 	}
 }
 

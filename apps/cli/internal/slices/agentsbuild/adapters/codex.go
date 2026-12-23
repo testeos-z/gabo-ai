@@ -46,7 +46,7 @@ func (Codex) Render(a agentsbuild.Agent) ([]byte, []string, error) {
 	if !utf8.ValidString(a.Role) || !utf8.ValidString(a.Body) {
 		return nil, nil, errors.New("the role or the prompt is not valid UTF-8")
 	}
-	data, err := toml.Marshal(codexFile{Name: a.ID, Description: a.Role, Instructions: a.Body})
+	data, err := toml.Marshal(codexFile{Name: a.ID, Description: a.Role, Instructions: inlineBody(a, Codex{}.Engine())})
 	if err != nil {
 		return nil, nil, err
 	}

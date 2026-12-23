@@ -111,6 +111,13 @@ func TestAgentPlaceReadsAgentFiles(t *testing.T) {
 			wantSkills: []string{"gabo-pm", "gabo-memory"}, wantName: "gabo-pm",
 		},
 		{
+			// Intent 0047 S3 (amended, question 22): the renderer ends the pointer
+			// line with the skills part, so the prefix is not at the line's start.
+			name: "pointer line with the skills part at its end", skills: agentPlace{"line", "Skills:"}, own: agentPlace{"toml", "name"},
+			file:       "# gabo-version: 1.2.3\nname = \"gabo-pm\"\ndeveloper_instructions = \"\"\"\nYou are gabo-pm (PM). Engine: codex. Before any other step, read and follow .gabo/agents/gabo-pm.md. Skills: gabo-pm, gabo-memory.\n\"\"\"\n",
+			wantSkills: []string{"gabo-pm", "gabo-memory"}, wantName: "gabo-pm",
+		},
+		{
 			name: "no matching place", skills: agentPlace{"line", "Skills:"}, own: agentPlace{"toml", "name"},
 			file: "---\nname: gabo-pm\n---\nbody\n",
 		},

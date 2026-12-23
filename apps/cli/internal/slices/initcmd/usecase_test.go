@@ -77,6 +77,8 @@ func (m *memStore) Lstat(name string) (fs.FileMode, error) {
 
 func (m *memStore) RemoveAll(dir string) error {
 	m.Removed = append(m.Removed, dir)
+	// A removed file is itself an entry of the fake, not only a child of dir.
+	delete(m.Files, dir)
 	for name := range m.Files {
 		if strings.HasPrefix(name, dir+"/") {
 			delete(m.Files, name)
@@ -187,7 +189,7 @@ func TestOlderOrMissingStampRefreshesCatalog(t *testing.T) {
 			}
 			want := []string{
 				"catalog updated " + tt.before + " → 1.2.3",
-				"next: ask your agent to rebuild the agents, then run gabo check",
+				"next: run gabo check",
 			}
 			if hadConfig {
 				want = append(want, claudeBlock(tt.files)...)
@@ -279,7 +281,7 @@ func TestSameVersionDifferentContentRefreshesCatalog(t *testing.T) {
 			}
 			want := []string{
 				"catalog refreshed 1.2.3: content differs from the embedded catalog",
-				"next: ask your agent to rebuild the agents, then run gabo check",
+				"next: run gabo check",
 			}
 			if tt.files != nil {
 				want = append(want, claudeBlock(files)...)
@@ -472,8 +474,8 @@ func TestEngineStepRunsOnEveryPathWithConfig(t *testing.T) {
 		files   map[string]string
 		catalog []string
 	}{
-		{"missing stamp", map[string]string{config: cfgYAML}, []string{"catalog updated none → 1.2.3", "next: ask your agent to rebuild the agents, then run gabo check"}},
-		{"older stamp", map[string]string{config: cfgYAML, stamp: "1.2.2\n"}, []string{"catalog updated 1.2.2 → 1.2.3", "next: ask your agent to rebuild the agents, then run gabo check"}},
+		{"missing stamp", map[string]string{config: cfgYAML}, []string{"catalog updated none → 1.2.3", "next: run gabo check"}},
+		{"older stamp", map[string]string{config: cfgYAML, stamp: "1.2.2\n"}, []string{"catalog updated 1.2.2 → 1.2.3", "next: run gabo check"}},
 		{"current stamp", map[string]string{config: cfgYAML, stamp: "1.2.3\n", hashFile: catalogHash()}, []string{"catalog is current (1.2.3); nothing changed"}},
 	}
 	for _, tt := range tests {

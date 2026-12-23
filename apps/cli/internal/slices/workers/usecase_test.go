@@ -23,20 +23,19 @@ const testAgentsYAML = testHeader +
 	"    skills: [gabo-pm]\n" +
 	"    tools: [read]\n" +
 	"    launched_by: main-session\n" +
-	"    template: agents/gabo-pm.md\n" +
+	"    template: gabo-pm.md\n" +
 	"  - id: gabo-worker-design\n" +
 	"    role: Design worker.\n" +
 	"    skills: [gabo-profile-design]\n" +
 	"    tools: [read, search, edit, shell, skills]\n" +
 	"    launched_by: main-session\n" +
 	"    profile: design\n" +
-	"    template: agents/gabo-worker-profile.md\n" +
+	"    template: gabo-worker-profile.md\n" +
 	"main_session:\n" +
 	"  id: gabo-assistant\n" +
 	"  role: Main session.\n" +
 	"  skills: [gabo-assistant]\n" +
-	"  template: agents/gabo-assistant.md\n" +
-	"  block: agents/gabo-assistant-block.md\n"
+	"  template: gabo-assistant.md\n"
 
 const doneContract = "---\nname: x\n---\n## Done contract\n\n- `go test ./...` exits 0\n"
 
@@ -45,10 +44,6 @@ const doneContract = "---\nname: x\n---\n## Done contract\n\n- `go test ./...` e
 func newCatalog() *fakeCatalog {
 	return &fakeCatalog{files: fstest.MapFS{
 		testAgentsFile:                                        {Data: []byte(testAgentsYAML)},
-		"gabo-agent-templates/agents/gabo-pm.md":              {Data: []byte("pm\n")},
-		"gabo-agent-templates/agents/gabo-worker-profile.md":  {Data: []byte("You are {{id}}.\n")},
-		"gabo-agent-templates/agents/gabo-assistant.md":       {Data: []byte("assistant\n")},
-		"gabo-agent-templates/agents/gabo-assistant-block.md": {Data: []byte("block\n")},
 		"gabo-pm/SKILL.md":                                    {Data: []byte("---\nname: gabo-pm\n---\n")},
 		"gabo-assistant/SKILL.md":                             {Data: []byte("---\nname: gabo-assistant\n---\n")},
 		"gabo-profile-design/SKILL.md":                        {Data: []byte(doneContract)},

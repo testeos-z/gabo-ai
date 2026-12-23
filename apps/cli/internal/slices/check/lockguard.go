@@ -14,8 +14,9 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
-// NextLockBuild follows an agent file that has no lock row, differs from its
-// row or lacks its file (intent 0047 S16).
+// NextLockBuild follows an agent file that has no lock row or a lock row whose
+// file is gone (intent 0047 S16). A file that differs from its row has its own
+// step, nextMoveEdit.
 const NextLockBuild = "next: gabo agents build"
 
 // NextOrphan follows an engine agent file with no agents.yaml row (S16).
@@ -32,6 +33,11 @@ const NextPreLock = "next: gabo init --replace-prelock"
 // canonical prompts is not.
 var pointerRE = regexp.MustCompile(`Before any other step, read and follow ` + regexp.QuoteMeta(agentspec.PromptsDir) + `/\S+\.md, including its "Engine notes: `)
 
+// inlineRE is the identity line that starts an inline body (intent 0047 S3,
+// D12), with its blank line after it: a file whose pointer canary failed
+// carries the canonical prompt instead of the pointer, behind this line.
+var inlineRE = regexp.MustCompile(`(?m)^You are \S+ \([^\n]+\)\. Engine: (claude|codex|opencode|pi)\.(?: Skills: [^\n]+\.)?\n\n`)
+
 // readLock reads .gabo/agents.lock (intent 0047 S12). present is true only
 // for a lock that exists and parses: a project without one is judged by the
 // stamp rules alone, as before the lock, and an unreadable lock is one failed
@@ -42,12 +48,12 @@ func (u *UseCase) readLock(r *Report) (rows []agentslock.Row, present bool) {
 		return nil, false
 	}
 	if err != nil {
-		r.fail("✗ cannot read "+agentslock.Path+": "+err.Error(), NextLockBuild)
+		r.failAt(Finding{Piece: agentslock.Path}, "✗ cannot read "+agentslock.Path+": "+err.Error(), NextLockBuild)
 		return nil, false
 	}
 	rows, err = agentslock.Parse(b)
 	if err != nil {
-		r.fail("✗ "+err.Error(), NextLockBuild)
+		r.failAt(Finding{Piece: agentslock.Path}, "✗ "+err.Error(), NextLockBuild)
 		return nil, false
 	}
 	return rows, true
@@ -59,6 +65,17 @@ func lockedPaths(rows []agentslock.Row) map[string]bool {
 	out := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		out[row.Path] = true
+	}
+	return out
+}
+
+// lockedAgents is the set of "<engine> <agent id>" pairs a lock row covers.
+func lockedAgents(rows []agentslock.Row) map[string]bool {
+	out := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		if row.Agent != "-" {
+			out[row.Engine+" "+row.Agent] = true
+		}
 	}
 	return out
 }
@@ -87,9 +104,9 @@ func (u *UseCase) agentDirsOf(cfg config.Config) []agentDirOf {
 
 // gaboFile reports whether an agent file is gabo's: it has a lock row, or
 // carries a stamp of an old build, or the engine line of one, or the pointer
-// line of a rendered agent (intent 0047 S3, S16).
+// line or the inline identity line of a rendered agent (intent 0047 S3, S16).
 func gaboFile(b []byte, locked bool) bool {
-	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || pointerRE.Match(b)
+	return locked || versionLine(b) != "none" || engineLineRE.Match(b) || pointerRE.Match(b) || inlineRE.Match(b)
 }
 
 // checkLock is the single-list guard on the lock (intent 0047 S12, S16). An
@@ -137,14 +154,14 @@ func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row,
 						continue
 					}
 					if versionLine(b) != "none" {
-						r.fail("✗ "+file+": built before agents.lock", NextPreLock)
+						r.failAt(Finding{Engine: d.rt, Piece: file, Class: "pre-lock"}, "✗ "+file+": built before agents.lock", NextPreLock)
 						continue
 					}
-					r.fail(fmt.Sprintf("✗ %s: no lock row for agent %s (%s)", file, id, d.rt), NextLockBuild)
+					r.failAt(Finding{Engine: d.rt, Piece: file, Class: "no-row"}, fmt.Sprintf("✗ %s: no lock row for agent %s (%s)", file, id, d.rt), NextLockBuild)
 				case slices.Contains(formerAgentIDs, id):
 					// checkFormerAgents reports a former agent's file.
 				case gaboFile(b, locked):
-					r.fail("✗ orphan agent file: "+file, NextOrphan)
+					r.failAt(Finding{Engine: d.rt, Piece: file, Class: "orphan"}, "✗ orphan agent file: "+file, NextOrphan)
 				}
 			}
 		}
@@ -156,11 +173,11 @@ func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row,
 		b, err := fs.ReadFile(u.project, row.Path)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			r.fail("✗ "+row.Path+": lock row for "+row.Agent+" but no file", NextLockBuild)
+			r.failAt(Finding{Engine: row.Engine, Piece: row.Path, Class: "missing"}, "✗ "+row.Path+": lock row for "+row.Agent+" but no file", NextLockBuild)
 		case err != nil:
 			return fmt.Errorf("read %s: %w", row.Path, err)
 		case agentslock.Hash(b) != row.SHA256:
-			r.fail("✗ "+row.Path+": differs from its lock hash", NextLockBuild)
+			r.failAt(Finding{Engine: row.Engine, Piece: row.Path, Class: "edited"}, "✗ "+row.Path+": differs from its lock hash", nextMoveEdit(row.Agent))
 		}
 	}
 	return nil

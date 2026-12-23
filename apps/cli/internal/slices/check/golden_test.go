@@ -50,8 +50,8 @@ func TestCommandGolden(t *testing.T) {
 		// Spec 0014 S2: a spec skill missing, one listed twice and one not in
 		// the spec, in that order.
 		{name: "agent-skills-listed-twice", edit: map[string]string{
-			".gabo/skills/gabo-agent-templates/agents.yaml": strings.Replace(spec, "    template: agents/alpha.md\n",
-				"    template: agents/alpha.md\n    skills: [sk-a, sk-b]\n", 1),
+			".gabo/skills/gabo-agent-templates/agents.yaml": strings.Replace(spec, "    template: alpha.md\n",
+				"    template: alpha.md\n    skills: [sk-a, sk-b]\n", 1),
 			".gabo/skills/sk-a/SKILL.md": "---\nname: sk-a\n---\n",
 			".gabo/skills/sk-b/SKILL.md": "---\nname: sk-b\n---\n",
 			".claude/agents/alpha.md":    "---\nname: alpha\nmodel: inherit\nskills:\n  - sk-x\n  - sk-a\n  - sk-a\ngabo-version: 1.2.3\n---\nbody\n",
@@ -116,7 +116,7 @@ func TestCommandGolden(t *testing.T) {
 		tc{name: "agent-former-left", edit: map[string]string{".claude/agents/gabo-cycle.md": "---\nname: gabo-cycle\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"}},
 		tc{name: "main-session-cycle-link-missing", edit: mainSessionEdit(map[string]string{
 			".gabo/skills/gabo-agent-templates/agents.yaml": spec + "main_session:\n  id: gabo-assistant\n  role: assistant\n" +
-				"  skills: [gabo-assistant, gabo-cycle, gabo-wave-report]\n  template: agents/gabo-assistant.md\n  block: agents/gabo-assistant-block.md\n",
+				"  skills: [gabo-assistant, gabo-cycle, gabo-wave-report]\n  template: gabo-assistant.md\n",
 			".gabo/skills/gabo-runtime-claude/SKILL.md": "---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n  skill_dir: .claude/skills\n" +
 				"  agent_skills: frontmatter:skills\n  main_session:\n    kind: agent\n    config: [.claude/settings.json]\n    key: agent\n---\nbody\n",
 			".gabo/skills/gabo-cycle/SKILL.md":       "---\nname: gabo-cycle\n---\n",
@@ -198,10 +198,8 @@ func TestCommandGolden(t *testing.T) {
 func mainSessionEdit(extra map[string]string) map[string]string {
 	edit := map[string]string{
 		".gabo/skills/gabo-agent-templates/agents.yaml": spec + "main_session:\n  id: gabo-assistant\n  role: assistant\n" +
-			"  skills: [gabo-assistant]\n  template: agents/gabo-assistant.md\n  block: agents/gabo-assistant-block.md\n",
-		".gabo/skills/gabo-agent-templates/agents/gabo-assistant.md":       "gabo-version: {{gabo_version}}\n",
+			"  skills: [gabo-assistant]\n  template: gabo-assistant.md\n",
 		".gabo/agents/gabo-assistant.md":                                   "You assist.\n",
-		".gabo/skills/gabo-agent-templates/agents/gabo-assistant-block.md": assistantStart + "\n" + assistantEnd + "\n",
 		".gabo/skills/gabo-assistant/SKILL.md":                             "---\nname: gabo-assistant\n---\n",
 		".gabo/skills/gabo-runtime-claude/SKILL.md": strings.Replace(claudeSkill, "  agent_skills: frontmatter:skills\n",
 			"  agent_skills: frontmatter:skills\n  main_session:\n    kind: agent\n    config: [.claude/settings.json]\n    key: agent\n", 1),

@@ -119,6 +119,13 @@ type Settings struct {
 type Report struct {
 	Lines  []string
 	Failed bool
+	// Findings holds one record per failure or warning in Lines, in the same
+	// order (intent 0047 S20, D16). Lines stays the printed output.
+	Findings []Finding
+	// Judged is true when the agents, links, settings and main session were
+	// judged, which needs a valid project config (intent 0047 S20). Without
+	// one they are not judged, and gabo status reads their cells as not judged.
+	Judged bool
 }
 
 // UseCase runs the checks. It only reads.
@@ -130,6 +137,9 @@ type UseCase struct {
 	// locked holds the files a row of .gabo/agents.lock covers (intent 0047
 	// S12): their stamps are not compared and they are not pre-lock files.
 	locked map[string]bool
+	// lockedAgents holds "<engine> <agent id>" of each lock row (S16): an agent
+	// with a row and no file is the lock guard's finding, not checkAgents'.
+	lockedAgents map[string]bool
 }
 
 // NewUseCase wires the use case: project is rooted at the project directory
@@ -160,7 +170,9 @@ func (u *UseCase) Run() (Report, error) {
 	u.checkCatalogCopies(&r, stamp, hasStamp)
 	rows, present := u.readLock(&r)
 	u.locked = lockedPaths(rows)
+	u.lockedAgents = lockedAgents(rows)
 	if ok {
+		r.Judged = true
 		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
 			return Report{}, err
 		}
@@ -200,12 +212,31 @@ func (u *UseCase) Run() (Report, error) {
 	return r, nil
 }
 
-func (r *Report) fail(lines ...string) {
+func (r *Report) fail(lines ...string) { r.failAt(Finding{}, lines...) }
+
+// failAt records a failure that judges the engine and piece of f; lines[0] is
+// its text and its "next:" line, if any, is its next step.
+func (r *Report) failAt(f Finding, lines ...string) {
 	r.Failed = true
 	r.Lines = append(r.Lines, lines...)
+	if len(lines) == 0 {
+		return
+	}
+	f.Result = "fail"
+	f.Text = lines[0]
+	f.Next = nextOf(lines[0], lines[1:])
+	r.Findings = append(r.Findings, f)
 }
 
-func (r *Report) warn(line string) { r.Lines = append(r.Lines, "! "+line) }
+func (r *Report) warn(line string) { r.warnAt(Finding{}, line) }
+
+// warnAt records a warning that judges the engine and piece of f.
+func (r *Report) warnAt(f Finding, line string) {
+	r.Lines = append(r.Lines, "! "+line)
+	f.Result = "warn"
+	f.Text = "! " + line
+	r.Findings = append(r.Findings, f)
+}
 
 // checkFormer fails for each config location still under its name from
 // before the gabo-ai rename, with the rename to make, once per location. It
@@ -284,6 +315,7 @@ func (u *UseCase) checkConfig(r *Report) (config.Resolution, bool, error) {
 	if err := u.checkProfileScripts(r, projectPath, res.Config); err != nil {
 		return config.Resolution{}, false, err
 	}
+	checkProfilesSet(r, res.Config)
 	if err := u.checkProjectLimits(r, projectPath); err != nil {
 		return config.Resolution{}, false, err
 	}
@@ -413,7 +445,11 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 			}
 			names := files[id]
 			if len(names) == 0 {
-				r.fail("✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)
+				// A locked agent with no file is judged once, by the lock guard
+				// (lock row but no file), so one missing file is one finding.
+				if !u.lockedAgents[rt+" "+id] {
+					r.failAt(Finding{Engine: rt, Class: "missing"}, "✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)
+				}
 				continue
 			}
 			for _, name := range names {

@@ -3,6 +3,8 @@
 package adapters
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -26,6 +28,22 @@ func Renderers() []agentsbuild.Renderer {
 	return out
 }
 
+// inlineBody is the body an engine file gets for a.Body. An inline agent
+// (intent 0047 S3, D12) starts with one identity line, the id, role and engine
+// and, when the engine does not preload them, the skills, then one blank line
+// and the canonical prompt of a.Body byte for byte. A pointer agent is
+// returned as it is.
+func inlineBody(a agentsbuild.Agent, e agentsbuild.Engine) string {
+	if a.Mode != agentslock.Inline {
+		return a.Body
+	}
+	line := fmt.Sprintf("You are %s (%s). Engine: %s.", a.ID, a.Role, e.Name)
+	if !e.SkillsInHeader && len(a.Skills) > 0 {
+		line += " Skills: " + strings.Join(a.Skills, ", ") + "."
+	}
+	return line + "\n\n" + a.Body
+}
+
 // Disk writes into the project at Root and never outside it, not even through
 // a symlinked directory.
 type Disk struct{ Root string }
@@ -43,15 +61,47 @@ func (d Disk) Link(name, target string) error {
 }
 
 // Remove deletes the entry at name inside the project. A symlink there is
-// removed itself, never its target, and a path out of the project through
-// ".." or a symlinked directory is refused.
+// removed itself, never its target, a directory is refused even when empty,
+// and a path out of the project through ".." or a symlinked directory is
+// refused.
 func (d Disk) Remove(name string) error {
 	root, err := os.OpenRoot(d.Root)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
+	info, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("%s is a directory; the build removes files and links only", name)
+	}
 	return root.Remove(name)
+}
+
+// Read returns what name holds without following a final symlink: a link is
+// its target and no bytes. A path through a symlinked directory is refused by
+// the root, so nothing outside the project is read.
+func (d Disk) Read(name string) (agentsbuild.Node, error) {
+	root, err := os.OpenRoot(d.Root)
+	if err != nil {
+		return agentsbuild.Node{}, err
+	}
+	defer root.Close()
+	info, err := root.Lstat(name)
+	if err != nil {
+		return agentsbuild.Node{}, err
+	}
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		target, err := root.Readlink(name)
+		return agentsbuild.Node{Link: target}, err
+	case info.IsDir():
+		return agentsbuild.Node{Dir: true}, nil
+	}
+	data, err := root.ReadFile(name)
+	return agentsbuild.Node{Data: data}, err
 }
 
 // NewLock returns the lock store of the project at root, confined like Disk.
