@@ -36,6 +36,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo reviewer head` | full | full | full | full |
 | `gabo reviewer checks new` | full | full | full | full |
 | `gabo reviewer checks list` | full | full | full | full |
+| `gabo status` | full | full | full | full |
 | `gabo version` | full | full | full | full |
 | `gabo worker add` | full | full | full | full |
 | `gabo worker list` | full | full | full | full |
