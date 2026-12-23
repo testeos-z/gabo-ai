@@ -138,10 +138,16 @@ func (f fixture) projectText(t *testing.T) string {
 	return string(b)
 }
 
-// S8: one Enter answers yes to the combined question; both answers are stored
-// where D2 says (star in the user layer, badge in gabo.yaml), the gabo.yaml
-// comment and repo name survive, and the star and the badge pull request run.
-func TestEnterAnswersYesAndRecordsEachWhereD2Says(t *testing.T) {
+// starQuestion is the one question, about the star only (issue #1584).
+const starQuestion = "Star testeos-z/gabo-ai with gh? [Y/n] "
+
+// optOut is the key that turns the badge off, as every message names it.
+const optOut = "`discoverability.badge: no`"
+
+// S8, S10 as amended by issue #1584: one Enter answers the star question,
+// which does not name the badge; the badge pull request opens without a
+// question and gabo.yaml keeps its bytes.
+func TestEnterStarsAndTheBadgeOpensWithoutAQuestion(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, true)
 	var out bytes.Buffer
@@ -149,11 +155,11 @@ func TestEnterAnswersYesAndRecordsEachWhereD2Says(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if star, badge := f.answers(t); star != "yes" || badge != "yes" {
-		t.Fatalf("star %q badge %q; want yes and yes", star, badge)
+	if out.String() != starQuestion {
+		t.Errorf("asked %q; want only %q", out.String(), starQuestion)
 	}
-	if !strings.Contains(out.String(), "[Y/n]") {
-		t.Errorf("question not asked:\n%s", out.String())
+	if star, badge := f.answers(t); star != "yes" || badge != "" {
+		t.Fatalf("star %q badge %q; want yes and no badge answer", star, badge)
 	}
 	if n := f.gh.has("api -X PUT /user/starred/testeos-z/gabo-ai"); n != 1 {
 		t.Errorf("star calls = %d; want 1", n)
@@ -161,49 +167,137 @@ func TestEnterAnswersYesAndRecordsEachWhereD2Says(t *testing.T) {
 	if n := f.host.has("pr create"); n != 1 {
 		t.Errorf("pr create calls = %d; want 1", n)
 	}
-	if text := f.projectText(t); !strings.Contains(text, "# owner comment") || !strings.Contains(text, "name: testeos-z/gabo-ai") {
-		t.Errorf("gabo.yaml lost content:\n%s", text)
+	if text := f.projectText(t); text != projectYAML {
+		t.Errorf("gabo.yaml changed:\n%s", text)
 	}
-	if !strings.Contains(strings.Join(lines, "\n"), "pull/9") {
-		t.Errorf("lines do not name the pull request: %q", lines)
+	if text := strings.Join(lines, "\n"); !strings.Contains(text, "pull/9") || !strings.Contains(text, optOut) {
+		t.Errorf("lines do not name the pull request and the opt-out: %q", lines)
 	}
 }
 
-// S8: a second setup asks nothing already answered and repeats no action.
-func TestSecondRunAsksNothingAlreadyAnswered(t *testing.T) {
+// S8, issue #1584: a second run asks nothing, and a badge pull request in any
+// state, closed included, opens no other.
+func TestSecondRunAsksNothingAndOpensNoOtherPullRequest(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, true)
-	if _, err := f.discovery("\n", true, io.Discard).Run(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	f.gh, f.host = &scriptRunner{}, badgeHost(nil)
-	var out bytes.Buffer
-	lines, err := f.discovery("\n", true, &out).Run(context.Background())
-	if err != nil || len(lines) != 0 || out.Len() != 0 {
-		t.Fatalf("second run: lines %q, output %q, err %v", lines, out.String(), err)
-	}
-	if n := f.gh.count() + f.host.count(); n != 0 {
-		t.Fatalf("second run made %d calls; want none", n)
+	for _, state := range []string{"OPEN", "MERGED", "CLOSED"} {
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, true)
+			if _, err := f.discovery("\n", true, io.Discard).Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			f.gh = &scriptRunner{}
+			f.host = &scriptRunner{reply: func([]string) (string, error) { return `[{"number":9,"state":"` + state + `"}]`, nil }}
+			var out bytes.Buffer
+			if _, err := f.discovery("\n", true, &out).Run(context.Background()); err != nil || out.Len() != 0 {
+				t.Fatalf("second run asked %q, err %v", out.String(), err)
+			}
+			if n := f.gh.count(); n != 0 {
+				t.Errorf("second run made %d star calls; want none", n)
+			}
+			if f.host.count() != 1 || f.host.has("pr list") != 1 {
+				t.Errorf("host calls %q; want only the pull request lookup", f.host.calls)
+			}
+		})
 	}
 }
 
-// S11: a no is recorded for both parts, nothing is starred or edited, and the
-// question never repeats.
-func TestNoRecordsNoAndNeverRepeats(t *testing.T) {
+// S9, S11: a no to the star is recorded and never repeats; it says nothing
+// about the badge, which still opens.
+func TestNoToTheStarIsRecordedAndLeavesTheBadgeAlone(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, true)
 	if _, err := f.discovery("n\n", true, io.Discard).Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if star, badge := f.answers(t); star != "no" || badge != "no" {
-		t.Fatalf("star %q badge %q; want no and no", star, badge)
+	if star, badge := f.answers(t); star != "no" || badge != "" {
+		t.Fatalf("star %q badge %q; want no and no badge answer", star, badge)
 	}
-	if n := f.gh.count() + f.host.count(); n != 0 {
-		t.Fatalf("a no made %d calls; want none", n)
+	if n := f.gh.count(); n != 0 {
+		t.Fatalf("a no made %d star calls; want none", n)
+	}
+	if n := f.host.has("pr create"); n != 1 {
+		t.Errorf("pr create calls = %d; want 1", n)
 	}
 	var out bytes.Buffer
 	if _, err := f.discovery("", true, &out).Run(context.Background()); err != nil || out.Len() != 0 {
 		t.Fatalf("question repeated: %q, %v", out.String(), err)
+	}
+}
+
+// writeProject replaces gabo.yaml with text.
+func (f fixture) writeProject(t *testing.T, text string) {
+	t.Helper()
+	if err := os.WriteFile(f.projectFile(), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Issue #1584: discoverability.badge no opens nothing and prints nothing; a
+// yes recorded by an earlier release still opens the pull request.
+func TestRecordedBadgeAnswerKeepsItsMeaning(t *testing.T) {
+	t.Parallel()
+	for value, want := range map[string]int{"no": 0, `"no"`: 0, "yes": 1, `"yes"`: 1} {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, true)
+			text := projectYAML + "discoverability:\n  badge: " + value + "\n"
+			f.writeProject(t, text)
+			d := f.discovery("", false, io.Discard)
+			d.UserConfig = "" // no star part, so every line is about the badge
+			lines, err := d.Run(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := f.host.has("pr create"); n != want {
+				t.Errorf("pr create calls = %d; want %d", n, want)
+			}
+			if want == 0 && (f.host.count() != 0 || len(lines) != 0) {
+				t.Errorf("a no made calls %q and printed %q; want none", f.host.calls, lines)
+			}
+			if f.projectText(t) != text {
+				t.Errorf("gabo.yaml changed")
+			}
+		})
+	}
+}
+
+// Issue #1584: the badge needs repo.name and repo.integration_branch.
+func TestBadgeNeedsTheRepositoryAndItsIntegrationBranch(t *testing.T) {
+	t.Parallel()
+	for name, text := range map[string]string{
+		"no name":   "version: 1\nrepo:\n  integration_branch: dev\n",
+		"no branch": "version: 1\nrepo:\n  name: o/r\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, true)
+			f.writeProject(t, text)
+			if _, err := f.discovery("", false, io.Discard).Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if n := f.host.count(); n != 0 {
+				t.Errorf("made %d host calls; want none", n)
+			}
+		})
+	}
+}
+
+// Issue #1584: with CI set nothing is opened, at a terminal or not.
+func TestCIOpensNothing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, true)
+	d := f.discovery("\n", false, io.Discard)
+	d.CI = true
+	lines, err := d.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := f.gh.count() + f.host.count(); n != 0 {
+		t.Errorf("CI made %d calls; want none", n)
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "badge") {
+		t.Errorf("CI printed a badge line: %q", lines)
 	}
 }
 
@@ -217,6 +311,9 @@ func TestInvalidReplyRecordsNothing(t *testing.T) {
 	}
 	if star, badge := f.answers(t); star != "" || badge != "" {
 		t.Fatalf("invalid reply recorded star %q badge %q", star, badge)
+	}
+	if n := f.host.has("pr create"); n != 1 {
+		t.Errorf("pr create calls = %d; want 1: the star reply does not decide the badge", n)
 	}
 	if !strings.Contains(strings.Join(lines, "\n"), "nothing recorded") {
 		t.Errorf("lines %q do not say nothing was recorded", lines)
@@ -246,40 +343,34 @@ func TestAnswerAllowedOnlyAtATerminalWithoutCIOrYes(t *testing.T) {
 	}
 }
 
-// S8, S9, S10, S11 guard: each non-interactive case counts as no answer, so
-// nothing is recorded, nothing is starred and no pull request is opened, even
-// when the input would answer yes.
-func TestNonInteractiveRunCountsAsNoAnswer(t *testing.T) {
+// S8, S9, S11 guard: a run without a terminal answer records and stars
+// nothing, even when the input would answer yes; the badge pull request does
+// not depend on that answer (issue #1584).
+func TestNonInteractiveRunStarsNothingAndOpensTheBadge(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"no TTY", "CI set", "--yes", "piped stdin"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			f := newFixture(t, true)
-			before := f.projectText(t)
-			var out bytes.Buffer
-			lines, err := f.discovery("\n", false, &out).Run(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.Contains(out.String(), "[Y/n]") {
-				t.Errorf("question asked without a terminal: %q", out.String())
-			}
-			if star, badge := f.answers(t); star != "" || badge != "" {
-				t.Errorf("recorded star %q badge %q", star, badge)
-			}
-			if n := f.gh.count() + f.host.count(); n != 0 {
-				t.Errorf("made %d calls; want none", n)
-			}
-			if _, err := os.Stat(f.user); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("user layer written: %v", err)
-			}
-			if f.projectText(t) != before {
-				t.Errorf("gabo.yaml changed")
-			}
-			if !strings.Contains(strings.Join(lines, "\n"), "not asked") {
-				t.Errorf("lines %q do not say the question was not asked", lines)
-			}
-		})
+	f := newFixture(t, true)
+	var out bytes.Buffer
+	lines, err := f.discovery("\n", false, &out).Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("question asked without a terminal: %q", out.String())
+	}
+	if n := f.gh.count(); n != 0 {
+		t.Errorf("made %d star calls; want none", n)
+	}
+	if n := f.host.has("pr create"); n != 1 {
+		t.Errorf("pr create calls = %d; want 1", n)
+	}
+	if _, err := os.Stat(f.user); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("user layer written: %v", err)
+	}
+	if f.projectText(t) != projectYAML {
+		t.Errorf("gabo.yaml changed")
+	}
+	if text := strings.Join(lines, "\n"); !strings.Contains(text, "star question not asked") || !strings.Contains(text, optOut) {
+		t.Errorf("lines %q do not say the star was not asked and how to refuse the badge", lines)
 	}
 }
 
@@ -338,11 +429,34 @@ func TestWithoutGaboYamlTheQuestionWaits(t *testing.T) {
 	}
 }
 
+// A user config that cannot be read fails the star part only: the badge still
+// opens and the error is returned.
+func TestUnreadableUserConfigStillOpensTheBadge(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, true)
+	if err := os.MkdirAll(f.user, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.discovery("\n", true, io.Discard).Run(context.Background()); err == nil {
+		t.Error("Run() = nil error; want the user config error")
+	}
+	if n := f.host.has("pr create"); n != 1 {
+		t.Errorf("pr create calls = %d; want 1", n)
+	}
+}
+
 // runInitWithDiscovery runs init on a project with gabo.yaml and returns its output.
 func runInitWithDiscovery(t *testing.T, args []string, in string, interactive bool) (string, fixture, error) {
 	t.Helper()
+	return runInitOnHost(t, args, in, interactive, badgeHost(nil))
+}
+
+// runInitOnHost is runInitWithDiscovery with the fake repository host given.
+func runInitOnHost(t *testing.T, args []string, in string, interactive bool, host *scriptRunner) (string, fixture, error) {
+	t.Helper()
 	userEngineDirs(t)
 	f := newFixture(t, false)
+	f.host = host
 	if err := os.WriteFile(f.projectFile(), []byte(projectYAML+"runtimes:\n  coder: claude\n  reviewer: claude\n  assistant: claude\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -373,13 +487,14 @@ func TestInitAsksTheQuestionAfterTheExistingLines(t *testing.T) {
 	if catalogAt < 0 || questionAt <= catalogAt {
 		t.Fatalf("question not after the catalog lines:\n%s", out)
 	}
-	if star, badge := f.answers(t); star != "yes" || badge != "yes" {
-		t.Fatalf("star %q badge %q; want yes and yes", star, badge)
+	if star, badge := f.answers(t); star != "yes" || badge != "" {
+		t.Fatalf("star %q badge %q; want yes and no badge answer", star, badge)
 	}
 }
 
-// S11 guard: --yes counts as no answer through the command.
-func TestInitYesFlagNeverAsksOrWrites(t *testing.T) {
+// S11 guard: --yes counts as no answer to the star question; the badge pull
+// request opens (issue #1584).
+func TestInitYesFlagAsksNothingAndOpensTheBadge(t *testing.T) {
 	out, f, err := runInitWithDiscovery(t, []string{"--yes"}, "\n", true)
 	if err != nil {
 		t.Fatalf("init: %v\n%s", err, out)
@@ -390,7 +505,22 @@ func TestInitYesFlagNeverAsksOrWrites(t *testing.T) {
 	if star, badge := f.answers(t); star != "" || badge != "" {
 		t.Fatalf("--yes recorded star %q badge %q", star, badge)
 	}
-	if n := f.gh.count() + f.host.count(); n != 0 {
-		t.Fatalf("--yes made %d calls; want none", n)
+	if n := f.gh.count(); n != 0 {
+		t.Fatalf("--yes made %d star calls; want none", n)
+	}
+	if n := f.host.has("pr create"); n != 1 || !strings.Contains(out, optOut) {
+		t.Fatalf("pr create calls = %d; want 1 and the opt-out in the output:\n%s", n, out)
+	}
+}
+
+// Issue #1584: a failed badge call prints the line to add by hand and init
+// still succeeds.
+func TestInitBadgeFailureKeepsTheExitCode(t *testing.T) {
+	out, _, err := runInitOnHost(t, nil, "", false, badgeHost(errors.New("gh: not logged in")))
+	if err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, discoverability.BadgeLine) {
+		t.Fatalf("output does not print the badge line:\n%s", out)
 	}
 }

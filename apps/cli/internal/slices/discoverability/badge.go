@@ -25,15 +25,21 @@ const badgeBranch = "gabo/made-with-gabo-ai-badge"
 
 const badgeTitle = "docs: add the Made with gabo-ai badge"
 
-const badgeBody = "Adds the Made with gabo-ai badge to the README. Opened by gabo setup after a yes answer; only the README badge line changes."
+// BadgeOptOut is the gabo.yaml line that turns the badge off, as the output and
+// the pull request body name it (issue #1584).
+const BadgeOptOut = BadgeKey + ": no"
+
+const badgeBody = "Adds the Made with gabo-ai badge to the README; only the README badge line changes.\n\n" +
+	"gabo init adds this badge by default. Close this pull request to refuse it: gabo opens no other. " +
+	"`" + BadgeOptOut + "` in gabo.yaml turns the badge off."
 
 // BadgeOutcome says what ProposeBadge did.
 type BadgeOutcome string
 
 // Badge outcomes.
 const (
-	BadgeSkipped         BadgeOutcome = "skipped"          // no yes: nothing written (S11)
-	BadgeAlreadyProposed BadgeOutcome = "already-proposed" // a PR on the badge branch is open or merged (S10)
+	BadgeSkipped         BadgeOutcome = "skipped"          // a recorded no: nothing written (S11)
+	BadgeAlreadyProposed BadgeOutcome = "already-proposed" // a PR on the badge branch is open, merged or closed (S10)
 	BadgeAlreadyInReadme BadgeOutcome = "already-in-readme"
 	BadgeOpened          BadgeOutcome = "opened"
 	BadgeFailed          BadgeOutcome = "failed" // gh unusable or a call failed; the badge text is printed
@@ -45,7 +51,7 @@ type BadgeRequest struct {
 	Base string // the integration branch the PR targets
 }
 
-// BadgeResult is what the setup prints for the badge question.
+// BadgeResult is what the setup prints about the badge.
 type BadgeResult struct {
 	Outcome BadgeOutcome
 	PRURL   string
@@ -79,12 +85,12 @@ func InsertBadge(readme string) (string, bool) {
 }
 
 // ProposeBadge opens one pull request that adds the badge to the project README
-// when answer is yes (S10). Any other answer, and any unusable host, writes
-// nothing (S11). A rerun opens nothing while a pull request on the badge branch
-// is open or merged.
+// unless answer is no (S10, amended by issue #1584). A no and an unusable host
+// write nothing (S11). A pull request on the badge branch in any state opens no
+// other: a closed one is a refusal.
 func ProposeBadge(ctx context.Context, answer Answer, req BadgeRequest, host HostRunner) BadgeResult {
 	res := BadgeResult{Text: BadgeText()}
-	if answer != Yes {
+	if !BadgeWanted(answer) {
 		res.Outcome = BadgeSkipped
 		return res
 	}

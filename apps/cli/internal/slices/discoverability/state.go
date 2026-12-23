@@ -1,6 +1,7 @@
-// Package discoverability asks once whether to star the repository and add
-// the project badge (intent 0037 S8, D1, D2). The state machine is pure; the
-// ports for gh and the repository host live in ports.go.
+// Package discoverability asks once whether to star the repository and adds
+// the project badge by default (intent 0037 S8, S10, amended by issue #1584).
+// The answers are pure; the ports for gh and the repository host live in
+// ports.go.
 package discoverability
 
 import (
@@ -19,7 +20,8 @@ const (
 )
 
 // Where the answers are stored (D2): the person answer in the user layer, the
-// project answer in gabo.yaml.
+// project answer in gabo.yaml. gabo init records only the star answer; the
+// project writes the badge key itself.
 const (
 	StarKey  = "discoverability.star"
 	BadgeKey = "discoverability.badge"
@@ -28,44 +30,22 @@ const (
 // ErrInvalidReply is returned for a reply that is neither yes, no nor blank.
 var ErrInvalidReply = errors.New("reply must be yes, no or Enter")
 
-// State holds the two recorded answers.
-type State struct {
-	Star  Answer
-	Badge Answer
-}
+// AskStar reports whether the star question is asked: only while no answer is
+// recorded.
+func AskStar(recorded Answer) bool { return recorded == Unanswered }
 
-// Question is the one combined question; each field says whether that part is
-// asked. Both parts share one reply.
-type Question struct {
-	Star  bool
-	Badge bool
-}
+// BadgeWanted reports whether the project takes the badge: always, unless the
+// recorded answer is no.
+func BadgeWanted(recorded Answer) bool { return recorded != No }
 
-// NextQuestion returns the question to ask and false when nothing is asked.
-// Only absent answers are asked.
-func NextQuestion(s State) (Question, bool) {
-	q := Question{Star: s.Star == Unanswered, Badge: s.Badge == Unanswered}
-	return q, q.Star || q.Badge
-}
-
-// Apply records reply for the asked parts that are still unanswered. A blank
-// reply is yes. Any other reply that is not yes or no returns ErrInvalidReply
-// and the state is unchanged.
-func (s State) Apply(q Question, reply string) (State, error) {
-	var answer Answer
+// ParseReply reads the reply to the star question. A blank reply is yes. Any
+// other reply that is not yes or no returns ErrInvalidReply.
+func ParseReply(reply string) (Answer, error) {
 	switch strings.ToLower(strings.TrimSpace(reply)) {
 	case "", "y", "yes":
-		answer = Yes
+		return Yes, nil
 	case "n", "no":
-		answer = No
-	default:
-		return s, ErrInvalidReply
+		return No, nil
 	}
-	if q.Star && s.Star == Unanswered {
-		s.Star = answer
-	}
-	if q.Badge && s.Badge == Unanswered {
-		s.Badge = answer
-	}
-	return s, nil
+	return Unanswered, ErrInvalidReply
 }

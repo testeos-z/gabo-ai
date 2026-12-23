@@ -81,12 +81,23 @@ func happyHost() *scriptedHost {
 	}}
 }
 
-func TestProposeBadgeYesOpensOneBranchAndOnePR(t *testing.T) {
+// Issue #1584: an absent answer opens the pull request like a recorded yes.
+func TestProposeBadgeOpensOneBranchAndOnePRByDefault(t *testing.T) {
 	t.Parallel()
+	for _, answer := range []Answer{Unanswered, Yes} {
+		t.Run("answer "+string(answer), func(t *testing.T) {
+			t.Parallel()
+			assertOpensOnePR(t, answer)
+		})
+	}
+}
+
+func assertOpensOnePR(t *testing.T, answer Answer) {
+	t.Helper()
 	host := happyHost()
-	res := ProposeBadge(context.Background(), Yes, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
+	res := ProposeBadge(context.Background(), answer, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
 	if res.Err != nil || res.Outcome != BadgeOpened {
-		t.Fatalf("ProposeBadge(yes) = %+v; want opened", res)
+		t.Fatalf("ProposeBadge(%q) = %+v; want opened", answer, res)
 	}
 	if res.PRURL != "https://github.com/acme/project/pull/9" {
 		t.Errorf("PRURL = %q", res.PRURL)
@@ -115,9 +126,25 @@ func TestProposeBadgeYesOpensOneBranchAndOnePR(t *testing.T) {
 	}
 }
 
-func TestProposeBadgeRerunOpensNothingWhilePROpenOrMerged(t *testing.T) {
+// Issue #1584: the pull request body says the badge is a default, that closing
+// the pull request refuses it, and which key turns it off.
+func TestBadgeBodyNamesTheDefaultAndTheOptOut(t *testing.T) {
 	t.Parallel()
-	for _, state := range []string{"OPEN", "MERGED"} {
+	for _, part := range []string{"gabo init adds this badge by default", "Close this pull request to refuse it", "`discoverability.badge: no`", "gabo.yaml"} {
+		if !strings.Contains(badgeBody, part) {
+			t.Errorf("badgeBody misses %q: %q", part, badgeBody)
+		}
+	}
+	if strings.Contains(badgeBody, "yes answer") {
+		t.Errorf("badgeBody still names a yes answer: %q", badgeBody)
+	}
+}
+
+// A closed pull request is a refusal (issue #1584), so every state blocks a
+// second one.
+func TestProposeBadgeRerunOpensNothingWhateverThePRState(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"OPEN", "MERGED", "CLOSED"} {
 		host := happyHost()
 		base := host.respond
 		host.respond = func(args []string) (string, error) {
@@ -130,23 +157,24 @@ func TestProposeBadgeRerunOpensNothingWhilePROpenOrMerged(t *testing.T) {
 		if res.Err != nil || res.Outcome != BadgeAlreadyProposed {
 			t.Errorf("%s: ProposeBadge = %+v; want already-proposed", state, res)
 		}
+		if list := strings.Join(host.calls[0], " "); !strings.Contains(list, "--state all") || !strings.Contains(list, "--head "+badgeBranch) {
+			t.Errorf("%s: the lookup does not read every state of the badge branch: %q", state, list)
+		}
 		if w := host.writes(); len(w) != 0 {
 			t.Errorf("%s: rerun wrote %q", state, w)
 		}
 	}
 }
 
-func TestProposeBadgeNoWriteWithoutYes(t *testing.T) {
+func TestProposeBadgeNoMakesNoCall(t *testing.T) {
 	t.Parallel()
-	for _, answer := range []Answer{No, Unanswered} {
-		host := happyHost()
-		res := ProposeBadge(context.Background(), answer, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
-		if len(host.calls) != 0 {
-			t.Errorf("answer %q: host called %q; want no call", answer, host.calls)
-		}
-		if res.Outcome != BadgeSkipped || res.Text != BadgeText() {
-			t.Errorf("answer %q: result %+v; want skipped with badge text", answer, res)
-		}
+	host := happyHost()
+	res := ProposeBadge(context.Background(), No, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
+	if len(host.calls) != 0 {
+		t.Errorf("host called %q; want no call", host.calls)
+	}
+	if res.Outcome != BadgeSkipped {
+		t.Errorf("result %+v; want skipped", res)
 	}
 }
 
