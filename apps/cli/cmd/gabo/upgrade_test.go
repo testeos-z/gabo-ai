@@ -46,6 +46,15 @@ func upgradeProject(t *testing.T, engine string) string {
 	sandbox := t.TempDir()
 	project := filepath.Join(sandbox, "project")
 	copyTree(t, fixtureDir, project)
+	isolateHome(t, sandbox)
+	t.Setenv("GABO_ENGINE", engine)
+	t.Chdir(project)
+	return project
+}
+
+// isolateHome points HOME and the XDG dirs into sandbox.
+func isolateHome(t *testing.T, sandbox string) {
+	t.Helper()
 	home := filepath.Join(sandbox, "home")
 	if err := os.Mkdir(home, 0o755); err != nil {
 		t.Fatal(err)
@@ -54,9 +63,88 @@ func upgradeProject(t *testing.T, engine string) string {
 	for _, name := range []string{"XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"} {
 		t.Setenv(name, filepath.Join(home, name))
 	}
-	t.Setenv("GABO_ENGINE", engine)
+}
+
+// freshProject is a new project with only the fixture's project config: no
+// agent files and no catalog copy, so init builds everything.
+func freshProject(t *testing.T) string {
+	t.Helper()
+	sandbox := t.TempDir()
+	project := filepath.Join(sandbox, "project")
+	if err := os.Mkdir(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config, err := os.ReadFile(filepath.Join(fixtureDir, "gabo.yaml"+fixtureSuffix))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "gabo.yaml"), config, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	isolateHome(t, sandbox)
+	t.Setenv("GABO_ENGINE", "claude")
 	t.Chdir(project)
 	return project
+}
+
+// Intent 0047 S1 and S3 (amended, question 22): a freshly built project passes the
+// agent skill check on all four engines. Each engine's file names the skills of
+// the gabo-pm agent in the place its runtime skill declares. A negative control
+// edits one file and expects the check to name the dropped skill, so a silent
+// check cannot pass the test.
+func TestFreshBuildPassesTheSkillCheckOnEveryEngine(t *testing.T) {
+	project := freshProject(t)
+	// init exits 1 here: the slot adapter folders the config names are absent from this
+	// fresh project (the owner's files, not built by init). This test judges only the
+	// agent files init must have built.
+	_, _ = runUpgrade(t, "", "init")
+	files := map[string]string{
+		"claude":   ".claude/agents/gabo-pm.md",
+		"codex":    ".codex/agents/gabo-pm.toml",
+		"opencode": ".opencode/agents/gabo-pm.md",
+		"pi":       ".pi/agents/gabo-pm.md",
+	}
+	// The dropped skill: the Claude file lists skills in its header, the other
+	// three name them on the pointer line.
+	drops := map[string]string{
+		"claude":   "\n  - gabo-memory",
+		"codex":    ", gabo-memory",
+		"opencode": ", gabo-memory",
+		"pi":       ", gabo-memory",
+	}
+	for _, engine := range []string{"claude", "codex", "opencode", "pi"} {
+		rel := files[engine]
+		b, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatalf("%s: init built no agent file %s: %v", engine, rel, err)
+		}
+		if !strings.Contains(string(b), "gabo-memory") {
+			t.Fatalf("%s: %s names no gabo-memory skill to drop", engine, rel)
+		}
+	}
+	out, _ := runUpgrade(t, "", "check")
+	for _, engine := range []string{"claude", "codex", "opencode", "pi"} {
+		for _, l := range findingLines(out) {
+			if strings.Contains(l, "("+engine+"): skill ") {
+				t.Errorf("fresh build, %s: %s", engine, l)
+			}
+		}
+	}
+	for engine, rel := range files {
+		path := filepath.Join(project, filepath.FromSlash(rel))
+		b, _ := os.ReadFile(path)
+		edited := strings.Replace(string(b), drops[engine], "", 1)
+		if err := os.WriteFile(path, []byte(edited), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := runUpgrade(t, "", "check")
+		if want := "✗ agent gabo-pm (" + engine + "): skill gabo-memory missing"; !strings.Contains(out, want) {
+			t.Errorf("negative control, %s: check did not name the dropped skill (want %q)\n%s", engine, want, out)
+		}
+		if err := os.WriteFile(path, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // fixtureSuffix marks a fixture file whose real name the reviewer treats as
