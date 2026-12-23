@@ -64,14 +64,18 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 			m.Set.Files = append(m.Set.Files, f)
 			continue
 		}
-		if !f.Shared && cur.hash() == (Node{Data: f.Data, Link: f.Link}).hash() {
+		// The local lines of a file (intent 0047 S9) are not an edit: the
+		// lock compares what is left, and the file keeps its local lines.
+		canon, locals := cur.canonical(f.Engine)
+		rendered, _ := (Node{Data: f.Data, Link: f.Link}).canonical(f.Engine)
+		if !f.Shared && canon.hash() == rendered.hash() {
 			// Already what this binary renders: only the lock row is missing.
-			m.Set.Files = append(m.Set.Files, f)
+			m.Set.Files = append(m.Set.Files, keepLocal(f, cur, locals))
 			continue
 		}
 		if row, ok := lockRow(in.Lock, f.Path); ok {
-			if cur.hash() == row.SHA256 {
-				m.Set.Files = append(m.Set.Files, f)
+			if canon.hash() == row.SHA256 {
+				m.Set.Files = append(m.Set.Files, withLocal(f, locals))
 				continue
 			}
 			m.keep(f.Path, f.Path+" edited since the last build; left unchanged", true)
@@ -87,7 +91,7 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 		switch {
 		case stamped && opt.ReplacePrelock:
 			m.Backup[f.Path] = cur.Data
-			m.Set.Files = append(m.Set.Files, f)
+			m.Set.Files = append(m.Set.Files, withLocal(f, locals))
 			m.Set.note(fmt.Sprintf("%s built before agents.lock; replaced, its old copy is in %s/%s", f.Path, BackupDir(opt.Stamp), f.Path))
 		case stamped:
 			m.keep(f.Path, f.Path+" built before agents.lock; left unchanged, run gabo init --replace-prelock to replace it", true)
@@ -98,6 +102,28 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 	m.formerAgents(in, set, opt)
 	m.Set.Blocking = m.Blocking
 	return m
+}
+
+// keepLocal returns f for a file that already holds what this build renders.
+// A file with local lines keeps its bytes, and the lock hashes the rest.
+func keepLocal(f File, cur Node, locals []byte) File {
+	if len(locals) == 0 {
+		return f
+	}
+	f.Canonical = f.Data
+	f.Data = cur.Data
+	return f
+}
+
+// withLocal returns f with the local lines of the file it replaces put back
+// into its frontmatter (intent 0047 S9), and the lock hashing the rendered bytes.
+func withLocal(f File, locals []byte) File {
+	if len(locals) == 0 {
+		return f
+	}
+	f.Canonical = f.Data
+	f.Data = agentslock.RestoreLocal(f.Data, locals)
+	return f
 }
 
 // formerAgentPaths are the agent files two former runtime skills wrote: gabo-cycle

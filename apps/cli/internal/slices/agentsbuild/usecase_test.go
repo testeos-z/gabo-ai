@@ -168,8 +168,10 @@ func TestEngineFlagLimitsToOneAndKeepsTheOtherRows(t *testing.T) {
 	if len(after) != len(before) || after[".claude/agents/gabo-coder.md#gabo-coder"] != before[".claude/agents/gabo-coder.md#gabo-coder"] {
 		t.Fatalf("claude rows changed: %v", after)
 	}
-	if after[".pi/agents/gabo-coder.md#gabo-coder"] == before[".pi/agents/gabo-coder.md#gabo-coder"] {
-		t.Fatal("the pi row was not updated")
+	// A Pi agent file carries no model (S6), so the Pi team model changes
+	// subagents.json and leaves the agent file, and its lock row, as they were.
+	if after[".pi/agents/gabo-coder.md#gabo-coder"] != before[".pi/agents/gabo-coder.md#gabo-coder"] {
+		t.Fatal("the pi row changed although the pi agent file holds no model")
 	}
 }
 
@@ -527,7 +529,7 @@ type sharedRenderer struct {
 	entries []string
 }
 
-func (s sharedRenderer) RenderShared(_ []agentsbuild.Agent, current map[string]agentsbuild.Node) ([]agentsbuild.SharedFile, []string, error) {
+func (s sharedRenderer) RenderShared(_ []agentsbuild.Agent, current map[string]agentsbuild.Node, _ []agentslock.Row) ([]agentsbuild.SharedFile, []string, error) {
 	f := agentsbuild.SharedFile{Path: s.Traits.SharedFiles[0], Data: slices.Clone(current[".pi/shared.json"].Data)}
 	for _, id := range s.entries {
 		f.Entries = append(f.Entries, agentsbuild.Entry{Agent: id, Data: []byte(id)})
@@ -564,7 +566,7 @@ func TestSharedFileHasOneRowPerEntry(t *testing.T) {
 // badShared writes a shared file it does not declare.
 type badShared struct{ sharedRenderer }
 
-func (badShared) RenderShared([]agentsbuild.Agent, map[string]agentsbuild.Node) ([]agentsbuild.SharedFile, []string, error) {
+func (badShared) RenderShared([]agentsbuild.Agent, map[string]agentsbuild.Node, []agentslock.Row) ([]agentsbuild.SharedFile, []string, error) {
 	return []agentsbuild.SharedFile{{Path: "README.md"}}, nil, nil
 }
 

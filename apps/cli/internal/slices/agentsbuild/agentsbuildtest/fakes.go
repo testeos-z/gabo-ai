@@ -33,7 +33,13 @@ func (r Renderer) Render(a agentsbuild.Agent) ([]byte, []string, error) {
 	if r.Err != nil {
 		return nil, nil, r.Err
 	}
-	head := fmt.Sprintf("---\nname: %s\nskills: %s\nmodel: %s\n---\n", a.ID, strings.Join(a.Skills, " "), a.Model.Model)
+	// A Pi agent file carries no model key (intent 0047 S6): the team model
+	// of Pi reaches subagents.json only, so the fake writes none for pi.
+	model := "model: " + a.Model.Model + "\n"
+	if r.Traits.Name == "pi" {
+		model = ""
+	}
+	head := fmt.Sprintf("---\nname: %s\nskills: %s\n%s---\n", a.ID, strings.Join(a.Skills, " "), model)
 	return []byte(head + a.Body), r.Notes, nil
 }
 

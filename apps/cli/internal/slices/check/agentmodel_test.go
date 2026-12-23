@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 )
 
 // tierTeam maps gabo-coder to the fast tier and fast to haiku on Claude, the
@@ -136,31 +138,33 @@ func TestCheckOpencodeModelFollowsProbe(t *testing.T) {
 		driftLine(".opencode/agents/gabo-coder.md"))
 }
 
-// Intent 0047 S9, S16: .pi/subagents.json carries a model_profiles entry for
-// each agent whose team tier resolves to a model. A gabo entry that differs,
-// an entry for an agent at session, or a missing entry fails; a user key is
-// never compared.
-func TestCheckPiSubagentsModelDrift(t *testing.T) {
+// Intent 0047 S9, S16, owner answer L8: .pi/subagents.json model_profiles is
+// local state. A model that differs from the team config, an entry for an
+// agent at session, or a missing entry never fails the check: it prints one
+// informational Pi line and the exit code is kept. A user key is never compared.
+func TestCheckPiSubagentsModelDriftIsInformational(t *testing.T) {
 	t.Parallel()
 	const extra = "models:\n  agents:\n    gabo-coder: fast\n  tiers:\n    pi:\n      fast: opencode-go/x\n"
 	const subagents = ".pi/subagents.json"
-	const coderWhy = "why: model_profiles.gabo-coder has no model, the resolver gives opencode-go/x"
+	const info = "! pi: .pi/subagents.json differs from the team models of gabo.yaml; a local model is kept"
 
 	built := piBuiltModels(t, "1.2.3", piTeamConfig(t, extra))
 	wantPassed(t, runPiTeam(t, built, extra, ""), PassedLine)
 
 	edited := piBuiltModels(t, "1.2.3", piTeamConfig(t, extra))
 	editFile(t, edited, subagents, `"opencode-go/x"`, `"opencode-go/y"`)
-	wantFailed(t, runPiTeam(t, edited, extra, ""), driftLine(subagents))
+	wantPassed(t, runPiTeam(t, edited, extra, ""), info)
 
 	missing := piBuiltModels(t, "1.2.3", nil)
-	rep := runPiTeam(t, missing, extra, "")
-	wantFailed(t, rep, driftLine(subagents), coderWhy)
+	wantPassed(t, runPiTeam(t, missing, extra, ""), info)
 
 	stale := piBuiltModels(t, "1.2.3", piTeamConfig(t, ""))
 	editFile(t, stale, subagents, `"model_profiles": {}`, `"model_profiles": {"gabo-pm": {"model": "x"}}`)
-	wantFailed(t, runPiTeam(t, stale, "", ""), driftLine(subagents),
-		"why: model_profiles.gabo-pm has x, the resolver gives no model")
+	rep := runPiTeam(t, stale, "", "")
+	wantPassed(t, rep, info)
+	if n := strings.Count(joined(rep), "differs from the team models"); n != 1 {
+		t.Errorf("pi lines = %d, want one:\n%s", n, joined(rep))
+	}
 
 	user := fstest.MapFS{}
 	for name, f := range built {
@@ -186,13 +190,47 @@ func TestCheckMalformedProbeOnlyFailsAnOpencodeProject(t *testing.T) {
 	}
 }
 
-// Intent 0047 S6, S16: a Pi agent file carries no model key; a hand-edited
-// model line in .pi/agents fails with the S16 finding for that file.
-func TestCheckPiAgentFileHandEditedModelFails(t *testing.T) {
+// Intent 0047 S9, owner answer L8: a model line a user, or any Pi tool, sets in
+// the frontmatter of a Pi agent file is local state: it is not an edit and it
+// never fails the check.
+func TestCheckPiAgentFileLocalModelPasses(t *testing.T) {
 	t.Parallel()
 	proj := piBuilt(t, "1.2.3")
-	editFile(t, proj, ".pi/agents/gabo-pm.md", "name: gabo-pm\n", "name: gabo-pm\nmodel: opus\n")
-	wantFailed(t, runPiTeam(t, proj, "", ""), driftLine(".pi/agents/gabo-pm.md"))
+	editFile(t, proj, ".pi/agents/gabo-pm.md", "name: gabo-pm\n", "name: gabo-pm\nmodel: opus\nthinking: high\n")
+	wantPassed(t, runPiTeam(t, proj, "", ""), PassedLine)
+}
+
+// Intent 0047 S9, S15, owner answer L8: the lock of a Pi agent file hashes its
+// bytes without the local lines. A local line is not an edit, a body edit still
+// is, with or without a local line, and a model line in the body is body text.
+func TestCheckPiAgentFileLockIgnoresLocalLines(t *testing.T) {
+	t.Parallel()
+	const agent = ".pi/agents/gabo-pm.md"
+	const edited = "✗ " + agent + ": differs from its lock hash"
+	built := piBuilt(t, "1.2.3")
+	var rows []agentslock.Row
+	for name, f := range built {
+		if !strings.HasPrefix(name, ".pi/agents/") {
+			continue
+		}
+		id := strings.TrimSuffix(strings.TrimPrefix(name, ".pi/agents/"), ".md")
+		rows = append(rows, agentslock.Row{Path: name, Engine: "pi", Agent: id, GaboVersion: "1.2.3",
+			RecipeHash: agentslock.Hash([]byte("recipe")), BodyMode: agentslock.Pointer, SHA256: agentslock.Hash(f.Data)})
+	}
+	locked := func() fstest.MapFS { return lockOnly(t, piBuilt(t, "1.2.3"), rows...) }
+
+	proj := locked()
+	editFile(t, proj, agent, "name: gabo-pm\n", "name: gabo-pm\nmodel: opus\nthinking: high\n")
+	wantPassed(t, runPiTeam(t, proj, "", ""), PassedLine)
+
+	proj = locked()
+	editFile(t, proj, agent, "name: gabo-pm\n", "name: gabo-pm\nmodel: opus\n")
+	proj[agent] = file(string(proj[agent].Data) + "hand edit\n")
+	wantFailed(t, runPiTeam(t, proj, "", ""), edited)
+
+	proj = locked()
+	proj[agent] = file(string(proj[agent].Data) + "model: in the body\n")
+	wantFailed(t, runPiTeam(t, proj, "", ""), edited)
 }
 
 // Intent 0047 S16: a hand-edited model prints one finding that names the file

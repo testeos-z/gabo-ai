@@ -63,6 +63,11 @@ func expectedFileModel(res config.Resolution, probe engineconfig.Results, engine
 // Pi's agent file has no native key row, so its model key is "model": a Pi
 // file must carry none either.
 func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, probe engineconfig.Results, rt, id, file string) error {
+	if rt == "pi" {
+		// A Pi model is local state, whichever tool wrote it (intent 0047 S9,
+		// owner answer L8): no Pi agent file's model is compared.
+		return nil
+	}
 	keys, ok := config.NativeKeysFor(rt)
 	if !ok || path.Ext(file) != agentFileExt(rt) {
 		return nil
@@ -84,10 +89,12 @@ func (u *UseCase) checkAgentModel(r *Report, res config.Resolution, probe engine
 	return nil
 }
 
-// checkPiSubagents fails a gabo entry of .pi/subagents.json model_profiles whose
-// model differs from the project config's resolution of its agent: a missing
-// entry for a modeled agent, an entry for an agent at session, or another
-// model (intent 0047 S9, S16). Keys that are not agent ids are never compared.
+// checkPiSubagents judges .pi/subagents.json model_profiles against the team
+// config (intent 0047 S9, S16, owner answer L8). A model there is local state:
+// it is kept on purpose, so a difference from the team config never fails the
+// check. It prints one informational line for Pi and the exit code is kept. A
+// file that cannot be read as JSON still fails. Keys that are not agent ids
+// are never compared.
 func (u *UseCase) checkPiSubagents(r *Report, res config.Resolution, ids []string) error {
 	profiles := map[string]json.RawMessage{}
 	b, err := fs.ReadFile(u.project, piSubagentsFile)
@@ -105,6 +112,7 @@ func (u *UseCase) checkPiSubagents(r *Report, res config.Resolution, ids []strin
 		}
 		profiles = top.ModelProfiles
 	}
+	differs := false
 	for _, id := range ids {
 		want := res.ResolveTeamAgent(id, "pi").Model
 		if want == config.TierSession {
@@ -120,8 +128,12 @@ func (u *UseCase) checkPiSubagents(r *Report, res config.Resolution, ids []strin
 		if has == (want != "") && (!has || entry.Model == want) {
 			continue
 		}
-		r.failAt(Finding{Engine: "pi", Piece: piSubagentsFile, Class: "model"}, fmt.Sprintf("✗ %s model differs from gabo.yaml; next: gabo agents build", piSubagentsFile),
-			fmt.Sprintf("why: model_profiles.%s has %s, the resolver gives %s", id, modelOrNone(entry.Model), modelOrNone(want)))
+		differs = true
+		break
+	}
+	if differs {
+		r.warnAt(Finding{Engine: "pi", Piece: piSubagentsFile, Class: "model"},
+			"pi: "+piSubagentsFile+" differs from the team models of gabo.yaml; a local model is kept")
 	}
 	return nil
 }

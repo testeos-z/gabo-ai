@@ -122,6 +122,20 @@ Words used below:
 | S31 | At session start, every engine in use shall show one notice when the project's `.gabo/VERSION` and the installed binary differ, with the one command that fixes it. It informs only, never blocks and uses no network. An engine with no session-start channel gets it from the first step of the `gabo-assistant` skill. | Given an older project Then the notice names both versions and `gabo init`; Given an older binary Then it names both versions and `gabo update`; Given equal versions Then nothing prints; Given each of the four engines Then the record says which channel shows the notice. | Go tests of the message; plugin tests per engine; the live record of S27 Part B |
 | S32 | `gabo update --yes` shall update without a terminal. The flag replaces only the terminal question. The signature and checksum checks, `CI`, `GABO_NO_SELF_UPDATE` and the package-manager refusal stay. Without the flag nothing changes from S26. The shell guard refuses it in a coder session (question 17). | Given no terminal and `--yes` Then the binary is replaced only after the signature and checksum pass; Given `--yes` with `CI` set Then nothing changes and the exit is 1; Given a coder session Then `gabo check --pre-command` blocks `gabo update --yes` and names the owner's route; Given a main session on Claude Code, Codex or OpenCode Then it passes. | Go use-case tests; `--pre-command` tests per engine |
 
+### 1.2 Amendments of 2026-12-23 (issue #1580, owner answer L8)
+
+Dated 2026-12-23. The owner answered the Pi model question (section 6, L8): on Pi the model of an agent is local user state, whichever tool wrote it; gabo keeps it and never fails for it. The rows below amend S9, S16 and D6 and add the lock basis they need. Nothing else of S1-S32 or D1-D24 changes, and the acceptance table of section 7 is not touched.
+
+| id | amendment |
+|---|---|
+| S9 | 2026-12-23 (L8): a model already in `.pi/subagents.json` for a gabo agent is local. gabo never overwrites or removes it and never fails for it; the team tier model is only a default for an agent with no entry. The lock tells a default from a local value: an entry is gabo's default only while its bytes still hash to the row that `.gabo/agents.lock` records for its agent. Any other entry, a pre-lock one included, is local and kept. Every other key and every non-gabo entry keeps its bytes. |
+| S16 | 2026-12-23 (L8): a Pi model that differs from the team config never fails `gabo check`. It prints at most one informational `! pi:` line for the engine, and the exit code does not change. A top-level `model` or `thinking` line in the frontmatter of a Pi agent file is local: it is not compared and it is not an edit. Any other difference in a Pi agent file is still an edit and still fails with the lock finding. The other three engines keep the strict hash and the strict model comparison. |
+| S12 | 2026-12-23 (L8), lock basis: the lock hash of a Pi agent file is the hash of its bytes without the top-level `model` and `thinking` lines, so a local line is never an edit. The other engines hash their bytes as before. |
+| S15 | 2026-12-23 (L8): a file that is untouched apart from its local lines is rewritten with those lines put back before the closing `---` of its frontmatter, and the lock hashes the rendered bytes. A pre-lock file replaced with `--replace-prelock` keeps its local lines the same way; the backup holds the old bytes. |
+| D6 | 2026-12-23 (L8): the generated `model_profiles` is a default gabo writes only for an entry the lock vouches for. Supersedes the "gabo entries only" choice for every entry the lock does not vouch for, which gabo keeps as local. |
+| D16 | 2026-12-23 (L8): a local Pi model is never a failure; the one informational line of S16 is the only output it causes. The failure rules of D16 are unchanged for every other piece. |
+| D18 | 2026-12-23 (L8): a Pi file whose only difference is a local line is not edited, so case (a) does not apply to it; it gets its lock row as a file that already renders (keepLocal). Cases (b) and (c) and every other difference keep their rules. |
+
 ## 2. Design
 
 - **Recipe.** `agents.yaml` stays the agent list (fields unchanged, `tools` gains `spawn`); the body templates move to `.gabo/agents/<id>.md` as canonical prompts (S1). The `profile` workers share one canonical prompt as today, with the profile named in the thin file.
@@ -267,6 +281,7 @@ Owner lines recorded in this spec:
 | L5 | "si aplicalas" (English: "yes, apply them"; accepts the recommended answers of questions 12-15; mode manual, 2026-12-21) |
 | L6 | "perfecto lo agregaremos a este mismo intent" (English: "perfect, we will add it to this same intent"; places plan change #1524 inside intent 0047; it does not accept S20-S32, D14-D24, the amendments or questions 16-22; mode manual, 2026-12-22, relayed by the session that runs the 0047 wave) |
 | L7 | "tomo las propuestas" (English: "I take the proposals"; accepts the recommended answers of questions 16-22, given after L6; relayed by the session that runs the 0047 wave, 2026-12-22. The owner then merged the plan change PR #1541 into dev, which is the approval issue #1524 asks for) |
+| L8 | "el tema del modelo es local recuerda gabo no es para gentel-ai es para Pi, aqui casualdiad definimos los modelos usando genlte:profile para editar los modelos" (English: the model topic is local; remember gabo is not for that tool, it is for Pi; here we set the models with a profile tool). Owner answer on issue #1580, 2026-12-23, relayed by the coder session of task T1580 in mode auto. It amends S9, S16 and D6 as section 1.2 states; it does not accept or change the acceptance table. |
 
 ## 7. Acceptance
 

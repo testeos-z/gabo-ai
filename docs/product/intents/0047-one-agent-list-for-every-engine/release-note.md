@@ -51,4 +51,4 @@ Some intent 0047 requirements ship in a later release, so 0.26.0 does not have t
 ## Known limits
 
 - The Codex per-launch model channel is not checked live yet. Until the Codex probe records a result, gabo assumes the channel exists, so `gabo models resolve` prints `launch` for Codex.
-- Pi has no per-launch model channel. Its team model goes into `.pi/subagents.json` under `model_profiles`.
+- Pi has no per-launch model channel. Its team model goes into `.pi/subagents.json` under `model_profiles` as a default. A model set locally there, or in the frontmatter of a Pi agent file, is local state: gabo keeps it, never fails `gabo check` or `gabo init` for it, and names no other tool. The README section on Pi has the rule.

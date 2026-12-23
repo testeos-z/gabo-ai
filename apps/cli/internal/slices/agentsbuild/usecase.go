@@ -64,6 +64,18 @@ type File struct {
 	// Shared marks a file with user content; Entries are its gabo parts.
 	Shared  bool
 	Entries []Entry
+	// Canonical is what the lock hashes when it differs from Data: set by
+	// Migrate for a file that keeps its local lines (intent 0047 S9), which
+	// stay in Data and out of the hash.
+	Canonical []byte
+}
+
+// lockData is the content the lock hashes for f: Canonical when set, else Data.
+func (f File) lockData() []byte {
+	if f.Canonical != nil {
+		return f.Canonical
+	}
+	return f.Data
 }
 
 // Set is the complete result of a build, not yet written.
@@ -108,7 +120,10 @@ func (s Set) Rows() []agentslock.Row {
 			}
 			continue
 		}
-		row.SHA256 = Node{Data: f.Data, Link: f.Link}.hash()
+		// The lock hashes the canonical bytes, the same basis check compares
+		// with (S9): a local line is never part of it.
+		canon, _ := Node{Data: f.lockData(), Link: f.Link}.canonical(f.Engine)
+		row.SHA256 = canon.hash()
 		rows = append(rows, row)
 	}
 	return rows
@@ -306,7 +321,8 @@ func Compute(in Inputs, only string) (Set, error) {
 		}
 	}
 	for _, r := range set.Previous {
-		if in.Current[r.Path].hash() != r.SHA256 && slices.ContainsFunc(set.Files, func(f File) bool { return f.Path == r.Path && !f.Shared }) {
+		cur, _ := in.Current[r.Path].canonical(r.Engine)
+		if cur.hash() != r.SHA256 && slices.ContainsFunc(set.Files, func(f File) bool { return f.Path == r.Path && !f.Shared }) {
 			set.Edited = append(set.Edited, r.Path)
 		}
 	}
@@ -348,7 +364,7 @@ func (s *Set) render(in Inputs, r Renderer) error {
 			current[p] = n
 		}
 	}
-	files, notes, err := sr.RenderShared(list, current)
+	files, notes, err := sr.RenderShared(list, current, in.Lock)
 	if err != nil {
 		return err
 	}
