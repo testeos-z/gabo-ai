@@ -116,6 +116,9 @@ type Settings struct {
 type Report struct {
 	Lines  []string
 	Failed bool
+	// Findings holds one record per failure or warning in Lines, in the same
+	// order (intent 0047 S20, D16). Lines stays the printed output.
+	Findings []Finding
 }
 
 // UseCase runs the checks. It only reads.
@@ -197,12 +200,31 @@ func (u *UseCase) Run() (Report, error) {
 	return r, nil
 }
 
-func (r *Report) fail(lines ...string) {
+func (r *Report) fail(lines ...string) { r.failAt(Finding{}, lines...) }
+
+// failAt records a failure that judges the engine and piece of f; lines[0] is
+// its text and its "next:" line, if any, is its next step.
+func (r *Report) failAt(f Finding, lines ...string) {
 	r.Failed = true
 	r.Lines = append(r.Lines, lines...)
+	if len(lines) == 0 {
+		return
+	}
+	f.Result = "fail"
+	f.Text = lines[0]
+	f.Next = nextOf(lines[0], lines[1:])
+	r.Findings = append(r.Findings, f)
 }
 
-func (r *Report) warn(line string) { r.Lines = append(r.Lines, "! "+line) }
+func (r *Report) warn(line string) { r.warnAt(Finding{}, line) }
+
+// warnAt records a warning that judges the engine and piece of f.
+func (r *Report) warnAt(f Finding, line string) {
+	r.Lines = append(r.Lines, "! "+line)
+	f.Result = "warn"
+	f.Text = "! " + line
+	r.Findings = append(r.Findings, f)
+}
 
 // checkFormer fails for each config location still under its name from
 // before the gabo-ai rename, with the rename to make, once per location. It

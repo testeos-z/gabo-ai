@@ -1,0 +1,109 @@
+package check
+
+import (
+	"strings"
+	"testing"
+)
+
+// wantFinding fails unless the report holds exactly the finding want.
+func wantFinding(t *testing.T, r Report, want Finding) {
+	t.Helper()
+	for _, got := range r.Findings {
+		if got == want {
+			return
+		}
+	}
+	t.Fatalf("no finding %+v; findings:\n%+v\noutput:\n%s", want, r.Findings, joined(r))
+}
+
+// S16: each finding of the lock guard names its engine, piece, result, text
+// and next step; an edited file's next step moves the edit into the canonical
+// prompt (intent 0047 question 16).
+func TestLockGuardFindingsCarryEnginePieceResultTextNext(t *testing.T) {
+	t.Parallel()
+
+	edited := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
+	wantFinding(t, edited, Finding{
+		Engine: "claude", Piece: ".claude/agents/alpha.md", Result: "fail",
+		Text: "✗ .claude/agents/alpha.md: differs from its lock hash",
+		Next: "next: move the edit into .gabo/agents/alpha.md, delete the file, then gabo init",
+	})
+
+	orphan := run(t, with(project(), map[string]string{".claude/agents/gabo-old.md": "---\nname: gabo-old\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"}), configFiles{projectFile: validConfig}, Settings{})
+	wantFinding(t, orphan, Finding{
+		Engine: "claude", Piece: ".claude/agents/gabo-old.md", Result: "fail",
+		Text: "✗ orphan agent file: .claude/agents/gabo-old.md",
+		Next: "next: remove the file, then run gabo agents build",
+	})
+
+	noFile := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": ""}), configFiles{projectFile: validConfig}, Settings{})
+	wantFinding(t, noFile, Finding{
+		Engine: "claude", Piece: ".claude/agents/alpha.md", Result: "fail",
+		Text: "✗ .claude/agents/alpha.md: lock row for alpha but no file",
+		Next: "next: gabo agents build",
+	})
+
+	noRow := run(t, lockOnly(t, with(project(), map[string]string{".claude/agents/alpha.md": alphaBody, ".claude/agents/beta.md": betaBody}),
+		lockRow(".claude/agents/alpha.md", "alpha", alphaBody)), configFiles{projectFile: validConfig}, Settings{})
+	wantFinding(t, noRow, Finding{
+		Engine: "claude", Piece: ".claude/agents/beta.md", Result: "fail",
+		Text: "✗ .claude/agents/beta.md: no lock row for agent beta (claude)",
+		Next: "next: gabo agents build",
+	})
+}
+
+// S16: a project with no agents.lock gets no "built before agents.lock"
+// failure, whatever stamp its agent files carry.
+func TestLockGuardNoLockNoPreLockFailure(t *testing.T) {
+	t.Parallel()
+	proj := with(project(), map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\ngabo-version: 1.0.0\n---\nbody\n"})
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	if strings.Contains(joined(r), "built before agents.lock") {
+		t.Fatalf("a project with no lock reports a pre-lock failure:\n%s", joined(r))
+	}
+}
+
+// S20: every finding is one line the report prints, so gabo status reads the
+// same findings that gabo check prints.
+func TestReportFindingsMirrorLines(t *testing.T) {
+	t.Parallel()
+	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
+	if len(r.Findings) == 0 {
+		t.Fatalf("no findings for a failing project:\n%s", joined(r))
+	}
+	for _, f := range r.Findings {
+		if !strings.Contains(joined(r), f.Text) {
+			t.Fatalf("finding %q is not a printed line:\n%s", f.Text, joined(r))
+		}
+	}
+}
+
+// S16: a hand-edited model is a finding of its engine and file.
+func TestCheckModelDriftFindingNamesEngineAndPiece(t *testing.T) {
+	t.Parallel()
+	edited := claudeBuilt(t, "1.2.3")
+	editFile(t, edited, ".claude/agents/gabo-pm.md", "model: inherit", "model: opus")
+	rep := runModels(t, edited, goodUser(), validConfig, "")
+	wantFinding(t, rep, Finding{
+		Engine: "claude", Piece: ".claude/agents/gabo-pm.md", Result: "fail",
+		Text: "✗ .claude/agents/gabo-pm.md model differs from gabo.yaml; next: gabo agents build",
+		Next: "next: gabo agents build",
+	})
+}
+
+// D16: a failure records result "fail"; a warning records result "warn".
+func TestReportFindingResultFailOrWarn(t *testing.T) {
+	t.Parallel()
+	var r Report
+	r.fail("✗ thing broke", "next: fix it")
+	r.warn("thing is odd")
+	if len(r.Findings) != 2 {
+		t.Fatalf("want 2 findings, got %+v", r.Findings)
+	}
+	if got := r.Findings[0]; got.Result != "fail" || got.Text != "✗ thing broke" || got.Next != "next: fix it" {
+		t.Fatalf("failure finding = %+v", got)
+	}
+	if got := r.Findings[1]; got.Result != "warn" || got.Text != "! thing is odd" {
+		t.Fatalf("warning finding = %+v", got)
+	}
+}
