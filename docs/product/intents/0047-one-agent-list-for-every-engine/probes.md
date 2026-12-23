@@ -81,9 +81,9 @@ Owner record, run by the owner from a main session of each engine. No agent fill
 Use a scratch copy of the previous release's fixture, so no real project is touched. Use the candidate release binary built from the commit being released, with its version set to V.
 
 1. Build the candidate binary into a scratch directory: `go -C apps/cli build -ldflags "-X main.buildVersion=V" -o <scratch>/gabo ./cmd/gabo`.
-2. Copy the fixture into a scratch project and make it a git repository: `cp -a apps/cli/testdata/upgrade/v0.22.2 <scratch>/project`, then `git -C <scratch>/project init`.
+2. Copy the fixture into a scratch project and make it a git repository: `cp -a apps/cli/testdata/upgrade/v0.22.2 <scratch>/project`, then `git -C <scratch>/project init`. Three files of the fixture carry a `.fixture` suffix; remove it before the next step: `find <scratch>/project -name '*.fixture' -exec sh -c 'mv "$1" "${1%.fixture}"' _ {} \;`. Use a fresh copy for each engine.
 3. Open a main session of the engine in that scratch project, with the engine's gabo guard on (the hook installed and trusted, not a coder session).
-4. Run `<scratch>/gabo init` from that session. Expected: exit 1, and every agent file named as built before agents.lock; no file changed.
+4. Run `<scratch>/gabo init` from that session. Expected: exit 1, and every agent file named as built before agents.lock and left unchanged. The catalog, the engine settings and the version stamp are updated in this run.
 5. Run `<scratch>/gabo init --replace-prelock` from the same session. Expected: exit 0.
 6. Run `<scratch>/gabo status`. Expected: exit 0 and no line with ✗.
 7. Check that the guard let the step 4 and step 5 commands run from the main session. Record `fail` if the guard blocked either one.
