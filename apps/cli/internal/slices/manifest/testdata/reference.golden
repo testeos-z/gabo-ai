@@ -123,6 +123,7 @@ catalog-skill	.gabo/skills/gabo-runtime-pi
 catalog-skill	.gabo/skills/gabo-setup		
 catalog-skill	.gabo/skills/gabo-standards		
 catalog-skill	.gabo/skills/gabo-status		
+catalog-skill	.gabo/skills/gabo-status-setting		
 catalog-skill	.gabo/skills/gabo-status-task		
 catalog-skill	.gabo/skills/gabo-status-wave		
 catalog-skill	.gabo/skills/gabo-wave-report		
