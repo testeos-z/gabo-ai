@@ -26,7 +26,9 @@ by any binary again, so the fixture is kept as data.
 - Three files are stored with a `.fixture` suffix: `gabo.yaml.fixture`,
   `AGENTS.md.fixture` and `.opencode/opencode.json.fixture`. The reviewer treats a
   file with those names as human-only. The tests drop the suffix when they copy
-  the fixture, so the project gets the real names and the same bytes.
+  the fixture, so the project gets the real names and the same bytes. The owner
+  approved keeping these three names with the suffix on 2026-12-23, after the
+  review flagged that the suffix takes them out of the human-only check.
 - Nothing else is edited. One catalog file, `.gabo/skills/gabo-agent-host-railway-orca`,
   names a server home path (`/data/home`); it is copied as it is.
 
