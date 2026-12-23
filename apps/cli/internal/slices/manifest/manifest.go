@@ -124,6 +124,8 @@ const (
 	stampFile  = ".gabo/VERSION"
 	lockFile   = agentslock.Path
 	claudeMD   = "CLAUDE.md"
+	// reviewerConfigSkill is the OpenCode reviewer-configuration link name.
+	reviewerConfigSkill = "gabo-reviewer-config"
 )
 
 // Compute returns the manifest of a project. Equal inputs give an equal
@@ -241,7 +243,6 @@ func blockPieces(in Input, engines []string, assistants map[string]bool, descs m
 func linkPieces(in Input, engines []string) []Piece {
 	var out []Piece
 	skills := skillNames(in.Spec)
-	slots := slotLinkNames(in.Config)
 	dirs := map[string]string{} // skill dir -> row engine
 	for _, name := range engines {
 		dir, row, ok := skillDirOf(name)
@@ -255,9 +256,14 @@ func linkPieces(in Input, engines []string) []Piece {
 		for _, s := range skills {
 			out = append(out, Piece{Path: dir + "/" + s, Kind: KindSkillLink, Engine: row})
 		}
-		for _, l := range slots {
-			out = append(out, Piece{Path: dir + "/" + l, Kind: KindSlotLink, Engine: row})
+		for _, l := range slotLinkPaths(in.Config, dir) {
+			out = append(out, Piece{Path: l, Kind: KindSlotLink, Engine: row})
 		}
+	}
+	// OpenCode's reviewer-configuration link lives in the shared dir and is
+	// written whenever opencode is built (agentsbuild links.go).
+	if slices.Contains(engines, "opencode") {
+		out = append(out, Piece{Path: ".agents/skills/" + reviewerConfigSkill, Kind: KindSkillLink, Engine: "shared"})
 	}
 	if slices.Contains(engines, "claude") {
 		out = append(out, Piece{Path: claudeMD, Kind: KindInstructionsLink, Engine: "claude"})
@@ -265,14 +271,21 @@ func linkPieces(in Input, engines []string) []Piece {
 	return out
 }
 
-// slotLinkNames is gabo-<slot> for each slot whose adapter folder is inside
-// the project, with underscores written as hyphens.
-func slotLinkNames(cfg config.Config) []string {
+// slotLinkPaths is dir/gabo-<slot> for each slot whose adapter folder is inside
+// the project, with underscores written as hyphens. A slot whose folder already
+// is the link path needs no link (agentsbuild slotCandidates).
+func slotLinkPaths(cfg config.Config, dir string) []string {
 	var out []string
 	for _, slot := range config.SlotNames {
-		if _, ok := slotFolder(cfg, slot); ok {
-			out = append(out, "gabo-"+strings.ReplaceAll(slot, "_", "-"))
+		folder, ok := slotFolder(cfg, slot)
+		if !ok {
+			continue
 		}
+		link := dir + "/gabo-" + strings.ReplaceAll(slot, "_", "-")
+		if folder == link {
+			continue
+		}
+		out = append(out, link)
 	}
 	return out
 }

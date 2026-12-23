@@ -5,21 +5,25 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild/adapters"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/manifest"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/reference.golden from the computed manifest")
 
-// referenceConfig is a project with the four engines and all nine slots: the
+// referenceConfig is a project with the four engines and all eight slots: the
 // coder and reviewer run on Codex and Claude, and the main session is on all
 // four engines.
 const referenceConfig = `version: 1
@@ -144,6 +148,99 @@ func TestReferenceProjectEveryKindHasWriterAndJudge(t *testing.T) {
 	if got := manifest.KindProblems(manifest.Kinds, referenceManifest(t)); len(got) != 0 {
 		t.Errorf("kinds without a writer or judge: %v", got)
 	}
+}
+
+// referenceTree is the reference project as a file tree: the config, the
+// catalog copy gabo init makes (without gabo-reviewer) and the canonical
+// prompts. agentsbuild reads it exactly as it reads a real project.
+func referenceTree(t *testing.T) fs.FS {
+	t.Helper()
+	tree := fstest.MapFS{"gabo.yaml": {Data: []byte(referenceConfig)}}
+	err := fs.WalkDir(skills.Catalog(), ".", func(p string, d fs.DirEntry, err error) error {
+		if p == "gabo-reviewer" || strings.HasPrefix(p, "gabo-reviewer/") {
+			return fs.SkipDir
+		}
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(skills.Catalog(), p)
+		if err != nil {
+			return err
+		}
+		tree[path.Join(".gabo/skills", p)] = &fstest.MapFile{Data: b}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("copy catalog: %v", err)
+	}
+	prompts, err := agents.Files()
+	if err != nil {
+		t.Fatalf("embedded prompts: %v", err)
+	}
+	for _, f := range prompts {
+		tree[path.Join(agentspec.PromptsDir, f.Path)] = &fstest.MapFile{Data: f.Data}
+	}
+	return tree
+}
+
+// agentsBuildLinks is every link path the agents build's links step computes
+// for the reference project: the symlinks of its Set.
+func agentsBuildLinks(t *testing.T) []string {
+	t.Helper()
+	in, err := agentsbuild.Load(referenceTree(t), adapters.Renderers(), "test")
+	if err != nil {
+		t.Fatalf("agentsbuild load: %v", err)
+	}
+	set, err := agentsbuild.Compute(in, "")
+	if err != nil {
+		t.Fatalf("agentsbuild compute: %v", err)
+	}
+	var out []string
+	for _, f := range set.Files {
+		if f.Link != "" {
+			out = append(out, f.Path)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// manifestLinks is the link paths of the manifest's link kinds.
+func manifestLinks(m manifest.Manifest) []string {
+	var out []string
+	for _, p := range m.Pieces {
+		switch p.Kind {
+		case manifest.KindSkillLink, manifest.KindSlotLink, manifest.KindInstructionsLink:
+			out = append(out, p.Path)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestLinkPiecesMatchTheAgentsBuildLinksStep guards against a link the build
+// writes and the manifest forgets (the reviewer-configuration link once was).
+// It compares both ways, so a link the manifest adds that the build never
+// writes fails too.
+func TestLinkPiecesMatchTheAgentsBuildLinksStep(t *testing.T) {
+	want := agentsBuildLinks(t)
+	got := manifestLinks(referenceManifest(t))
+	if missing := difference(want, got); len(missing) > 0 {
+		t.Errorf("the agents build links these but the manifest lacks them: %v", missing)
+	}
+	if extra := difference(got, want); len(extra) > 0 {
+		t.Errorf("the manifest lists these links the agents build never writes: %v", extra)
+	}
+}
+
+func difference(a, b []string) []string {
+	var out []string
+	for _, x := range a {
+		if !slices.Contains(b, x) {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 func TestReferenceProjectNamesNoUnexplainedPreviousPath(t *testing.T) {

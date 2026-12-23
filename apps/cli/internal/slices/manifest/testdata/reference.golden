@@ -15,6 +15,7 @@ skill-link	.agents/skills/gabo-profile-design	shared
 skill-link	.agents/skills/gabo-profile-docs	shared	
 skill-link	.agents/skills/gabo-profile-math	shared	
 slot-link	.agents/skills/gabo-repository-host	shared	
+skill-link	.agents/skills/gabo-reviewer-config	shared	
 skill-link	.agents/skills/gabo-reviewer-notes	shared	
 slot-link	.agents/skills/gabo-reviewer-placement	shared	
 skill-link	.agents/skills/gabo-status	shared	

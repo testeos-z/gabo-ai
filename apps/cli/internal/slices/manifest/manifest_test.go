@@ -127,6 +127,26 @@ func TestSlotLinkOnlyForSlotsWithAdapterFolder(t *testing.T) {
 	}
 }
 
+func TestSlotWhoseFolderIsTheLinkPathNeedsNoLink(t *testing.T) {
+	cfg := testConfig(t, "claude", "claude", []string{"claude"})
+	cfg.Slots = map[string]config.Slot{
+		config.SlotTasks: {Adapter: ".claude/skills/gabo-tasks/SKILL.md"},
+	}
+	m := Compute(Input{Config: cfg, Spec: testSpec(), Engines: testEngines()})
+	if has(m, ".claude/skills/gabo-tasks") && !hasKind(m, ".claude/skills/gabo-tasks", KindSkillLink) {
+		t.Errorf("a slot folder equal to its link path got a slot link: %v", paths(m))
+	}
+	for _, p := range m.Pieces {
+		if p.Path == ".claude/skills/gabo-tasks" && p.Kind == KindSlotLink {
+			t.Errorf("slot link written over its own folder: %+v", p)
+		}
+	}
+}
+
+func hasKind(m Manifest, path string, k Kind) bool {
+	return slices.ContainsFunc(m.Pieces, func(p Piece) bool { return p.Path == path && p.Kind == k })
+}
+
 func TestSettingsAndGuardPiecesFollowTheEngine(t *testing.T) {
 	m := Compute(Input{Config: testConfig(t, "opencode", "opencode", []string{"opencode"}), Spec: testSpec(), Engines: testEngines()})
 	if !has(m, ".opencode/opencode.json") || !has(m, ".opencode/plugins/gabo-stage-gate.js") {
