@@ -13,8 +13,9 @@ type Finding struct {
 	Piece string
 	// Class is what the judgement found wrong with the piece, for the counts
 	// of gabo status (intent 0047 S20): "missing", "edited", "pre-lock",
-	// "no-row", "orphan", "stale", "model", "link", "settings" or
-	// "main-session"; empty when the finding has no class.
+	// "no-row", "orphan", "stale" (built with another version), "unstamped"
+	// (no version line), "not-compared" (no valid catalog stamp), "model",
+	// "link", "settings" or "main-session"; empty when the finding has no class.
 	Class string
 	// Result is "fail" (blocks the check, D16) or "warn" (exit code unchanged).
 	Result string

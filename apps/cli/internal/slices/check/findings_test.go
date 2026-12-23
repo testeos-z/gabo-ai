@@ -73,6 +73,42 @@ func TestLockedMissingAgentIsOneFinding(t *testing.T) {
 	})
 }
 
+// S20: an agent file with no gabo-version line is unstamped, not stale: stale
+// counts only files built with another version (intent 0047 S20).
+func TestNoVersionLineIsUnstampedNotStale(t *testing.T) {
+	t.Parallel()
+	proj := with(project(), map[string]string{".claude/agents/beta.md": "---\nname: beta\nmodel: inherit\n---\nbody\n"})
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	wantFinding(t, r, Finding{
+		Engine: "claude", Piece: ".claude/agents/beta.md", Class: "unstamped", Result: "fail",
+		Text: "✗ agent beta (claude): no gabo-version line",
+		Next: NextRebuild,
+	})
+	for _, f := range r.Findings {
+		if f.Class == "stale" {
+			t.Fatalf("a file with no version line is counted stale: %+v", f)
+		}
+	}
+}
+
+// S20: without a valid catalog stamp the versions are not compared, and the
+// finding says so with its own class, so gabo status reads stale as not judged.
+func TestNoStampIsNotComparedClass(t *testing.T) {
+	t.Parallel()
+	proj := with(project(), nil)
+	delete(proj, ".gabo/VERSION")
+	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})
+	n := 0
+	for _, f := range r.Findings {
+		if f.Class == "not-compared" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("want one not-compared finding, got %d:\n%s", n, joined(r))
+	}
+}
+
 // S16: a project with no agents.lock gets no "built before agents.lock"
 // failure, whatever stamp its agent files carry.
 func TestLockGuardNoLockNoPreLockFailure(t *testing.T) {
