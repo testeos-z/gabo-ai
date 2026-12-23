@@ -8,6 +8,7 @@
 package agentsbuild
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -71,8 +72,9 @@ type Set struct {
 	Files []File
 	// Notes are lines for the user, printed as "! <note>".
 	Notes []string
-	// Removals are the leftover gabo links Apply deletes, sorted. Their
-	// previous lock rows are already out of Previous.
+	// Removals are the leftover gabo links Apply deletes, sorted: each has a
+	// lock row whose hash its bytes still match and leads inside the project
+	// (S23). Their previous lock rows are already out of Previous.
 	Removals []string
 	// Edited are the paths of Files whose content on disk differs from its
 	// row in the last lock, sorted. Shared files are left out: users edit them.
@@ -451,15 +453,18 @@ func InlineBody(prompt, engine string) string {
 	return common + "\n" + agents.NotesHeading + engine + "\n\n" + body
 }
 
-// Apply writes the files of set, removes its leftover links, then writes
-// the lock. A failed write or removal leaves the lock as it was; an empty
-// set writes and removes nothing.
+// Apply writes the files of set, removes its leftover pieces, then writes the
+// lock. Each write is read back and each removal checked (S12), and the lock
+// is read back after it is saved; a mismatch is an error naming the path. A
+// failed write, removal or read-back leaves the lock as it was. An empty set
+// writes and removes nothing.
 func Apply(w Writer, lock agentslock.Store, set Set) error {
 	if len(set.Files) == 0 && len(set.Removals) == 0 {
 		return nil
 	}
 	rows := set.Rows()
-	if _, err := agentslock.Encode(rows); err != nil {
+	want, err := agentslock.Encode(rows)
+	if err != nil {
 		return err
 	}
 	// Open decision (intent 0047, owner): S15 covers hand-edited files only for
@@ -475,13 +480,45 @@ func Apply(w Writer, lock agentslock.Store, set Set) error {
 		if err != nil {
 			return fmt.Errorf("write %s: %w", f.Path, err)
 		}
+		if err := readBack(w, f.Path, Node{Data: f.Data, Link: f.Link}); err != nil {
+			return err
+		}
 	}
 	for _, p := range set.Removals {
 		if err := w.Remove(p); err != nil {
 			return fmt.Errorf("remove %s: %w", p, err)
 		}
+		if _, err := w.Read(p); !errors.Is(err, fs.ErrNotExist) {
+			if err == nil {
+				return fmt.Errorf("read back removal of %s: the entry is still there", p)
+			}
+			return fmt.Errorf("read back removal of %s: %w", p, err)
+		}
 	}
-	return lock.Save(rows)
+	if err := lock.Save(rows); err != nil {
+		return err
+	}
+	back, err := lock.Load()
+	if err != nil {
+		return fmt.Errorf("read back %s: %w", agentslock.Path, err)
+	}
+	if got, err := agentslock.Encode(back); err != nil || !bytes.Equal(got, want) {
+		return fmt.Errorf("read back %s: the rows differ from those written", agentslock.Path)
+	}
+	return nil
+}
+
+// readBack checks that path holds what was written: the same bytes, or a
+// link to the same target (S12).
+func readBack(w Writer, path string, want Node) error {
+	got, err := w.Read(path)
+	if err != nil {
+		return fmt.Errorf("read back %s: %w", path, err)
+	}
+	if got.Dir || (got.Link != "") != (want.Link != "") || got.hash() != want.hash() {
+		return fmt.Errorf("read back %s: it does not hold what was written", path)
+	}
+	return nil
 }
 
 // UseCase is a whole build over one project.

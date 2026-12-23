@@ -1,12 +1,70 @@
 package adapters
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
 )
+
+// S12: Read gives back what Write and Link put, a link as its target. A path
+// that is missing reads as fs.ErrNotExist, and a path through a symlinked
+// directory is refused: the bytes outside the project are never read.
+func TestDiskReadsBackWithoutFollowingLinks(t *testing.T) {
+	t.Parallel()
+	root, outside := t.TempDir(), t.TempDir()
+	d := Disk{Root: root}
+	if err := d.Write("a.md", []byte("gabo")); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Link("l.md", "a.md"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := d.Read("a.md"); err != nil || string(n.Data) != "gabo" || n.Link != "" {
+		t.Fatalf("file read = %+v, %v", n, err)
+	}
+	if n, err := d.Read("l.md"); err != nil || n.Link != "a.md" || len(n.Data) != 0 {
+		t.Fatalf("link read = %+v, %v", n, err)
+	}
+	if _, err := d.Read("missing.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("missing read error = %v, want fs.ErrNotExist", err)
+	}
+	victim := filepath.Join(outside, "victim")
+	if err := os.WriteFile(victim, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := d.Read(".claude/victim"); err == nil {
+		t.Fatalf("read through a symlinked directory = %+v; it must be refused", n)
+	}
+	if err := os.Symlink(victim, filepath.Join(root, "out.md")); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := d.Read("out.md"); err != nil || n.Link != victim || len(n.Data) != 0 {
+		t.Fatalf("link to outside read = %+v, %v; want its target and no bytes", n, err)
+	}
+}
+
+// S23: Remove deletes a file or a link, never a directory, even an empty one.
+func TestDiskRemoveRefusesDirectories(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	dir := filepath.Join(root, ".pi/skills/gabo-dir")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Disk{Root: root}).Remove(".pi/skills/gabo-dir"); err == nil {
+		t.Fatal("an empty directory was removed")
+	}
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("directory after the refused remove = %v, %v", info, err)
+	}
+}
 
 func readFile(t *testing.T, name string) string {
 	t.Helper()

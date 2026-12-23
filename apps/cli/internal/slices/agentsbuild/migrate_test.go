@@ -169,6 +169,18 @@ func TestBackupWritesEveryFileUnderTheRunFolder(t *testing.T) {
 	}
 }
 
+// S12: a backup copy that reads back differently fails the backup, naming the
+// file, before the file it copies is replaced.
+func TestBackupReadsBackEachCopy(t *testing.T) {
+	t.Parallel()
+	p := project(nil)
+	p.Mangle = map[string][]byte{agentsbuild.BackupDir(migStamp) + "/" + migWorker: []byte("not the copy")}
+	_, err := agentsbuild.Backup(p, migStamp, map[string][]byte{migWorker: []byte(migOld)})
+	if err == nil || !strings.Contains(err.Error(), migWorker) {
+		t.Fatalf("Backup error = %v, want a read-back failure naming %s", err, migWorker)
+	}
+}
+
 func TestLoadReadsEveryRenderedPath(t *testing.T) {
 	t.Parallel()
 	const unlocked = ".claude/agents/gabo-coder.md"
@@ -179,6 +191,28 @@ func TestLoadReadsEveryRenderedPath(t *testing.T) {
 	}
 	if _, ok := in.Current[unlocked]; !ok {
 		t.Fatalf("Load did not read %s, a path with no lock row that the build renders", unlocked)
+	}
+}
+
+// D18 (b, c): Load reads every path the build writes, so the migration sees
+// each one: a pre-lock file, an unlocked file, the CLAUDE.md link and a skill
+// link.
+func TestLoadReadsEveryPathTheBuildWrites(t *testing.T) {
+	t.Parallel()
+	p := project(map[string]string{migWorker: migOld, ".claude/agents/gabo-coder.md": migUnstamp})
+	link(p, "CLAUDE.md", "AGENTS.md")
+	link(p, ".claude/skills/gabo-coder", "../../.gabo/skills/gabo-coder")
+	in, err := agentsbuild.Load(p.Tree, fakes(), "0.23.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{migWorker, ".claude/agents/gabo-coder.md", "CLAUDE.md", ".claude/skills/gabo-coder"} {
+		if _, ok := in.Current[path]; !ok {
+			t.Errorf("Load did not read %s", path)
+		}
+	}
+	if n := in.Current["CLAUDE.md"]; n.Link != "AGENTS.md" {
+		t.Errorf("CLAUDE.md = %+v, want its link target", n)
 	}
 }
 

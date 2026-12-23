@@ -3,6 +3,8 @@
 package adapters
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -43,15 +45,47 @@ func (d Disk) Link(name, target string) error {
 }
 
 // Remove deletes the entry at name inside the project. A symlink there is
-// removed itself, never its target, and a path out of the project through
-// ".." or a symlinked directory is refused.
+// removed itself, never its target, a directory is refused even when empty,
+// and a path out of the project through ".." or a symlinked directory is
+// refused.
 func (d Disk) Remove(name string) error {
 	root, err := os.OpenRoot(d.Root)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
+	info, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("%s is a directory; the build removes files and links only", name)
+	}
 	return root.Remove(name)
+}
+
+// Read returns what name holds without following a final symlink: a link is
+// its target and no bytes. A path through a symlinked directory is refused by
+// the root, so nothing outside the project is read.
+func (d Disk) Read(name string) (agentsbuild.Node, error) {
+	root, err := os.OpenRoot(d.Root)
+	if err != nil {
+		return agentsbuild.Node{}, err
+	}
+	defer root.Close()
+	info, err := root.Lstat(name)
+	if err != nil {
+		return agentsbuild.Node{}, err
+	}
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		target, err := root.Readlink(name)
+		return agentsbuild.Node{Link: target}, err
+	case info.IsDir():
+		return agentsbuild.Node{Dir: true}, nil
+	}
+	data, err := root.ReadFile(name)
+	return agentsbuild.Node{Data: data}, err
 }
 
 // NewLock returns the lock store of the project at root, confined like Disk.
