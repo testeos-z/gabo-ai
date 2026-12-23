@@ -6,10 +6,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/check"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/status"
 )
 
@@ -84,5 +86,16 @@ func TestStatusHomeErrorIsReadError(t *testing.T) {
 	}
 	if !strings.Contains(out, "no home directory") {
 		t.Fatalf("the home error is dropped:\n%s", out)
+	}
+}
+
+// S20: every class check emits is one gabo status counts, so no failure of
+// check is dropped from the cells.
+func TestCheckClassesAreCountedByStatus(t *testing.T) {
+	t.Parallel()
+	for _, c := range check.Classes {
+		if !slices.Contains(status.CountedClasses, c) {
+			t.Fatalf("check emits class %q, which gabo status does not count", c)
+		}
 	}
 }

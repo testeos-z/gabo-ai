@@ -394,3 +394,84 @@ func TestStatusStaleNotJudgedWithoutStamp(t *testing.T) {
 		t.Fatalf("JSON does not hold null for a stale count not judged:\n%s", b)
 	}
 }
+
+// agentCount returns the count field of an agents cell for a class, or nil
+// when the cell has no count for that class.
+func agentCount(a Agents, class string) *int {
+	switch class {
+	case "edited":
+		return a.Edited
+	case "pre-lock":
+		return a.PreLock
+	case "missing":
+		return a.Missing
+	case "orphan":
+		return a.Orphan
+	case "no-row":
+		return a.NoRow
+	case "model":
+		return a.Model
+	case "stale":
+		return a.Stale
+	case "unstamped":
+		return a.Unstamped
+	case "invalid":
+		return a.Invalid
+	}
+	return nil
+}
+
+// S20: every class in CountedClasses reaches a cell: a failing finding of that
+// class shows as one failing in the cell of its engine row, never as nothing.
+func TestEveryCountedClassReachesACell(t *testing.T) {
+	t.Parallel()
+	for _, class := range CountedClasses {
+		if class == "not-compared" {
+			continue // it reads the stale cell as not judged; see TestStatusStaleNotJudgedWithoutStamp
+		}
+		in := fixture(t)
+		in.Findings = []Finding{{Engine: "claude", Piece: "CLAUDE.md", Class: class, Result: "fail",
+			Text: "✗ one " + class, Next: "next: fix it"}}
+		rep := Build(in)
+		var row Row
+		for _, r := range rep.Engines {
+			if r.Engine == "claude" {
+				row = r
+			}
+		}
+		var shown bool
+		switch class {
+		case "link":
+			shown = row.Links == "1 failing"
+		case "settings", "main-session":
+			shown = row.Settings == "1 failing"
+		case "guard":
+			shown = row.Guard == "1 failing"
+		default:
+			p := agentCount(row.Agents, class)
+			shown = p != nil && *p == 1
+		}
+		if !shown {
+			t.Fatalf("class %q reaches no cell: row %+v\n%s", class, row, rep.Text())
+		}
+		if strings.Contains(rep.Problems[0].Next, "no cell") {
+			t.Fatalf("class %q is reported as having no cell", class)
+		}
+	}
+}
+
+// S20: a failing finding whose class status does not count is not dropped: it
+// stays a failing problem and says that status has no cell for it.
+func TestUnknownClassIsNotDropped(t *testing.T) {
+	t.Parallel()
+	in := fixture(t)
+	in.Findings = []Finding{{Engine: "claude", Piece: "CLAUDE.md", Class: "bogus", Result: "fail",
+		Text: "✗ one bogus", Next: "next: fix it"}}
+	rep := Build(in)
+	if !rep.Failed() {
+		t.Fatalf("a failing finding of an unknown class does not fail the report:\n%s", rep.Text())
+	}
+	if !strings.Contains(rep.Problems[0].Next, `no cell for class "bogus"`) {
+		t.Fatalf("the unknown class is not named in the next line: %q", rep.Problems[0].Next)
+	}
+}

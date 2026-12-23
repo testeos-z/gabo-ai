@@ -67,13 +67,15 @@ type Agents struct {
 	// The class counts and Stale are nil (JSON null, text "not judged") when
 	// gabo check did not judge the project (S20). Stale is also nil without a
 	// valid catalog stamp, and judges only files with no lock row.
-	Edited  *int `json:"edited"`
-	PreLock *int `json:"pre_lock"`
-	Missing *int `json:"missing"`
-	Orphan  *int `json:"orphan"`
-	NoRow   *int `json:"no_row"`
-	Model   *int `json:"model"`
-	Stale   *int `json:"stale"`
+	Edited    *int `json:"edited"`
+	PreLock   *int `json:"pre_lock"`
+	Missing   *int `json:"missing"`
+	Orphan    *int `json:"orphan"`
+	NoRow     *int `json:"no_row"`
+	Model     *int `json:"model"`
+	Stale     *int `json:"stale"`
+	Unstamped *int `json:"unstamped"`
+	Invalid   *int `json:"invalid"`
 }
 
 // Row is one engine in use. Each cell is "ok", a count of failing findings,
@@ -161,12 +163,16 @@ func Build(in Input) Report {
 		// them in the problem and counts once in each of their rows (S20).
 		owners := attribute(f, byPath, inUse, in.Engines)
 		p.Engine = strings.Join(owners, ", ")
-		r.Problems = append(r.Problems, p)
-		for _, e := range owners {
-			if f.Result == "fail" {
-				counts[e].add(f.Class)
+		// A failure of an engine must reach a cell. A class status does not
+		// count is named in the problem, so it never drops silently (S20).
+		if f.Result == "fail" {
+			for _, e := range owners {
+				if !counts[e].add(f.Class) {
+					p.Next = fmt.Sprintf("next: gabo status has no cell for class %q; report it as a gabo bug", f.Class)
+				}
 			}
 		}
+		r.Problems = append(r.Problems, p)
 	}
 
 	// Nothing check did not judge reads as ok or 0 (S20): the project-wide
@@ -192,7 +198,14 @@ func Build(in Input) Report {
 		if judged && stampJudged {
 			row.Agents.Stale = ptr(c.stale)
 		}
+		if judged {
+			row.Agents.Unstamped = ptr(c.unstamped)
+			row.Agents.Invalid = ptr(c.invalid)
+		}
 		row.Guard = guardCell(row.Engine, m)
+		if c.guard > 0 {
+			row.Guard = fmt.Sprintf("%d failing", c.guard)
+		}
 		row.Version = versionOf(row.Engine, in)
 		row.Loads = loads(row.Engine, row.Version, in)
 		if row.Version == notInstalled {
@@ -250,13 +263,23 @@ func (r Report) Text() string {
 // notInstalled is the version cell of an engine with no installed version.
 const notInstalled = "not installed"
 
-// cellCounts counts the failing findings of one engine by class.
-type cellCounts struct {
-	edited, preLock, missing, orphan, noRow, model, stale int
-	links, settings                                       int
+// CountedClasses are the finding classes gabo status counts in a cell (S20).
+// check.Classes must be a subset: a test in cmd/gabo fails otherwise.
+var CountedClasses = []string{
+	"edited", "pre-lock", "missing", "orphan", "no-row", "model", "stale",
+	"unstamped", "not-compared", "invalid", "link", "settings", "main-session",
+	"guard",
 }
 
-func (c *cellCounts) add(class string) {
+// cellCounts counts the failing findings of one engine by class.
+type cellCounts struct {
+	edited, preLock, missing, orphan, noRow, model, stale, unstamped, invalid int
+	links, settings, guard                                                    int
+}
+
+// add counts one failing finding of class in its cell. It reports false for a
+// class that has no cell.
+func (c *cellCounts) add(class string) bool {
 	switch class {
 	case "edited":
 		c.edited++
@@ -272,11 +295,22 @@ func (c *cellCounts) add(class string) {
 		c.model++
 	case "stale":
 		c.stale++
+	case "unstamped":
+		c.unstamped++
+	case "invalid":
+		c.invalid++
+	case "not-compared":
+		// Reads the stale cell as not judged (see stampJudged), not a count.
 	case "link":
 		c.links++
 	case "settings", "main-session":
 		c.settings++
+	case "guard":
+		c.guard++
+	default:
+		return false
 	}
+	return true
 }
 
 // attribute returns the engines in use a finding belongs to: the engine it
@@ -417,7 +451,7 @@ func agentsCell(a Agents) string {
 	for _, p := range []struct {
 		name string
 		n    *int
-	}{{"edited", a.Edited}, {"pre-lock", a.PreLock}, {"missing", a.Missing}, {"orphan", a.Orphan}, {"no-row", a.NoRow}, {"model", a.Model}} {
+	}{{"edited", a.Edited}, {"pre-lock", a.PreLock}, {"missing", a.Missing}, {"orphan", a.Orphan}, {"no-row", a.NoRow}, {"model", a.Model}, {"unstamped", a.Unstamped}, {"invalid", a.Invalid}} {
 		if *p.n > 0 {
 			parts = append(parts, fmt.Sprintf("%s %d", p.name, *p.n))
 		}
