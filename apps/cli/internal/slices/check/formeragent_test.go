@@ -106,7 +106,7 @@ func TestFormerAgentLineWaitsForTheCatalogUpgrade(t *testing.T) {
 	t.Parallel()
 	p := claudeBuilt(t, "1.2.3")
 	p[".gabo/skills/gabo-agent-templates/agents.yaml"] = file(strings.Replace(string(p[".gabo/skills/gabo-agent-templates/agents.yaml"].Data),
-		"agents:\n", "agents:\n  - id: gabo-cycle\n    role: old\n    tools: [read]\n    launched_by: main-session\n    template: agents/gabo-coder.md\n", 1))
+		"agents:\n", "agents:\n  - id: gabo-cycle\n    role: old\n    tools: [read]\n    launched_by: main-session\n    template: gabo-coder.md\n", 1))
 	p[".claude/agents/gabo-cycle.md"] = file("---\nname: gabo-cycle\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n")
 	r := run(t, p, configFiles{projectFile: validConfig}, Settings{})
 	noLineWith(t, r, "no longer in the agent spec")

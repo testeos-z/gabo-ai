@@ -131,6 +131,6 @@ func TestCoderTaskCloseWithoutAWorktree(t *testing.T) {
 	_, closing, _ := strings.Cut(doc, "## Task Close")
 	closing, _, _ = strings.Cut(closing, "## Output Contract")
 	requireIn(t, "gabo-coder Task Close", closing, []string{want})
-	tpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
+	tpl := canonicalPrompts(t)[promptsPrefix+"gabo-worker-coder.md"]
 	requireIn(t, "gabo-coder template", tpl, []string{"already gone", "from it without `git -C <wt>`"})
 }

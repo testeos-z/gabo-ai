@@ -22,13 +22,13 @@ const linkedSpec = `agents:
     skills: [sk-a, sk-b]
     tools: [read]
     launched_by: main-session
-    template: agents/alpha.md
+    template: alpha.md
   - id: beta
     role: second
     skills: [sk-b]
     tools: [read]
     launched_by: alpha
-    template: agents/beta.md
+    template: beta.md
 `
 
 // linkedConfig adds a skill-folder slot adapter, a bare methodology skill
@@ -83,9 +83,11 @@ type userFS struct {
 	files map[string]bool
 }
 
+// goodUser is a home where gabo init has installed every user-level reviewer
+// link: Claude Code's and Pi's (intent 0047 S23 c), both to the user copy.
 func goodUser() userFS {
 	return userFS{
-		links: map[string]string{userLink: reviewerDir},
+		links: map[string]string{userLink: reviewerDir, piAgentLink: reviewerDir},
 		dirs:  map[string]bool{reviewerDir: true, reviewerDir + "/scripts": true},
 		files: map[string]bool{reviewerDir + "/scripts/reviewer.sh": true},
 	}
@@ -267,7 +269,7 @@ func TestReviewerLinkMissingFails(t *testing.T) {
 	wantFailed(t, r,
 		"✗ reviewer link "+userLink+" missing",
 		"why: the gabo-coder agent runs "+userLink+"/scripts/reviewer.sh; link it to "+reviewerDir+" (runtime claude)",
-		NextLink)
+		NextReviewerLink)
 }
 
 func TestReviewerLinkToAnotherFolderFails(t *testing.T) {
@@ -276,7 +278,7 @@ func TestReviewerLinkToAnotherFolderFails(t *testing.T) {
 	u.links[userLink] = "/home/o/.claude/skills/gbai-reviewer"
 	u.dirs["/home/o/.claude/skills/gbai-reviewer"] = true
 	r := runLinked(t, linkedProject(), u, linkedSettings())
-	wantFailed(t, r, "✗ reviewer link "+userLink+" points to /home/o/.claude/skills/gbai-reviewer, not "+reviewerDir, NextLink)
+	wantFailed(t, r, "✗ reviewer link "+userLink+" points to /home/o/.claude/skills/gbai-reviewer, not "+reviewerDir, NextReviewerLink)
 }
 
 func TestReviewerLinkAsRealFolderFails(t *testing.T) {
@@ -285,7 +287,7 @@ func TestReviewerLinkAsRealFolderFails(t *testing.T) {
 	delete(u.links, userLink)
 	u.dirs[userLink] = true
 	r := runLinked(t, linkedProject(), u, linkedSettings())
-	wantFailed(t, r, "✗ reviewer link "+userLink+" is not a link to "+reviewerDir, NextLink)
+	wantFailed(t, r, "✗ reviewer link "+userLink+" is not a link to "+reviewerDir, NextReviewerLink)
 }
 
 func TestBrokenReviewerLinkFails(t *testing.T) {

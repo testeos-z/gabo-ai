@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -47,25 +48,18 @@ var piTools = map[string][]string{
 	"subagents": nil,
 }
 
-// fixedNameLinks are the template slots that name a fixed-name link, with the
-// link name a runtime skill writes for them, in the order it lists them.
-var fixedNameLinks = [][2]string{{"{{methodology}}", "gabo-methodology"}, {"{{adapter:tasks}}", "gabo-tasks"}, {"{{adapter:repository_host}}", "gabo-repository-host"}, {"{{adapter:memory}}", "gabo-memory"}}
-
 // agentSkillList is what a runtime skill lists for agent a from the real
-// catalog: the spec skills, then the fixed-name links its template names.
+// catalog: its spec skills only; the fixed-name links are added by withLinks
+// once the slots are skill folders (intent 0047 S1).
 func agentSkillList(t *testing.T, a agentspec.Agent) (list []string, rest string) {
 	t.Helper()
-	tmpl, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+	tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, rest, _ = strings.Cut(string(tmpl), "\n")
 	list = slices.Clone(a.Skills)
-	for _, l := range fixedNameLinks {
-		if strings.Contains(string(tmpl), l[0]) {
-			list = append(list, l[1])
-		}
-	}
+	// No fixed-name link: the default fixture has no skill-folder slot adapter (intent 0047 S1).
 	return list, strings.TrimPrefix(rest, "\n")
 }
 
@@ -148,7 +142,7 @@ func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.
 		for _, tool := range tools {
 			front += "  - " + tool + "\n"
 		}
-		body := strings.NewReplacer("{{id}}", a.ID, "{{role}}", a.Role).Replace(rest)
+		body := rest
 		if line := skillsLine(piWhere, list); line != "" {
 			body = line + "\n" + body
 		}
@@ -188,7 +182,13 @@ func piBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.
 
 func runPi(t *testing.T, proj fs.FS, s Settings) Report {
 	t.Helper()
-	return run(t, proj, configFiles{projectFile: piConfig}, s)
+	return runPiCfg(t, proj, piConfig, s)
+}
+
+// runPiCfg is runPi with the project config cfg.
+func runPiCfg(t *testing.T, proj fs.FS, cfg string, s Settings) Report {
+	t.Helper()
+	return run(t, proj, configFiles{projectFile: cfg}, s)
 }
 
 // The agents gabo-runtime-pi builds pass gabo check, with no skill line.
@@ -317,8 +317,10 @@ func TestPiBuiltAgentSkills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			proj := piBuilt(t, "1.2.3")
+			cfg := withSlots(piConfig, skillSlots(t, proj, ".agents/skills"))
+			withLinks(t, func(id string, l []string) { setSkillsLine(t, proj, ".pi/agents/"+id+".md", piWhere, l) })
 			setSkillsLine(t, proj, ".pi/agents/gabo-pm.md", piWhere, tt.list)
-			wantSkillLines(t, runPi(t, proj, Settings{}), ".pi/agents/gabo-pm.md", tt.want)
+			wantSkillLines(t, runPiCfg(t, proj, cfg, Settings{}), ".pi/agents/gabo-pm.md", tt.want)
 		})
 	}
 }
@@ -331,10 +333,12 @@ func TestPiBuiltAgentSkillsIgnoreTheDirectory(t *testing.T) {
 		t.Run(where, func(t *testing.T) {
 			t.Parallel()
 			proj := piBuilt(t, "1.2.3")
+			cfg := withSlots(piConfig, skillSlots(t, proj, ".agents/skills"))
+			withLinks(t, func(id string, l []string) { setSkillsLine(t, proj, ".pi/agents/"+id+".md", piWhere, l) })
 			setSkillsLine(t, proj, ".pi/agents/gabo-pm.md", where, pmSkills)
-			wantSkillLines(t, runPi(t, proj, Settings{}), ".pi/agents/gabo-pm.md", nil)
+			wantSkillLines(t, runPiCfg(t, proj, cfg, Settings{}), ".pi/agents/gabo-pm.md", nil)
 			setSkillsLine(t, proj, ".pi/agents/gabo-pm.md", where, missing)
-			wantSkillLines(t, runPi(t, proj, Settings{}), ".pi/agents/gabo-pm.md",
+			wantSkillLines(t, runPiCfg(t, proj, cfg, Settings{}), ".pi/agents/gabo-pm.md",
 				[]string{"✗ agent gabo-pm (pi): skill gabo-plan-reviewer missing"})
 		})
 	}
@@ -383,8 +387,9 @@ func TestPiBuildWritesTheModelToSubagentsOnly(t *testing.T) {
 	wantPassed(t, runPiTeam(t, got, extra, ""), PassedLine)
 }
 
-// Intent 0035 S6, T12: the runtime skill writes no model, cites the T4 probe
-// and names the Pi profile as where the owner sets it.
+// Intent 0047 S9, D6 (superseding 0035 S6): the Pi runtime skill says the
+// build writes the gabo entries of model_profiles and that it writes no Pi
+// model by hand. The behavior itself is held by TestPiBuildWritesTheModelToSubagentsOnly.
 func TestPiRuntimeSkillDocumentsTheNoModelRule(t *testing.T) {
 	t.Parallel()
 	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-pi/SKILL.md")
@@ -393,11 +398,8 @@ func TestPiRuntimeSkillDocumentsTheNoModelRule(t *testing.T) {
 	}
 	doc := string(b)
 	for _, want := range []string{
-		"models.pi.<role>",
-		"probes.md",
-		"intent 0035 S6",
-		"set it in your Pi profile",
-		"never writes a Pi model",
+		"intent 0047 S9", "D6", "model_profiles", "never writes a Pi model by hand",
+		"carry no `model` key", "probes.md",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("gabo-runtime-pi/SKILL.md lacks %q", want)

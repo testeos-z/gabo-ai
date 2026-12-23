@@ -22,20 +22,19 @@ const (
     skills: [gabo-coder]
     tools: [read, shell]
     launched_by: main-session
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
   - id: gabo-coder
     role: Codes one task.
     skills: [gabo-coder]
     tools: [read, shell]
     launched_by: main-session
     alias_of: gabo-worker-coder
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
 main_session:
   id: gabo-assistant
   role: Talks to the owner.
   skills: [gabo-cycle]
-  template: agents/gabo-assistant.md
-  block: agents/block.md
+  template: gabo-assistant.md
 `
 	coderCommon = "RULE common. Use `gabo-tasks` and `gabo-memory`.\n"
 	piNotes     = "\n## Engine notes: pi\n\nRULE pi.\n"
@@ -60,9 +59,6 @@ func project(files map[string]string) *agentsbuildtest.Project {
 	all := map[string]string{
 		"gabo.yaml": gaboYAML("claude", "pi", ""),
 		".gabo/skills/gabo-agent-templates/agents.yaml":                 specYAML,
-		".gabo/skills/gabo-agent-templates/agents/gabo-worker-coder.md": "x",
-		".gabo/skills/gabo-agent-templates/agents/gabo-assistant.md":    "x",
-		".gabo/skills/gabo-agent-templates/agents/block.md":             "x",
 		".gabo/skills/gabo-coder/SKILL.md":                              "x",
 		".gabo/skills/gabo-cycle/SKILL.md":                              "x",
 		".gabo/agents/gabo-worker-coder.md":                             coderPrompt,

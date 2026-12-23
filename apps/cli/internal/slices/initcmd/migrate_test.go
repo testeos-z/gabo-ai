@@ -26,13 +26,12 @@ const (
     skills: [gabo-coder]
     tools: [read, shell]
     launched_by: main-session
-    template: agents/gabo-worker-coder.md
+    template: gabo-worker-coder.md
 main_session:
   id: gabo-assistant
   role: Talks to the owner.
   skills: [gabo-cycle]
-  template: agents/gabo-assistant.md
-  block: agents/block.md
+  template: gabo-assistant.md
 `
 	migWorkerRel = ".claude/agents/gabo-worker-coder.md"
 	migStampedV  = "---\nname: gabo-worker-coder\ngabo-version: 0.22.0\n---\nold body\n"
@@ -45,9 +44,6 @@ func migTree(extra map[string]string) fstest.MapFS {
 	files := map[string]string{
 		"gabo.yaml": migGabo,
 		".gabo/skills/gabo-agent-templates/agents.yaml":                 migSpec,
-		".gabo/skills/gabo-agent-templates/agents/gabo-worker-coder.md": "x",
-		".gabo/skills/gabo-agent-templates/agents/gabo-assistant.md":    "x",
-		".gabo/skills/gabo-agent-templates/agents/block.md":             "x",
 		".gabo/skills/gabo-coder/SKILL.md":                              "x",
 		".gabo/skills/gabo-cycle/SKILL.md":                              "x",
 		".gabo/agents/gabo-worker-coder.md":                             "RULE coder.\n",

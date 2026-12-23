@@ -1,39 +1,38 @@
 package check
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
-// templateSlotRE finds the template slots that name a fixed-name link:
-// {{methodology}} and {{adapter:<slot>}}.
-var templateSlotRE = regexp.MustCompile(`\{\{(methodology|adapter:([A-Za-z0-9_-]+))\}\}`)
-
-// templateLink is a fixed-name link an agent template names: the slot and
-// the link name gabo-<slot> ("_" written "-").
+// templateLink is a fixed-name link an agent's canonical prompt names: the
+// slot and the link name gabo-<slot> ("_" written "-").
 type templateLink struct{ slot, name string }
 
-// templateLinks lists the fixed-name links a template names, in order of
-// first appearance, each once.
-func templateLinks(b []byte) []templateLink {
+// promptLinks lists the fixed-name slot links a canonical prompt names in
+// backticks, in prompt order, each once, for a slot whose adapter is a skill
+// folder (intent 0047 S1). It is the rule the build applies (agentsbuild
+// skills), so the agent file must list exactly these.
+func promptLinks(b []byte, cfg config.Config) []templateLink {
+	common, _ := agents.Split(string(b))
 	var out []templateLink
-	for _, m := range templateSlotRE.FindAllSubmatch(b, -1) {
-		slot := string(m[2])
-		if slot == "" {
-			slot = config.SlotMethodology
-		}
-		l := templateLink{slot: slot, name: "gabo-" + strings.ReplaceAll(slot, "_", "-")}
-		if !slices.Contains(out, l) {
-			out = append(out, l)
+	for _, slot := range config.SlotNames {
+		name := "gabo-" + strings.ReplaceAll(slot, "_", "-")
+		if path.Base(cfg.Slots[slot].Adapter) == "SKILL.md" && strings.Contains(common, "`"+name+"`") {
+			out = append(out, templateLink{slot: slot, name: name})
 		}
 	}
+	slices.SortStableFunc(out, func(x, y templateLink) int {
+		return strings.Index(common, "`"+x.name+"`") - strings.Index(common, "`"+y.name+"`")
+	})
 	return out
 }
 
@@ -94,10 +93,13 @@ func (u *UseCase) checkAgentSkills(r *Report, cfg config.Config, rt string, spec
 		return nil
 	}
 	a := spec.Agents[i]
-	tmplPath := path.Join(CatalogDir, agentspec.Dir, a.Template)
-	tmpl, err := fs.ReadFile(u.project, tmplPath)
+	promptPath := path.Join(agentspec.PromptsDir, a.Prompt())
+	prompt, err := fs.ReadFile(u.project, promptPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // a missing prompt is reported by the prompts check (intent 0047 S1)
+	}
 	if err != nil {
-		return fmt.Errorf("read %s: %w", tmplPath, err)
+		return fmt.Errorf("read %s: %w", promptPath, err)
 	}
 	b, err := fs.ReadFile(u.project, file)
 	if err != nil {
@@ -112,7 +114,7 @@ func (u *UseCase) checkAgentSkills(r *Report, cfg config.Config, rt string, spec
 	for _, s := range a.Skills {
 		add(expectedSkill{name: s})
 	}
-	for _, l := range templateLinks(tmpl) {
+	for _, l := range promptLinks(prompt, cfg) {
 		add(expectedSkill{name: l.name, alt: u.adapterName(cfg, l.slot, l.name)})
 	}
 	missing, duplicate, extra := compareSkills(want, meta.AgentSkills.skills(b))

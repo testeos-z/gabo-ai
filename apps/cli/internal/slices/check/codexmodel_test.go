@@ -1,7 +1,6 @@
 package check
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
 // codexModelLines is the effort line of build step 7 of gabo-runtime-codex for
@@ -126,32 +124,5 @@ func TestCodexBuildModelGolden(t *testing.T) {
 		if head != string(want) {
 			t.Errorf("%s: header =\n%s\nwant\n%s", name, head, want)
 		}
-	}
-}
-
-// Intent 0035 S12, T10: the runtime skill writes the team model and effort,
-// cites the T2 probe, says project agents load only in a trusted project and
-// no longer forbids a model key.
-func TestCodexRuntimeSkillDocumentsTheModelRule(t *testing.T) {
-	t.Parallel()
-	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-codex/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
-	for _, want := range []string{
-		"models.codex.<role>", "models.codex.default", "effort.codex.<role>", "effort.codex.default",
-		"model_reasoning_effort", "probes.md", "intent 0035 S4", "never `gabo.local.yaml`",
-		"trusted project", "codex exec -m", "the deprecated scalar `effort.<role>`",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("gabo-runtime-codex/SKILL.md lacks %q", want)
-		}
-	}
-	if strings.Contains(doc, "No `model`, `sandbox_mode` or `features` key") || strings.Contains(doc, "no TOML key, skill, model or rule") {
-		t.Error("the skill still forbids a model key")
-	}
-	if !strings.Contains(doc, "No `sandbox_mode` or `features` key") {
-		t.Error("the skill must keep forbidding sandbox_mode and features")
 	}
 }

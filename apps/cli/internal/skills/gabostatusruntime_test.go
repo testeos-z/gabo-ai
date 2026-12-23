@@ -18,10 +18,8 @@ func TestGaboStatusHasRuntimeEntries(t *testing.T) {
 	if !strings.Contains(spec, "skills: [gabo-assistant, gabo-cycle, gabo-wave-report, gabo-status, gabo-status-wave, gabo-status-task, gabo-workers]") {
 		t.Error("agents.yaml: main_session.skills does not list gabo-status")
 	}
-	for _, p := range []string{agentspec.Dir + "/agents/gabo-assistant.md", agentspec.Dir + "/agents/gabo-assistant-block.md"} {
-		if !strings.Contains(files[p], "gabo-status") {
-			t.Errorf("%s: does not name gabo-status", p)
-		}
+	if !strings.Contains(canonicalPrompts(t)[mainTemplate], "gabo-status") {
+		t.Errorf("%s: does not name gabo-status", mainTemplate)
 	}
 	claude := files["gabo-runtime-claude/SKILL.md"]
 	for _, s := range []string{"/gabo-status", ".claude/skills/gabo-status", "docs/product/intents/0036-learned-work-conventions/probes.md"} {

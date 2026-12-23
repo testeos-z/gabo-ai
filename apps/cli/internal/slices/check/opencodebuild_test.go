@@ -99,7 +99,13 @@ const opencodeWhere = ".agents/skills/<name>/SKILL.md"
 
 func runOpencode(t *testing.T, proj fs.FS, version string) Report {
 	t.Helper()
-	rep, err := NewUseCase(proj, configFiles{projectFile: readTestdata(t, "gabo.yaml")}, goodUser(),
+	return runOpencodeCfg(t, proj, readTestdata(t, "gabo.yaml"), version)
+}
+
+// runOpencodeCfg is runOpencode with the project config cfg.
+func runOpencodeCfg(t *testing.T, proj fs.FS, cfg string, version string) Report {
+	t.Helper()
+	rep, err := NewUseCase(proj, configFiles{projectFile: cfg}, goodUser(),
 		Settings{Version: version, Layers: layers(), Getenv: env("HOME", home), ReviewerDir: reviewerDir}).Run()
 	if err != nil {
 		t.Fatal(err)
@@ -287,8 +293,10 @@ func TestOpencodeBuiltAgentSkills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			proj := opencodeBuilt(t, "1.2.3")
+			cfg := withSlots(readTestdata(t, "gabo.yaml"), skillSlots(t, proj, ".agents/skills"))
+			withLinks(t, func(id string, l []string) { setSkillsLine(t, proj, ".opencode/agents/"+id+".md", opencodeWhere, l) })
 			setSkillsLine(t, proj, ".opencode/agents/gabo-pm.md", opencodeWhere, tt.list)
-			wantSkillLines(t, runOpencode(t, proj, "1.2.3"), ".opencode/agents/gabo-pm.md", tt.want)
+			wantSkillLines(t, runOpencodeCfg(t, proj, cfg, "1.2.3"), ".opencode/agents/gabo-pm.md", tt.want)
 		})
 	}
 }
@@ -301,10 +309,12 @@ func TestOpencodeBuiltAgentSkillsIgnoreTheDirectory(t *testing.T) {
 		t.Run(where, func(t *testing.T) {
 			t.Parallel()
 			proj := opencodeBuilt(t, "1.2.3")
+			cfg := withSlots(readTestdata(t, "gabo.yaml"), skillSlots(t, proj, ".agents/skills"))
+			withLinks(t, func(id string, l []string) { setSkillsLine(t, proj, ".opencode/agents/"+id+".md", opencodeWhere, l) })
 			setSkillsLine(t, proj, ".opencode/agents/gabo-pm.md", where, pmSkills)
-			wantSkillLines(t, runOpencode(t, proj, "1.2.3"), ".opencode/agents/gabo-pm.md", nil)
+			wantSkillLines(t, runOpencodeCfg(t, proj, cfg, "1.2.3"), ".opencode/agents/gabo-pm.md", nil)
 			setSkillsLine(t, proj, ".opencode/agents/gabo-pm.md", where, missing)
-			wantSkillLines(t, runOpencode(t, proj, "1.2.3"), ".opencode/agents/gabo-pm.md",
+			wantSkillLines(t, runOpencodeCfg(t, proj, cfg, "1.2.3"), ".opencode/agents/gabo-pm.md",
 				[]string{"✗ agent gabo-pm (opencode): skill gabo-plan-reviewer missing"})
 		})
 	}
