@@ -176,7 +176,8 @@ func (w *world) sample() {
 	w.git(w.main, "init", "-q", "-b", "dev")
 	// gabo.yaml first: init writes the engine files of runtimes.assistant.
 	w.write("gabo.yaml", sampleConfig)
-	w.run(w.main, nil, w.bin, "init")
+	// CI=1: init opens no badge pull request, whatever gh is on PATH (#1584).
+	w.run(w.main, w.env("CI=1"), w.bin, "init")
 	w.write(".gabo/runtimes/gabo-runtime-claude/SKILL.md",
 		"---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\n")
 	spec, err := agentspec.Load(skills.Catalog())

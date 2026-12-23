@@ -191,7 +191,7 @@
           }
         },
         "discoverability": {
-          "description": "Answers to the setup question about the star and the project badge (intent 0037 D2). Absent means not asked yet. The star answer is personal (class C): the user layer holds it, and a project file value is ignored with a warning. The badge answer is team-locked (class A).",
+          "description": "The star answer and the project badge (intent 0037 D2, issue #1584). An absent star means not asked yet; an absent badge means the badge is added by default. The star answer is personal (class C): the user layer holds it, and a project file value is ignored with a warning. The badge answer is team-locked (class A).",
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
@@ -202,7 +202,7 @@
             },
             "badge": {
               "x-gabo-class": "A",
-              "description": "Whether this project carries the Made with gabo-ai badge: yes or no.",
+              "description": "Whether this project takes the Made with gabo-ai badge. Absent or yes: gabo init opens one pull request that adds it to the README. no: gabo init opens nothing. gabo init never writes this key.",
               "enum": ["yes", "no", "", null]
             }
           }

@@ -17,7 +17,7 @@ import (
 type Factory func(ctx context.Context) (*Init, error)
 
 // NewCommand builds the `init` driving adapter. Its only flag is --yes, which
-// counts as no answer to the star and badge question (intent 0037 S11).
+// counts as no answer to the star question (intent 0037 S11).
 func NewCommand(factory Factory) *cobra.Command {
 	var yes, replacePrelock bool
 	cmd := &cobra.Command{
@@ -59,8 +59,13 @@ func NewCommand(factory Factory) *cobra.Command {
 			"init never writes experimental.subagent_depth and leaves an existing value as it is.\n" +
 			"It also adds a gabo.local.yaml line to .gitignore when the file has none (the per-user project\n" +
 			"layer is never committed); the rest of .gitignore is kept and a second run adds nothing.\n" +
-			"At a terminal, init then asks one question about starring the repository and adding the badge\n" +
-			"(yes by Enter, asked once); --yes, CI or piped input counts as no answer and records nothing.\n" +
+			"At a terminal, init then asks one question about starring the gabo-ai repository (yes by Enter,\n" +
+			"asked once); --yes, CI or piped input counts as no answer and records nothing.\n" +
+			"Without a question, it opens one pull request that adds the Made with gabo-ai badge line to the\n" +
+			"project README, when gabo.yaml names repo.name and repo.integration_branch, repo.name is the\n" +
+			"repository this clone comes from (gh repo view) and the README has no\n" +
+			"badge. Closing it refuses the badge; discoverability.badge: no in gabo.yaml turns it off; with CI\n" +
+			"set nothing is opened. --yes and a run without a terminal do open it.\n" +
 			"Then, when gabo.yaml names repo.name and the host's delete-branch-on-merge setting is off, it\n" +
 			"offers once to turn it on (yes by Enter): only after yes does it write the setting with gh api,\n" +
 			"read it back and record repo.delete_branch_on_merge; a no is recorded and nothing changes on the\n" +
@@ -158,7 +163,7 @@ func NewCommand(factory Factory) *cobra.Command {
 			return finish(nil)
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star and badge question and the delete-branch-on-merge offer")
+	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star question and the delete-branch-on-merge offer; the badge pull request still opens")
 	cmd.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+agentsbuild.BackupDir("<timestamp>"))
 	return cmd
 }

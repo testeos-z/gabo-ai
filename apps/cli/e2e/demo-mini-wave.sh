@@ -39,7 +39,8 @@ git -C "$sample" init -q -b dev
 if [[ "${GABO_DEMO_REAL_HOME:-}" != 1 ]]; then
   export XDG_DATA_HOME="$scratch/share"
 fi
-(cd "$sample" && "$gabo" init >/dev/null)
+# CI=1: init opens no badge pull request on a real repository (#1584).
+(cd "$sample" && CI=1 "$gabo" init >/dev/null)
 cat >"$sample/gabo.yaml" <<YAML
 version: 1
 mode: auto

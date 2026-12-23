@@ -99,6 +99,7 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			Store: osfs.FS{}, ProjectDir: project,
 			UserConfig:  config.UserPath(os.Getenv),
 			Interactive: interactive,
+			CI:          os.Getenv("CI") != "",
 			In:          in,
 			GH:          discoveryadapters.GH{Runner: runner, Dir: project},
 			Host:        discoveryadapters.GH{Runner: runner, Dir: project},
