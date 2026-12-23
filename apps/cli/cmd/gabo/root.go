@@ -56,7 +56,7 @@ func newRootCommand(d deps) *cobra.Command {
 	root.AddCommand(configshow.NewCommand(configLoader(d.runner, os.Getenv, os.Getwd)))
 	root.AddCommand(newOutcomeCommand(d.runner))
 	root.AddCommand(prompt.NewCommand(setupprompt.Text))
-	root.AddCommand(update.NewCommand(updateUseCase(version.NewUseCase(d.version).Show().Version, d.update)))
+	root.AddCommand(update.NewCommand(updateUseCase(d.runner, version.NewUseCase(d.version).Show().Version, d.update)))
 	root.AddCommand(workers.NewCommand(workerFactory(d.runner, os.Getwd)))
 	root.AddCommand(reviewerModelCommand(d.runner, os.Getenv, os.Getwd))
 	root.AddCommand(agentsbuild.NewCommand(agentsBuildFactory(d.runner, d.version, os.Getwd)))
