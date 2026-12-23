@@ -72,6 +72,7 @@ agent-file	.codex/agents/gabo-worker-design.toml	codex	gabo-worker-design
 agent-file	.codex/agents/gabo-worker-docs.toml	codex	gabo-worker-docs
 agent-file	.codex/agents/gabo-worker-math.toml	codex	gabo-worker-math
 engine-settings	.codex/config.toml	codex	
+catalog-hash	.gabo/CATALOG_HASH		
 stamp	.gabo/VERSION		
 lock	.gabo/agents.lock		
 canonical-prompt	.gabo/agents/gabo-assistant.md		

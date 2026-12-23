@@ -125,8 +125,10 @@ func TestRuntimeCodexCitesItsSources(t *testing.T) {
 func TestRuntimeCodexDeclaresAgentPlaces(t *testing.T) {
 	t.Parallel()
 	skills, name := runtimeAgentPlaces(t, runtimeCodex)
-	if skills != "line:Load these skills by name before work:" || name != "toml:name" {
-		t.Fatalf("agent_skills, agent_name = %q, %q; want line:Load these skills by name before work:, toml:name", skills, name)
+	// Intent 0047 S3 (amended, question 22): the one canonical Skills line, the
+	// same prefix the renderer writes for every non-Claude engine.
+	if skills != "line:Skills:" || name != "toml:name" {
+		t.Fatalf("agent_skills, agent_name = %q, %q; want line:Skills:, toml:name", skills, name)
 	}
 }
 

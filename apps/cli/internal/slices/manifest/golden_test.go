@@ -243,9 +243,91 @@ func difference(a, b []string) []string {
 	return out
 }
 
-func TestReferenceProjectNamesNoUnexplainedPreviousPath(t *testing.T) {
-	// The previous release's list is fixture T33 and does not exist yet; this
-	// test checks the comparison on the list the retired table itself implies.
+// upgradeFixture is the 0.22.2 project committed as test data (intent 0047 S27).
+const upgradeFixture = "../../../testdata/upgrade/v0.22.2"
+
+// fixtureSuffix marks a fixture file stored under a name the reviewer treats as
+// human-only; the test reads it under its real name.
+const fixtureSuffix = ".fixture"
+
+// fixtureConfig is the project config of the previous release's fixture, read
+// with this binary's parser. The fixture stores it under the suffixed name.
+func fixtureConfig(t *testing.T) config.Config {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(upgradeFixture, "gabo.yaml"+fixtureSuffix))
+	if err != nil {
+		t.Fatalf("fixture config: %v", err)
+	}
+	cfg, err := config.Parse(b)
+	if err != nil {
+		t.Fatalf("fixture config does not parse with this binary: %v", err)
+	}
+	return cfg
+}
+
+// fixturePaths lists the files and links of the previous release's project,
+// sorted by path, that gabo owns. Two kinds are left out. The project config
+// is the owner's file and no piece (S22). A slot's adapter folder, named by
+// the config, holds the owner's adapter (gabo check judges its link), so it is
+// not a piece of the release either.
+func fixturePaths(t *testing.T) []string {
+	t.Helper()
+	cfg := fixtureConfig(t)
+	var owned []string
+	for _, slot := range cfg.Slots {
+		if slot.Adapter != "" {
+			owned = append(owned, path.Dir(slot.Adapter))
+		}
+	}
+	var out []string
+	err := fs.WalkDir(os.DirFS(upgradeFixture), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		name := strings.TrimSuffix(p, fixtureSuffix)
+		if name == "gabo.yaml" {
+			return nil
+		}
+		if slices.ContainsFunc(owned, func(dir string) bool { return within(name, dir) }) {
+			return nil
+		}
+		out = append(out, name)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk %s: %v", upgradeFixture, err)
+	}
+	return out
+}
+
+// within reports whether p is dir itself or lies under it.
+func within(p, dir string) bool {
+	return p == dir || strings.HasPrefix(p, dir+"/")
+}
+
+// fixtureManifest is the manifest of the fixture's own project config, read
+// with the same catalog and renderers the binary registers.
+func fixtureManifest(t *testing.T) manifest.Manifest {
+	t.Helper()
+	cfg := fixtureConfig(t)
+	spec, err := agentspec.Load(skills.Catalog())
+	if err != nil {
+		t.Fatalf("catalog spec: %v", err)
+	}
+	return manifest.Compute(manifest.Input{Config: cfg, Spec: spec, Catalog: catalogSkills(t), Engines: engines()})
+}
+
+// Intent 0047 S21: a path of the previous release's project that this release
+// neither expects nor retires fails by name. The comparison runs on the 0.22.2
+// fixture, not on a hand-kept list.
+func TestUpgradeFixturePathsAreAccountedFor(t *testing.T) {
+	if got := manifest.Unexplained(fixturePaths(t), fixtureManifest(t), manifest.RetiredPieces); len(got) != 0 {
+		t.Errorf("paths of the 0.22.2 project that neither the manifest nor the retired list accounts for:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// The retired list itself still names its one dropped directory.
+func TestRetiredPathIsNotReportedAsUnexplained(t *testing.T) {
 	previous := []string{".gabo/skills/gabo-agent-templates/agents/pm.md"}
 	if got := manifest.Unexplained(previous, referenceManifest(t), manifest.RetiredPieces); len(got) != 0 {
 		t.Errorf("retired path reported as unexplained: %v", got)

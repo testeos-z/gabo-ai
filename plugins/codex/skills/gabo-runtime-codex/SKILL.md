@@ -7,7 +7,7 @@ metadata:
   version: "0.2"
   agent_dir: .codex/agents
   skill_dir: .agents/skills
-  agent_skills: "line:Load these skills by name before work:"
+  agent_skills: "line:Skills:"
   agent_name: toml:name
   reviewer_link: $HOME/.agents/skills/gabo-reviewer
   main_session:

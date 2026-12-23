@@ -68,3 +68,29 @@ The owner's step is to trust that path in the owner's Codex configuration, then 
 1. Codex: trust `/data/home/.local/share/gabo/probe/codex` in your Codex configuration, then rerun `gabo engines probe --engine codex` and record the four checks here.
 2. Pi (c): decide whether Pi's subagents get the native-key model fallback (S8), since gentle-pi's `subagent_run` takes no `model`.
 3. Decide whether `.gabo/engines.probe.json` is committed team data (intent question 1). It was not committed by this task.
+
+## Part B: upgrade record per engine and version (S27, question 20)
+
+Owner record, run by the owner from a main session of each engine. No agent fills this table, and no row below holds a result yet: every cell is blank until the owner runs the steps. The release workflow reads this table: a release of version V is published only when each of the four engines has a row with V and `pass` in its result column (question 20: this blocks a release).
+
+### Steps (per engine)
+
+Use a scratch copy of the previous release's fixture, so no real project is touched. Use the candidate release binary built from the commit being released, with its version set to V.
+
+1. Build the candidate binary into a scratch directory: `go -C apps/cli build -ldflags "-X main.buildVersion=V" -o <scratch>/gabo ./cmd/gabo`.
+2. Copy the fixture into a scratch project and make it a git repository: `cp -a apps/cli/testdata/upgrade/v0.22.2 <scratch>/project`, then `git -C <scratch>/project init`.
+3. Open a main session of the engine in that scratch project, with the engine's gabo guard on (the hook installed and trusted, not a coder session).
+4. Run `<scratch>/gabo init` from that session. Expected: exit 1, and every agent file named as built before agents.lock; no file changed.
+5. Run `<scratch>/gabo init --replace-prelock` from the same session. Expected: exit 0.
+6. Run `<scratch>/gabo status`. Expected: exit 0 and no line with ✗.
+7. Check that the guard let the step 4 and step 5 commands run from the main session. Record `fail` if the guard blocked either one.
+8. Fill the row for the engine: the version V, the date, your name in the recorder column, the result of each step, and `pass` or `fail` in the result column. Record only what you saw; a step you did not run is `not run` with its reason.
+
+### Record
+
+| engine | version | date | recorder | guard let the commands run (step 7) | first init: pre-lock named, exit 1 (step 4) | replace run: exit 0 (step 5) | status: exit 0 (step 6) | result |
+|---|---|---|---|---|---|---|---|---|
+| Claude Code | | | | | | | | |
+| OpenCode | | | | | | | | |
+| Pi | | | | | | | | |
+| Codex | | | | | | | | |

@@ -87,7 +87,7 @@ func codexBuiltModels(t *testing.T, version string, res *config.Resolution) fste
 		// No fixed-name link: the default fixture has no skill-folder slot adapter (intent 0047 S1).
 		body = strings.TrimRight(body, "\n") + "\n"
 		if len(list) > 0 {
-			body += "\nLoad these skills by name before work: " + strings.Join(list, ", ") + ".\n"
+			body += "\nSkills: " + strings.Join(list, ", ") + ".\n"
 		}
 		proj[".codex/agents/"+a.ID+".toml"] = file("# gabo-version: " + version + "\n" +
 			`name = "` + a.ID + "\"\n" +
@@ -236,10 +236,10 @@ func TestCodexBuiltAgentsParseAsTOML(t *testing.T) {
 		if versionLine([]byte(doc)) != "1.2.3" {
 			t.Errorf("%s: gabo-version %s", a.ID, versionLine([]byte(doc)))
 		}
-		if len(a.Skills) > 0 && !strings.Contains(kv["developer_instructions"], "\nLoad these skills by name before work: "+a.Skills[0]) {
+		if len(a.Skills) > 0 && !strings.Contains(kv["developer_instructions"], "\nSkills: "+a.Skills[0]) {
 			t.Errorf("%s: no skill line in developer_instructions", a.ID)
 		}
-		if _, line, ok := strings.Cut(kv["developer_instructions"], "\nLoad these skills by name before work: "); ok {
+		if _, line, ok := strings.Cut(kv["developer_instructions"], "\nSkills: "); ok {
 			line, _, _ = strings.Cut(line, "\n")
 			if slices.Contains(strings.Split(strings.TrimSuffix(line, "."), ", "), "gabo-reviewer") {
 				t.Errorf("%s: loads gabo-reviewer", a.ID)
@@ -321,12 +321,12 @@ func setCodexSkills(t *testing.T, proj fstest.MapFS, id string, list []string) {
 	var out []string
 	found := false
 	for line := range strings.SplitSeq(string(proj[name].Data), "\n") {
-		if strings.HasPrefix(line, "Load these skills by name before work: ") {
+		if strings.HasPrefix(line, "Skills: ") {
 			found = true
 			if len(list) == 0 {
 				continue
 			}
-			line = "Load these skills by name before work: " + strings.Join(list, ", ") + "."
+			line = "Skills: " + strings.Join(list, ", ") + "."
 		}
 		out = append(out, line)
 	}
