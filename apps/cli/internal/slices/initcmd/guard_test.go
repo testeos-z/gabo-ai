@@ -3,6 +3,7 @@ package initcmd
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func TestEngineStepRemovesUntouchedGuardCopy(t *testing.T) {
 	if got := s.Files[opencodeRootCfg]; !strings.Contains(got, "@gabo-ai/opencode@0.2.6") {
 		t.Errorf("config = %q, want the plugins entry", got)
 	}
-	if lines := sectionOf(t, r, "opencode").Lines; !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "removed "+stageGate) }) {
+	if lines := sectionOf(t, r, "opencode").Lines; !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "removed "+engineconfig.OpencodeStageGate) }) {
 		t.Errorf("lines = %q, want the removal line", lines)
 	}
 }
@@ -62,8 +63,8 @@ func TestEngineStepKeepsEntryWhenRemovalFails(t *testing.T) {
 	if got := mem.Files[opencodeRootCfg]; got != "{}\n" {
 		t.Errorf("config = %q, want it unchanged after the failed removal", got)
 	}
-	if f := failures(sectionOf(t, r, "opencode").Lines); len(f) == 0 || !strings.Contains(f[0], stageGate) {
-		t.Errorf("failures = %q, want one naming %s", f, stageGate)
+	if f := failures(sectionOf(t, r, "opencode").Lines); len(f) == 0 || !strings.Contains(f[0], engineconfig.OpencodeStageGate) {
+		t.Errorf("failures = %q, want one naming %s", f, engineconfig.OpencodeStageGate)
 	}
 }
 
@@ -90,7 +91,25 @@ func TestEngineStepDoesNotReadLinkGuardCopy(t *testing.T) {
 	if slices.Contains(mem.Removed, stageGate) {
 		t.Errorf("the link was removed")
 	}
-	if got := mem.Files[opencodeRootCfg]; got != "{}\n" {
-		t.Errorf("config = %q, want no entry while the link stands", got)
+	if got := mem.Files[opencodeRootCfg]; strings.Contains(got, "@gabo-ai/opencode") {
+		t.Errorf("config = %q, want no plugins entry while the link stands", got)
+	}
+}
+
+// A development build refreshes an untouched former copy to the current render
+// on disk (the rule's write reaches the project).
+func TestEngineStepRefreshesCopyInDevelopmentBuild(t *testing.T) {
+	t.Parallel()
+	former, err := os.ReadFile("../../engineconfig/testdata/opencode-guard/bdb747db13841ee2e0b94e80d0cf8cb0577f3314093c55da38fe867d5cfc08a2.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newStore(map[string]string{stageGate: string(former)})
+	NewUseCase(s, guardCatalog(), Settings{ProjectDir: root, Version: "dev"}).engineStep([]string{"opencode"}, nil, "manual", "dev")
+	if got := s.Files[stageGate]; got != guardNow {
+		t.Fatalf("copy after a development build = %q, want the current render", got)
+	}
+	if slices.Contains(s.Removed, stageGate) {
+		t.Errorf("the refreshed copy was removed")
 	}
 }

@@ -1,6 +1,7 @@
 package engineconfig
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -35,23 +36,43 @@ func opencodePlugins(in Input, res Result) Result {
 		return res
 	}
 	file := opencodeConfig(in)
-	if _, copied := in.Files[OpencodeStageGate]; copied {
-		res.Section.Lines = append(res.Section.Lines, "no "+OpencodePackage+" plugins entry: "+OpencodeStageGate+" is in place and both would load the stage gate")
-		res.Section.Steps = append(res.Section.Steps, opencodeCopyStep)
-		return res
-	}
-	version := strings.TrimPrefix(in.Version, "v")
-	if !isRelease(version) {
-		res.Section.Lines = append(res.Section.Lines, "opencode: development build "+in.Version+"; no published "+OpencodePackage+" to pin; nothing written")
-		res.Section.Steps = append(res.Section.Steps, `add "`+OpencodePackage+`@<version>" to `+opencodePluginsKey+` in `+file+` by hand, with <version> a released gabo version`)
-		return res
-	}
-	want := OpencodePackage + "@" + version
-
 	src, exists := res.Writes[file]
 	if !exists {
 		src, exists = in.Files[file]
 	}
+	version := strings.TrimPrefix(in.Version, "v")
+	release := isRelease(version)
+	entry := exists && HasOpencodeEntry(src)
+	if guard, copied := in.Files[OpencodeStageGate]; copied {
+		if !OpencodeGuardUntouched(guard, in.OpencodeGuardCurrent) {
+			res.Section.Lines = append(res.Section.Lines, "no "+OpencodePackage+" plugins entry: "+OpencodeStageGate+" is in place and both would load the stage gate")
+			res.Section.Steps = append(res.Section.Steps, opencodeCopyStep)
+			return res
+		}
+		if entry || release {
+			// The entry delivers the stage gate, so the untouched copy goes and
+			// OpenCode never loads two guards (S23 d, D24).
+			res.Removals = append(res.Removals, OpencodeStageGate)
+			res.Section.Lines = withoutLine(res.Section.Lines, "stage-gate plugin in place (built by gabo-runtime-opencode)")
+			res.Section.Lines = append(res.Section.Lines, guardUntouchedLine(OpencodeStageGate))
+		} else if in.OpencodeGuardCurrent != nil && !bytes.Equal(guard, in.OpencodeGuardCurrent) {
+			// A development build has no published package: the copy is refreshed.
+			if res.Writes == nil {
+				res.Writes = map[string][]byte{}
+			}
+			res.Writes[OpencodeStageGate] = in.OpencodeGuardCurrent
+			res.Section.Lines = append(res.Section.Lines, guardRefreshedLine(OpencodeStageGate))
+		}
+	}
+	if !release {
+		if !slices.Contains(res.Removals, OpencodeStageGate) {
+			res.Section.Lines = append(res.Section.Lines, "opencode: development build "+in.Version+"; no published "+OpencodePackage+" to pin; nothing written")
+			res.Section.Steps = append(res.Section.Steps, `add "`+OpencodePackage+`@<version>" to `+opencodePluginsKey+` in `+file+` by hand, with <version> a released gabo version`)
+		}
+		return res
+	}
+	want := OpencodePackage + "@" + version
+
 	if !exists {
 		out := renderJSON(jsonObj{{opencodePluginsKey, []any{want}}}, "", "  ", true) + "\n"
 		return opencodePluginWrote(res, file, []byte(out), "added "+opencodePluginsKey+" entry "+want)

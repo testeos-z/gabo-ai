@@ -126,8 +126,15 @@ func (u *UseCase) integrateEngine(engine string, assistants []string, mode, vers
 		writable = []string{file}
 	}
 	if engine == engineconfig.Opencode {
-		if b, err := u.store.ReadFile(u.path(engineconfig.OpencodeStageGate)); err == nil {
-			in.Files[engineconfig.OpencodeStageGate] = b
+		in.OpencodeGuardCurrent = u.guardCopy()
+		if mode, err := u.store.Lstat(u.path(engineconfig.OpencodeStageGate)); err == nil {
+			// A link is never read: it may lead out of the project. The empty
+			// stand-in is no copy gabo wrote, so the rule keeps it and blocks the entry.
+			if mode&fs.ModeSymlink != 0 {
+				in.Files[engineconfig.OpencodeStageGate] = []byte{}
+			} else if b, err := u.store.ReadFile(u.path(engineconfig.OpencodeStageGate)); err == nil {
+				in.Files[engineconfig.OpencodeStageGate] = b
+			}
 		}
 		if _, err := u.store.Lstat(u.path(engineconfig.OpencodeAgentFile)); err == nil {
 			in.Files[engineconfig.OpencodeAgentFile] = nil
@@ -149,8 +156,52 @@ func (u *UseCase) integrateEngine(engine string, assistants []string, mode, vers
 		writes[path] = b
 	}
 	writable = append(writable, guardWritable...)
+	if _, ok := writes[engineconfig.OpencodeStageGate]; ok {
+		writable = append(writable, engineconfig.OpencodeStageGate)
+	}
+	// Removals come before any write: a copy that stays would load with the
+	// entry the same run writes, so a failed removal writes nothing here (D24).
+	var failed []string
+	for _, p := range report.Removals {
+		if err := u.removeFile(p); err != nil {
+			failed = append(failed, engineconfig.FailurePrefix+" "+p+": cannot remove it ("+err.Error()+"); fix it and run gabo init again")
+			continue
+		}
+		section.Lines = append(section.Lines, "removed "+p+": an untouched copy of the stage gate")
+	}
+	if len(failed) > 0 {
+		section.Lines = append(section.Lines, failed...)
+		return section
+	}
 	section.Lines = append(section.Lines, u.writeEngineFiles(writes, writable)...)
 	return section
+}
+
+// guardCatalogPath is the stage-gate copy in the catalog, relative to CatalogDir.
+const guardCatalogPath = "gabo-runtime-opencode/plugins/gabo-stage-gate.js"
+
+// guardCopy returns the stage-gate copy the catalog of this binary holds, or nil.
+func (u *UseCase) guardCopy() []byte {
+	i := slices.IndexFunc(u.files, func(f File) bool { return f.Path == guardCatalogPath })
+	if i < 0 {
+		return nil
+	}
+	return u.files[i].Data
+}
+
+// removeFile deletes the project file name and checks that it is gone (S12).
+func (u *UseCase) removeFile(name string) error {
+	p := u.path(name)
+	if err := u.store.RemoveAll(p); err != nil {
+		return err
+	}
+	if _, err := u.store.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+		if err == nil {
+			return errors.New("it is still there")
+		}
+		return err
+	}
+	return nil
 }
 
 // guardrailsStep runs the S5 rule of intent 0023 for pi in gabo.yaml mode
