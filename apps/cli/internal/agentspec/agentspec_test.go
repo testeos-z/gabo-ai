@@ -15,31 +15,29 @@ const validSpec = `agents:
     skills: [skill-a]
     tools: [read, tracker]
     launched_by: main-session
-    template: agents/lead.md
+    template: gabo-pm.md
   - id: worker
     role: Does the work.
     skills: [skill-a, skill-b]
     tools: [read, edit, git]
     launched_by: lead
-    template: agents/worker.md
+    template: gabo-dev-lead.md
   - id: checker
     role: Checks the work.
     skills: []
     tools: [shell]
     launched_by: worker
-    template: agents/checker.md
+    template: gabo-plan-reviewer.md
 `
 
-// catalog builds a catalog root holding the spec, its templates and two skills.
+// catalog builds a catalog root holding the spec and two skills; the templates
+// are canonical prompts of internal/agents, not files of the catalog.
 func catalog(spec string, drop ...string) fstest.MapFS {
 	fsys := fstest.MapFS{
-		File:                       {Data: []byte(spec)},
-		Dir + "/agents/lead.md":    {Data: []byte("lead")},
-		Dir + "/agents/worker.md":  {Data: []byte("worker")},
-		Dir + "/agents/checker.md": {Data: []byte("checker")},
-		"skill-a/SKILL.md":         {Data: []byte("a")},
-		"skill-b/SKILL.md":         {Data: []byte("b")},
-		"not-a-skill/README.md":    {Data: []byte("x")},
+		File:                    {Data: []byte(spec)},
+		"skill-a/SKILL.md":      {Data: []byte("a")},
+		"skill-b/SKILL.md":      {Data: []byte("b")},
+		"not-a-skill/README.md": {Data: []byte("x")},
 	}
 	for _, p := range drop {
 		delete(fsys, p)
@@ -57,7 +55,7 @@ func TestLoadValidSpec(t *testing.T) {
 		t.Fatalf("IDs() = %v", got)
 	}
 	w := spec.Agents[1]
-	if w.Role != "Does the work." || w.LaunchedBy != "lead" || w.Template != "agents/worker.md" ||
+	if w.Role != "Does the work." || w.LaunchedBy != "lead" || w.Template != "gabo-dev-lead.md" ||
 		!slices.Equal(w.Skills, []string{"skill-a", "skill-b"}) || !slices.Equal(w.Tools, []string{"read", "edit", "git"}) {
 		t.Fatalf("worker = %+v", w)
 	}
@@ -79,12 +77,11 @@ func TestLoadRejectsInvalidSpecs(t *testing.T) {
 		{"missing role", strings.Replace(validSpec, "role: Checks the work.", "role: ''", 1), nil, "agent checker: missing role"},
 		{"missing tools", strings.Replace(validSpec, "tools: [shell]", "tools: []", 1), nil, "agent checker: missing tools"},
 		{"missing launched_by", strings.Replace(validSpec, "launched_by: worker", "launched_by: ''", 1), nil, "agent checker: missing launched_by"},
-		{"missing template", strings.Replace(validSpec, "template: agents/checker.md", "template: ''", 1), nil, "agent checker: missing template"},
+		{"missing template", strings.Replace(validSpec, "template: gabo-plan-reviewer.md", "template: ''", 1), nil, "agent checker: missing template"},
 		{"duplicate id", strings.Replace(validSpec, "id: checker", "id: worker", 1), nil, "agent worker: duplicate id"},
 		{"launched_by unknown", strings.Replace(validSpec, "launched_by: worker", "launched_by: ghost", 1), nil, `agent checker: launched_by "ghost" is not a spec agent or main-session`},
-		{"template missing", validSpec, []string{Dir + "/agents/checker.md"}, `agent checker: template "agents/checker.md" not found`},
-		{"template escapes", strings.Replace(validSpec, "template: agents/checker.md", "template: ../skill-a/SKILL.md", 1), nil, `agent checker: template "../skill-a/SKILL.md" must be a relative path inside ` + Dir},
-		{"template absolute", strings.Replace(validSpec, "template: agents/checker.md", "template: /etc/passwd", 1), nil, `agent checker: template "/etc/passwd" must be a relative path inside ` + Dir},
+		{"template escapes", strings.Replace(validSpec, "template: gabo-plan-reviewer.md", "template: ../skill-a/SKILL.md", 1), nil, `agent checker: template "../skill-a/SKILL.md" must be a canonical prompt file name`},
+		{"template absolute", strings.Replace(validSpec, "template: gabo-plan-reviewer.md", "template: /etc/passwd", 1), nil, `agent checker: template "/etc/passwd" must be a canonical prompt file name`},
 		{"skill unknown", strings.Replace(validSpec, "skills: []", "skills: [skill-z]", 1), nil, `agent checker: skill "skill-z" not in the catalog`},
 		{"skill without SKILL.md", strings.Replace(validSpec, "skills: []", "skills: [not-a-skill]", 1), nil, `agent checker: skill "not-a-skill" not in the catalog`},
 		{"self launch", strings.Replace(validSpec, "launched_by: worker", "launched_by: checker", 1), nil, "launched_by cycle: checker -> checker"},
@@ -123,15 +120,12 @@ const mainSessionSpec = `main_session:
   id: assistant
   role: Talks to the owner.
   skills: [skill-a]
-  template: agents/assistant.md
-  block: agents/assistant-block.md
+  template: gabo-assistant.md
 `
 
 // mainCatalog is catalog with a main_session entry and its two files.
 func mainCatalog(entry string, drop ...string) fstest.MapFS {
 	fsys := catalog(validSpec + entry)
-	fsys[Dir+"/agents/assistant.md"] = &fstest.MapFile{Data: []byte("assistant")}
-	fsys[Dir+"/agents/assistant-block.md"] = &fstest.MapFile{Data: []byte("block")}
 	for _, p := range drop {
 		delete(fsys, p)
 	}
@@ -151,7 +145,7 @@ func TestLoadMainSessionEntry(t *testing.T) {
 		t.Fatal("MainSession is nil")
 	}
 	if m.ID != "assistant" || m.Role != "Talks to the owner." || !slices.Equal(m.Skills, []string{"skill-a"}) ||
-		m.Template != "agents/assistant.md" || m.Block != "agents/assistant-block.md" {
+		m.Template != "gabo-assistant.md" {
 		t.Fatalf("MainSession = %+v", *m)
 	}
 	if got := spec.IDs(); !slices.Equal(got, []string{"lead", "worker", "checker"}) {
@@ -186,11 +180,9 @@ func TestLoadRejectsInvalidMainSessionEntries(t *testing.T) {
 		{"id of a spec agent", strings.Replace(mainSessionSpec, "id: assistant", "id: worker", 1), nil, "main_session: id worker is a spec agent"},
 		{"missing role", strings.Replace(mainSessionSpec, "role: Talks to the owner.", "role: ''", 1), nil, "main_session: missing role"},
 		{"skill unknown", strings.Replace(mainSessionSpec, "skills: [skill-a]", "skills: [skill-z]", 1), nil, `main_session: skill "skill-z" not in the catalog`},
-		{"missing template", strings.Replace(mainSessionSpec, "template: agents/assistant.md", "template: ''", 1), nil, "main_session: missing template"},
-		{"template not found", mainSessionSpec, []string{Dir + "/agents/assistant.md"}, `main_session: template "agents/assistant.md" not found`},
-		{"template escapes", strings.Replace(mainSessionSpec, "template: agents/assistant.md", "template: ../skill-a/SKILL.md", 1), nil, `main_session: template "../skill-a/SKILL.md" must be a relative path inside ` + Dir},
-		{"missing block", strings.Replace(mainSessionSpec, "block: agents/assistant-block.md", "block: ''", 1), nil, "main_session: missing block"},
-		{"block not found", mainSessionSpec, []string{Dir + "/agents/assistant-block.md"}, `main_session: block "agents/assistant-block.md" not found`},
+		{"missing template", strings.Replace(mainSessionSpec, "template: gabo-assistant.md", "template: ''", 1), nil, "main_session: missing template"},
+		{"template escapes", strings.Replace(mainSessionSpec, "template: gabo-assistant.md", "template: ../skill-a/SKILL.md", 1), nil, `main_session: template "../skill-a/SKILL.md" must be a canonical prompt file name`},
+		{"block key retired", strings.Replace(mainSessionSpec, "  template:", "  block: x\n  template:", 1), nil, "field block not found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -222,12 +214,12 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 		t.Fatalf("IDs() = %v\nwant  %v", got, want)
 	}
 	for _, a := range spec.Agents {
-		wantTpl := "agents/" + a.ID + ".md"
+		wantTpl := a.ID + ".md"
 		if a.AliasOf != "" {
-			wantTpl = "agents/" + a.AliasOf + ".md"
+			wantTpl = a.AliasOf + ".md"
 		}
 		if a.Profile != "" {
-			wantTpl = "agents/gabo-worker-profile.md"
+			wantTpl = "gabo-worker-profile.md"
 		}
 		if a.Template != wantTpl {
 			t.Errorf("agent %s: template %q, want %s", a.ID, a.Template, wantTpl)
@@ -244,7 +236,7 @@ func TestEmbeddedSpecIsValid(t *testing.T) {
 		t.Fatal("embedded spec has no main_session entry")
 	}
 	if m.ID != "gabo-assistant" || !slices.Equal(m.Skills, []string{"gabo-assistant", "gabo-cycle", "gabo-wave-report", "gabo-status", "gabo-status-wave", "gabo-status-task", "gabo-workers"}) ||
-		m.Template != "agents/gabo-assistant.md" || m.Block != "agents/gabo-assistant-block.md" {
+		m.Template != "gabo-assistant.md" {
 		t.Fatalf("main_session = %+v", *m)
 	}
 }
@@ -269,14 +261,13 @@ func TestEmbeddedCatalogHidesTheReviewerSkill(t *testing.T) {
 func aliasCatalog(spec string) fstest.MapFS {
 	return fstest.MapFS{
 		"gabo-agent-templates/agents.yaml": {Data: []byte(spec)},
-		"gabo-agent-templates/agents/t.md": {Data: []byte("body\n")},
 		"gabo-coder/SKILL.md":              {Data: []byte("---\nname: gabo-coder\n---\n")},
 	}
 }
 
 const aliasSpec = "agents:\n" +
-	"  - id: gabo-worker-coder\n    role: coder\n    skills: [gabo-coder]\n    tools: [read]\n    launched_by: main-session\n    template: agents/t.md\n" +
-	"  - id: gabo-coder\n    role: alias\n    tools: [read]\n    launched_by: main-session\n    alias_of: gabo-worker-coder\n    template: agents/t.md\n"
+	"  - id: gabo-worker-coder\n    role: coder\n    skills: [gabo-coder]\n    tools: [read]\n    launched_by: main-session\n    template: gabo-pm.md\n" +
+	"  - id: gabo-coder\n    role: alias\n    tools: [read]\n    launched_by: main-session\n    alias_of: gabo-worker-coder\n    template: gabo-pm.md\n"
 
 func TestAliasRowNamesItsTarget(t *testing.T) {
 	t.Parallel()

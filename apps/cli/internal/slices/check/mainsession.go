@@ -200,7 +200,7 @@ func (u *UseCase) checkAssistantEntry(r *Report, set, listed []string, rt string
 			pieces = append(pieces, piece{file: file, state: pieceAbsent})
 		case isSet:
 			// The user's own value: gabo init keeps it (intent 0010 S6).
-			r.fail(fmt.Sprintf("✗ %s: %s is %s, not %s", file, ms.Key, jsonText(v), jsonText(m.ID)),
+			r.failAt(Finding{Engine: rt, Piece: file, Class: "main-session"}, fmt.Sprintf("✗ %s: %s is %s, not %s", file, ms.Key, jsonText(v), jsonText(m.ID)),
 				fmt.Sprintf("next: change %s to %s in %s, or remove it and run gabo init, then rerun gabo check", ms.Key, jsonText(m.ID), file))
 		default:
 			next, err := u.initMergeHint(set, listed, rt, ms, m.ID, file)
@@ -237,7 +237,7 @@ func (u *UseCase) checkAssistantEntry(r *Report, set, listed []string, rt string
 		if next == "" {
 			next = NextRebuild
 		}
-		r.fail("✗ "+p.file+": gabo assistant entry "+word+" for "+rt, next)
+		r.failAt(Finding{Engine: rt, Piece: p.file, Class: "main-session"}, "✗ "+p.file+": gabo assistant entry "+word+" for "+rt, next)
 	}
 	return nil
 }
@@ -469,7 +469,7 @@ func (u *UseCase) checkStaleEntries(r *Report, set, listed []string, own []runti
 			return
 		}
 		reported = append(reported, file)
-		r.fail("✗ "+file+": gabo assistant entry for "+rt+", but runtimes.assistant is "+assistant, next)
+		r.failAt(Finding{Engine: rt, Piece: file, Class: "main-session"}, "✗ "+file+": gabo assistant entry for "+rt+", but runtimes.assistant is "+assistant, next)
 	}
 	for _, e := range entries {
 		rt, ok := strings.CutPrefix(e.Name(), "gabo-runtime-")

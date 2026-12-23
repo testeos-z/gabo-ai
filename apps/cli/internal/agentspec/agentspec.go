@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 
@@ -38,7 +37,7 @@ type Agent struct {
 	Tools []string `yaml:"tools"`
 	// LaunchedBy is another agent id or MainSession.
 	LaunchedBy string `yaml:"launched_by"`
-	// Template is the body template path, relative to Dir.
+	// Template is the canonical prompt file name (intent 0047 S1), bare.
 	Template string `yaml:"template"`
 	// AliasOf names the spec agent this row resolves to for one minor release
 	// (intent 0041 S9): the alias is built from the same template, and gabo
@@ -57,10 +56,10 @@ type MainSessionEntry struct {
 	Role string `yaml:"role"`
 	// Skills are catalog skill names the main session loads.
 	Skills []string `yaml:"skills"`
-	// Template is the agent body template path, relative to Dir.
+	// Template is the canonical prompt file name, as in agents.Files (intent
+	// 0047 S1, D11); the template folder is retired (plan T18). The scoped
+	// block is built from text by the build, so it has no file here.
 	Template string `yaml:"template"`
-	// Block is the scoped instructions-file block path, relative to Dir.
-	Block string `yaml:"block"`
 }
 
 // Spec is the validated content of agents.yaml.
@@ -187,6 +186,11 @@ func validate(root fs.FS, spec Spec) error {
 		if len(a.Tools) == 0 {
 			fail("agent %s: missing tools", a.ID)
 		}
+		for _, c := range a.Tools {
+			if !slices.Contains(Capabilities, c) {
+				fail("agent %s: tool %q is not a capability (%s)", a.ID, c, strings.Join(Capabilities, ", "))
+			}
+		}
 		switch _, known := byID[a.LaunchedBy]; {
 		case a.LaunchedBy == "":
 			fail("agent %s: missing launched_by", a.ID)
@@ -198,7 +202,7 @@ func validate(root fs.FS, spec Spec) error {
 				fail("agent %s: alias_of %q is not a spec agent of its own", a.ID, a.AliasOf)
 			}
 		}
-		checkFile(root, fail, "agent "+a.ID, "template", a.Template)
+		checkPrompt(fail, "agent "+a.ID, a.Template)
 		checkSkills(root, fail, "agent "+a.ID, a.Skills)
 		if a.Profile != "" {
 			checkProfile(root, fail, a)
@@ -224,19 +228,17 @@ func validateMainSession(root fs.FS, fail func(string, ...any), m MainSessionEnt
 		fail("%s: missing role", who)
 	}
 	checkSkills(root, fail, who, m.Skills)
-	checkFile(root, fail, who, "template", m.Template)
-	checkFile(root, fail, who, "block", m.Block)
+	checkPrompt(fail, who, m.Template)
 }
 
-// checkFile requires field p to name a file inside Dir.
-func checkFile(root fs.FS, fail func(string, ...any), who, field, p string) {
+// checkPrompt requires template p to be one bare file name: the canonical
+// prompt in PromptsDir (CheckPrompts reports one that is missing or has a slot).
+func checkPrompt(fail func(string, ...any), who, p string) {
 	switch {
 	case p == "":
-		fail("%s: missing %s", who, field)
-	case !fs.ValidPath(p) || p == ".":
-		fail("%s: %s %q must be a relative path inside %s", who, field, p, Dir)
-	case !isFile(root, path.Join(Dir, p)):
-		fail("%s: %s %q not found", who, field, p)
+		fail("%s: missing template", who)
+	case !fs.ValidPath(p) || p == "." || strings.Contains(p, "/"):
+		fail("%s: template %q must be a canonical prompt file name", who, p)
 	}
 }
 

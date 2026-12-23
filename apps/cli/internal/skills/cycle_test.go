@@ -123,45 +123,6 @@ func TestCycleResolvesTheReviewEngineBeforeThePreflight(t *testing.T) {
 	}
 }
 
-// Intent 0013 S11 (plan T8): the coder adds `engine <engine>` to its review
-// request only when `runtimes.reviewer` is `session`; the plain request stays.
-func TestCoderSendsTheEngineOnlyUnderSession(t *testing.T) {
-	t.Parallel()
-	skill := readCatalog(t, "gabo-coder/SKILL.md")
-	requireIn(t, "gabo-coder/SKILL.md", skill, []string{
-		"exactly `PR #<n> head <40-hex pushed sha>`",
-		"`PR #<n> head <40-hex pushed sha> engine <engine>`",
-		"only when `runtimes.reviewer` in `gabo.yaml` is `session`",
-		"your session engine", "`gabo-engine:`",
-	})
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
-	requireIn(t, "gabo-coder template", tmpl, []string{
-		"build the request `PR #<n> head <40-hex sha>`",
-		"`PR #<n> head <40-hex sha> engine {{engine}}`",
-		"only when `runtimes.reviewer` in `gabo.yaml` is `session`",
-	})
-}
-
-// Intent 0013 S11 (plan T8): the coder and the reviewer notes
-// describe the optional engine field; the coder passes it as an argument.
-func TestReviewerDescribesTheOptionalEngineField(t *testing.T) {
-	t.Parallel()
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
-	requireIn(t, "gabo-coder template", tmpl, []string{
-		"`PR #<n> head <40-hex sha> engine {{engine}}`",
-		"`^PR #([1-9][0-9]*) head ([0-9a-f]{40}) engine (claude|codex|pi|opencode)$`",
-		"only when `runtimes.reviewer` in `gabo.yaml` is `session`",
-		"`REVIEWER_BASE_BRANCH=<the intent branch the handoff names> bash \"{{reviewer_script}}\" head <n> <sha> engine <engine>`",
-	})
-	notes := readCatalog(t, "gabo-reviewer-notes/SKILL.md")
-	requireIn(t, "gabo-reviewer-notes/SKILL.md", notes, []string{
-		"`PR #<n> head <40-hex sha> engine <engine>`",
-		"only when `runtimes.reviewer` is `session`",
-		"the engine of the wave that requests the review",
-		"a fixed `runtimes.reviewer` reviews every wave on that engine",
-	})
-}
-
 // Intent 0013 S7 (plan T8): the wave report names the session engine and,
 // for a fixed other coder engine, the in-process line.
 func TestWaveReportNamesTheSessionEngine(t *testing.T) {

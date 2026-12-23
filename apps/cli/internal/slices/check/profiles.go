@@ -12,6 +12,21 @@ import (
 // profileScriptDir is where a profile's check scripts live (intent 0046 S9).
 const profileScriptDir = ".gabo/review/checks"
 
+// NextProfiles is the next step of a project with no review.profiles (intent
+// 0047 S25): the owner's agent proposes them, and only the accepted ones are
+// written.
+const NextProfiles = "next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check"
+
+// checkProfilesSet warns once when the project config has no review.profiles
+// (intent 0047 S25). An empty list counts as not set. It is a warning: the
+// exit code does not change.
+func checkProfilesSet(r *Report, cfg config.Config) {
+	if len(cfg.Review.Profiles) > 0 {
+		return
+	}
+	r.warn("review.profiles is not set; " + NextProfiles)
+}
+
 // checkProfileScripts reports each script: entry of review.profiles whose
 // script is not in .gabo/review/checks of the project, or is not the
 // executable regular file the reviewer runs (intent 0046 S9). The config is

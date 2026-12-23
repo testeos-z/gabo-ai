@@ -22,13 +22,13 @@ const linkedSpec = `agents:
     skills: [sk-a, sk-b]
     tools: [read]
     launched_by: main-session
-    template: agents/alpha.md
+    template: alpha.md
   - id: beta
     role: second
     skills: [sk-b]
     tools: [read]
     launched_by: alpha
-    template: agents/beta.md
+    template: beta.md
 `
 
 // linkedConfig adds a skill-folder slot adapter, a bare methodology skill
@@ -64,9 +64,9 @@ func linkedProject() fstest.MapFS {
 		".gabo/skills/gabo-contract-methodology/SKILL.md":        "## Operations\n",
 		".gabo/skills/gabo-contract-reviewer-placement/SKILL.md": "## Operations\n",
 		".claude/skills/gabo-tasks-github/SKILL.md":              "# T\n",
-		".claude/agents/gabo-reviewer.md":                        "---\nname: gabo-reviewer\n---\n",
-		".claude/agents/alpha.md":                                "---\nname: alpha\nskills:\n  - sk-a\n  - sk-b\ngabo-version: 1.2.3\n---\nbody\n",
-		".claude/agents/beta.md":                                 "---\nname: beta\nskills: [sk-b]\ngabo-version: 1.2.3\n---\nbody\n",
+		".claude/agents/gabo-reviewer.md":                        "---\nname: gabo-reviewer\nmodel: inherit\n---\n",
+		".claude/agents/alpha.md":                                "---\nname: alpha\nmodel: inherit\nskills:\n  - sk-a\n  - sk-b\ngabo-version: 1.2.3\n---\nbody\n",
+		".claude/agents/beta.md":                                 "---\nname: beta\nmodel: inherit\nskills: [sk-b]\ngabo-version: 1.2.3\n---\nbody\n",
 	})
 	p[".claude/skills/sk-a"] = symlink("../../.gabo/skills/sk-a")
 	p[".claude/skills/sk-b"] = symlink("../../.gabo/skills/sk-b")
@@ -83,9 +83,11 @@ type userFS struct {
 	files map[string]bool
 }
 
+// goodUser is a home where gabo init has installed every user-level reviewer
+// link: Claude Code's and Pi's (intent 0047 S23 c), both to the user copy.
 func goodUser() userFS {
 	return userFS{
-		links: map[string]string{userLink: reviewerDir},
+		links: map[string]string{userLink: reviewerDir, piAgentLink: reviewerDir},
 		dirs:  map[string]bool{reviewerDir: true, reviewerDir + "/scripts": true},
 		files: map[string]bool{reviewerDir + "/scripts/reviewer.sh": true},
 	}
@@ -267,7 +269,7 @@ func TestReviewerLinkMissingFails(t *testing.T) {
 	wantFailed(t, r,
 		"✗ reviewer link "+userLink+" missing",
 		"why: the gabo-coder agent runs "+userLink+"/scripts/reviewer.sh; link it to "+reviewerDir+" (runtime claude)",
-		NextLink)
+		NextReviewerLink)
 }
 
 func TestReviewerLinkToAnotherFolderFails(t *testing.T) {
@@ -276,7 +278,7 @@ func TestReviewerLinkToAnotherFolderFails(t *testing.T) {
 	u.links[userLink] = "/home/o/.claude/skills/gbai-reviewer"
 	u.dirs["/home/o/.claude/skills/gbai-reviewer"] = true
 	r := runLinked(t, linkedProject(), u, linkedSettings())
-	wantFailed(t, r, "✗ reviewer link "+userLink+" points to /home/o/.claude/skills/gbai-reviewer, not "+reviewerDir, NextLink)
+	wantFailed(t, r, "✗ reviewer link "+userLink+" points to /home/o/.claude/skills/gbai-reviewer, not "+reviewerDir, NextReviewerLink)
 }
 
 func TestReviewerLinkAsRealFolderFails(t *testing.T) {
@@ -285,7 +287,7 @@ func TestReviewerLinkAsRealFolderFails(t *testing.T) {
 	delete(u.links, userLink)
 	u.dirs[userLink] = true
 	r := runLinked(t, linkedProject(), u, linkedSettings())
-	wantFailed(t, r, "✗ reviewer link "+userLink+" is not a link to "+reviewerDir, NextLink)
+	wantFailed(t, r, "✗ reviewer link "+userLink+" is not a link to "+reviewerDir, NextReviewerLink)
 }
 
 func TestBrokenReviewerLinkFails(t *testing.T) {
@@ -349,6 +351,10 @@ func TestReviewerLinkOnlyForTheReviewerRuntime(t *testing.T) {
 	p := linkedProject()
 	p[".gabo/skills/gabo-runtime-pi/SKILL.md"] = file("---\nname: gabo-runtime-pi\nmetadata:\n  agent_dir: .claude/agents\n  agent_skills: frontmatter:skills\n  reviewer_link: $HOME/.pi/skills/gabo-reviewer\n---\n")
 	p[".pi/settings.json"] = file(piKeysJSON)
+	// Pi's agent files carry no model key: the same files, read as Pi's, lose the Claude line.
+	for _, name := range []string{".claude/agents/alpha.md", ".claude/agents/beta.md"} {
+		p[name] = file(strings.Replace(string(p[name].Data), "model: inherit\n", "", 1))
+	}
 	cfg := strings.Replace(linkedConfig, "  coder: claude", "  coder: pi", 1)
 	rep, err := NewUseCase(p, configFiles{projectFile: cfg}, goodUser(), Settings{Version: "1.2.3", Layers: layers(), Getenv: env("HOME", home), ReviewerDir: reviewerDir}).Run()
 	if err != nil {

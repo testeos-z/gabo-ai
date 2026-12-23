@@ -111,6 +111,13 @@ func TestAgentPlaceReadsAgentFiles(t *testing.T) {
 			wantSkills: []string{"gabo-pm", "gabo-memory"}, wantName: "gabo-pm",
 		},
 		{
+			// Intent 0047 S3 (amended, question 22): the renderer ends the pointer
+			// line with the skills part, so the prefix is not at the line's start.
+			name: "pointer line with the skills part at its end", skills: agentPlace{"line", "Skills:"}, own: agentPlace{"toml", "name"},
+			file:       "# gabo-version: 1.2.3\nname = \"gabo-pm\"\ndeveloper_instructions = \"\"\"\nYou are gabo-pm (PM). Engine: codex. Before any other step, read and follow .gabo/agents/gabo-pm.md. Skills: gabo-pm, gabo-memory.\n\"\"\"\n",
+			wantSkills: []string{"gabo-pm", "gabo-memory"}, wantName: "gabo-pm",
+		},
+		{
 			name: "no matching place", skills: agentPlace{"line", "Skills:"}, own: agentPlace{"toml", "name"},
 			file: "---\nname: gabo-pm\n---\nbody\n",
 		},
@@ -235,8 +242,8 @@ func TestAgentBuiltForChecksEachAgentDirectory(t *testing.T) {
 	t.Parallel()
 	proj, cfg := piCoder("---\nname: alpha\ngabo-version: 1.2.3\ngabo-engine: claude\n---\nbody\n")
 	proj = with(proj, map[string]string{
-		".claude/agents/alpha.md": "---\nname: alpha\ngabo-version: 1.2.3\ngabo-engine: claude\n---\nbody\n",
-		".claude/agents/beta.md":  "---\nname: beta\ngabo-version: 1.2.3\ngabo-engine: pi\n---\nbody\n",
+		".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\ngabo-version: 1.2.3\ngabo-engine: claude\n---\nbody\n",
+		".claude/agents/beta.md":  "---\nname: beta\nmodel: inherit\ngabo-version: 1.2.3\ngabo-engine: pi\n---\nbody\n",
 	})
 	r := run(t, proj, configFiles{projectFile: cfg}, Settings{})
 	wantFailed(t, r, "✗ .pi/agents/alpha.md: built for claude, not pi", "✗ .claude/agents/beta.md: built for pi, not claude")
@@ -273,7 +280,7 @@ func TestCommandHelpNamesTheBuiltForRule(t *testing.T) {
 func TestMainSessionAgentBuiltForAnotherEngineFails(t *testing.T) {
 	t.Parallel()
 	proj := with(project(), mainSessionEdit(map[string]string{
-		".claude/agents/gabo-assistant.md": "---\nname: gabo-assistant\ngabo-version: 1.2.3\ngabo-engine: opencode\n---\nbody\n",
+		".claude/agents/gabo-assistant.md": "---\nname: gabo-assistant\nmodel: inherit\ngabo-version: 1.2.3\ngabo-engine: opencode\n---\nbody\n",
 		".claude/settings.json":            withJSONKey(claudeKeysJSON, "agent", "gabo-assistant"),
 	}))
 	r := run(t, proj, configFiles{projectFile: validConfig}, Settings{})

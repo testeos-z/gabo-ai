@@ -13,7 +13,7 @@ const ownerRow = "  - id: gabo-worker-illustrator\n" +
 	"    tools: [read, search, shell, skills]\n" +
 	"    launched_by: main-session\n" +
 	"    profile: illustrator\n" +
-	"    template: agents/gabo-worker-profile.md\n"
+	"    template: gabo-worker-profile.md\n"
 
 const staleAgentsLine = "! .gabo/skills/gabo-agent-templates differs from the embedded catalog; next: run gabo init"
 

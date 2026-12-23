@@ -87,6 +87,10 @@ type Input struct {
 	// does not recognize (intent 0045 S3, D3): no refusal, one line asks the
 	// user to confirm its subagents.
 	PiUnconfirmed bool
+	// OpencodeGuardCurrent is the stage-gate copy this binary renders, nil when
+	// the caller holds none. A copy equal to it, or to a former gabo copy, is
+	// untouched (intent 0047 S23 d, D24).
+	OpencodeGuardCurrent []byte
 }
 
 // assistants returns the listed assistant engines, trimmed, without empty
@@ -123,6 +127,8 @@ func Unlisted(assistants []string, engine string) bool {
 type Result struct {
 	Section Section
 	Writes  map[string][]byte
+	// Removals are project files the caller deletes (see Report.Removals).
+	Removals []string
 }
 
 // Rule integrates one engine. It is pure: it reads only its Input.
@@ -152,6 +158,7 @@ func Integrate(set []string, in Input) (Report, map[string][]byte) {
 		res := rule(in)
 		res.Section.Engine = engine
 		report.Sections = append(report.Sections, res.Section)
+		report.Removals = append(report.Removals, res.Removals...)
 		for path, b := range res.Writes {
 			writes[path] = b
 		}

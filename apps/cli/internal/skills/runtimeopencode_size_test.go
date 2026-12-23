@@ -19,14 +19,12 @@ func TestRuntimeOpenCodeSkillUnder20000(t *testing.T) {
 		t.Errorf("gabo-runtime-opencode/SKILL.md is %d characters; the limit is 20000", n)
 	}
 	requireIn(t, "gabo-runtime-opencode/SKILL.md", doc, []string{
-		"load `references/build-steps.md`",
-		"load `references/sources.md`",
+		"is in `references/sources.md`",
 	})
-	for _, ref := range []string{"gabo-runtime-opencode/references/build-steps.md", "gabo-runtime-opencode/references/sources.md"} {
+	for _, ref := range []string{"gabo-runtime-opencode/references/sources.md"} {
 		if _, err := Catalog().Open(ref); err != nil {
 			t.Errorf("%s: %v", ref, err)
 		}
 	}
-	requireIn(t, "gabo-runtime-opencode/references/build-steps.md", readCatalog(t, "gabo-runtime-opencode/references/build-steps.md"), []string{"## Build Steps"})
 	requireIn(t, "gabo-runtime-opencode/references/sources.md", readCatalog(t, "gabo-runtime-opencode/references/sources.md"), []string{"## Sources"})
 }
