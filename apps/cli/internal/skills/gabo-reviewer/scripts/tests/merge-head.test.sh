@@ -168,8 +168,12 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # It moved for #1515: a full list keeps the matched profiles' checks (S4), and a
 # project without review.profiles gets no review plan section (S14); the plan also
 # gets the PR body for its worker profile line, shown in the plan section (S7).
+# It moved for #1527: a tagged finding is recognized with or without its
+# leading dash and normalized, the code=7 error still fails closed but its
+# final comment shows the unrecognized output as untrusted text, and each
+# attempt's engine log is kept beside review.log.
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '712719e33c622015a95add7fa3a8ce2f44b5daca39ed6773864aeee672031216  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '56557437f1076d4fa5a6814a427850f3c95af0cdf64151b7c19d20d979f2e09c  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the
