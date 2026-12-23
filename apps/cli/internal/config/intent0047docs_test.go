@@ -36,7 +36,7 @@ func TestIntent0047DocsREADME(t *testing.T) {
 	})
 }
 
-// Intent 0047 S19 (plan T23): MIGRATIONS and the 0.26.0 release note carry the
+// Intent 0047 S19 (plan T23): MIGRATIONS and the 0.30.0 release note carry the
 // 0035 keys as deprecated for one minor release, the S19 warning and the
 // one-time migration of a project built before agents.lock.
 func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
@@ -50,7 +50,7 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 		"one minor release",
 		"gabo init --replace-prelock",
 	})
-	note := readDoc(t, "docs/product/intents/0047-one-agent-list-for-every-engine/release-note.md")
+	note := readDoc(t, "docs/releases/v0.30.0.md")
 	requireAll(t, "release-note.md", note, []string{
 		"draft",
 		"not published",
@@ -66,13 +66,13 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 		"`.gabo/agents.lock`",
 		"`--replace-prelock`",
 		"0.22.2",
-		// Fix round 2: the spec's "must say" rows for 0.26.0 (S28, S15 first upgrade,
-		// and question 21: what 0.26.0 ships without).
+		// Fix round 2: the spec's "must say" rows for 0.30.0 (S28, S15 first upgrade,
+		// and question 21: what 0.30.0 ships without).
 		"There is no automatic rollback.",
 		"replaces only the binary",
 		"`.gabo/backup/agents-<timestamp>/`",
 		"`.gabo/agents.lock` is written last",
-		"Not in 0.26.0",
+		"Not in 0.30.0",
 		"automatic rollback",
 		"known project list",
 		"session-start notice",

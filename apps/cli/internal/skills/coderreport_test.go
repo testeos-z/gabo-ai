@@ -84,11 +84,11 @@ func TestCoderCopiesStayByteIdentical(t *testing.T) {
 			t.Errorf("%s differs from %s", p[1], p[0])
 		}
 	}
-	// the built agent carries the TOON outcome block the template names (intent 0041 T9).
-	built := readRepoDoc(t, ".claude/agents/gabo-coder.md")
+	// the prompt of the built agent carries the TOON outcome block the template names (intent 0041 T9).
+	built := builtCoderPrompt(t)
 	for _, s := range []string{"fenced `toon` block", "`odd`", "integer `exit`", "`rdd`"} {
 		if !strings.Contains(built, s) {
-			t.Errorf(".claude/agents/gabo-coder.md: missing %q (rebuild it from the template)", s)
+			t.Errorf(".gabo/agents/gabo-worker-coder.md: missing %q (run gabo init)", s)
 		}
 	}
 }

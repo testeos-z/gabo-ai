@@ -50,13 +50,25 @@ func TestCoderTemplateNamesTheVerifierField(t *testing.T) {
 	}
 }
 
-// PD4: the verifier is a rule, not a file; the built coder agent carries the
-// field and no verifier agent file exists.
+// builtCoderPrompt returns the canonical prompt of the repository's coder, after
+// checking that the built Claude Code agent points to it (intent 0047: an agent
+// file is a pointer and its rules live in .gabo/agents).
+func builtCoderPrompt(t *testing.T) string {
+	t.Helper()
+	const prompt = ".gabo/agents/gabo-worker-coder.md"
+	if !strings.Contains(readRepoDoc(t, ".claude/agents/gabo-coder.md"), "read and follow "+prompt) {
+		t.Errorf(".claude/agents/gabo-coder.md does not point to %s (run gabo init)", prompt)
+	}
+	return readRepoDoc(t, prompt)
+}
+
+// PD4: the verifier is a rule, not a file; the prompt of the built coder agent
+// carries the field and no verifier agent file exists.
 func TestCoderVerifierAddsNoAgentFile(t *testing.T) {
 	t.Parallel()
-	built := readRepoDoc(t, ".claude/agents/gabo-coder.md")
+	built := builtCoderPrompt(t)
 	if !strings.Contains(built, "`verifier:`") {
-		t.Error(".claude/agents/gabo-coder.md: missing `verifier:` (rebuild it from the template)")
+		t.Error(".gabo/agents/gabo-worker-coder.md: missing `verifier:` (run gabo init)")
 	}
 	for _, p := range []string{".claude/agents/gabo-verifier.md", ".claude/agents/verifier.md"} {
 		if _, err := os.Stat(filepath.Join(repoRoot, p)); err == nil {
