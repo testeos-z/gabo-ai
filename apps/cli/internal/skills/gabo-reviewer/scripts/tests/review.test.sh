@@ -180,6 +180,23 @@ expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario
 check "the Important finding is posted with its pass tag" grep -qF '[security] Important:' "$work/imp_clean/posted_7.md"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(scenario high_only CLAUDE_MODE=high_only)" "a High finding without a tagged Important never blocks and never merges"
 
+echo "# dash-less tagged findings (#1527)"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario dashless CLAUDE_MODE=dashless)" "#1527: a dash-less tagged Important finding publishes and blocks, never an error"
+check "#1527: the dash-less Important finding is normalized before publishing" grep -qxF -- '- [bugs] Important: apps/cli/main.go:3 nil dereference' "$work/dashless/posted_7.md"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario dashless_space CLAUDE_MODE=dashless_space)" "#1527: a tagged Important finding with leading spaces and no dash publishes and blocks"
+check "#1527: the spaced dash-less finding is normalized before publishing" grep -qxF -- '- [bugs] Important: apps/cli/main.go:3 nil dereference' "$work/dashless_space/posted_7.md"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario imp_clean_dashless CLAUDE_MODE=imp_clean_dashless)" "#1527: a clean verdict with a dash-less Important finding still blocks"
+check "#1527: the clean-verdict dash-less Important finding is published normalized" grep -qxF -- '- [security] Important: apps/cli/main.go:3 secret in log' "$work/imp_clean_dashless/posted_7.md"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=clean merge=skipped" "$(scenario dashless_nit CLAUDE_MODE=dashless_nit)" "#1527: a dash-less Nit never blocks a clean verdict"
+check "#1527: the dash-less Nit is normalized before publishing" grep -qxF -- '- [compliance] Nit: apps/cli/main.go:3 naming' "$work/dashless_nit/posted_7.md"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(scenario unrecognized CLAUDE_MODE=unrecognized REVIEWER_MAX_ATTEMPTS=1)" "#1527: a blocking verdict with no recognizable finding stays an error"
+check "#1527: the error comment shows the unrecognized engine output" grep -qF 'nil dereference here, no tag at all' "$work/unrecognized/posted_7.md"
+check "#1527: the unrecognized output never forges the reviewer marker" bash -c "! grep -qF 'sha=0000000000000000000000000000000000000000' '$work/unrecognized/posted_7.md'"
+expect_eq 1 "$(grep -c 'gbai-reviewer-bot sha=' "$work/unrecognized/posted_7.md")" "#1527: only the reviewer's own marker line is posted for an unrecognized finding"
+scenario twice CLAUDE_MODE=unrecognized >/dev/null
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=error merge=none" "$(scenario twice CLAUDE_MODE=unrecognized)" "#1527: the second attempt on one head still fails closed on an unrecognized finding"
+expect_eq 2 "$(ls "$work/twice/state/state/logs"/*/review-attempt-*.log 2>/dev/null | wc -l)" "#1527: two attempts on one head leave two per-attempt review logs"
+
 echo "# test-edit rule (S29)"
 # The fixtures of this section replace the origin of the sections below; they are restored after it.
 kept_origin=("$ORIGIN" "$CALLER" "$BASE_SHA" "$DEV_SHA" "$HEAD_SHA" "$MERGE_SHA")
