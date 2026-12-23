@@ -30,6 +30,9 @@ func TestIntent0047DocsREADME(t *testing.T) {
 		"`.gabo/agents.lock`",
 		"`--replace-prelock`",
 		".gabo/backup/agents-<timestamp>/",
+		// Fix round 2 (S28, S15): no automatic rollback, and the 0.22.2 first upgrade.
+		"There is no automatic rollback.",
+		"replaces only the binary",
 	})
 }
 
@@ -63,5 +66,17 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 		"`.gabo/agents.lock`",
 		"`--replace-prelock`",
 		"0.22.2",
+		// Fix round 2: the spec's "must say" rows for 0.26.0 (S28, S15 first upgrade,
+		// and question 21: what 0.26.0 ships without).
+		"There is no automatic rollback.",
+		"replaces only the binary",
+		"`.gabo/backup/agents-<timestamp>/`",
+		"`.gabo/agents.lock` is written last",
+		"Not in 0.26.0",
+		"automatic rollback",
+		"known project list",
+		"session-start notice",
+		"unattended update",
+		"preview",
 	})
 }
