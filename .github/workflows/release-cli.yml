@@ -120,23 +120,15 @@ jobs:
       - name: Part B - the owner's live record per engine and version
         env:
           VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          set -euo pipefail
-          file=docs/product/intents/0047-one-agent-list-for-every-engine/probes.md
-          v="${VERSION//./\\.}"
-          missing=0
-          for engine in "Claude Code" "OpenCode" "Pi" "Codex"; do
-            if ! grep -Eq "^\| ${engine} \| ${v} \|.* \| pass \|$" "$file"; then
-              echo "Part B record missing or not passing: ${engine} ${VERSION} in ${file}" >&2
-              missing=1
-            fi
-          done
-          exit "$missing"
+        run: bash scripts/release/check-upgrade-record.sh "$VERSION" docs/product/intents/0047-one-agent-list-for-every-engine/probes.md
 
   publish:
     needs: [build, upgrade]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    # The release environment asks its required reviewer, a repository owner, to approve
+    # each publish: the record above is a file, so it is not the only thing that stops one.
+    environment: release
     permissions:
       contents: write
     steps:
