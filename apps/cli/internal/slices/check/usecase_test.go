@@ -17,8 +17,10 @@ const (
 	projectFile = "/src/p/gabo.yaml"
 )
 
-// validConfig sets every required key; both runtimes are claude.
-const validConfig = `repo:
+// bareConfig sets every required key; both runtimes are claude. It has no
+// review.profiles, so it is the project that gets the unset warning (intent
+// 0047 S25).
+const bareConfig = `repo:
   name: o/r
   integration_branch: dev
 runtimes:
@@ -29,6 +31,15 @@ parallelism: 3
 review:
   checks: [go test ./...]
   human_only_paths: [.github/]
+`
+
+// validConfig is bareConfig with one profile, so the baseline of the tests
+// is a configured project and prints no unset warning (intent 0047 S25).
+const validConfig = bareConfig + `  profiles:
+    - name: all
+      paths: ["**"]
+      full: true
+      rubric: code
 `
 
 // spec lists two agents; the project's catalog copy is the only source.
