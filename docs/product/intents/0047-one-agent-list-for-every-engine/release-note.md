@@ -27,6 +27,27 @@ Projects built before this release, 0.22.2 included, need one owner action in ea
 
 From this release on, `gabo update` runs `gabo init` in the current project for you.
 
+## Rollback
+
+There is no automatic rollback. A failed or stopped `gabo init` does not undo the files it already wrote. What you can do:
+
+- Files that `gabo init --replace-prelock` replaced have their old copies in `.gabo/backup/agents-<timestamp>/`. Copy one back by hand to undo that replacement. These copies are the only copies gabo makes; it copies nothing else.
+- Edited agent files are kept in place and never replaced by `gabo init`, so they need no rollback.
+- Project files are normally in git. Use `git status` and `git diff` to see what changed, and `git checkout -- <file>` to restore a file. gabo does not do this for you.
+- `.gabo/agents.lock` is written last. After a stopped run, run `gabo init` again and read `gabo status`.
+- `gabo.yaml` is never changed by `gabo init`, so it needs no rollback.
+- To go back to an older binary, install it with the `go install` command in the README, pinned to its release tag, for example `@v0.20.0`.
+
+## Not in 0.26.0
+
+Some intent 0047 requirements ship in a later release, so 0.26.0 does not have them:
+
+- an automatic rollback of a failed `gabo init` (S28); see Rollback above;
+- a preview of what `gabo init` will change, such as `--dry-run` (S29);
+- the known project list of `gabo update` (S30);
+- the session-start notice when the project and the binary versions differ (S31);
+- an unattended update with `gabo update --yes` (S32). Until then an agent asks the owner to run `gabo update` at a terminal.
+
 ## Known limits
 
 - The Codex per-launch model channel is not checked live yet. Until the Codex probe records a result, gabo assumes the channel exists, so `gabo models resolve` prints `launch` for Codex.

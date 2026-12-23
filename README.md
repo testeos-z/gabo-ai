@@ -290,7 +290,7 @@ limits:
 
 ## Upgrading
 
-1. Install the newer CLI: run `gabo update`, or use the `go install` command above (or `@vX.Y.Z` to pin a release). Users on 0.20.0 or older install once with `go install`.
+1. Install the newer CLI: run `gabo update`, or use the `go install` command above (or `@vX.Y.Z` to pin a release). Users on 0.20.0 or older install once with `go install`. A project built by 0.22.2 needs one more step: its `gabo update` replaces only the binary and prints that `gabo init` must follow, so run `gabo init`, then `gabo init --replace-prelock` once (step 3).
 2. Run `gabo init` in the project, after every upgrade and after every change of `runtimes.*` in `gabo.yaml`. It builds the agent files of every engine in `runtimes` and records them in `.gabo/agents.lock`, refreshes the catalog and adds any missing engine key, keeping the ones you set. It is the writer of the engine config keys: the main-session key of each engine listed in `runtimes.assistant` (`agent` in `.claude/settings.json`, `default_agent` in the OpenCode project config). It never writes `experimental.subagent_depth` and leaves an existing value exactly as it is. It removes the main-session key of an engine that is not listed and reports `removed <file> <key>: "gabo-assistant" (runtimes.assistant is <engines joined with ", ">)`; a listed engine's key is never removed.
 3. If `gabo init` keeps agent files built before the lock, it exits 1 and names them. Run `gabo init --replace-prelock` once: each one is copied to `.gabo/backup/agents-<timestamp>/` and replaced. You do not ask your agent to rebuild the agents; `gabo init` does it. An edited agent file is kept and reported; see [Agent files and the lock](#agent-files-and-the-lock).
 4. Run `gabo status` for the state of each engine, and `gabo check` until it passes. A `next: run gabo init (it merges …)` or `(it removes …)` hint means step 2 is the fix. `✗ <file>: gabo assistant entry for <engine>, but runtimes.assistant is <engines joined with ", ">` is an entry left for an engine that is not listed, and `✗ <file>: built for <value>, not <engine>` an agent file built for another engine; each line names its fix (step 2 for a key, step 3 for an agent file).
@@ -307,6 +307,8 @@ A file that gabo wrote is replaced again only while its bytes still match its lo
 | bytes differ from its lock row (edited) | kept, with `! <path> edited since the last build; left unchanged` | 1 |
 | stamped gabo file with no lock row (built before the lock) | kept, with `! <path> built before agents.lock` | 1 until replaced |
 | no lock row and no gabo stamp | kept, with `! <path> is not in agents.lock; left unchanged` | unchanged |
+
+There is no automatic rollback. A failed or stopped `gabo init` does not undo the files it already wrote. The copies in `.gabo/backup/` (made by `--replace-prelock`) are the only copies gabo makes; project files are normally in git, so use `git` to restore one. gabo does not do this for you.
 
 To keep an edit, move it into `.gabo/agents/<id>.md`, delete the agent file and run `gabo init`. To replace the files built before the lock, run `gabo init --replace-prelock` (or `gabo agents build --replace-prelock`): each one is first copied to `.gabo/backup/agents-<timestamp>/`, and `.gitignore` gets `.gabo/backup/` the first time a copy is made.
 
