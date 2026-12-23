@@ -162,6 +162,9 @@ func EditProfile(src []byte, name string, p Patch) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p.Full != nil && *p.Full && p.Checks != nil {
+		return nil, fmt.Errorf("review.profiles[%d]: set either checks or full: true, not both", idx)
+	}
 	if err := d.refuseComments(it); err != nil {
 		return nil, err
 	}
@@ -188,9 +191,6 @@ func EditProfile(src []byte, name string, p Patch) ([]byte, error) {
 	if p.Checks != nil {
 		s.Checks = *p.Checks
 		s.Full = false
-	}
-	if s.Full && s.Checks != nil {
-		return nil, fmt.Errorf("review.profiles[%d]: set either checks or full: true, not both", idx)
 	}
 	return finish(splice(d.lines, it.start, it.end, renderItem(it.dash, s)))
 }

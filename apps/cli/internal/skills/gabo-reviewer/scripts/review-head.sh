@@ -314,12 +314,51 @@ plan_rubrics="gabo-review-rubric"
 plan_rubric_lines="gabo-review-rubric"
 plan_skipped=""
 plan_fail_closed=""
+# The PR body goes to the plan as a file, never as an argument: the binary reads
+# its worker profile line, checks it and takes the review type from $base_sha (S7).
+plan_worker="not used (plan unavailable)"
+plan_body="$logs/pr-body.md"
+jq -r '.body // ""' <<<"$info" >"$plan_body"
+# The review plan section is posted only for a project with review.profiles
+# (S14), read at $base_sha so it is known without a plan. A narrowed plan always
+# shows it (load_plan), so a skipped check never disappears silently (S6).
+plan_section_shown=false
+base_yaml="$logs/base-gabo.yaml"
+flock 8
+git -C "$mirror" show "$base_sha:gabo.yaml" >"$base_yaml" 2>>"$logs/fetch.log" || : >"$base_yaml"
+flock -u 8
+[[ -z "$(yaml_get "$base_yaml" review.profiles)" ]] || plan_section_shown=true
 plan_full_list() {
   local check
   plan_checks=()
   while IFS= read -r check; do
     plan_checks+=("command"$'\t'"$CHECK_TIMEOUT"$'\t'"$check")
   done < <(parse_checks)
+}
+# plan_lines: the checks of a readable plan, one plan_checks line each. A tab or
+# a newline inside a check becomes a space, so it never splits a line.
+plan_lines() {
+  jq -r --argjson limit "$CHECK_TIMEOUT" '.checks[] | [(if has("script") then "script" else "command" end), ((.timeout // $limit) | tostring), ((.script // .command) | gsub("[\t\r\n]"; " "))] | join("\t")' "$plan_file"
+}
+# plan_add_profile_checks: adds to plan_checks each check of the plan it does not
+# hold yet, compared word by word. A full list keeps the checks of the matched
+# profiles that review.checks does not list (S4).
+plan_add_profile_checks() {
+  local line kind limit value
+  local -a words
+  local -A seen=()
+  for line in "${plan_checks[@]+"${plan_checks[@]}"}"; do
+    IFS=$'\t' read -r kind limit value <<<"$line"
+    read -ra words <<<"$value"
+    seen["$kind ${words[*]}"]=1
+  done
+  while IFS= read -r line; do
+    IFS=$'\t' read -r kind limit value <<<"$line"
+    read -ra words <<<"$value"
+    [[ -z "${seen["$kind ${words[*]}"]:-}" ]] || continue
+    seen["$kind ${words[*]}"]=1
+    plan_checks+=("$line")
+  done < <(plan_lines)
 }
 # copy_base_script <name> <dest>: copies .gabo/review/checks/<name> from
 # $base_sha into <dest> and makes it executable (S5, S9). It fails for a name
@@ -338,10 +377,11 @@ copy_base_script() {
   flock -u 8
   return $ok
 }
-# plan_meta: the profiles, rubrics and skipped checks of a readable plan, for the
-# review plan section (S6) and the review prompt (S7). A plan with no rubric
-# gets the code rubric (S7).
+# plan_meta: the profiles, rubrics, worker profile and skipped checks of a readable
+# plan, for the review plan section (S6) and the review prompt (S7). A plan with
+# no rubric gets the code rubric (S7).
 plan_meta() {
+  plan_worker="$(jq -r '.worker as $w | if $w == null then "not used (the plan reports none)" elif ($w.note // "") != "" then "not used (\($w.note))" else "`\($w.profile)` (`\($w.review)`)" end' "$plan_file")"
   plan_profiles="$(jq -r '(.profiles // []) | if length > 0 then join(", ") else "none" end' "$plan_file")"
   plan_rubrics="$(jq -r '(.rubrics // []) | if length > 0 then join(", ") else "gabo-review-rubric" end' "$plan_file")"
   plan_rubric_lines="$(jq -r '(.rubrics // []) | if length > 0 then .[] else "gabo-review-rubric" end' "$plan_file")"
@@ -350,13 +390,13 @@ plan_meta() {
 load_plan() {
   local code=0 line
   flock 8
-  (cd "$mirror" && run_bounded "$PLAN_TIMEOUT" "$plan_file" "$GABO_BIN" reviewer plan --base "$base_sha" --head "$sha" --json) || code=$?
+  (cd "$mirror" && run_bounded "$PLAN_TIMEOUT" "$plan_file" "$GABO_BIN" reviewer plan --base "$base_sha" --head "$sha" --pr-body "$plan_body" --json) || code=$?
   flock -u 8
   if ((code == 124)); then
     plan_reason="timed out after ${PLAN_TIMEOUT}s"
   elif ((code != 0)); then
     plan_reason="exit $code"
-  elif ! jq -e '.version == 1 and (.full | type == "boolean") and (.checks | type == "array") and ([.checks[] | (has("command") or has("script")) and ((.timeout // 1) | type == "number" and . == floor and . >= 1)] | all)' "$plan_file" >/dev/null 2>&1; then
+  elif ! jq -e '.version == 1 and (.full | type == "boolean") and (.checks | type == "array") and ([.checks[] | ((if has("script") then .script else .command end) | type == "string" and test("[^ \t\r\n]")) and ((.timeout // 1) | type == "number" and . == floor and . >= 1)] | all)' "$plan_file" >/dev/null 2>&1; then
     plan_reason="unreadable or unknown plan JSON"
   fi
   if [[ -n "$plan_reason" ]]; then
@@ -370,13 +410,15 @@ load_plan() {
     plan_reason="full list: $(jq -r '.full_reason // ""' "$plan_file")"
     plan_fail_closed="$plan_reason"
     plan_full_list
+    plan_add_profile_checks
     return
   fi
+  plan_section_shown=true
   plan_reason="planned: $(jq -r '.checks | length' "$plan_file") checks"
   plan_checks=()
   while IFS= read -r line; do
     plan_checks+=("$line")
-  done < <(jq -r --argjson limit "$CHECK_TIMEOUT" '.checks[] | [(if has("script") then "script" else "command" end), ((.timeout // $limit) | tostring), (.script // .command)] | @tsv' "$plan_file")
+  done < <(plan_lines)
 }
 load_plan
 printf '%s\n' "$plan_reason" >"$logs/plan.log"
@@ -1205,6 +1247,7 @@ plan_section() {
   echo
   echo "- profiles: \`$plan_profiles\`"
   echo "- rubrics: \`$plan_rubrics\`"
+  echo "- worker profile: $plan_worker"
   [[ -n "$plan_fail_closed" ]] && echo "- $plan_fail_closed"
   for r in "${results[@]}"; do
     IFS='|' read -r n s t note <<<"$r"
@@ -1228,7 +1271,7 @@ code_part="$logs/comment-code-read.md"
     echo "$VERDICT_BLOCKING"
   fi
   echo
-  plan_section
+  [[ "$plan_section_shown" != true ]] || plan_section
   echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`), then $([[ "$engine_name" == OpenCode ]] && echo an || echo a) $engine_name review${engine_model:+ (\`$engine_model\`)}."
   echo
   if [[ -n "$policy_missing" ]]; then

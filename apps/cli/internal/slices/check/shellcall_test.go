@@ -69,8 +69,8 @@ func TestCoderSession(t *testing.T) {
 		{"", "", true},
 	}
 	for _, tt := range tests {
-		if got := CoderSession(tt.agentID, tt.engine); got != tt.want {
-			t.Errorf("CoderSession(%q, %q) = %v, want %v", tt.agentID, tt.engine, got, tt.want)
+		if got := CoderSession(tt.agentID, tt.engine, ""); got != tt.want {
+			t.Errorf("CoderSession(%q, %q, \"\") = %v, want %v", tt.agentID, tt.engine, got, tt.want)
 		}
 	}
 }

@@ -110,6 +110,19 @@ func TestReviewProfilesRejectAScriptNameOutsideTheRunnerRule(t *testing.T) {
 	}
 }
 
+// D3: an explicit false is refused in every spelling YAML reads as a boolean,
+// also next to checks, where no other rule reports it.
+func TestReviewProfilesExplicitFalseIsRefusedInEverySpelling(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{"false", "False", "FALSE"} {
+		_, err := Parse([]byte(profilesYAML("    - name: docs\n      paths: [\"docs/**\"]\n      checks: []\n      full: " + value + "\n")))
+		want := "review.profiles[0]: full must be true when set; remove it to list checks"
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("full: %s: Parse() error = %v, want it to contain %q", value, err, want)
+		}
+	}
+}
+
 // D3: full is a typed boolean; a string with another meaning is rejected.
 func TestReviewProfilesFullIsABoolean(t *testing.T) {
 	t.Parallel()

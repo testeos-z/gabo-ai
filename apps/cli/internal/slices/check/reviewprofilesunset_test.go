@@ -3,6 +3,7 @@ package check
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // unsetPrefix starts the warning of a project with no review.profiles
@@ -50,7 +51,8 @@ func TestReviewProfilesEmptyListWarns(t *testing.T) {
 // A project with review profiles prints no unset warning (intent 0047 S25).
 func TestReviewProfilesSetPrintsNothing(t *testing.T) {
 	t.Parallel()
-	proj := with(project(), map[string]string{".gabo/review/checks/check-links": "#!/bin/sh\nexit 0\n"})
+	proj := with(project(), nil)
+	proj[".gabo/review/checks/check-links"] = &fstest.MapFile{Data: []byte("#!/bin/sh\nexit 0\n"), Mode: 0o755}
 	r := run(t, proj, configFiles{projectFile: scriptProfile}, Settings{})
 	if got := unsetLines(r); len(got) != 0 {
 		t.Fatalf("warning lines = %q, want none; output:\n%s", got, joined(r))

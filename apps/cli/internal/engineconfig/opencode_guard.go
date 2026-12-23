@@ -9,10 +9,11 @@ import (
 	"slices"
 )
 
-// opencodeGuardFormer holds the SHA-256 digests of the seven stage-gate copies
-// gabo shipped before the current one: the distinct blobs in the history of the
-// catalog copy. The list is closed; a copy with one of these digests is gabo's
-// own bytes (intent 0047 S23 d, D24). The bytes are testdata of this package.
+// opencodeGuardFormer holds the SHA-256 digests of the eight stage-gate copies
+// in the history of the catalog copy, the current one included, so a copy stays
+// known when the next one replaces it. A copy with one of these digests is
+// gabo's own bytes (intent 0047 S23 d, D24). The bytes are testdata of this
+// package; add the digest and its bytes when the catalog copy changes.
 var opencodeGuardFormer = map[string]bool{
 	"24ba3a9ca5b5fa0d1cdfaa9412d60f4834ee139614ddaeed02d7eaad59edb83b": true,
 	"2586f11dbc51dd07c90881b123f4226b65bb747f9e3ec6f513b07d287514fa16": true,
@@ -21,6 +22,7 @@ var opencodeGuardFormer = map[string]bool{
 	"bdb747db13841ee2e0b94e80d0cf8cb0577f3314093c55da38fe867d5cfc08a2": true,
 	"c4698a0a2f4c68d8fbc2a7c5b4a6569492ba4745629ea0f21b07289e58eca285": true,
 	"e74f59bbf7770894e7c35e78226f9a71862fa05d482c2a34c901e2c0690bcf1c": true,
+	"fe55ee269cb4c8a618cd30ee151cfe3656653cab7834fd44301bb98695793942": true, // shipped from v0.10.0
 }
 
 // OpencodeGuardUntouched reports whether data is a stage-gate copy gabo wrote:

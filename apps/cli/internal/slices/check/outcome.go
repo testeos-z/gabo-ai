@@ -17,6 +17,9 @@ const (
 	EnvTask = "GABO_TASK"
 	// EnvEngine names the engine of the run.
 	EnvEngine = "GABO_ENGINE"
+	// EnvSession names the session the engine declares for the call; "main"
+	// marks an OpenCode main session (issue #1514).
+	EnvSession = "GABO_SESSION"
 )
 
 // answerPending is the answer of an asked record until the engine's relay

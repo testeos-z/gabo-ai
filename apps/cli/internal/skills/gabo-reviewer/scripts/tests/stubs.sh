@@ -305,6 +305,8 @@ go -C apps/cli test ./...}"
     echo "# fixture config"
     echo "version: 1"
     echo "mode: auto"
+    # The real gabo binary of the worker profile tests validates this file.
+    [[ -z "${O_WORKERS:-}" ]] || echo "parallelism: 3"
     echo
     echo "repo:"
     echo "  name: ${O_REPO:-example-org/example-repo}"
@@ -329,6 +331,7 @@ go -C apps/cli test ./...}"
     done <<<"$checks"
     echo "  auto_merge: ${O_AUTO_MERGE:-false} # owner note"
     echo "  human_only_paths: [.github/, AGENTS.md, CLAUDE.md, gabo.yaml, .claude/]"
+    [[ -z "${O_PROFILES:-}" ]] || printf '  profiles:\n    - name: docs\n      paths: ["docs/**"]\n      checks: []\n'
     [[ -z "${O_PI_ENV:-}" ]] || echo "  pi_credential_env: $O_PI_ENV"
     if [[ -n "${O_CHECK_ENV:-}" ]]; then
       echo "  check_env:"
@@ -361,6 +364,10 @@ go -C apps/cli test ./...}"
 # docsproduct: the head adds only docs/product/plan-notes.md (S18 fixture). O_CHECK_SCRIPT=1
 # puts an executable .gabo/review/checks/check-links on the base; docsproduct
 # then also edits that script on the head (S5).
+# O_PROFILES=1 gives the base gabo.yaml one review.profiles entry, docs.
+# O_WORKERS=1 gives the base the worker profile design (review type
+# gabo-review-design); O_WORKERS=head also changes that type to
+# gabo-review-e2e on a docsproduct head (the base copy must rule).
 # The base holds REVIEW.md and docs/product/spec.md unless O_NO_POLICY is set.
 # Sets BASE_SHA, DEV_SHA, HEAD_SHA, MERGE_SHA.
 make_origin() {
@@ -391,6 +398,12 @@ echo "script-check base args=$*"
     chmod 755 "$src/.gabo/review/checks/check-links"
   fi
   printf -- '---\nname: gabo-coder\n---\nCoder rules.\n' >"$src/.gabo/skills/gabo-coder/SKILL.md"
+  if [[ -n "${O_WORKERS:-}" ]]; then
+    mkdir -p "$src/.gabo/skills/gabo-agent-templates" "$src/.gabo/skills/gabo-profile-design"
+    printf 'agents:\n  - id: gabo-worker-design\n    skills: [gabo-profile-design]\n    profile: design\n' \
+      >"$src/.gabo/skills/gabo-agent-templates/agents.yaml"
+    echo "Review type: gabo-review-design" >"$src/.gabo/skills/gabo-profile-design/SKILL.md"
+  fi
   printf -- '---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\nRuntime.\n' \
     >"$src/.gabo/skills/gabo-runtime-claude/SKILL.md"
   printf -- '---\nname: gabo-coder\n---\ngabo-version: 0.4.0\n' >"$src/.claude/agents/gabo-coder.md"
@@ -404,6 +417,7 @@ echo "script-check base args=$*"
     docs) mkdir -p "$src/docs" && echo "# Notes" >"$src/docs/notes.md" ;;
     docsproduct)
       mkdir -p "$src/docs/product" && echo "# Plan notes" >"$src/docs/product/plan-notes.md"
+      [[ "${O_WORKERS:-}" != head ]] || echo "Review type: gabo-review-e2e" >"$src/.gabo/skills/gabo-profile-design/SKILL.md"
       [[ -z "${O_CHECK_SCRIPT:-}" ]] || printf '#!/usr/bin/env bash
 echo "script-check pr args=$*"
 ' >"$src/.gabo/review/checks/check-links"

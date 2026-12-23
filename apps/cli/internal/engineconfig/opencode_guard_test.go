@@ -13,7 +13,21 @@ import (
 // testGuardCurrent stands for the stage-gate copy this binary renders.
 const testGuardCurrent = "// current stage gate\n"
 
-// formerGuardFiles are the seven former copies of the stage gate, one per
+// The catalog copy must be in the list already: when it changes, the copy it
+// replaces is in users' projects and must still be known as gabo's own.
+func TestOpencodeGuardListHoldsTheCatalogCopy(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../skills/gabo-runtime-opencode/plugins/gabo-stage-gate.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !OpencodeGuardUntouched(b, nil) {
+		sum := sha256.Sum256(b)
+		t.Fatalf("digest %x of the catalog copy is not in opencodeGuardFormer: add it and its testdata copy, and keep the old ones", sum)
+	}
+}
+
+// formerGuardFiles are the eight copies of the stage gate gabo shipped, one per
 // distinct blob in the history of the catalog copy; each is named by its digest.
 func formerGuardFiles(t *testing.T) map[string][]byte {
 	t.Helper()
@@ -21,8 +35,8 @@ func formerGuardFiles(t *testing.T) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 7 {
-		t.Fatalf("former copies = %d, want 7", len(paths))
+	if len(paths) != 8 {
+		t.Fatalf("former copies = %d, want 8", len(paths))
 	}
 	out := map[string][]byte{}
 	for _, p := range paths {
