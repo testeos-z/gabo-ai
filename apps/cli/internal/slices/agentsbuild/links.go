@@ -340,11 +340,12 @@ func (s *Set) addLink(current map[string]Node, lockRows map[string]agentslock.Ro
 }
 
 // linkRemovals names the leftover gabo links to remove and drops the lock
-// rows of removed and blocked paths from Previous. A gabo link is one
-// recorded in the previous lock under the link convention (agent "-") and
-// still holding that link, or a gabo-* symlink pointing into .gabo/skills/
-// (or, for CLAUDE.md, to AGENTS.md), as isGaboLink says. Anything else in a
-// managed dir is the user's and stays.
+// rows of removed and blocked paths from Previous. A link is removed only when
+// its lock row exists, its bytes still hold the target the row records and the
+// target stays inside the project (S23): the lock row and the bytes prove gabo
+// owns it. A link that fails one of these is kept and named, and keeps its
+// row. A link with no lock row is kept; when it looks like a gabo link it is
+// named too. Anything else in a managed dir is the user's and stays.
 func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desiredAll, blocked map[string]bool) {
 	// A stale main-session link belongs to no built engine once its engine
 	// stops assisting: any build that renders an engine removes it (when
@@ -368,50 +369,75 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 		}
 		return slices.ContainsFunc(enginesBuilt, func(e string) bool { return slices.Contains(owners, e) })
 	}
-	removed := map[string]bool{}
 	droppedRows := map[string]bool{}
 	for p := range blocked {
 		droppedRows[p] = true
 	}
-	add := func(p string) {
-		if !removed[p] {
-			removed[p] = true
-			s.Removals = append(s.Removals, p)
-		}
-	}
-	folders := slotFolders(in)
+	hasRow := map[string]bool{}
 	for _, r := range in.Lock {
-		if r.Agent != "-" || desiredAll[r.Path] || blocked[r.Path] || !owned(r.Path) {
+		if r.Agent != "-" {
+			continue
+		}
+		hasRow[r.Path] = true
+		if desiredAll[r.Path] || blocked[r.Path] || !owned(r.Path) {
+			continue
+		}
+		node, exists := in.Current[r.Path]
+		if !exists {
+			droppedRows[r.Path] = true
+			continue
+		}
+		if reason := linkBlocker(r.Path, node, r); reason != "" {
+			s.note(r.Path + " " + reason + "; left unchanged")
 			continue
 		}
 		droppedRows[r.Path] = true
-		if node, ok := in.Current[r.Path]; ok && isGaboLink(r.Path, node, &r, folders) {
-			add(r.Path)
-		}
+		s.Removals = append(s.Removals, r.Path)
 	}
+	folders := slotFolders(in)
 	for p, node := range in.Current {
-		if desiredAll[p] || blocked[p] || removed[p] || !owned(p) {
+		if desiredAll[p] || blocked[p] || hasRow[p] || !owned(p) {
 			continue
 		}
-		if isGaboLink(p, node, nil, folders) {
-			add(p)
+		// A gabo-named directory is not a link the build could remove, but
+		// it is kept and named as a piece with no lock row (S23).
+		if isGaboLink(p, node, folders) || (node.Dir && strings.HasPrefix(path.Base(p), "gabo-")) {
+			s.note(p + " is not in agents.lock; left unchanged")
 		}
 	}
 	slices.Sort(s.Removals)
 	s.Previous = slices.DeleteFunc(s.Previous, func(r agentslock.Row) bool { return droppedRows[r.Path] })
 }
 
-// isGaboLink reports whether node at p is a link gabo made: it still holds
-// the target its lock row records, or it is a gabo-* symlink pointing into
-// the catalog or to a slot adapter folder (or, for CLAUDE.md, to AGENTS.md)
-// — the leftover rule gabo check has always applied. A user symlink of any
-// other name that points into the catalog is the user's and stays.
-func isGaboLink(p string, node Node, row *agentslock.Row, slotFolders []string) bool {
+// linkBlocker says why the entry at p, with its lock row r, may not be removed
+// (S23), or returns "" when the row and the bytes prove gabo owns the link.
+func linkBlocker(p string, node Node, r agentslock.Row) string {
+	switch {
+	case node.Link == "":
+		return "is not a link"
+	case leavesProject(p, node.Link):
+		return "leaves the project"
+	case node.hash() != r.SHA256:
+		return "edited since the last build"
+	}
+	return ""
+}
+
+// leavesProject reports whether the symlink at p with target does not resolve
+// to a path inside the project.
+func leavesProject(p, target string) bool {
+	resolved := resolveLink(p, target)
+	return resolved == "" || !insideProject(resolved)
+}
+
+// isGaboLink reports whether node at p looks like a link gabo made: a gabo-*
+// symlink pointing into the catalog or to a slot adapter folder (or, for
+// CLAUDE.md, to AGENTS.md), the leftover rule gabo check has always applied.
+// It names a link that has no lock row; it never removes one. A user symlink
+// of any other name that points into the catalog is the user's and stays.
+func isGaboLink(p string, node Node, slotFolders []string) bool {
 	if node.Link == "" {
 		return false
-	}
-	if row != nil && row.SHA256 == (Node{Link: node.Link}).hash() {
-		return true
 	}
 	if p == "CLAUDE.md" {
 		return resolveLink(p, node.Link) == "AGENTS.md"

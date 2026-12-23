@@ -112,6 +112,10 @@ type Writer interface {
 	// Link replaces path with a symlink holding target as given.
 	Link(path, target string) error
 	// Remove deletes the entry at path: a file or a symlink, never a
-	// non-empty directory. The build removes only gabo links this way.
+	// directory. The build removes only pieces whose lock row and bytes prove
+	// gabo owns them (S23).
 	Remove(path string) error
+	// Read returns what path holds, as Load reads it: a symlink is its target
+	// and is never followed. Apply reads back every write through it (S12).
+	Read(path string) (Node, error)
 }

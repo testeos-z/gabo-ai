@@ -216,6 +216,8 @@ func TestFormerSkillDirsLoseOnlyGaboLinks(t *testing.T) {
 	link(p, ".pi/skills/my-skill", "../../.gabo/skills/gabo-coder")
 	link(p, ".pi/skills/gabo-other", "../../elsewhere/gabo-other")
 	p.Tree[".pi/skills/gabo-mine"] = &fstest.MapFile{Data: []byte("mine"), Mode: 0o644}
+	// A removal needs the lock row of the link (S23): the bytes it still holds.
+	seedLock(t, p, linkRow(".pi/skills/gabo-coder", "pi", "../../.gabo/skills/gabo-coder"))
 	set := build(t, p, "")
 	if p.Tree[".pi/skills/gabo-coder"] != nil || !slices.Contains(set.Removals, ".pi/skills/gabo-coder") || !slices.Contains(p.Removals, ".pi/skills/gabo-coder") {
 		t.Fatalf("gabo former link not removed: removals = %v / %v", set.Removals, p.Removals)
@@ -236,6 +238,7 @@ func TestFormerSkillDirsLoseOnlyGaboLinks(t *testing.T) {
 	// OpenCode's former dir is cleaned by an opencode build.
 	p = project(map[string]string{"gabo.yaml": gaboYAML("opencode", "pi", "")})
 	link(p, ".opencode/skills/gabo-coder", "../../.gabo/skills/gabo-coder")
+	seedLock(t, p, linkRow(".opencode/skills/gabo-coder", "opencode", "../../.gabo/skills/gabo-coder"))
 	opencode := agentsbuildtest.NewRenderer("opencode")
 	build(t, p, "", opencode, agentsbuildtest.NewRenderer("pi"))
 	if p.Tree[".opencode/skills/gabo-coder"] != nil {
@@ -344,6 +347,7 @@ func TestSlotLinks(t *testing.T) {
 	conf := strings.Replace(gaboYAML("claude", "pi", ""), ".gabo/skills/tasks/SKILL.md", ".claude/skills/gabo-tasks-github/SKILL.md", 1)
 	p = project(map[string]string{"gabo.yaml": conf})
 	link(p, ".pi/skills/gabo-tasks", "../../.claude/skills/gabo-tasks-github")
+	seedLock(t, p, linkRow(".pi/skills/gabo-tasks", "pi", "../../.claude/skills/gabo-tasks-github"))
 	build(t, p, "")
 	if got := linkTarget(p, ".claude/skills/gabo-tasks"); got != "gabo-tasks-github" {
 		t.Fatalf(".claude/skills/gabo-tasks -> %q", got)
@@ -385,6 +389,7 @@ func TestReviewerConfigLinkForOpenCode(t *testing.T) {
 	// removes it as a leftover, as the runtime builds did.
 	p = project(nil)
 	link(p, ".agents/skills/gabo-reviewer-config", "../../.gabo/skills/gabo-reviewer-config")
+	seedLock(t, p, linkRow(".agents/skills/gabo-reviewer-config", "shared", "../../.gabo/skills/gabo-reviewer-config"))
 	set := build(t, p, "")
 	if p.Tree[".agents/skills/gabo-reviewer-config"] != nil || !slices.Contains(set.Removals, ".agents/skills/gabo-reviewer-config") {
 		t.Fatalf("reviewer-config without opencode: removals %v", set.Removals)
