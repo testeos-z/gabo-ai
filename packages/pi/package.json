@@ -1,6 +1,6 @@
 {
   "name": "@gabo-ai/pi",
-  "version": "0.26.0",
+  "version": "0.30.0",
   "description": "gabo for Pi: the gabo-pi bootstrap skill, the gabo-reviewer-config skill and the gabo extension.",
   "keywords": ["pi-package","ai-native-sdlc","agentic-sdlc","ai-sdlc","sdlc","spec-driven-development","context-engineering","ai-agents","coding-agent","human-in-the-loop","claude-code","codex","opencode","pi"],
   "license": "MIT",

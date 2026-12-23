@@ -219,11 +219,11 @@ func TestReleaseNotes0222NameTheMergedPRsAndStayADraft(t *testing.T) {
 	}
 }
 
-// Release 0.26.0: the notes and the CHANGELOG section name both intents and the
+// Release 0.30.0: the notes and the CHANGELOG section name both intents and the
 // upgrade step, and stay a draft for management review.
-func TestReleaseNotes0260NameBothIntentsAndStayADraft(t *testing.T) {
+func TestReleaseNotes0300NameBothIntentsAndStayADraft(t *testing.T) {
 	t.Parallel()
-	const note = "docs/releases/v0.26.0.md"
+	const note = "docs/releases/v0.30.0.md"
 	body := read(t, note)
 	for _, want := range []string{"0.22.2", "intent 0046", "intent 0047", "gabo init --replace-prelock", ".gabo/agents.lock", "gabo status", "## Rollback", "#1516", "#1517", "#1534", "#1564", "draft", "owner review", "management"} {
 		if !strings.Contains(body, want) {
@@ -235,14 +235,14 @@ func TestReleaseNotes0260NameBothIntentsAndStayADraft(t *testing.T) {
 			t.Errorf("%s: makes a claim %q that management must not see", note, banned)
 		}
 	}
-	_, rest, ok := strings.Cut(read(t, "CHANGELOG.md"), "## v0.26.0 ")
+	_, rest, ok := strings.Cut(read(t, "CHANGELOG.md"), "## v0.30.0 ")
 	if !ok {
-		t.Fatal("CHANGELOG.md has no ## v0.26.0 section")
+		t.Fatal("CHANGELOG.md has no ## v0.30.0 section")
 	}
 	sec, _, _ := strings.Cut(rest, "\n## ")
-	for _, want := range []string{"intent 0046", "intent 0047", "gabo init --replace-prelock", "draft", "docs/releases/v0.26.0.md"} {
+	for _, want := range []string{"intent 0046", "intent 0047", "gabo init --replace-prelock", "draft", "docs/releases/v0.30.0.md"} {
 		if !strings.Contains(sec, want) {
-			t.Errorf("CHANGELOG.md ## v0.26.0: missing %q", want)
+			t.Errorf("CHANGELOG.md ## v0.30.0: missing %q", want)
 		}
 	}
 }

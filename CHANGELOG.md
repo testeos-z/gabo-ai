@@ -2,9 +2,9 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
-## v0.26.0 - 2026-12-23
+## v0.30.0 - 2026-12-23
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.26.0. Management reviews this text before any release. It ships intent 0046 (incremental reviewer) and intent 0047 (one agent list for every engine). Each project built by an earlier release needs `gabo init`, then `gabo init --replace-prelock` once.
+This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.30.0. Management reviews this text before any release. It ships intent 0046 (incremental reviewer) and intent 0047 (one agent list for every engine). Each project built by an earlier release needs `gabo init`, then `gabo init --replace-prelock` once.
 
 - Feat: `gabo agents build` and `gabo init` render the agents of Claude Code, OpenCode, Codex and Pi from one list, record each file in `.gabo/agents.lock` and keep edited files (intent 0047, issue #1466).
 - Feat: `models.tiers` and `models.agents` set the model per tier and per agent; `gabo models resolve` prints the model of a launch. `models.<engine>.<role>` is deprecated (intent 0047).
@@ -14,7 +14,7 @@ This is a draft for owner review; not yet approved for publication, and not publ
 
 Known limit: a failed `gabo init` is not undone automatically; the notes describe the manual rollback.
 
-[Release notes](docs/releases/v0.26.0.md)
+[Release notes](docs/releases/v0.30.0.md)
 
 ## v0.22.2 - 2026-12-19
 
