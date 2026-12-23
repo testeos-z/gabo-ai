@@ -121,12 +121,18 @@ func (d *Discovery) badge(ctx context.Context, project []byte) []string {
 		Discoverability gcfg.Discoverability `yaml:"discoverability"`
 	}
 	if err := yaml.Unmarshal(project, &p); err != nil {
-		return nil
+		return []string{fmt.Sprintf("badge pull request: nothing opened, %s does not parse: %v", ConfigFile, err)}
 	}
 	if p.Repo.Name == "" || p.Repo.IntegrationBranch == "" {
 		return nil
 	}
-	res := discoverability.ProposeBadge(ctx, discoverability.Answer(p.Discoverability.Badge),
+	answer := discoverability.Answer(p.Discoverability.Badge)
+	if readme, err := d.Store.ReadFile(filepath.Join(d.ProjectDir, "README.md")); err == nil && discoverability.BadgeWanted(answer) {
+		if _, missing := discoverability.InsertBadge(string(readme)); !missing {
+			return badgeLines(discoverability.BadgeResult{Outcome: discoverability.BadgeAlreadyInReadme})
+		}
+	}
+	res := discoverability.ProposeBadge(ctx, answer,
 		discoverability.BadgeRequest{Repo: p.Repo.Name, Base: p.Repo.IntegrationBranch}, d.Host)
 	if res.Outcome == discoverability.BadgeOtherRepo {
 		return []string{fmt.Sprintf("badge pull request: nothing opened, repo.name in %s is %s but this clone is of %s", ConfigFile, p.Repo.Name, res.Remote)}

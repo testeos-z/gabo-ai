@@ -552,3 +552,38 @@ func TestBadgeOnAnotherRepositoryOpensNothing(t *testing.T) {
 		}
 	}
 }
+
+// A README that already has the badge needs no call to the host.
+func TestBadgeInTheLocalReadmeMakesNoCall(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, true)
+	if err := os.WriteFile(filepath.Join(f.project, "README.md"), []byte("# Project\n"+discoverability.BadgeLine+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := f.discovery("", false, io.Discard).Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.host.count() != 0 {
+		t.Errorf("host calls %q; want none", f.host.calls)
+	}
+	if out := strings.Join(lines, "\n"); !strings.Contains(out, "README already has the badge") {
+		t.Errorf("output does not say why nothing opened:\n%s", out)
+	}
+}
+
+// A gabo.yaml that does not parse opens nothing and says so.
+func TestBadgeWithABrokenGaboYamlSaysSo(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, true)
+	if err := os.WriteFile(f.projectFile(), []byte("repo: [\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := f.discovery("", false, io.Discard).Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := strings.Join(lines, "\n"); f.host.count() != 0 || !strings.Contains(out, "badge pull request: nothing opened, "+ConfigFile) {
+		t.Errorf("host calls %q, output:\n%s", f.host.calls, out)
+	}
+}
