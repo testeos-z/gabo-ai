@@ -42,6 +42,8 @@ const (
 	reasonModelArg    = "the session passed a model to the agent"
 	reasonNoModelArg  = "the session did not pass the per-launch model"
 	reasonNoAlt       = "no second model available"
+	reasonRunning     = "the subagent was still running when the session ended"
+	reasonErrored     = "the subagent ended with an error"
 )
 
 // sessionTimeout bounds one headless engine session.
@@ -177,6 +179,8 @@ type launch struct {
 	unknown       bool   // the engine knows no such agent
 	refused       bool   // the engine refused the launch for another reason
 	noChannel     bool   // it refused because it takes no model parameter
+	running       bool   // the subagent was still working when the session ended
+	errored       bool   // the subagent ended with an error
 }
 
 // unknownModelArg matches how each engine's tool schema refuses a parameter it
@@ -281,6 +285,12 @@ func (e evidence) launched(agent string) (launch, enginesprobe.Status) {
 	}
 	if l.refused {
 		return launch{}, enginesprobe.NotRun(reasonRefused)
+	}
+	if l.running {
+		return launch{}, enginesprobe.NotRun(reasonRunning)
+	}
+	if l.errored {
+		return launch{}, enginesprobe.NotRun(reasonErrored)
 	}
 	return l, ""
 }

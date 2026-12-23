@@ -5,16 +5,24 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/enginesprobe"
 )
 
 // opencode probes OpenCode with `opencode run --format json`. Subagents run in
-// child sessions, so the child's model and answer come from the session API
+// child sessions, so the child's model and answer come from its messages
 // (anomalyco/opencode: packages/cli/src/run/noninteractive.ts,
 // packages/core/src/tool/plugin/subagent.ts, packages/protocol/src/groups/session.ts).
+//
+// Surface as OpenCode 2.6.6 records it (live probe, intent 0047 T21): the child
+// session ID is at state.metadata.metadata.sessionID; the model is on each
+// assistant message (session.get carries none); messages list newest first in
+// pages (cursor.next, limit); a background subagent may still run when run exits,
+// and its newest message is "idle" once it has finished.
 type opencode struct{ cli }
 
 type opencodeEvent struct {
@@ -31,11 +39,36 @@ type opencodeEvent struct {
 				Prompt string `json:"prompt"`
 			} `json:"input"`
 			Metadata struct {
-				SessionID string `json:"sessionID"`
+				Metadata struct {
+					SessionID string `json:"sessionID"`
+				} `json:"metadata"`
 			} `json:"metadata"`
 		} `json:"state"`
 	} `json:"part"`
 }
+
+// ocMessage is one message of session.message.list.
+type ocMessage struct {
+	Type   string `json:"type"`
+	Finish string `json:"finish"`
+	Model  struct {
+		ID       string `json:"id"`
+		Provider string `json:"providerID"`
+	} `json:"model"`
+	Content json.RawMessage `json:"content"`
+}
+
+var (
+	// childWait bounds how long a probe waits for a background subagent after
+	// its parent session ended; childPoll is the pause between two reads.
+	childWait = 3 * time.Minute
+	childPoll = 2 * time.Second
+)
+
+const (
+	messagePage = 100 // messages asked per page
+	maxPages    = 50  // a safety bound on the cursor walk
+)
 
 // Probe launches three agents in the user's default model, then continues the
 // session with the per-launch agent: its model must differ from the
@@ -120,7 +153,7 @@ func (d opencode) session(ctx context.Context, scratch string, e *evidence, prom
 				l.refuse(s.Error)
 			}
 			e.launches = append(e.launches, l)
-			children = append(children, s.Metadata.SessionID)
+			children = append(children, s.Metadata.Metadata.SessionID)
 		}
 	})
 	if id == "" {
@@ -131,60 +164,126 @@ func (d opencode) session(ctx context.Context, scratch string, e *evidence, prom
 			continue // the launch was refused
 		}
 		l := &e.launches[first+i]
-		if l.model, err = d.model(ctx, scratch, child); err != nil {
+		msgs, settled, err := d.settle(ctx, scratch, child)
+		if err != nil {
 			return "", err
 		}
-		if l.text, err = d.answer(ctx, scratch, child); err != nil {
-			return "", err
+		switch {
+		case !settled:
+			l.running = true
+		case failed(msgs):
+			l.errored = true
+		default:
+			l.model = sessionModel(msgs)
+			l.text = answerOf(msgs)
 		}
 	}
 	return id, nil
 }
 
-// api reads one session operation into v.
-func (d opencode) api(ctx context.Context, scratch, operation, session string, v any) error {
-	out, err := d.run(ctx, kernel.Command{Dir: scratch, Args: []string{"api", operation, "--param", "sessionID=" + session}})
-	if err != nil {
-		return err
+// messages returns every message of a session, newest first, walking the cursor.
+func (d opencode) messages(ctx context.Context, scratch, session string) ([]ocMessage, error) {
+	var all []ocMessage
+	cursor := ""
+	for range maxPages {
+		args := []string{"api", "session.message.list", "--param", "sessionID=" + session, "--param", "limit=" + strconv.Itoa(messagePage)}
+		if cursor != "" {
+			args = append(args, "--param", "cursor="+cursor)
+		}
+		out, err := d.run(ctx, kernel.Command{Dir: scratch, Args: args})
+		if err != nil {
+			return nil, err
+		}
+		var r struct {
+			Data   []ocMessage `json:"data"`
+			Cursor struct {
+				Next string `json:"next"`
+			} `json:"cursor"`
+		}
+		if err := json.Unmarshal(out, &r); err != nil {
+			return nil, fmt.Errorf("parse opencode session.message.list: %w", err)
+		}
+		all = append(all, r.Data...)
+		if r.Cursor.Next == "" || len(r.Data) == 0 {
+			break
+		}
+		cursor = r.Cursor.Next
 	}
-	if err := json.Unmarshal(out, v); err != nil {
-		return fmt.Errorf("parse opencode %s: %w", operation, err)
+	return all, nil
+}
+
+// settle reads a child's messages until its newest one is "idle", for at most
+// childWait: the parent may end while a background subagent still works. It
+// returns the messages read and whether the child finished.
+func (d opencode) settle(ctx context.Context, scratch, session string) ([]ocMessage, bool, error) {
+	deadline := time.Now().Add(childWait)
+	for {
+		msgs, err := d.messages(ctx, scratch, session)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(msgs) > 0 && msgs[0].Type == "idle" {
+			return msgs, true, nil
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			return msgs, false, nil
+		}
+		select {
+		case <-ctx.Done():
+			return msgs, false, nil
+		case <-time.After(childPoll):
+		}
 	}
-	return nil
+}
+
+// failed reports whether the newest assistant message of a child ended in error.
+func failed(msgs []ocMessage) bool {
+	for _, m := range msgs {
+		if m.Type == "assistant" {
+			return m.Finish == "error"
+		}
+	}
+	return false
+}
+
+// sessionModel returns the model of the newest assistant message as
+// provider/model, or "" when none names one.
+func sessionModel(msgs []ocMessage) string {
+	for _, m := range msgs {
+		if m.Type == "assistant" && m.Model.ID != "" {
+			return m.Model.Provider + "/" + m.Model.ID
+		}
+	}
+	return ""
+}
+
+// answerOf returns the text of the assistant messages, oldest first.
+func answerOf(msgs []ocMessage) string {
+	var parts []string
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if m := msgs[i]; m.Type == "assistant" {
+			if t := textOf(m.Content); t != "" {
+				parts = append(parts, t)
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 // model returns the session's model as provider/model, or "" when unset.
 func (d opencode) model(ctx context.Context, scratch, session string) (string, error) {
-	var r struct {
-		Data struct {
-			Model struct {
-				ID       string `json:"id"`
-				Provider string `json:"providerID"`
-			} `json:"model"`
-		} `json:"data"`
-	}
-	if err := d.api(ctx, scratch, "session.get", session, &r); err != nil || r.Data.Model.ID == "" {
+	msgs, err := d.messages(ctx, scratch, session)
+	if err != nil {
 		return "", err
 	}
-	return r.Data.Model.Provider + "/" + r.Data.Model.ID, nil
+	return sessionModel(msgs), nil
 }
 
 // answer returns the assistant text of a session.
 func (d opencode) answer(ctx context.Context, scratch, session string) (string, error) {
-	var r struct {
-		Data []struct {
-			Type    string          `json:"type"`
-			Content json.RawMessage `json:"content"`
-		} `json:"data"`
-	}
-	if err := d.api(ctx, scratch, "session.message.list", session, &r); err != nil {
+	msgs, err := d.messages(ctx, scratch, session)
+	if err != nil {
 		return "", err
 	}
-	var parts []string
-	for _, m := range r.Data {
-		if m.Type == "assistant" {
-			parts = append(parts, textOf(m.Content))
-		}
-	}
-	return strings.Join(parts, "\n"), nil
+	return answerOf(msgs), nil
 }

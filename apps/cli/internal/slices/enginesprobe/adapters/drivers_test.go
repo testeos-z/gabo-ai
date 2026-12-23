@@ -41,6 +41,7 @@ type behavior struct {
 	inheritAsked   bool   // the session passes a model to the no-model agent
 	refuseLaunch   string // the engine refuses the per-launch agent with this error
 	leaked         bool   // the parent put the canary in the launch prompt
+	childRunning   bool   // the child session never goes idle (OpenCode: still working)
 }
 
 func read(t *testing.T, path string) string {
@@ -214,13 +215,17 @@ func opencodeCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kern
 			}
 			out, err := json.Marshal(list)
 			return kernel.Result{Stdout: out}, err
-		case "api session.get":
-			if param == "ses_parent" {
-				return ok(jsonl(t, m{"data": m{"model": ref(session)}}))
-			}
-			return ok(jsonl(t, m{"data": m{"agent": runs[param].agent, "model": ref(runs[param].model)}}))
 		case "api session.message.list":
-			return ok(jsonl(t, m{"data": []any{m{"type": "user", "text": "x"}, m{"type": "assistant", "content": text(runs[param].text)}}}))
+			// The newest message comes first, as OpenCode 2.6.6 lists them; the
+			// assistant messages carry the model, the session record does not.
+			msgs := []any{m{"type": "idle", "outcome": "succeeded"}, m{"type": "assistant", "model": ref(session), "content": text(""), "finish": "stop"}, m{"type": "user", "text": "go"}}
+			if r, child := runs[param]; child {
+				msgs = []any{m{"type": "idle", "outcome": "succeeded"}, m{"type": "assistant", "model": ref(r.model), "content": text(r.text), "finish": "stop"}, m{"type": "user", "text": "go"}}
+				if b.childRunning {
+					msgs = []any{m{"type": "assistant", "model": ref(r.model), "content": []any{}, "finish": "tool-calls"}, m{"type": "user", "text": "go"}}
+				}
+			}
+			return ok(page(t, msgs, c.Args, pageSize))
 		}
 		second := slices.Contains(c.Args, "--session")
 		events := []any{m{"type": "step_start", "sessionID": "ses_parent"}}
@@ -234,7 +239,9 @@ func opencodeCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kern
 			if r.asked != "" {
 				in["model"] = r.asked
 			}
-			state := m{"status": "completed", "input": in, "metadata": m{"sessionID": child, "status": "running"}}
+			// As OpenCode 2.6.6 records it: the child's ID sits one level down, and the
+			// subagent runs in the background, so the parent may end before it.
+			state := m{"status": "completed", "input": in, "metadata": m{"content": text("The subagent is working in the background (sessionID: " + child + ")."), "metadata": m{"sessionID": child, "status": "running"}}}
 			if b.missing(r.agent) {
 				state = m{"status": "error", "input": in, "error": "unknown agent"}
 			}
