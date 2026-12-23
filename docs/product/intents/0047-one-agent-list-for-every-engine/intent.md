@@ -3,7 +3,7 @@
 | field | value |
 |---|---|
 | intent id | 0047-one-agent-list-for-every-engine |
-| status | Planned: [spec](spec.md) accepted by the owner 2026-12-21; [plan](plan.md) approved by the owner 2026-12-21. Plan change [#1524](https://github.com/testeos-z/gabo-ai/issues/1524) proposed 2026-12-22, awaiting the owner |
+| status | Planned: [spec](spec.md) accepted by the owner 2026-12-21; [plan](plan.md) approved by the owner 2026-12-21. Plan change [#1524](https://github.com/testeos-z/gabo-ai/issues/1524) proposed 2026-12-22; the owner answered its questions 16-22 on 2026-12-22, and it takes effect when its PR merges |
 | owner | gabo-pm |
 | product card | [#171 Runtime integrations](https://github.com/testeos-z/gabo-ai/issues/171) (closed, as for intents 0035, 0044 and 0045; owner L4) |
 | intent issue | [#1466](https://github.com/testeos-z/gabo-ai/issues/1466) (tasks #1467-#1489); source issue [#1465](https://github.com/testeos-z/gabo-ai/issues/1465) |
@@ -97,7 +97,8 @@ Every row was answered by the owner on 2026-12-21 (L4, the recommended answer of
 | 13 | Pre-lock files (raised in the spec) | answered (L5): replaced only with `--replace-prelock` plus a backup. Spec S15, D10 |
 | 14 | Claude tier values (raised in the spec) | answered (L5): aliases only. Spec S8, D13 |
 | 15 | Pointer or inline engine file body (raised in the spec) | answered (L5): pointer guarded by the S14 canary; inline only for an engine whose probe fails. Spec S3, S14, D12 |
-| 16-22 | Raised by plan change #1524: edited files, agent sessions, rollback boundary, first upgrade from 0.22.2, live upgrade test, release split, identity line of an inline agent file | open, each with a recommended answer in [spec](spec.md) section 6 |
+| 16-22 | Raised by plan change #1524: edited files, agent sessions, rollback boundary, first upgrade from 0.22.2, live upgrade test, release split, identity line of an inline agent file | answered by the owner 2026-12-22: each recommended answer accepted (spec section 6) |
+| 23 | Raised by the plan change tasks of 2026-12-23: does a known project whose folder is gone stay in the list (S30) or leave it (D21)? | open, recommended answer in [spec](spec.md) section 6 |
 
 ## Links
 
