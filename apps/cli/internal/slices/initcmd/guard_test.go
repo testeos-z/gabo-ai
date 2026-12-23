@@ -63,8 +63,13 @@ func TestEngineStepKeepsEntryWhenRemovalFails(t *testing.T) {
 	if got := mem.Files[opencodeRootCfg]; got != "{}\n" {
 		t.Errorf("config = %q, want it unchanged after the failed removal", got)
 	}
-	if f := failures(sectionOf(t, r, "opencode").Lines); len(f) == 0 || !strings.Contains(f[0], engineconfig.OpencodeStageGate) {
+	lines := sectionOf(t, r, "opencode").Lines
+	if f := failures(lines); len(f) == 0 || !strings.Contains(f[0], engineconfig.OpencodeStageGate) {
 		t.Errorf("failures = %q, want one naming %s", f, engineconfig.OpencodeStageGate)
+	}
+	// Nothing of the engine is written, so the report claims no write either.
+	if w := slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return !strings.HasPrefix(l, "wrote ") && !strings.HasPrefix(l, "added ") }); len(w) != 0 {
+		t.Errorf("lines = %q, want no write line after the failed removal", w)
 	}
 }
 

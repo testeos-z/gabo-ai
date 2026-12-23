@@ -161,18 +161,20 @@ func (u *UseCase) integrateEngine(engine string, assistants []string, mode, vers
 	}
 	// Removals come before any write: a copy that stays would load with the
 	// entry the same run writes, so a failed removal writes nothing here (D24).
-	var failed []string
+	var failed, done []string
 	for _, p := range report.Removals {
 		if err := u.removeFile(p); err != nil {
 			failed = append(failed, engineconfig.FailurePrefix+" "+p+": cannot remove it ("+err.Error()+"); fix it and run gabo init again")
 			continue
 		}
-		section.Lines = append(section.Lines, "removed "+p+": an untouched copy of the stage gate")
+		done = append(done, "removed "+p+": an untouched copy of the stage gate")
 	}
 	if len(failed) > 0 {
-		section.Lines = append(section.Lines, failed...)
-		return section
+		// Nothing of the engine is written, so its write lines would claim a
+		// change that did not happen: the section keeps only the failures.
+		return engineconfig.Section{Engine: engine, Lines: failed}
 	}
+	section.Lines = append(section.Lines, done...)
 	section.Lines = append(section.Lines, u.writeEngineFiles(writes, writable)...)
 	return section
 }
