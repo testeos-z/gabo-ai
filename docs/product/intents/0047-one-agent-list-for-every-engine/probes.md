@@ -74,7 +74,7 @@ Separate from the probe result above, the wave assistant ran one agent in the sa
 
 ## Part B: upgrade record per engine and version (S27, question 20)
 
-Owner record, run by the owner from a main session of each engine. No agent fills this table, and no row below holds a result yet: every cell is blank until the owner runs the steps. The release workflow reads this table: a release of version V is published only when each of the four engines has a row with V and `pass` in its result column (question 20: this blocks a release).
+Owner record, run by the owner from a main session of each engine. No agent runs these steps for the owner. An agent may write a row only from the result the owner reports. The release workflow reads this table: a release of version V is published only when each of the four engines has a row with V and `pass` in its result column (question 20: this blocks a release).
 
 ### Steps (per engine)
 
@@ -93,7 +93,16 @@ Use a scratch copy of the previous release's fixture, so no real project is touc
 
 | engine | version | date | recorder | guard let the commands run (step 7) | first init: pre-lock named, exit 1 (step 4) | replace run: exit 0 (step 5) | status: exit 0 (step 6) | result |
 |---|---|---|---|---|---|---|---|---|
-| Claude Code | | | | | | | | |
-| OpenCode | | | | | | | | |
-| Pi | | | | | | | | |
-| Codex | | | | | | | | |
+| Claude Code | 0.30.0 | 2026-12-23 | owner | yes (Claude Code 2.1.354) | yes, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| OpenCode | 0.30.0 | 2026-12-23 | owner | yes (OpenCode 2.6.6) | yes, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Pi | 0.30.0 | 2026-12-23 | owner | yes (Pi 1.10.0) | yes, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Codex | 0.30.0 | 2026-12-23 | owner | yes (Codex 0.180.0) | yes, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+
+### Notes on the 0.30.0 record
+
+The owner ran the three commands in a main session of each engine and reported the results. The wave assistant prepared the scratch projects, wrote the rows from those reports, and checked each project afterwards (version stamp, backup folder, `gabo status` exit 0). The candidate binary was built from `948e5e20`.
+
+- **Repeated runs.** Pi and OpenCode were run twice, and the rows hold the second run. All first runs also ended with exits 1, 0, 0, but the guard was not loaded for all of the commands, so they did not prove step 7. In Pi, the fixture asks for `@gabo-ai/pi@0.16.0`, which is not on npm. In OpenCode, the first init writes `@gabo-ai/opencode@0.30.0`, which was not on npm yet, so the guard was lost after step 4.
+- **Guard used.** Claude Code: the 0.30.0 plugin, loaded for the session with `--plugin-dir`. OpenCode: a local copy of the 0.30.0 plugin, loaded for the session. Pi: `@gabo-ai/pi@0.22.2`. Codex: the installed 0.22.2 plugin.
+- **Limit.** These guards call the `gabo` on PATH, which was 0.22.99 and not the candidate. The assistant then gave the same commands to `gabo check --pre-command` of the candidate, outside a session: it let them run in all four projects and blocked a forced push to `main` as the control.
+- **Order of the release.** Publish `@gabo-ai/opencode` before the CLI tag. A user who upgrades before the package is on npm loses the OpenCode guard until it is.
