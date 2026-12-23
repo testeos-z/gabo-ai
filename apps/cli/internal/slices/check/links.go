@@ -243,26 +243,27 @@ func (u *UseCase) checkReviewerIsolation(r *Report, cfg config.Config) error {
 // resolves to the folder want, and want to hold a SKILL.md.
 func (u *UseCase) checkLink(r *Report, link, want, why string) {
 	wantRel := relTo(path.Dir(link), want)
+	judged := Finding{Piece: link, Class: "link"}
 	info, err := fs.Lstat(u.project, link)
 	if err != nil {
-		r.fail("✗ skill link "+link+" missing", why, NextLink)
+		r.failAt(judged, "✗ skill link "+link+" missing", why, NextLink)
 		return
 	}
 	if info.Mode()&fs.ModeSymlink == 0 {
-		r.fail("✗ skill link "+link+" is not a link to "+wantRel, why, NextLink)
+		r.failAt(judged, "✗ skill link "+link+" is not a link to "+wantRel, why, NextLink)
 		return
 	}
 	target, err := fs.ReadLink(u.project, link)
 	if err != nil {
-		r.fail("✗ skill link "+link+" cannot be read: "+err.Error(), why, NextLink)
+		r.failAt(judged, "✗ skill link "+link+" cannot be read: "+err.Error(), why, NextLink)
 		return
 	}
 	if path.IsAbs(target) || path.Join(path.Dir(link), target) != want {
-		r.fail("✗ skill link "+link+" points to "+target+", not "+wantRel, why, NextLink)
+		r.failAt(judged, "✗ skill link "+link+" points to "+target+", not "+wantRel, why, NextLink)
 		return
 	}
 	if _, err := fs.Stat(u.project, path.Join(want, "SKILL.md")); err != nil {
-		r.fail("✗ skill link "+link+" is broken: "+want+" has no SKILL.md", why,
+		r.failAt(judged, "✗ skill link "+link+" is broken: "+want+" has no SKILL.md", why,
 			"next: run gabo init to restore the catalog or fix the adapter folder, then rerun gabo check")
 	}
 }

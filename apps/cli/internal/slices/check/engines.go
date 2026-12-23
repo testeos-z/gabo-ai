@@ -35,12 +35,16 @@ var piMissingLine = engineconfig.FailurePrefix + " " + engineconfig.PiSettings +
 // only reads.
 func (u *UseCase) checkEngineKeys(r *Report, cfg config.Config) error {
 	set := engineconfig.Set(runtimesOf(cfg)...)
-	lines, err := engineKeyFailures(u.project, set)
-	if err != nil {
-		return err
-	}
-	if len(lines) > 0 {
-		r.fail(lines...)
+	// Each engine's keys are judged on their own so the finding names the
+	// engine and its settings file (intent 0047 S20); the lines keep their order.
+	for _, engine := range set {
+		lines, err := engineKeyFailures(u.project, []string{engine})
+		if err != nil {
+			return err
+		}
+		if len(lines) > 0 {
+			r.failAt(Finding{Engine: engine, Piece: keyFiles[engine], Class: "settings"}, lines...)
+		}
 	}
 	return u.checkGuardrails(r, string(cfg.Mode), set)
 }
@@ -64,7 +68,9 @@ func (u *UseCase) checkGuardrails(r *Report, mode string, set []string) error {
 	warning, failure := engineconfig.GuardrailsCheck(set, in)
 	switch {
 	case failure != "":
-		r.fail(failure)
+		// The guardrails file is read for pi only (GuardrailsChecked), so the
+		// failure belongs to the pi row (S20).
+		r.failAt(Finding{Engine: engineconfig.Pi, Piece: engineconfig.GuardrailsFile, Class: "guard"}, failure)
 	case warning != "":
 		r.warn(warning)
 	}

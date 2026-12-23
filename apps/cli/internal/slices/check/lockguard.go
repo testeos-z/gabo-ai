@@ -69,6 +69,17 @@ func lockedPaths(rows []agentslock.Row) map[string]bool {
 	return out
 }
 
+// lockedAgents is the set of "<engine> <agent id>" pairs a lock row covers.
+func lockedAgents(rows []agentslock.Row) map[string]bool {
+	out := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		if row.Agent != "-" {
+			out[row.Engine+" "+row.Agent] = true
+		}
+	}
+	return out
+}
+
 // agentDirOf is the agent directory of one runtime.
 type agentDirOf struct{ rt, dir string }
 
@@ -143,14 +154,14 @@ func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row,
 						continue
 					}
 					if versionLine(b) != "none" {
-						r.failAt(Finding{Engine: d.rt, Piece: file}, "✗ "+file+": built before agents.lock", NextPreLock)
+						r.failAt(Finding{Engine: d.rt, Piece: file, Class: "pre-lock"}, "✗ "+file+": built before agents.lock", NextPreLock)
 						continue
 					}
-					r.failAt(Finding{Engine: d.rt, Piece: file}, fmt.Sprintf("✗ %s: no lock row for agent %s (%s)", file, id, d.rt), NextLockBuild)
+					r.failAt(Finding{Engine: d.rt, Piece: file, Class: "no-row"}, fmt.Sprintf("✗ %s: no lock row for agent %s (%s)", file, id, d.rt), NextLockBuild)
 				case slices.Contains(formerAgentIDs, id):
 					// checkFormerAgents reports a former agent's file.
 				case gaboFile(b, locked):
-					r.failAt(Finding{Engine: d.rt, Piece: file}, "✗ orphan agent file: "+file, NextOrphan)
+					r.failAt(Finding{Engine: d.rt, Piece: file, Class: "orphan"}, "✗ orphan agent file: "+file, NextOrphan)
 				}
 			}
 		}
@@ -162,11 +173,11 @@ func (u *UseCase) checkLock(r *Report, cfg config.Config, rows []agentslock.Row,
 		b, err := fs.ReadFile(u.project, row.Path)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			r.failAt(Finding{Engine: row.Engine, Piece: row.Path}, "✗ "+row.Path+": lock row for "+row.Agent+" but no file", NextLockBuild)
+			r.failAt(Finding{Engine: row.Engine, Piece: row.Path, Class: "missing"}, "✗ "+row.Path+": lock row for "+row.Agent+" but no file", NextLockBuild)
 		case err != nil:
 			return fmt.Errorf("read %s: %w", row.Path, err)
 		case agentslock.Hash(b) != row.SHA256:
-			r.failAt(Finding{Engine: row.Engine, Piece: row.Path}, "✗ "+row.Path+": differs from its lock hash", nextMoveEdit(row.Agent))
+			r.failAt(Finding{Engine: row.Engine, Piece: row.Path, Class: "edited"}, "✗ "+row.Path+": differs from its lock hash", nextMoveEdit(row.Agent))
 		}
 	}
 	return nil

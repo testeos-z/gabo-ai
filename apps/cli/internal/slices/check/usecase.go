@@ -119,6 +119,10 @@ type Report struct {
 	// Findings holds one record per failure or warning in Lines, in the same
 	// order (intent 0047 S20, D16). Lines stays the printed output.
 	Findings []Finding
+	// Judged is true when the agents, links, settings and main session were
+	// judged, which needs a valid project config (intent 0047 S20). Without
+	// one they are not judged, and gabo status reads their cells as not judged.
+	Judged bool
 }
 
 // UseCase runs the checks. It only reads.
@@ -130,6 +134,9 @@ type UseCase struct {
 	// locked holds the files a row of .gabo/agents.lock covers (intent 0047
 	// S12): their stamps are not compared and they are not pre-lock files.
 	locked map[string]bool
+	// lockedAgents holds "<engine> <agent id>" of each lock row (S16): an agent
+	// with a row and no file is the lock guard's finding, not checkAgents'.
+	lockedAgents map[string]bool
 }
 
 // NewUseCase wires the use case: project is rooted at the project directory
@@ -160,7 +167,9 @@ func (u *UseCase) Run() (Report, error) {
 	u.checkCatalogCopies(&r, stamp, hasStamp)
 	rows, present := u.readLock(&r)
 	u.locked = lockedPaths(rows)
+	u.lockedAgents = lockedAgents(rows)
 	if ok {
+		r.Judged = true
 		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
 			return Report{}, err
 		}
@@ -432,7 +441,11 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 			}
 			names := files[id]
 			if len(names) == 0 {
-				r.fail("✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)
+				// A locked agent with no file is judged once, by the lock guard
+				// (lock row but no file), so one missing file is one finding.
+				if !u.lockedAgents[rt+" "+id] {
+					r.failAt(Finding{Engine: rt, Class: "missing"}, "✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)
+				}
 				continue
 			}
 			for _, name := range names {

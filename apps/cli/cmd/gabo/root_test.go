@@ -26,7 +26,7 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	for _, c := range root.Commands() {
 		got = append(got, c.Name())
 	}
-	if want := []string{"agents", "check", "config", "engines", "init", "models", "outcome", "prompt", "reviewer", "update", "version", "worker"}; !slices.Equal(got, want) {
+	if want := []string{"agents", "check", "config", "engines", "init", "models", "outcome", "prompt", "reviewer", "status", "update", "version", "worker"}; !slices.Equal(got, want) {
 		t.Fatalf("commands = %v, want %v", got, want)
 	}
 	var out bytes.Buffer
@@ -35,12 +35,13 @@ func TestRootListsOnlyTheCompilerCommands(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	for _, name := range []string{"agents", "init", "check", "version", "prompt", "config", "engines", "models", "outcome", "reviewer", "worker", "update"} {
+	for _, name := range []string{"agents", "init", "check", "version", "prompt", "config", "engines", "models", "outcome", "reviewer", "status", "worker", "update"} {
 		if !strings.Contains(out.String(), "  "+name+" ") {
 			t.Fatalf("help does not list %s:\n%s", name, out.String())
 		}
 	}
-	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "status", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
+	// status is not here: intent 0047 S20 brings back `gabo status`, read-only.
+	for _, removed := range []string{"secrets", "provision", "repo", "sessions", "audit", "doctor", "mcp", "worktree", "review", "plan"} {
 		// Compare the first word of each help line: a prefix match would make
 		// "review" match the "reviewer" command.
 		for _, line := range strings.Split(out.String(), "\n") {

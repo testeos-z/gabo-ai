@@ -202,7 +202,7 @@ func (u *UseCase) checkAgentEngine(r *Report, rt, file string) error {
 		return fmt.Errorf("read %s: %w", file, err)
 	}
 	if v := builtFor(b); v != "" && v != rt {
-		r.fail(fmt.Sprintf("✗ %s: built for %s, not %s", file, v, rt), NextRebuild)
+		r.failAt(Finding{Engine: rt, Piece: file, Class: "invalid"}, fmt.Sprintf("✗ %s: built for %s, not %s", file, v, rt), NextRebuild)
 	}
 	return nil
 }
