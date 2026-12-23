@@ -322,7 +322,11 @@ func TestCheckUpgradePRValidatesOnlyTheConfig(t *testing.T) {
 	root.SetOut(&out)
 	root.SetArgs([]string{"check"})
 	err := root.Execute()
-	if exitOf(err) != 0 || out.String() != "upgrade PR: only config validated, human merge required\n" {
+	// The project config has no review.profiles, so the config warning of
+	// intent 0047 S25 prints before the upgrade PR line; the exit code is 0.
+	want := "! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check\n" +
+		"upgrade PR: only config validated, human merge required\n"
+	if exitOf(err) != 0 || out.String() != want {
 		t.Fatalf("exit %d: %v\n%s", exitOf(err), err, out.String())
 	}
 }

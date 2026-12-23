@@ -2,9 +2,9 @@ package check
 
 import "testing"
 
-// scriptProfile is validConfig with one profile whose check is a script with
+// scriptProfile is bareConfig with one profile whose check is a script with
 // arguments and a timeout (S1, S9).
-const scriptProfile = validConfig + `  profiles:
+const scriptProfile = bareConfig + `  profiles:
     - name: links
       paths: ["docs/**"]
       checks:
@@ -32,7 +32,7 @@ func TestReviewProfilesMissingScriptFails(t *testing.T) {
 // An invalid profile prints its config line and the config next step (S1).
 func TestReviewProfilesInvalidRubricFails(t *testing.T) {
 	t.Parallel()
-	bad := validConfig + `  profiles:
+	bad := bareConfig + `  profiles:
     - name: docs
       paths: ["docs/**"]
       checks: []
