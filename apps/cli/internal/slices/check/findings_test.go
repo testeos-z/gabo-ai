@@ -52,6 +52,18 @@ func TestLockGuardFindingsCarryEnginePieceResultTextNext(t *testing.T) {
 	})
 }
 
+// S20: check judges the agents, links and settings only with a valid project
+// config; the report says so, so gabo status never reads an unjudged cell as ok.
+func TestReportJudgedFollowsProjectConfig(t *testing.T) {
+	t.Parallel()
+	if rep := run(t, project(), configFiles{}, Settings{}); rep.Judged {
+		t.Fatalf("no project config, yet the report says judged:\n%s", joined(rep))
+	}
+	if rep := run(t, project(), configFiles{projectFile: validConfig}, Settings{}); !rep.Judged {
+		t.Fatalf("valid project config, yet the report says not judged:\n%s", joined(rep))
+	}
+}
+
 // S20: a locked agent with no file is one finding, the lock guard's, so
 // gabo status counts one missing file and prints one next step.
 func TestLockedMissingAgentIsOneFinding(t *testing.T) {

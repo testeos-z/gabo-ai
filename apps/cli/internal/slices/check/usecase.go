@@ -119,6 +119,10 @@ type Report struct {
 	// Findings holds one record per failure or warning in Lines, in the same
 	// order (intent 0047 S20, D16). Lines stays the printed output.
 	Findings []Finding
+	// Judged is true when the agents, links, settings and main session were
+	// judged, which needs a valid project config (intent 0047 S20). Without
+	// one they are not judged, and gabo status reads their cells as not judged.
+	Judged bool
 }
 
 // UseCase runs the checks. It only reads.
@@ -165,6 +169,7 @@ func (u *UseCase) Run() (Report, error) {
 	u.locked = lockedPaths(rows)
 	u.lockedAgents = lockedAgents(rows)
 	if ok {
+		r.Judged = true
 		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
 			return Report{}, err
 		}
