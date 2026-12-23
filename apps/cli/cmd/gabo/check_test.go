@@ -18,7 +18,6 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 )
 
 const checkConfig = `repo:
@@ -34,15 +33,15 @@ review:
   human_only_paths: [.github/]
 slots:
   tasks:
-    adapter: .gabo/skills/gabo-contract-tasks/examples/tasks-gh.md
+    adapter: .gabo/skills/gabo-contract-tasks/SKILL.md
   repository_host:
-    adapter: .gabo/skills/gabo-contract-repository-host/examples/host-github.md
+    adapter: .gabo/skills/gabo-contract-repository-host/SKILL.md
   memory:
-    adapter: .gabo/skills/gabo-contract-memory/examples/memory-engram.md
+    adapter: .gabo/skills/gabo-contract-memory/SKILL.md
   methodology:
-    adapter: .gabo/skills/gabo-contract-methodology/examples/methodology-tdd.md
+    adapter: .gabo/skills/gabo-contract-methodology/SKILL.md
   reviewer_placement:
-    adapter: .gabo/skills/gabo-contract-reviewer-placement/examples/reviewer-local.md
+    adapter: .gabo/skills/gabo-contract-reviewer-placement/SKILL.md
 `
 
 // checkProject runs the real `gabo init` at version, then adds gabo.yaml, a
@@ -67,10 +66,8 @@ func checkProject(t *testing.T, version string) string {
 	}
 	write("gabo.yaml", checkConfig)
 	// With gabo.yaml in place, gabo init again writes the engine keys gabo
-	// check verifies (intent 0006 S11). It ends with the status table (intent
-	// 0047 S22), which names the agent files and links this fixture has not
-	// built yet, so its exit 1 is the table's and expected here.
-	if out, err := runInit(t, project, version); !errors.Is(err, initcmd.ErrEngineFailures) && err != nil {
+	// check verifies (intent 0006 S11).
+	if out, err := runInit(t, project, version); err != nil {
 		t.Fatalf("init after gabo.yaml: %v\n%s", err, out)
 	}
 	write(".gabo/runtimes/gabo-runtime-claude/SKILL.md", "---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\n")
