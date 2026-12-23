@@ -70,7 +70,7 @@ type fakeInit struct {
 	onRestart func()
 }
 
-func (f *fakeInit) InProject() bool { return f.project }
+func (f *fakeInit) InProject(context.Context) bool { return f.project }
 func (f *fakeInit) Restart(context.Context) error {
 	f.restarts++
 	if f.onRestart != nil {

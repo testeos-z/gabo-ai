@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/update"
 )
@@ -20,17 +22,21 @@ type Init struct {
 	Binary selfupdate.Binary
 	// Dir returns the current directory, the project the restart runs in.
 	Dir func() (string, error)
+	// Runner asks git for the top level, the project root gabo init uses.
+	Runner kernel.Runner
 }
 
-// InProject reports whether the current directory holds .gabo/VERSION or the
-// project config. It only reads.
-func (i Init) InProject() bool {
+// InProject reports whether the project root of the current directory holds
+// .gabo/VERSION or the project config. The root is the git top level, or the
+// directory outside a repository, exactly as gabo init resolves it. It only reads.
+func (i Init) InProject(ctx context.Context) bool {
 	dir, err := i.Dir()
 	if err != nil {
 		return false
 	}
+	root := config.ProjectRoot(ctx, i.Runner, dir)
 	for _, rel := range []string{filepath.Join(".gabo", "VERSION"), "gabo.yaml"} {
-		if info, err := os.Stat(filepath.Join(dir, rel)); err == nil && info.Mode().IsRegular() {
+		if info, err := os.Stat(filepath.Join(root, rel)); err == nil && info.Mode().IsRegular() {
 			return true
 		}
 	}

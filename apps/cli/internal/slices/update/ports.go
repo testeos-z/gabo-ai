@@ -18,8 +18,9 @@ type Updater interface {
 // it. Restart replaces the process with the installed gabo running gabo init;
 // it returns only on failure, so the exit code is that of gabo init.
 type Init interface {
-	// InProject reports whether the current directory holds .gabo/VERSION or
-	// the project config. It writes nothing.
-	InProject() bool
+	// InProject reports whether the project of the current directory holds
+	// .gabo/VERSION or the project config, the project being the git top level
+	// as in gabo init (or the directory outside a repository). It writes nothing.
+	InProject(ctx context.Context) bool
 	Restart(ctx context.Context) error
 }

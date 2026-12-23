@@ -74,14 +74,14 @@ func (u *UseCase) Run(ctx context.Context) (Output, error) {
 		return Output{}, fmt.Errorf("latest gabo release %q is not x.y.z; nothing changed", latest)
 	}
 	if want.compare(have) <= 0 {
-		return Output{Lines: []string{"gabo " + have.String() + " is up to date"}, Restart: u.inProject()}, nil
+		return Output{Lines: []string{"gabo " + have.String() + " is up to date"}, Restart: u.inProject(ctx)}, nil
 	}
 	lines, updated, err := u.updater.Update(ctx, want.String(), have.String())
 	if err != nil {
 		return Output{Lines: lines}, err
 	}
 	if updated {
-		return Output{Restart: u.inProject(), Replaced: true}, nil
+		return Output{Restart: u.inProject(ctx), Replaced: true}, nil
 	}
 	for _, l := range lines {
 		if strings.HasPrefix(l, selfupdate.FailedPrefix) {
@@ -110,8 +110,8 @@ func (u *UseCase) Restart(ctx context.Context, replaced bool) (Output, error) {
 }
 
 // inProject reports whether the current directory is a gabo project.
-func (u *UseCase) inProject() bool {
-	return u.init != nil && u.init.InProject()
+func (u *UseCase) inProject(ctx context.Context) bool {
+	return u.init != nil && u.init.InProject(ctx)
 }
 
 // refused reports whether selfupdate skipped or could not run the update.
