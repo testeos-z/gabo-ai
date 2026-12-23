@@ -14,6 +14,8 @@ Owner decisions carried into the tasks: the minisign secrets `MINISIGN_SECRET_KE
 
 Tasks marked HUMAN-MERGE touch a human-only path and are merged by the owner: T7 (`.github/`), T13 (skill copies in `.gabo/skills/`), T17 (`.gabo/skills/`, agent links). T6 and T12 are the normal-merge halves of the two split tasks. The documents PR of this plan touches only `docs/product`; every other file is written by task PRs.
 
+Amendment of 2026-12-23 (issue #1584): for the badge only, spec section 1.1 supersedes the text of this plan that makes the badge wait for a yes (the owner decisions above, T9, T11, T12 and T13). Those tasks are closed; their text stays as history.
+
 ## Steps
 
 1. Independent foundations, no shared files: docs (T1), matrix (T2), repository metadata script (T3), social preview image (T4), demo (T5), release build script (T6) then its workflow (T7), star and badge domain (T9) and the version check (T15). Reason: **Proposed (auto)**, they cover S2 to S7, S12, S13, S16 and the domain of S8; at most 3 run at once.

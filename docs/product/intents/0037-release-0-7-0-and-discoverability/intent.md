@@ -36,7 +36,7 @@ Today a person who lands on gabo-ai cannot easily find it, understand it or inst
 - A feature matrix states, per gabo command and skill-level feature, full, partial or not covered for each of the four engines, and it cannot drift from the product.
 - A user installs gabo with one `curl | sh` line or with `go install`, and the downloaded binary is verified by checksum and signature.
 - Release 0.7.0 is ready on `dev` first and then for `main`: notes, versions, binaries workflow, and the exact publish commands handed to the owner, who alone merges to `main`, tags and publishes to npm.
-- During setup the user is asked once, with a pre-selected yes, whether to star the repository (once per person) and whether to add a "Made with gabo-ai" badge to the project README (once per project). Nothing is starred or edited without that yes, and a no is never asked again.
+- During setup the user is asked once, with a pre-selected yes, whether to star the repository (once per person) and whether to add a "Made with gabo-ai" badge to the project README (once per project). Nothing is starred or edited without that yes, and a no is never asked again. (Amended 2026-12-23, issue #1584, for the badge only: it is added by default through one pull request, with an opt-out; spec section 1.1.)
 - Before release the local install is consistent: agents rebuilt, skills in line with the catalog, stale rulesets removed, and a fresh machine install checked.
 
 ## Constraints
