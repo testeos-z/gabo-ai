@@ -101,8 +101,40 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  # The upgrade gate (intent 0047 S27): publish runs only when the upgrade test passes
+  # and the owner's live record holds a pass per engine for this version.
+  upgrade:
     needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+
+      - name: Part A - upgrade the 0.22.2 fixture with each launching engine
+        run: go -C apps/cli test -count=1 -run '^TestUpgrade' ./cmd/gabo ./internal/slices/manifest
+
+      - name: Part B - the owner's live record per engine and version
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          file=docs/product/intents/0047-one-agent-list-for-every-engine/probes.md
+          v="${VERSION//./\\.}"
+          missing=0
+          for engine in "Claude Code" "OpenCode" "Pi" "Codex"; do
+            if ! grep -Eq "^\| ${engine} \| ${v} \|.* \| pass \|$" "$file"; then
+              echo "Part B record missing or not passing: ${engine} ${VERSION} in ${file}" >&2
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  publish:
+    needs: [build, upgrade]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
