@@ -18,6 +18,7 @@ func TestEngineModelDocsREADME(t *testing.T) {
 		"agent file",
 		"per-launch",
 		"aliases only",
+		"subagent-mode",
 		"no per-launch model channel",
 		"not applied: set it in your Pi profile",
 		"deprecated: use models.<engine>.<role>",
