@@ -291,3 +291,62 @@ func TestInitLeavesAForeignReviewerLinkAndReportsIt(t *testing.T) {
 		t.Fatalf("a foreign reviewer link must make the run fail through the table; output:\n%s", out)
 	}
 }
+
+// Intent 0047 S23 c and P3: init writes Pi's user-level reviewer link in the
+// active agent home, here the plain ~/.pi/agent of the isolated HOME.
+func TestInitWritesThePiReviewerLink(t *testing.T) {
+	_, _ = agentsProject(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("GENTLE_PI_AGENT_HOME", "")
+	home := os.Getenv("HOME")
+	dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "gabo", "skills", "gabo-reviewer")
+	if _, err := runHere(t, "init"); !engineFailureOnly(err) {
+		t.Fatalf("init: %v", err)
+	}
+	link := filepath.Join(home, ".pi", "agent", "skills", "gabo-reviewer")
+	if got, err := os.Readlink(link); err != nil || got != dir {
+		t.Fatalf("Pi reviewer link %s -> %q, %v; want %s", link, got, err, dir)
+	}
+}
+
+// Intent 0047 S23 c: a foreign Pi entry is left untouched and reported.
+func TestInitLeavesAForeignPiReviewerLink(t *testing.T) {
+	_, _ = agentsProject(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("GENTLE_PI_AGENT_HOME", "")
+	home := os.Getenv("HOME")
+	link := filepath.Join(home, ".pi", "agent", "skills", "gabo-reviewer")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/elsewhere", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	out, _ := runHere(t, "init")
+	if got, _ := os.Readlink(link); got != "/elsewhere" {
+		t.Fatalf("foreign Pi link changed to %q", got)
+	}
+	if !strings.Contains(out, "! reviewer link "+link+" points to /elsewhere") {
+		t.Fatalf("output does not report the foreign Pi link:\n%s", out)
+	}
+}
+
+// Intent 0047 S22: the run ends with the status table, and the process prints
+// nothing after it: a failed run exits 1 with no trailing error line.
+func TestInitFailureEndsWithTheTableAndNoTrailingLine(t *testing.T) {
+	_, _ = agentsProject(t)
+	out, err := runHere(t, "init")
+	if !errors.Is(err, initcmd.ErrEngineFailures) {
+		t.Fatalf("init error = %v; this fixture must fail its table", err)
+	}
+	status, _ := runHere(t, "status")
+	if !strings.HasSuffix(out, status) {
+		t.Fatalf("output does not end with the status table:\n%s", out)
+	}
+	var tail bytes.Buffer
+	if code := exitCode(&tail, err); code != 1 || tail.Len() != 0 {
+		t.Fatalf("exit code %d with trailing output %q; want 1 and none", code, tail.String())
+	}
+}

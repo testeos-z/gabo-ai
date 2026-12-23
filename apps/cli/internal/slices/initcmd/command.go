@@ -112,9 +112,14 @@ func NewCommand(factory Factory) *cobra.Command {
 					if _, werr := fmt.Fprint(w, text); werr != nil {
 						return errors.Join(err, werr)
 					}
-				}
-				if err == nil && failed {
-					return ErrEngineFailures
+					// The table ends the output (intent 0047 S22): a failure that it
+					// shows exits 1 with no line after it.
+					if failed {
+						return silentExit{err: ErrEngineFailures}
+					}
+					if errors.Is(err, ErrEngineFailures) {
+						return silentExit{err: err}
+					}
 				}
 				return err
 			}
@@ -157,3 +162,14 @@ func NewCommand(factory Factory) *cobra.Command {
 	cmd.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+agentsbuild.BackupDir("<timestamp>"))
 	return cmd
 }
+
+// silentExit is an exit 1 whose reason the output already gave: its message is
+// empty, so main prints nothing after the status table (intent 0047 S22). It
+// still matches its wrapped error with errors.Is.
+type silentExit struct{ err error }
+
+func (e silentExit) Error() string { return "" }
+
+func (e silentExit) Unwrap() error { return e.err }
+
+func (e silentExit) ExitCode() int { return 1 }

@@ -79,7 +79,7 @@ func (u *UseCase) declaredReviewerLink(engine string) string {
 		}
 		fm, ok := frontmatter(f.Data)
 		if !ok {
-			return ""
+			break
 		}
 		var doc struct {
 			Metadata struct {
@@ -87,11 +87,22 @@ func (u *UseCase) declaredReviewerLink(engine string) string {
 			} `yaml:"metadata"`
 		}
 		if err := yaml.Unmarshal(fm, &doc); err != nil {
-			return ""
+			break
 		}
-		return strings.TrimSpace(doc.Metadata.ReviewerLink)
+		if link := strings.TrimSpace(doc.Metadata.ReviewerLink); link != "" {
+			return link
+		}
+		break
 	}
-	return ""
+	return reviewerLinkDefaults[engine]
+}
+
+// reviewerLinkDefaults are the user-level reviewer links of engines whose
+// runtime skill declares none (intent 0047 P3, S23 c). Pi's skill folder
+// follows its active agent home: GENTLE_PI_AGENT_HOME, then PI_CODING_AGENT_DIR,
+// then ~/.pi/agent (the TRD D21 and D24 order).
+var reviewerLinkDefaults = map[string]string{
+	"pi": "${GENTLE_PI_AGENT_HOME:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}}/skills/gabo-reviewer",
 }
 
 // frontmatter returns the YAML between the leading --- lines of a skill file.
@@ -108,7 +119,8 @@ func frontmatter(data []byte) ([]byte, bool) {
 }
 
 // expandEnv expands ${NAME:-default}, ${NAME} and $NAME the way gabo check
-// expands a declared link path. ok is false when a name is unset and has no default.
+// expands a declared link path; a default may nest ${...}. ok is false when a
+// name is unset and has no default.
 func expandEnv(s string, getenv func(string) string) (string, bool) {
 	ok := true
 	var b strings.Builder
@@ -118,12 +130,12 @@ func expandEnv(s string, getenv func(string) string) (string, bool) {
 			continue
 		}
 		if s[i+1] == '{' {
-			end := strings.IndexByte(s[i+2:], '}')
+			end := matchingBrace(s, i+1)
 			if end < 0 {
 				b.WriteString(s[i:])
 				break
 			}
-			name, def, hasDef := strings.Cut(s[i+2:i+2+end], ":-")
+			name, def, hasDef := strings.Cut(s[i+2:end], ":-")
 			v := getenv(name)
 			switch {
 			case v == "" && hasDef:
@@ -134,7 +146,7 @@ func expandEnv(s string, getenv func(string) string) (string, bool) {
 				ok = false
 			}
 			b.WriteString(v)
-			i += 2 + end
+			i = end
 			continue
 		}
 		j := i + 1
@@ -153,4 +165,21 @@ func expandEnv(s string, getenv func(string) string) (string, bool) {
 		i = j - 1
 	}
 	return b.String(), ok
+}
+
+// matchingBrace returns the index of the brace that closes the one at open, or -1.
+func matchingBrace(s string, open int) int {
+	depth := 0
+	for j := open; j < len(s); j++ {
+		switch s[j] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		}
+	}
+	return -1
 }

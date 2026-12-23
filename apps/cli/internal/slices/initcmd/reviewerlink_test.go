@@ -112,3 +112,61 @@ func TestOpencodeGetsNoReviewerLink(t *testing.T) {
 		t.Fatalf("opencode: lines %v, symlinks %d; want none", lines, links.symlinks)
 	}
 }
+
+const piLinkDir = "/home/u/.pi/agent/skills/gabo-reviewer"
+
+// piUseCase has no catalog metadata for Pi: its link comes from the P3 path (intent 0047 S23 c).
+func piUseCase(env map[string]string, links *fakeLinks) *UseCase {
+	return NewUseCase(newStore(map[string]string{}), nil, Settings{
+		ProjectDir:  root,
+		ReviewerDir: linkDir,
+		Getenv:      func(k string) string { return env[k] },
+		Links:       links,
+	})
+}
+
+// The Pi link follows the active agent home: GENTLE_PI_AGENT_HOME, then
+// PI_CODING_AGENT_DIR, then ~/.pi/agent (intent 0047 P3).
+func TestPiReviewerLinkFollowsTheActiveHome(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"plain pi", map[string]string{"HOME": linkHome}, piLinkDir},
+		{"PI_CODING_AGENT_DIR", map[string]string{"HOME": linkHome, "PI_CODING_AGENT_DIR": "/pia"}, "/pia/skills/gabo-reviewer"},
+		{"GENTLE_PI_AGENT_HOME wins", map[string]string{"HOME": linkHome, "PI_CODING_AGENT_DIR": "/pia", "GENTLE_PI_AGENT_HOME": "/gh"}, "/gh/skills/gabo-reviewer"},
+	}
+	for _, tc := range cases {
+		links := &fakeLinks{links: map[string]string{}}
+		lines, failed := piUseCase(tc.env, links).reviewerLinkStep([]string{"pi"})
+		if failed || links.links[tc.want] != linkDir {
+			t.Fatalf("%s: links %v, lines %v, failed %v; want %s -> %s", tc.name, links.links, lines, failed, tc.want, linkDir)
+		}
+	}
+}
+
+// A Pi entry with another target is left untouched and reported.
+func TestPiForeignReviewerLinkIsLeft(t *testing.T) {
+	t.Parallel()
+	links := &fakeLinks{links: map[string]string{piLinkDir: "/elsewhere"}}
+	lines, _ := piUseCase(map[string]string{"HOME": linkHome}, links).reviewerLinkStep([]string{"pi"})
+	if links.links[piLinkDir] != "/elsewhere" || links.symlinks != 0 {
+		t.Fatalf("foreign Pi link changed: %v", links.links)
+	}
+	want := "! reviewer link " + piLinkDir + " points to /elsewhere, not " + linkDir + "; left unchanged"
+	if !slices.Contains(lines, want) {
+		t.Fatalf("lines = %v, want %q", lines, want)
+	}
+}
+
+// The P3 paths nest a default inside a default: the inner brace closes the inner one only.
+func TestExpandEnvNestedDefaults(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"HOME": "/h"}
+	got, ok := expandEnv("${GENTLE_PI_AGENT_HOME:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}}/skills", func(k string) string { return env[k] })
+	if !ok || got != "/h/.pi/agent/skills" {
+		t.Fatalf("expandEnv = %q, %v; want /h/.pi/agent/skills", got, ok)
+	}
+}
