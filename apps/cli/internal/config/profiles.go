@@ -70,12 +70,15 @@ func (p *Profile) UnmarshalYAML(n *yaml.Node) error {
 		return err
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		if v := n.Content[i+1]; n.Content[i].Value == "full" && v.Tag != "!!bool" && v.Tag != "!!null" {
-			return fmt.Errorf("full must be true or false, got %q", v.Value)
+		if n.Content[i].Value != "full" {
+			continue
 		}
-		if v := n.Content[i+1]; n.Content[i].Value == "full" && v.Tag == "!!bool" && v.Value == "false" {
-			fullFalse = true
+		full := n.Content[i+1]
+		if full.Tag != "!!bool" && full.Tag != "!!null" {
+			return fmt.Errorf("full must be true or false, got %q", full.Value)
 		}
+		// The decoded value covers every spelling of false (False, FALSE).
+		fullFalse = full.Tag == "!!bool" && !v.Full
 	}
 	*p = Profile(v)
 	p.fullFalse = fullFalse
