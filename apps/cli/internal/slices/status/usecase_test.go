@@ -69,6 +69,7 @@ func fixture(t *testing.T) Input {
 		Catalog:    []string{"gabo-pm-skill", "gabo-coder-skill", "gabo-assistant"},
 		Engines:    fixtureEngines(),
 		Exists:     func(string) bool { return true },
+		Judged:     true,
 		Versions:   fixtureVersions,
 		Probe:      fullProbe(),
 		ProbeFound: true,
@@ -124,7 +125,7 @@ func TestStatusMissingOpenCodeAgentFile(t *testing.T) {
 		}
 	}
 	// Two agents and the main session: three expected files, two present.
-	if open.Agents.Present != 2 || open.Agents.Expected != 3 || open.Agents.Missing != 1 {
+	if open.Agents.Present != 2 || open.Agents.Expected != 3 || open.Agents.Missing == nil || *open.Agents.Missing != 1 {
 		t.Fatalf("opencode agents = %+v, want 2 of 3 present with 1 missing", open.Agents)
 	}
 	text := rep.Text()
@@ -316,6 +317,56 @@ func TestStatusStaleCountsOtherVersionBuilds(t *testing.T) {
 	}
 	if !strings.Contains(rep.Text(), "claude: ✗ agent gabo-pm built with 0.16.0") {
 		t.Fatalf("the claude row does not show its stale file:\n%s", rep.Text())
+	}
+}
+
+// S20: when check did not judge the project, agents, links and settings read
+// "not judged" and their counts and stale are null, never ok or 0.
+func TestStatusNotJudgedByCheckReadsNotJudged(t *testing.T) {
+	t.Parallel()
+	in := fixture(t)
+	in.Judged = false
+	in.Findings = nil
+	rep := Build(in)
+	for _, row := range rep.Engines {
+		if row.Links != "not judged" || row.Settings != "not judged" {
+			t.Fatalf("row %s links %q settings %q, want not judged", row.Engine, row.Links, row.Settings)
+		}
+		if row.Agents.Missing != nil || row.Agents.Edited != nil || row.Agents.Stale != nil {
+			t.Fatalf("row %s counts are not null: %+v", row.Engine, row.Agents)
+		}
+	}
+	if !strings.Contains(rep.Text(), "not judged") {
+		t.Fatalf("text does not say not judged:\n%s", rep.Text())
+	}
+	b, err := rep.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"links": "not judged"`) {
+		t.Fatalf("JSON does not say links not judged:\n%s", b)
+	}
+}
+
+// S20: a finding on a real project link path (a Claude skill link) is
+// attributed to its engine through the manifest piece, and counts in its row.
+func TestStatusLinkFindingOnRealLinkPath(t *testing.T) {
+	t.Parallel()
+	in := fixture(t)
+	in.Findings = []Finding{{Piece: ".claude/skills/gabo-pm-skill", Class: "link", Result: "fail",
+		Text: "✗ skill link .claude/skills/gabo-pm-skill missing", Next: "next: gabo init"}}
+	rep := Build(in)
+	if len(rep.Problems) != 1 || rep.Problems[0].Engine != "claude" {
+		t.Fatalf("problems = %+v, want one claude problem", rep.Problems)
+	}
+	for _, row := range rep.Engines {
+		want := "ok"
+		if row.Engine == "claude" {
+			want = "1 failing"
+		}
+		if row.Links != want {
+			t.Fatalf("row %s links = %q, want %q", row.Engine, row.Links, want)
+		}
 	}
 }
 

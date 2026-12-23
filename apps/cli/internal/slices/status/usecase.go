@@ -49,6 +49,9 @@ type Input struct {
 	Findings []Finding
 	// Exists reports whether a project-relative path exists (a link counts).
 	Exists func(path string) bool
+	// Judged is check's own flag: true only when check judged the agents, links
+	// and settings (a valid project config). Without it no such cell is ok.
+	Judged bool
 	// Versions holds the installed version of each engine; an engine with no
 	// version, or none listed, is not installed on this machine.
 	Versions map[string]string
@@ -61,16 +64,16 @@ type Input struct {
 type Agents struct {
 	Present  int `json:"present"`
 	Expected int `json:"expected"`
-	Edited   int `json:"edited"`
-	PreLock  int `json:"pre_lock"`
-	Missing  int `json:"missing"`
-	Orphan   int `json:"orphan"`
-	NoRow    int `json:"no_row"`
-	Model    int `json:"model"`
-	// Stale counts agent files built with another gabo version. gabo check
-	// judges it for files with no lock row and only with a valid catalog stamp;
-	// nil (JSON null, text "stale not judged") when that judgement did not run.
-	Stale *int `json:"stale"`
+	// The class counts and Stale are nil (JSON null, text "not judged") when
+	// gabo check did not judge the project (S20). Stale is also nil without a
+	// valid catalog stamp, and judges only files with no lock row.
+	Edited  *int `json:"edited"`
+	PreLock *int `json:"pre_lock"`
+	Missing *int `json:"missing"`
+	Orphan  *int `json:"orphan"`
+	NoRow   *int `json:"no_row"`
+	Model   *int `json:"model"`
+	Stale   *int `json:"stale"`
 }
 
 // Row is one engine in use. Each cell is "ok", a count of failing findings,
@@ -166,23 +169,29 @@ func Build(in Input) Report {
 		}
 	}
 
-	// Stale is judged only with a valid catalog stamp: check says so with its
-	// "not-compared" finding, and without one a stale count is never 0 (S20).
+	// Nothing check did not judge reads as ok or 0 (S20): the project-wide
+	// judgement is check's own flag, and stale also needs a valid stamp, which
+	// check reports with its "not-compared" finding.
 	stampJudged := !slices.ContainsFunc(in.Findings, func(f Finding) bool { return f.Class == "not-compared" })
+	judged := in.Judged
 	for _, row := range rows {
 		c := counts[row.Engine]
-		row.Agents.Edited = c.edited
-		row.Agents.PreLock = c.preLock
-		row.Agents.Missing = c.missing
-		row.Agents.Orphan = c.orphan
-		row.Agents.NoRow = c.noRow
-		row.Agents.Model = c.model
-		if stampJudged {
-			n := c.stale
-			row.Agents.Stale = &n
+		if judged {
+			row.Agents.Edited = ptr(c.edited)
+			row.Agents.PreLock = ptr(c.preLock)
+			row.Agents.Missing = ptr(c.missing)
+			row.Agents.Orphan = ptr(c.orphan)
+			row.Agents.NoRow = ptr(c.noRow)
+			row.Agents.Model = ptr(c.model)
+			row.Links = cell(c.links)
+			row.Settings = cell(c.settings)
+		} else {
+			row.Links = notJudged
+			row.Settings = notJudged
 		}
-		row.Links = cell(c.links)
-		row.Settings = cell(c.settings)
+		if judged && stampJudged {
+			row.Agents.Stale = ptr(c.stale)
+		}
 		row.Guard = guardCell(row.Engine, m)
 		row.Version = versionOf(row.Engine, in)
 		row.Loads = loads(row.Engine, row.Version, in)
@@ -319,6 +328,12 @@ func readers(p manifest.Piece, engines []manifest.Engine) []string {
 	return out
 }
 
+// notJudged is the cell of a judgement check did not run (S20).
+const notJudged = "not judged"
+
+// ptr returns a pointer to n, for a count that is known.
+func ptr(n int) *int { return &n }
+
 // cell is "ok" or a count of failing findings.
 func cell(n int) string {
 	if n == 0 {
@@ -389,6 +404,10 @@ func stripNext(text string) string {
 func agentsCell(a Agents) string {
 	s := fmt.Sprintf("%d/%d", a.Present, a.Expected)
 	var parts []string
+	if a.Missing == nil {
+		// check did not judge the project: the counts are not known.
+		return s + " (not judged)"
+	}
 	switch {
 	case a.Stale == nil:
 		parts = append(parts, "stale not judged")
@@ -397,10 +416,10 @@ func agentsCell(a Agents) string {
 	}
 	for _, p := range []struct {
 		name string
-		n    int
+		n    *int
 	}{{"edited", a.Edited}, {"pre-lock", a.PreLock}, {"missing", a.Missing}, {"orphan", a.Orphan}, {"no-row", a.NoRow}, {"model", a.Model}} {
-		if p.n > 0 {
-			parts = append(parts, fmt.Sprintf("%s %d", p.name, p.n))
+		if *p.n > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", p.name, *p.n))
 		}
 	}
 	if len(parts) > 0 {

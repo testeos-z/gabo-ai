@@ -51,6 +51,10 @@ func (s statusSource) Read(ctx context.Context) (status.Input, error) {
 	if err != nil {
 		return status.Input{}, err
 	}
+	home, err := s.home()
+	if err != nil {
+		return status.Input{}, fmt.Errorf("home directory: %w", err)
+	}
 	project := config.ProjectRoot(ctx, s.runner, wd)
 	res, err := config.LoadLayers(osfs.FS{}, config.LayerPaths(s.getenv, project))
 	if err != nil {
@@ -64,7 +68,7 @@ func (s statusSource) Read(ctx context.Context) (status.Input, error) {
 	if err != nil {
 		return status.Input{}, err
 	}
-	findings, err := s.findings(ctx)
+	findings, judged, err := s.findings(ctx)
 	if err != nil {
 		return status.Input{}, err
 	}
@@ -79,34 +83,35 @@ func (s statusSource) Read(ctx context.Context) (status.Input, error) {
 		Engines:    statusEngines(),
 		Findings:   findings,
 		Exists:     func(p string) bool { _, err := os.Lstat(filepath.Join(project, p)); return err == nil },
-		Versions:   s.versions(ctx, res.Config),
+		Judged:     judged,
+		Versions:   s.versions(ctx, res.Config, home),
 		Probe:      probe,
 		ProbeFound: found,
 	}, nil
 }
 
 // findings runs gabo check on the project and copies its findings: the
-// status report judges nothing itself (S20).
-func (s statusSource) findings(ctx context.Context) ([]status.Finding, error) {
+// status report judges nothing itself (S20). It also returns check's own
+// flag of what it judged.
+func (s statusSource) findings(ctx context.Context) ([]status.Finding, bool, error) {
 	uc, err := checkFactory(s.runner, s.version, s.getenv, s.getwd)(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	rep, err := uc.Run()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	out := make([]status.Finding, 0, len(rep.Findings))
 	for _, f := range rep.Findings {
 		out = append(out, status.Finding{Engine: f.Engine, Piece: f.Piece, Class: f.Class, Result: f.Result, Text: f.Text, Next: f.Next})
 	}
-	return out, nil
+	return out, rep.Judged, nil
 }
 
 // versions asks each engine in use for its installed version. An engine
 // whose version command fails reads as not installed.
-func (s statusSource) versions(ctx context.Context, cfg config.Config) map[string]string {
-	home, _ := s.home()
+func (s statusSource) versions(ctx context.Context, cfg config.Config, home string) map[string]string {
 	assistants := make([]string, len(cfg.Runtimes.Assistant))
 	for i, a := range cfg.Runtimes.Assistant {
 		assistants[i] = string(a)
