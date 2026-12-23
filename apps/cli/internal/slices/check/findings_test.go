@@ -24,21 +24,21 @@ func TestLockGuardFindingsCarryEnginePieceResultTextNext(t *testing.T) {
 
 	edited := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
 	wantFinding(t, edited, Finding{
-		Engine: "claude", Piece: ".claude/agents/alpha.md", Result: "fail",
+		Engine: "claude", Piece: ".claude/agents/alpha.md", Class: "edited", Result: "fail",
 		Text: "✗ .claude/agents/alpha.md: differs from its lock hash",
 		Next: "next: move the edit into .gabo/agents/alpha.md, delete the file, then gabo init",
 	})
 
 	orphan := run(t, with(project(), map[string]string{".claude/agents/gabo-old.md": "---\nname: gabo-old\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n"}), configFiles{projectFile: validConfig}, Settings{})
 	wantFinding(t, orphan, Finding{
-		Engine: "claude", Piece: ".claude/agents/gabo-old.md", Result: "fail",
+		Engine: "claude", Piece: ".claude/agents/gabo-old.md", Class: "orphan", Result: "fail",
 		Text: "✗ orphan agent file: .claude/agents/gabo-old.md",
 		Next: "next: remove the file, then run gabo agents build",
 	})
 
 	noFile := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": ""}), configFiles{projectFile: validConfig}, Settings{})
 	wantFinding(t, noFile, Finding{
-		Engine: "claude", Piece: ".claude/agents/alpha.md", Result: "fail",
+		Engine: "claude", Piece: ".claude/agents/alpha.md", Class: "missing", Result: "fail",
 		Text: "✗ .claude/agents/alpha.md: lock row for alpha but no file",
 		Next: "next: gabo agents build",
 	})
@@ -46,8 +46,29 @@ func TestLockGuardFindingsCarryEnginePieceResultTextNext(t *testing.T) {
 	noRow := run(t, lockOnly(t, with(project(), map[string]string{".claude/agents/alpha.md": alphaBody, ".claude/agents/beta.md": betaBody}),
 		lockRow(".claude/agents/alpha.md", "alpha", alphaBody)), configFiles{projectFile: validConfig}, Settings{})
 	wantFinding(t, noRow, Finding{
-		Engine: "claude", Piece: ".claude/agents/beta.md", Result: "fail",
+		Engine: "claude", Piece: ".claude/agents/beta.md", Class: "no-row", Result: "fail",
 		Text: "✗ .claude/agents/beta.md: no lock row for agent beta (claude)",
+		Next: "next: gabo agents build",
+	})
+}
+
+// S20: a locked agent with no file is one finding, the lock guard's, so
+// gabo status counts one missing file and prints one next step.
+func TestLockedMissingAgentIsOneFinding(t *testing.T) {
+	t.Parallel()
+	r := run(t, lockedProject(t, map[string]string{".claude/agents/beta.md": ""}), configFiles{projectFile: validConfig}, Settings{})
+	n := 0
+	for _, f := range r.Findings {
+		if f.Engine == "claude" && strings.Contains(f.Text, "beta") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("want one claude finding for beta, got %d:\n%s", n, joined(r))
+	}
+	wantFinding(t, r, Finding{
+		Engine: "claude", Piece: ".claude/agents/beta.md", Class: "missing", Result: "fail",
+		Text: "✗ .claude/agents/beta.md: lock row for beta but no file",
 		Next: "next: gabo agents build",
 	})
 }
@@ -85,7 +106,7 @@ func TestCheckModelDriftFindingNamesEngineAndPiece(t *testing.T) {
 	editFile(t, edited, ".claude/agents/gabo-pm.md", "model: inherit", "model: opus")
 	rep := runModels(t, edited, goodUser(), validConfig, "")
 	wantFinding(t, rep, Finding{
-		Engine: "claude", Piece: ".claude/agents/gabo-pm.md", Result: "fail",
+		Engine: "claude", Piece: ".claude/agents/gabo-pm.md", Class: "model", Result: "fail",
 		Text: "✗ .claude/agents/gabo-pm.md model differs from gabo.yaml; next: gabo agents build",
 		Next: "next: gabo agents build",
 	})

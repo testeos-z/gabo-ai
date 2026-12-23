@@ -11,6 +11,11 @@ type Finding struct {
 	Engine string
 	// Piece is the file or project piece the finding judges; empty when none.
 	Piece string
+	// Class is what the judgement found wrong with the piece, for the counts
+	// of gabo status (intent 0047 S20): "missing", "edited", "pre-lock",
+	// "no-row", "orphan", "stale", "model", "link", "settings" or
+	// "main-session"; empty when the finding has no class.
+	Class string
 	// Result is "fail" (blocks the check, D16) or "warn" (exit code unchanged).
 	Result string
 	// Text is the first printed line of the finding, marker included.
