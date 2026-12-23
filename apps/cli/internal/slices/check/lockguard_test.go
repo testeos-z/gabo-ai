@@ -78,11 +78,12 @@ func TestLockGuardRowWithoutFile(t *testing.T) {
 	wantFailed(t, r, "✗ .claude/agents/alpha.md: lock row for alpha but no file", "next: gabo agents build")
 }
 
-// S16: a file whose bytes differ from its lock hash fails with a rebuild step.
+// S16: a file whose bytes differ from its lock hash fails with the step that
+// moves the edit into the canonical prompt (intent 0047 question 16).
 func TestLockGuardHashDiffers(t *testing.T) {
 	t.Parallel()
 	r := run(t, lockedProject(t, map[string]string{".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\n---\nedited\n"}), configFiles{projectFile: validConfig}, Settings{})
-	wantFailed(t, r, "✗ .claude/agents/alpha.md: differs from its lock hash", "next: gabo agents build")
+	wantFailed(t, r, "✗ .claude/agents/alpha.md: differs from its lock hash", "next: move the edit into .gabo/agents/alpha.md, delete the file, then gabo init")
 }
 
 // S16: a spec agent of a runtime with no lock row fails with a rebuild step.
