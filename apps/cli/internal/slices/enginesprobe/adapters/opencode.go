@@ -60,9 +60,8 @@ type ocMessage struct {
 
 var (
 	// childWait bounds how long a probe waits for a background subagent after
-	// its parent session ended; childPoll is the pause between two reads.
+	// its parent session ended.
 	childWait = 3 * time.Minute
-	childPoll = 2 * time.Second
 )
 
 const (
@@ -159,18 +158,20 @@ func (d opencode) session(ctx context.Context, scratch string, e *evidence, prom
 	if id == "" {
 		return "", fmt.Errorf("opencode run reported no session")
 	}
+	wait, cancel := context.WithTimeout(ctx, childWait)
+	defer cancel()
 	for i, child := range children {
 		if child == "" {
 			continue // the launch was refused
 		}
 		l := &e.launches[first+i]
-		msgs, settled, err := d.settle(ctx, scratch, child)
+		msgs, unsettled, err := d.settle(ctx, wait, scratch, child)
 		if err != nil {
 			return "", err
 		}
 		switch {
-		case !settled:
-			l.running = true
+		case unsettled != "":
+			l.unsettled = unsettled
 		case failed(msgs):
 			l.errored = true
 		default:
@@ -212,28 +213,24 @@ func (d opencode) messages(ctx context.Context, scratch, session string) ([]ocMe
 	return all, nil
 }
 
-// settle reads a child's messages until its newest one is "idle", for at most
-// childWait: the parent may end while a background subagent still works. It
-// returns the messages read and whether the child finished.
-func (d opencode) settle(ctx context.Context, scratch, session string) ([]ocMessage, bool, error) {
-	deadline := time.Now().Add(childWait)
-	for {
-		msgs, err := d.messages(ctx, scratch, session)
-		if err != nil {
-			return nil, false, err
-		}
-		if len(msgs) > 0 && msgs[0].Type == "idle" {
-			return msgs, true, nil
-		}
-		if time.Now().After(deadline) || ctx.Err() != nil {
-			return msgs, false, nil
-		}
-		select {
-		case <-ctx.Done():
-			return msgs, false, nil
-		case <-time.After(childPoll):
-		}
+// settle waits once for a child to finish, through OpenCode's own blocking
+// wait (experimental.session.wait: it returns at once when the session is
+// idle). wait carries the probe's one budget for all children (childWait), so
+// the total wait cannot stack. After a finished wait the child's messages are
+// read once. A failed or timed-out wait returns the reason the child is not read.
+func (d opencode) settle(ctx, wait context.Context, scratch, session string) ([]ocMessage, string, error) {
+	_, err := d.run(wait, kernel.Command{Dir: scratch, Args: []string{"api", "experimental.session.wait", "--param", "sessionID=" + session}})
+	switch {
+	case wait.Err() == context.DeadlineExceeded:
+		return nil, reasonTimedOut, nil
+	case err != nil || wait.Err() != nil || ctx.Err() != nil:
+		return nil, reasonWaitFailed, nil
 	}
+	msgs, err := d.messages(ctx, scratch, session)
+	if err != nil {
+		return nil, "", err
+	}
+	return msgs, "", nil
 }
 
 // failed reports whether the newest assistant message of a child ended in error.

@@ -41,7 +41,6 @@ type behavior struct {
 	inheritAsked   bool   // the session passes a model to the no-model agent
 	refuseLaunch   string // the engine refuses the per-launch agent with this error
 	leaked         bool   // the parent put the canary in the launch prompt
-	childRunning   bool   // the child session never goes idle (OpenCode: still working)
 }
 
 func read(t *testing.T, path string) string {
@@ -221,11 +220,11 @@ func opencodeCase(t *testing.T, _ string, b behavior) func(kernel.Command) (kern
 			msgs := []any{m{"type": "idle", "outcome": "succeeded"}, m{"type": "assistant", "model": ref(session), "content": text(""), "finish": "stop"}, m{"type": "user", "text": "go"}}
 			if r, child := runs[param]; child {
 				msgs = []any{m{"type": "idle", "outcome": "succeeded"}, m{"type": "assistant", "model": ref(r.model), "content": text(r.text), "finish": "stop"}, m{"type": "user", "text": "go"}}
-				if b.childRunning {
-					msgs = []any{m{"type": "assistant", "model": ref(r.model), "content": []any{}, "finish": "tool-calls"}, m{"type": "user", "text": "go"}}
-				}
 			}
 			return ok(page(t, msgs, c.Args, pageSize))
+		case "api experimental.session.wait":
+			// Returns at once for an idle session, as OpenCode 2.6.6 does.
+			return ok(nil)
 		}
 		second := slices.Contains(c.Args, "--session")
 		events := []any{m{"type": "step_start", "sessionID": "ses_parent"}}

@@ -42,7 +42,8 @@ const (
 	reasonModelArg    = "the session passed a model to the agent"
 	reasonNoModelArg  = "the session did not pass the per-launch model"
 	reasonNoAlt       = "no second model available"
-	reasonRunning     = "the subagent was still running when the session ended"
+	reasonWaitFailed  = "the wait for the subagent failed"
+	reasonTimedOut    = "the subagent did not finish in time"
 	reasonErrored     = "the subagent ended with an error"
 )
 
@@ -179,7 +180,7 @@ type launch struct {
 	unknown       bool   // the engine knows no such agent
 	refused       bool   // the engine refused the launch for another reason
 	noChannel     bool   // it refused because it takes no model parameter
-	running       bool   // the subagent was still working when the session ended
+	unsettled     string // why the subagent's answer was not read; "" when it was
 	errored       bool   // the subagent ended with an error
 }
 
@@ -286,8 +287,8 @@ func (e evidence) launched(agent string) (launch, enginesprobe.Status) {
 	if l.refused {
 		return launch{}, enginesprobe.NotRun(reasonRefused)
 	}
-	if l.running {
-		return launch{}, enginesprobe.NotRun(reasonRunning)
+	if l.unsettled != "" {
+		return launch{}, enginesprobe.NotRun(l.unsettled)
 	}
 	if l.errored {
 		return launch{}, enginesprobe.NotRun(reasonErrored)
