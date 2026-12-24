@@ -103,6 +103,6 @@
     }
   ],
   "plugins": [
-    "@gabo-ai/opencode@0.30.0"
+    "@gabo-ai/opencode@0.32.0"
   ]
 }

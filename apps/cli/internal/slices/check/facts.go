@@ -157,8 +157,9 @@ func ParseFacts(data []byte) (Facts, error) {
 // paths) is blocked with SubagentRefusal as the reason. A target whose
 // symlinks cannot be resolved counts as under .pi/agents/ (fail closed).
 //
-// The version rule (S7): session_start then adds one info notification when
-// the package version differs from the project's .gabo/VERSION (versionNote).
+// The version rule (S7, intent 0047 S31): session_start then adds one info
+// notification when the binary (SessionNotice) or else the package version
+// (versionNote) differs from the project's .gabo/VERSION.
 //
 // The stage gate (S6): a tool_call's targets are judged by PreWrite, the
 // path-argument hook mode of intent 0001 S11, and each of its "✗" lines is
@@ -172,7 +173,13 @@ func (u *UseCase) JudgeFacts(f Facts) FactsResult {
 		if !subagents {
 			r.Notify = append(r.Notify, Notification{Level: LevelWarning, Text: SubagentRefusal})
 		}
-		if note, ok := u.versionNote(f.PackageVersion); ok {
+		// One version notice (intent 0047 S31): the binary's first, since its
+		// command also settles most package differences.
+		note, ok := u.SessionNotice()
+		if !ok {
+			note, ok = u.versionNote(f.PackageVersion)
+		}
+		if ok {
 			r.Notify = append(r.Notify, Notification{Level: LevelInfo, Text: note})
 		}
 	case EventToolCall:

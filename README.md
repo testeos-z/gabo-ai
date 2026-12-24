@@ -18,10 +18,10 @@ gabo needs Go (the version in [`apps/cli/go.mod`](apps/cli/go.mod)), git, and on
 go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@latest
 ```
 
-Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.30.0`:
+Pin a release by its tag `apps/cli/vX.Y.Z`, for example `apps/cli/v0.32.0`:
 
 ```sh
-go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.30.0
+go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.32.0
 ```
 
 **With the signed release script**, which needs `curl`, `tar`, `minisign` and `sha256sum` or `shasum`:
@@ -30,10 +30,10 @@ go install github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo@v0.30.0
 curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh
 ```
 
-Pin a version with `--version` (or `GABO_VERSION=0.30.0`):
+Pin a version with `--version` (or `GABO_VERSION=0.32.0`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.30.0
+curl -fsSL https://raw.githubusercontent.com/testeos-z/gabo-ai/main/install.sh | sh -s -- --version 0.32.0
 ```
 
 The script downloads the archive for your platform, checks its SHA-256 and the minisign signature of `checksums.txt`, and installs `gabo` into `$HOME/.local/bin` (`GABO_INSTALL_DIR` changes it). Any mismatch exits non-zero and installs nothing. Check the install with `gabo version`.
@@ -96,18 +96,18 @@ You don't need to plan everything from zero before you start. Start with an idea
 | Claude Code | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.claude/settings.json` | trust the project folder |
 | Codex | full | plugin `gabo@gabo-ai`, enabled by `gabo init` in `.codex/config.toml` | trust the project and its two hooks |
 | Pi | full | package `@gabo-ai/pi`, added by `gabo init` to `.pi/settings.json` | needs a package that provides subagents |
-| OpenCode | full | npm package @gabo-ai/opencode@0.30.0, added by `gabo init` to the `plugins` list of the project config (not on npm yet; publish is an owner step; the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
+| OpenCode | full | npm package @gabo-ai/opencode@0.32.0, added by `gabo init` to the `plugins` list of the project config (the file copy `.opencode/plugins/gabo-stage-gate.js` is the fallback for projects not initialised again) | no install step |
 | any other engine | flexible | gabo skills and configuration only: no plugin, no hooks | `gabo.yaml` accepts its name in `runtimes.coder` and `runtimes.assistant` once `gabo-runtime-builder` has written its runtime skill; `runtimes.reviewer` takes only the four |
 
 **Full** engines get hooks that run `gabo check` around every write, plus the integration `gabo init` sets up. All four can run every role, including the reviewer. `gabo init` writes only project-level config, never your global engine settings.
 
 ### Harness parity matrix
 
-What each Full-tier engine does today, for gabo 0.30.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
+What each Full-tier engine does today, for gabo 0.32.0. 🟢 works natively, 🟡 works with a stated limit, 🔴 not supported.
 
 | Capability | Claude Code | Codex | Pi | OpenCode |
 |---|---|---|---|---|
-| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.30.0` (not on npm yet; publish is an owner step); file copy as fallback |
+| Plugin or package | 🟢 plugin `gabo@gabo-ai` | 🟢 plugin `gabo@gabo-ai` | 🟡 package `@gabo-ai/pi`; needs a package that provides subagents | 🟡 npm package `@gabo-ai/opencode@0.32.0`; file copy as fallback |
 | Subagents | 🟢 native | 🟢 native | 🟡 needs a package that provides subagents | 🟢 native |
 | Pre-write hook | 🟢 `Write`, `Edit` | 🟢 `apply_patch` | 🟢 `write`, `edit`, `read` | 🟢 `write`, `edit`, `patch` |
 | Pre-command hook | 🟢 `Bash` | 🟢 `Bash` | 🟢 `bash` | 🟢 shell |
@@ -180,7 +180,7 @@ The CLI has the commands below. Everything else is done by your agent through th
 | command | what it does |
 |---|---|
 | `gabo init` | Copies the skill catalog to `.gabo/skills/`, writes `.gabo/VERSION` and `.gabo/CATALOG_HASH` (a content hash, so a changed catalog at the same version is refreshed too), installs the reviewer skill at user level, replacing a copy whose `VERSION` differs or whose content differs at the same version (`REVIEWER_HASH`), and, with a `gabo.yaml`, configures each declared engine at project level, including the main-session key (for OpenCode only `default_agent`; it never writes or edits `experimental.subagent_depth`). At a terminal, when `gabo.yaml` names `repo.name` and the host's delete-branch-on-merge setting is off, it offers once to turn it on (yes by Enter), writes it only after yes and records the answer in `repo.delete_branch_on_merge`. Without a question, when `gabo.yaml` names `repo.name` and `repo.integration_branch` and the README has no badge, it opens one pull request that adds the Made with gabo-ai badge line to the README, only on the repository this clone comes from; closing it refuses the badge, `discoverability.badge: no` in `gabo.yaml` turns it off, and with `CI` set nothing is opened. Starring the gabo-ai repository is asked once at a terminal and never done without your yes. Apart from the recorded `repo.delete_branch_on_merge` answer, it never changes `gabo.yaml`, and it never changes your global engine config. With a `gabo.yaml`, it also builds the agent files of every engine in `runtimes` and records them in `.gabo/agents.lock` (see [Agent files and the lock](#agent-files-and-the-lock)), then ends with the `gabo status` table. `--replace-prelock` replaces the agent files built before the lock. |
-| `gabo update` | Finds the latest published gabo release (tag `apps/cli/vX.Y.Z`). When it is newer than this binary, it updates gabo to that release after you agree at a terminal, with the same minisign and SHA-256 checks as `gabo init`, then restarts the new binary as `gabo init` in the current project, so the project is regenerated too; its exit code is that of `gabo init`. Without a newer release it prints `gabo <version> is up to date` and runs `gabo init` in the project. Outside a gabo project it updates the binary only. A refused update (no terminal, CI, `GABO_NO_SELF_UPDATE` or a package manager) changes nothing and exits 1. A failed lookup or download exits 1 and changes nothing. |
+| `gabo update` | Finds the latest published gabo release (tag `apps/cli/vX.Y.Z`). When it is newer than this binary, it updates gabo to that release after you agree at a terminal, with the same minisign and SHA-256 checks as `gabo init`, then restarts the new binary as `gabo init` in the current project, so the project is regenerated too; its exit code is that of `gabo init`. Without a newer release it prints `gabo <version> is up to date` and runs `gabo init` in the project. `gabo update --yes` answers the terminal question, so it also runs without a terminal; every other check stays. gabo blocks it in a coder session, because it changes the gabo of all your projects, and in every Pi session, because Pi cannot tell your main session from a coder's. Outside a gabo project it updates the binary only. It also lists your other known projects, with the gabo version of each and the command that updates it; it never writes in them. `gabo init` adds a project with a `gabo.yaml` to that list, `${XDG_STATE_HOME:-~/.local/state}/gabo/projects.json`, a file only you can read; gabo sends it nowhere, a linked git worktree is not added, and a folder that no longer exists shows as `gone`. A refused update (no terminal, CI, `GABO_NO_SELF_UPDATE` or a package manager) changes nothing and exits 1. A failed lookup or download exits 1 and changes nothing. |
 | `gabo status [--json]` | Read-only. Shows the state of each engine in `runtimes` (agent files, links, settings, guard, installed version and live loading) and of the project pieces, each problem with its `next:` step. Exit 0 when nothing required is missing, 1 on a failure, 2 on a usage or read error. See [Checking each engine](#checking-each-engine). |
 | `gabo agents build [--engine <e>] [--replace-prelock]` | Renders the agent files of every engine in `runtimes` from `agents.yaml`, `.gabo/agents/` and `gabo.yaml`, and records them in `.gabo/agents.lock`. See [Agent files and the lock](#agent-files-and-the-lock). |
 | `gabo engines probe [--engine <e>]` | Checks each installed engine and writes `.gabo/engines.probe.json`. See [Checking each engine](#checking-each-engine), including the Codex trust step. |
@@ -290,6 +290,8 @@ limits:
 
 ## Upgrading
 
+When a session starts, one line says that the project and the installed gabo have different versions, and names the command: `gabo init` for an older project, `gabo update` for an older gabo. Claude Code and Codex show it through the gabo plugin, Pi through the gabo extension, and OpenCode through the first step of `gabo-assistant`. It informs only, blocks nothing and uses no network.
+
 1. Install the newer CLI: run `gabo update`, or use the `go install` command above (or `@vX.Y.Z` to pin a release). Users on 0.20.0 or older install once with `go install`. A project built by 0.22.2 needs one more step: its `gabo update` replaces only the binary and prints that `gabo init` must follow, so run `gabo init`, then `gabo init --replace-prelock` once (step 3).
 2. Run `gabo init` in the project, after every upgrade and after every change of `runtimes.*` in `gabo.yaml`. It builds the agent files of every engine in `runtimes` and records them in `.gabo/agents.lock`, refreshes the catalog and adds any missing engine key, keeping the ones you set. It is the writer of the engine config keys: the main-session key of each engine listed in `runtimes.assistant` (`agent` in `.claude/settings.json`, `default_agent` in the OpenCode project config). It never writes `experimental.subagent_depth` and leaves an existing value exactly as it is. It removes the main-session key of an engine that is not listed and reports `removed <file> <key>: "gabo-assistant" (runtimes.assistant is <engines joined with ", ">)`; a listed engine's key is never removed.
 3. If `gabo init` keeps agent files built before the lock, it exits 1 and names them. Run `gabo init --replace-prelock` once: each one is copied to `.gabo/backup/agents-<timestamp>/` and replaced. You do not ask your agent to rebuild the agents; `gabo init` does it. An edited agent file is kept and reported; see [Agent files and the lock](#agent-files-and-the-lock).
@@ -308,7 +310,9 @@ A file that gabo wrote is replaced again only while its bytes still match its lo
 | stamped gabo file with no lock row (built before the lock) | kept, with `! <path> built before agents.lock` | 1 until replaced |
 | no lock row and no gabo stamp | kept, with `! <path> is not in agents.lock; left unchanged` | unchanged |
 
-There is no automatic rollback. A failed or stopped `gabo init` does not undo the files it already wrote. The copies in `.gabo/backup/` (made by `--replace-prelock`) are the only copies gabo makes; project files are normally in git, so use `git` to restore one. gabo does not do this for you.
+Before it writes, `gabo init` prints three lists: what it regenerates, what it keeps (for example the files you edited) and what needs your decision (files built before the lock, and new configuration keys with a proposed value and its reason). `gabo init --dry-run` prints the same lists with every path and writes nothing. gabo never writes a proposed value in `gabo.yaml`: ask your agent to run `gabo-setup`, which writes it only after you accept.
+
+`gabo init` changes the whole project or nothing. It prepares every file and a copy of each file it will replace or remove in `.gabo/backup/init-<timestamp>/`, and only then changes the project. When a write fails, it puts every file back and exits 1. When it cannot put one back, it names that file and its copy and keeps the copy. A good run removes the folder. The reviewer in your user folder and the gabo binary are not part of this. A run that is killed cannot put anything back: its copies stay in that folder, which git ignores, and the next `gabo init` completes the update.
 
 To keep an edit, move it into `.gabo/agents/<id>.md`, delete the agent file and run `gabo init`. To replace the files built before the lock, run `gabo init --replace-prelock` (or `gabo agents build --replace-prelock`): each one is first copied to `.gabo/backup/agents-<timestamp>/`, and `.gitignore` gets `.gabo/backup/` the first time a copy is made.
 

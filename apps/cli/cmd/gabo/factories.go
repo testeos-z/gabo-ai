@@ -17,6 +17,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/knownprojects"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/setupprompt"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 	buildadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild/adapters"
@@ -111,7 +112,14 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 			return nil, err
 		}
 		return &initcmd.Init{
-			Updater:   updater,
+			Updater: updater,
+			Remember: func(project string) error {
+				store, err := knownprojects.Default(os.Getenv)
+				if err != nil {
+					return err
+				}
+				return store.Record(project, time.Now())
+			},
 			Status:    statusTable{factory: statusFactory(runner, version, os.Getenv, os.Getwd, os.UserHomeDir)},
 			Discovery: discovery,
 			MergeDelete: &initcmd.MergeDelete{
@@ -125,6 +133,8 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 				ProjectDir: project, Version: version, SetupPrompt: setupprompt.Text,
 				Pi: piProbe{project: project}, Prompts: prompts,
 				Links: initadapters.UserLinks{}, ReviewerDir: dir, Getenv: os.Getenv,
+				// Every project file of the run is written, or none (intent 0047 S28).
+				Begin: func() initcmd.Unit { return initadapters.NewUnit(project, tree) },
 				Agents: &initcmd.Agents{
 					Tree: tree.FS(), Out: buildadapters.Disk{Root: project},
 					Lock: buildadapters.NewLock(project), Renderers: buildadapters.Renderers(),
@@ -154,7 +164,8 @@ func updateUseCase(runner kernel.Runner, have string, upd updateDeps) *update.Us
 	}
 	latest := updateadapters.GitHubLatest{Releases: upd.releases, URL: updateadapters.ReleasesURL}
 	project := updateadapters.Init{Binary: upd.binary, Dir: os.Getwd, Runner: runner}
-	return update.NewUseCase(latest, updater, have).WithInit(project)
+	return update.NewUseCase(latest, updater, have).WithInit(project).
+		WithProjects(updateadapters.Projects{Getenv: upd.getenv, Dir: os.Getwd, Runner: runner})
 }
 
 // checkFactory builds the check run lazily. The project is the git top-level
