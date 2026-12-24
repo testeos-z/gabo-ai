@@ -1,33 +1,22 @@
-//go:build e2e
-
 package e2e
 
 import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"io/fs"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
 // version is the release version the test binary is built with; gabo init
 // stamps it on the sample and installs the reviewer skill at it.
 const version = "0.9.0"
-
-// templateSlotRE finds the slots of an agent template that name a fixed-name link.
-var templateSlotRE = regexp.MustCompile(`\{\{(methodology|adapter:([A-Za-z0-9_-]+))\}\}`)
 
 // claudeMode is what the fake review engine answers (stubs.sh: pass, fail, ...).
 var claudeMode = "pass"
@@ -56,6 +45,9 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("the mini wave builds gabo and runs the reviewer scripts")
+	}
 	for _, tool := range []string{"bash", "git", "jq", "flock", "setsid"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("the mini wave needs %s on PATH", tool)
@@ -170,49 +162,22 @@ func (w *world) write(rel, data string) {
 }
 
 // sample builds the sample repository: gabo init, a gabo.yaml whose tasks and
-// memory slots point at the fake adapters, a runtime skill and every agent of
-// the spec; then the bare origin and two dependent tasks in the fake tracker.
+// memory slots point at the fake adapters, and the agent files init builds; then the bare origin and two dependent tasks in the fake tracker.
 func (w *world) sample() {
 	w.git(w.main, "init", "-q", "-b", "dev")
-	// gabo.yaml first: init writes the engine files of runtimes.assistant.
+	// gabo.yaml and its adapters first: init builds the agent files of
+	// runtimes.assistant and ends with the checks, which read the adapters.
 	w.write("gabo.yaml", sampleConfig)
+	w.write(".gabo/adapters/tasks-fake.md", fakeAdapter("tasks", w.contractOps("gabo-contract-tasks")))
+	w.write(".gabo/adapters/memory-fake.md", fakeAdapter("memory", w.contractOps("gabo-contract-memory")))
 	// CI=1: init opens no badge pull request, whatever gh is on PATH (#1584).
 	w.run(w.main, w.env("CI=1"), w.bin, "init")
-	w.write(".gabo/runtimes/gabo-runtime-claude/SKILL.md",
-		"---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\n")
-	spec, err := agentspec.Load(skills.Catalog())
-	w.must(err)
-	agents := []agentspec.Agent{{ID: spec.MainSession.ID, Skills: spec.MainSession.Skills, Template: spec.MainSession.Template}}
-	agents = append(agents, spec.Agents...)
-	for _, a := range agents {
-		// The agent file lists its spec skills and the fixed-name links its
-		// template names (gabo check compares both).
-		listed := slices.Clone(a.Skills)
-		tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
-		w.must(err)
-		for _, m := range templateSlotRE.FindAllStringSubmatch(string(tmpl), -1) {
-			link := "gabo-methodology"
-			if m[2] != "" {
-				link = "gabo-" + strings.ReplaceAll(m[2], "_", "-")
-			}
-			if !slices.Contains(listed, link) {
-				listed = append(listed, link)
-			}
-		}
-		w.write(".claude/agents/"+a.ID+".md", "---\nname: "+a.ID+"\ngabo-version: "+version+"\nskills:\n  - "+strings.Join(listed, "\n  - ")+"\n---\n")
-		for _, name := range a.Skills {
-			dst := filepath.Join(w.main, ".claude", "skills", name)
-			if _, err := os.Lstat(dst); err != nil {
-				w.link("../../.gabo/skills/"+name, dst)
-			}
-		}
-	}
 	// The user-level reviewer link gabo-runtime-claude makes (build step 4).
 	w.link(filepath.Join(w.home, ".local", "share", "gabo", "skills", "gabo-reviewer"),
 		filepath.Join(w.home, ".claude", "skills", "gabo-reviewer"))
-	w.write(".gabo/adapters/tasks-fake.md", fakeAdapter("tasks", w.contractOps("gabo-contract-tasks")))
-	w.write(".gabo/adapters/memory-fake.md", fakeAdapter("memory", w.contractOps("gabo-contract-memory")))
 	w.write("README.md", "# sample\n")
+	// The reviewer blocks a head when the base branch has no policy file.
+	w.write("REVIEW.md", "# Review policy\n\nReport defects only.\n")
 	w.git(w.main, "add", "-A")
 	w.git(w.main, "commit", "-qm", "chore: sample repository")
 	w.git(w.root, "clone", "-q", "--bare", w.main, w.origin)
@@ -228,9 +193,9 @@ func (w *world) sample() {
 }
 
 // contractOps lists the `### <op>` headings under `## Operations` of a
-// contract skill in the sample's catalog copy.
+// contract skill of the catalog.
 func (w *world) contractOps(contract string) []string {
-	f, err := os.Open(filepath.Join(w.main, ".gabo", "skills", contract, "SKILL.md"))
+	f, err := skills.Catalog().Open(contract + "/SKILL.md")
 	w.must(err)
 	defer f.Close()
 	var ops []string

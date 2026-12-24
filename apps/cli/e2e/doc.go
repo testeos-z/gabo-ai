@@ -1,7 +1,7 @@
-// Package e2e holds the end-to-end mini wave (plan task T034). Its tests carry
-// the build tag e2e, so the default `go test ./...` skips them:
+// Package e2e holds the end-to-end mini wave (plan task T034). The default
+// `go test ./...` runs it, and -short skips the wave:
 //
-//	go -C apps/cli test -tags e2e ./e2e/
+//	go -C apps/cli test ./e2e/
 //
 // The test builds the gabo binary, runs `gabo init` and `gabo check` on a
 // scratch sample repository with two dependent tasks, and plays one wave the
