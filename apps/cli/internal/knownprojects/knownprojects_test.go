@@ -58,8 +58,11 @@ func TestRecordKeepsOneEntryPerProjectAndOnlyTheUserReadsIt(t *testing.T) {
 		t.Fatalf("list = %v, %v; want %v", got, err, want)
 	}
 	info, err := os.Stat(s.Path)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("mode = %v, %v", info.Mode(), err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v", info.Mode())
 	}
 	if left, _ := os.ReadDir(filepath.Dir(s.Path)); len(left) != 1 {
 		t.Errorf("files left: %v", left)
