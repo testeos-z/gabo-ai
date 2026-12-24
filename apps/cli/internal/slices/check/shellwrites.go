@@ -81,9 +81,10 @@ func (st cdState) enter(args []string) cdState {
 // humanOnlyShellWrites returns the paths one shell command line writes that are
 // human-only (intent 0028 S7, S13, PD6), each once, in command order. Only a
 // coder session is judged. The paths are the targets of the command's
-// redirections and the operands of tee, rm, cp, mv and sed -i, read as bash
-// reads the line (shellCommands), with command wrappers taken off, cd and
-// chdir options followed, and brace expansion applied. A cp, mv or rm also
+// redirections, the operands of tee, rm, mv and sed -i, and what cp writes
+// (cpWrites), read as bash reads the line (shellCommands), with command
+// wrappers taken off, cd and chdir options followed, and brace expansion
+// applied. A cp, mv or rm also
 // writes a folder that contains an entry, so the root and such a folder are
 // human-only as its target.
 func (u *UseCase) humanOnlyShellWrites(command string, coder bool, list []string) []humanHit {
@@ -190,7 +191,9 @@ func writeWords(cmds []simpleCommand, unwrap bool, st cdState) ([]writeWord, cdS
 			for _, o := range operands(args, false) {
 				out = append(out, cst.word(o, true))
 			}
-		case name == "cp" || name == "mv":
+		case name == "cp":
+			out = append(out, cpWrites(args, cst)...)
+		case name == "mv":
 			for _, o := range operands(args, true) {
 				out = append(out, cst.word(o, true))
 			}

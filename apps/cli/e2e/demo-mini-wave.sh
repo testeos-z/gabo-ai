@@ -39,8 +39,6 @@ git -C "$sample" init -q -b dev
 if [[ "${GABO_DEMO_REAL_HOME:-}" != 1 ]]; then
   export XDG_DATA_HOME="$scratch/share"
 fi
-# CI=1: init opens no badge pull request on a real repository (#1584).
-(cd "$sample" && CI=1 "$gabo" init >/dev/null)
 cat >"$sample/gabo.yaml" <<YAML
 version: 1
 mode: auto
@@ -75,19 +73,11 @@ parallelism: 1
 worktree:
   keep: []
 YAML
-mkdir -p "$sample/.gabo/runtimes/gabo-runtime-claude" "$sample/.claude/agents"
-printf -- '---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\n' \
-  >"$sample/.gabo/runtimes/gabo-runtime-claude/SKILL.md"
-for id in $(sed -n 's/^  - id: //p; s/^- id: //p' "$sample/.gabo/skills/gabo-agent-templates/agents.yaml"); do
-  printf -- '---\nname: %s\ngabo-version: %s\n---\n' "$id" "$version" >"$sample/.claude/agents/$id.md"
-done
-# The links gabo-runtime-claude makes and gabo check requires: each spec
-# skill under .claude/skills, and the user-level reviewer link (kept in the
-# scratch dir unless GABO_DEMO_REAL_HOME=1, where the real one must exist).
-mkdir -p "$sample/.claude/skills"
-for name in $(sed -n 's/^    skills: \[\(.*\)\]$/\1/p' "$sample/.gabo/skills/gabo-agent-templates/agents.yaml" | tr ',' '\n' | tr -d ' ' | sort -u); do
-  ln -s "../../.gabo/skills/$name" "$sample/.claude/skills/$name"
-done
+# gabo.yaml first: init builds the agent files of runtimes.assistant.
+# CI=1: init opens no badge pull request on a real repository (#1584).
+(cd "$sample" && CI=1 "$gabo" init >/dev/null)
+# The user-level reviewer link gabo check requires is kept in the scratch dir
+# unless GABO_DEMO_REAL_HOME=1, where the real one must exist.
 check_env=()
 if [[ "${GABO_DEMO_REAL_HOME:-}" != 1 ]]; then
   mkdir -p "$scratch/claude/skills"
@@ -95,6 +85,8 @@ if [[ "${GABO_DEMO_REAL_HOME:-}" != 1 ]]; then
   check_env=("CLAUDE_CONFIG_DIR=$scratch/claude")
 fi
 echo "# sample for the gabo mini wave demo" >"$sample/README.md"
+# The reviewer blocks a head when the base branch has no policy file.
+printf '# Review policy\n\nReport defects only.\n' >"$sample/REVIEW.md"
 git -C "$sample" add -A
 git -C "$sample" -c user.name=demo -c user.email=demo@example.com -c commit.gpgsign=false commit -qm "chore: sample repository"
 (cd "$sample" && env "${check_env[@]}" XDG_CONFIG_HOME="$scratch/config" "$gabo" check)
@@ -104,9 +96,6 @@ cat <<STEPS
 Sample repository ready: $sample
 gabo binary:             $gabo
 Scratch dir (delete it when done): $scratch
-
-The agent placeholders above only satisfy gabo check. For a real run, ask
-your agent to rebuild them with the runtime skill (gabo-setup rebuild step).
 
 Steps with real agents (you run them; this script ran none of them):
   1. Create the throwaway repository $repo, push the sample's dev branch.

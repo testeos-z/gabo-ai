@@ -248,13 +248,13 @@ func TestReleaseNotes0300NameBothIntentsAndArePublished(t *testing.T) {
 }
 
 // Release 0.32.0: the notes and the CHANGELOG section name the five tasks of
-// intent 0047 that 0.30.0 left out, and stay a draft for management review.
-func TestReleaseNotes0320NameTheFiveTasksAndStayADraft(t *testing.T) {
+// intent 0047 that 0.30.0 left out, and state that the release is published.
+func TestReleaseNotes0320NameTheFiveTasksAndArePublished(t *testing.T) {
 	t.Parallel()
 	const note = "docs/releases/v0.32.0.md"
 	body := read(t, note)
 	tasks := []string{"#1553", "#1554", "#1555", "#1556", "#1557"}
-	for _, want := range append([]string{"0.30.0", "0.31.0 was skipped", "gabo init --dry-run", "projects.json", "gabo update --yes", "/hooks", "## Rollback", "draft", "owner review", "management"}, tasks...) {
+	for _, want := range append([]string{"0.30.0", "0.31.0 was skipped", "gabo init --dry-run", "projects.json", "gabo update --yes", "/hooks", "## Rollback", "Published 2026-12-24", "@gabo-ai/pi@0.32.0"}, tasks...) {
 		if !strings.Contains(body, want) {
 			t.Errorf("%s: missing %q", note, want)
 		}
@@ -269,9 +269,32 @@ func TestReleaseNotes0320NameTheFiveTasksAndStayADraft(t *testing.T) {
 		t.Fatal("CHANGELOG.md has no ## v0.32.0 section")
 	}
 	sec, _, _ := strings.Cut(rest, "\n## ")
-	for _, want := range append([]string{"intent 0047", "draft", "docs/releases/v0.32.0.md"}, tasks...) {
+	for _, want := range append([]string{"intent 0047", "Published 2026-12-24", "docs/releases/v0.32.0.md"}, tasks...) {
 		if !strings.Contains(sec, want) {
 			t.Errorf("CHANGELOG.md ## v0.32.0: missing %q", want)
+		}
+	}
+}
+
+// Release 0.32.2: the notes and the CHANGELOG section name both fixes and the
+// limit that stays.
+func TestReleaseNotes0322NameTheFixes(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.32.2.md"
+	body := read(t, note)
+	for _, want := range []string{"#1514", "#1586", "gabo update", "gabo init", "## Rollback", "2>/dev/null"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	_, rest, ok := strings.Cut(read(t, "CHANGELOG.md"), "## v0.32.2 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.32.2 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"#1514", "#1586", note} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.32.2: missing %q", want)
 		}
 	}
 }

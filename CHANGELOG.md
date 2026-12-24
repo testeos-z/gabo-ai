@@ -2,9 +2,21 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
+## v0.32.2 - 2026-12-24
+
+Fixes on top of 0.32.0. No setting changes. 0.32.1 was skipped.
+
+- Fix: a coder session may copy a human-only file to another place; the guard judges only what `cp` writes (issue #1514, PR #1601).
+- Test: the end-to-end mini wave works again and runs with the default tests (issue #1586, PR #1602).
+- Docs: the 0.32.0 notes say that it is published (PR #1600).
+
+Known limit: a `cp` with a redirection or with `-T` can still be refused.
+
+[Release notes](docs/releases/v0.32.2.md)
+
 ## v0.32.0 - 2026-12-24
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.32.0. Management reviews this text before any release. It ships the five requirements of intent 0047 that 0.30.0 left out. 0.31.0 was skipped.
+Published 2026-12-24 (UTC): tag `apps/cli/v0.32.0`, a GitHub release and the npm packages `@gabo-ai/opencode@0.32.0` and `@gabo-ai/pi@0.32.0`. It ships the five requirements of intent 0047 that 0.30.0 left out. 0.31.0 was skipped.
 
 - Feat: `gabo init` changes every project file or none; a failed write restores the project and exits 1 (issue #1553, PR #1593).
 - Feat: `gabo init` lists what it regenerates, keeps and leaves to you before its first write; `--dry-run` stops there. It announces new `gabo.yaml` keys and never writes them (issue #1554, PR #1594).
