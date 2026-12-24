@@ -49,13 +49,16 @@ const preWriteFlag = "pre-write"
 // preCommandFlag is the shell hook mode flag (intent 0028 S2).
 const preCommandFlag = "pre-command"
 
+// sessionStartFlag prints the version notice of a session start (intent 0047 S31).
+const sessionStartFlag = "session-start"
+
 // NewCommand builds the `check` driving adapter. Without a hook mode it takes
 // no arguments and no flags; --pre-write takes the paths of the pending
 // writes, and --pre-command takes no arguments and reads a shell call on stdin.
 func NewCommand(factory Factory) *cobra.Command {
 	var preWrite, preCommand bool
 	cmd := &cobra.Command{
-		Use:   "check [--pre-write [<path>...] | --pre-command]",
+		Use:   "check [--pre-write [<path>...] | --pre-command | --session-start]",
 		Short: "Validate the config, the agents, slot coverage and the catalog version, read-only",
 		Long: "Validate the project read-only, engine-neutral except for the keys below (PRD R33):\n" +
 			"  - the global user file and gabo.yaml, each layer and the merged result,\n" +
@@ -181,6 +184,8 @@ func NewCommand(factory Factory) *cobra.Command {
 			"object (malformed, unknown schema version, engine or event, or a tool_call\n" +
 			"without target_paths).\n" +
 			"\n" +
+			"Session-start mode, gabo check --session-start, prints one line when .gabo/VERSION and this gabo\n" +
+			"differ, with the command that fixes it, and nothing otherwise. It always exits 0 and uses no network.\n" +
 			"Hook mode, gabo check --pre-command < tool-call.json, judges one shell call before\n" +
 			"it runs, for the engines' shell-call hooks. It takes no arguments and reads the\n" +
 			"hook's tool-call JSON from stdin: the command of tool_input.command (a string, or\n" +
@@ -213,6 +218,12 @@ func NewCommand(factory Factory) *cobra.Command {
 					return &ExitError{Code: ExitUsage, Err: ErrPreCommandUsage}
 				}
 				return judgePreCommand(cmd, factory)
+			}
+			if len(raw) > 0 && raw[0] == "--"+sessionStartFlag {
+				if len(raw) != 1 {
+					return usage(fmt.Errorf("--%s takes no arguments", sessionStartFlag))
+				}
+				return printSessionNotice(cmd, factory)
 			}
 			flags, paths := splitPreWrite(raw)
 			if err := cmd.Flags().Parse(flags); err != nil {
@@ -255,7 +266,21 @@ func NewCommand(factory Factory) *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&preWrite, preWriteFlag, false, "judge the pending writes to the given paths, or to the paths of the tool-call JSON on stdin, with the intent stage gate (hook mode)")
 	cmd.Flags().BoolVar(&preCommand, preCommandFlag, false, "judge the shell call of the tool-call JSON on stdin with the shell guard (hook mode)")
+	cmd.Flags().Bool(sessionStartFlag, false, "print one notice when the project and the installed gabo have different versions (session-start mode)")
 	return cmd
+}
+
+// printSessionNotice is the session-start mode: one line or nothing, and exit
+// 0. It informs only, so a project that cannot be read stays silent.
+func printSessionNotice(cmd *cobra.Command, factory Factory) error {
+	uc, err := factory(cmd.Context())
+	if err != nil {
+		return nil
+	}
+	if note, ok := uc.SessionNotice(); ok {
+		_, _ = fmt.Fprintln(cmd.OutOrStdout(), note)
+	}
+	return nil
 }
 
 // hasPreCommand reports whether raw names the shell hook mode flag, bare or

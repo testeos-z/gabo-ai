@@ -124,15 +124,17 @@ func TestCheckPreWriteFactsStageGate(t *testing.T) {
 
 // On session_start the package version fact is compared with the
 // project's .gabo/VERSION: one info notification when they differ, none
-// when equal or when .gabo/VERSION is missing.
+// when equal or when .gabo/VERSION is missing. A binary of another version
+// than the project comes first and is the only notice (intent 0047 S31).
 func TestCheckPreWriteFactsVersionRule(t *testing.T) {
 	gentle := []string{"read", "subagent_run"}
 	for _, tt := range []struct {
-		name, stamp, out string
+		name, stamp, binary, out string
 	}{
-		{name: "different", stamp: "0.4.0\n", out: `{"notify":[{"level":"info","text":"The gabo Pi package is 0.5.0 but this project's .gabo/VERSION is 0.4.0; next: run gabo init with the gabo CLI 0.5.0 to update the project's catalog."}],"block":null}` + "\n"},
-		{name: "equal", stamp: "0.5.0\n", out: `{"notify":[],"block":null}` + "\n"},
-		{name: "missing", out: `{"notify":[],"block":null}` + "\n"},
+		{name: "different", stamp: "0.4.0\n", binary: "0.4.0", out: `{"notify":[{"level":"info","text":"The gabo Pi package is 0.5.0 but this project's .gabo/VERSION is 0.4.0; next: run gabo init with the gabo CLI 0.5.0 to update the project's catalog."}],"block":null}` + "\n"},
+		{name: "equal", stamp: "0.5.0\n", binary: "0.5.0", out: `{"notify":[],"block":null}` + "\n"},
+		{name: "binary differs", stamp: "0.4.0\n", binary: "0.5.0", out: `{"notify":[{"level":"info","text":"gabo notice: this project is on gabo 0.4.0 and the installed gabo is 0.5.0; run: gabo init"}],"block":null}` + "\n"},
+		{name: "missing", binary: "0.5.0", out: `{"notify":[],"block":null}` + "\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			project := preWriteProject(t, acceptedMD)
@@ -145,8 +147,8 @@ func TestCheckPreWriteFactsVersionRule(t *testing.T) {
 				}
 			}
 			stdin := hookJSON(t, map[string]any{"gabo_facts": 1, "event": "session_start", "engine": "pi", "tools": gentle, "package_version": "0.5.0"})
-			out, code := runPreWriteStdinIn(t, project, stdin)
-			if code != 0 || out != tt.out {
+			out, err := runCheckStdin(t, project, tt.binary, stdin, "--pre-write")
+			if code := exitOf(err); code != 0 || out != tt.out {
 				t.Fatalf("exit %d, output %q; want exit 0, output %q", code, out, tt.out)
 			}
 		})
