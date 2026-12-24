@@ -21,8 +21,8 @@ func (u *UseCase) checkAgentName(r *Report, id, rt, file string) {
 	}
 	switch name := meta.AgentName.name(b); {
 	case name == "":
-		r.fail(fmt.Sprintf("✗ agent %s (%s): declares no name", id, rt), "why: "+file, NextRebuild)
+		r.failAt(Finding{Engine: rt, Piece: file, Class: "invalid"}, fmt.Sprintf("✗ agent %s (%s): declares no name", id, rt), "why: "+file, NextRebuild)
 	case name != id:
-		r.fail(fmt.Sprintf("✗ agent %s (%s): declares name %s", id, rt, name), "why: "+file, NextRebuild)
+		r.failAt(Finding{Engine: rt, Piece: file, Class: "invalid"}, fmt.Sprintf("✗ agent %s (%s): declares name %s", id, rt, name), "why: "+file, NextRebuild)
 	}
 }

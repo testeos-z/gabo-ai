@@ -149,15 +149,37 @@ func (r *Reviewer) write(dir string, v version) error {
 type Init struct {
 	Reviewer *Reviewer
 	Catalog  *UseCase
-	// Discovery is the star and badge question, asked after the lines above;
-	// nil skips it.
+	// Discovery is the star question and the badge pull request, after the
+	// lines above; nil skips both.
 	Discovery *Discovery
 	// MergeDelete is the delete-branch-on-merge offer, asked after the star
-	// and badge question; nil skips it.
+	// question and the badge; nil skips it.
 	MergeDelete *MergeDelete
 	// Updater is optional; without it a newer stamp only prints the upgrade
 	// command.
 	Updater Updater
+	// Status prints the gabo status table that ends a run with a gabo.yaml
+	// (intent 0047 S22); nil prints none.
+	Status StatusTable
+}
+
+// StatusTable is the table of `gabo status` for the project, as the run ends
+// with it. failed is true when the table holds a failure (exit 1).
+type StatusTable interface {
+	Table(ctx context.Context) (text string, failed bool, err error)
+}
+
+// Table returns the status table that ends the run. A project with no
+// gabo.yaml has none (a fresh project keeps today's output).
+func (i *Init) Table(ctx context.Context) (string, bool, error) {
+	if i.Status == nil {
+		return "", false, nil
+	}
+	ok, err := i.Catalog.exists(ConfigFile)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	return i.Status.Table(ctx)
 }
 
 // Run first offers the self-update when the stamp is newer than the binary;

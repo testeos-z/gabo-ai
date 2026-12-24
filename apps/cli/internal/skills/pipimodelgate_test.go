@@ -48,7 +48,6 @@ func TestPiBuiltCoderCarriesNoModelKey(t *testing.T) {
 	// The text states that no model is named and where a Pi coder's model comes from.
 	requireIn(t, runtimePi, doc, []string{
 		"The agent file carries no `model` key",
-		"a Pi coder takes the model of the owner's Pi configuration",
 		"coder launch the account refuses for its model stops the task with the engine's error on its ledger line",
 		"no other model is tried",
 	})

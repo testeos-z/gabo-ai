@@ -40,6 +40,12 @@ Use when an agent needs to understand or explain a review result. Agents never r
 - Optional `engine` field (intent 0013 S11): only when `runtimes.reviewer` is `session`, the request is `PR #<n> head <40-hex sha> engine <engine>`, where `<engine>` is the engine of the wave that requests the review (the coder's `gabo-engine:` value). It is required under `session`. The coder passes it to the scripts as an argument; they accept it only when `runtimes.reviewer` on the PR base is `session` and the engine is listed in `runtimes.assistant` there, else they print `PREFLIGHT-FAILED` with the reason.
 - `codex` and `opencode`, fixed or resolved from `session`, need the isolation pass marker of that engine.
 
+## Review profiles and the review plan
+
+- `review.profiles` in `gabo.yaml` (read from the integration branch) narrows the checks a PR runs: a profile matches the changed paths and runs its checks. An unmatched path, a `full: true` profile, a change to `gabo.yaml` or to `.gabo/review/`, or a plan that cannot be built makes the review run the whole `review.checks` list (fail closed). Keys, subcommands and examples are in the `gabo-reviewer` SKILL.md.
+- The verdict comment gains a `### Review plan` section right after the verdict line: the matched profiles, the rubrics, each check run, each skipped check with its reason, and `full list: <reason>` when the plan failed closed. A project without profiles gets no such section.
+- The model review always runs, and it runs nothing outside the plan (S18). On Codex that is enforced by the prompt only: `-s read-only` blocks writes but has no command allowlist (spec open question 18).
+
 ## Reviewer isolation
 
 - Own clone: the scripts work in their own state dir (`~/.local/state/gabo/reviewer`) with their own clone of the repository, never the coder's worktree; never edit or build inside it.

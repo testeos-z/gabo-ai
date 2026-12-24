@@ -186,10 +186,10 @@ func (u *UseCase) checkAgentTools(r *Report, rt string, meta runtimeMeta, spec a
 			}
 			listed := meta.AgentTools.skills(b)
 			if missing := missingTools(meta.ToolRequirements, a.Tools, listed); len(missing) > 0 {
-				r.fail("✗ "+file+": tools missing for its spec capabilities: "+strings.Join(missing, ", "), NextRebuild)
+				r.failAt(invalidAgent(rt, file), "✗ "+file+": tools missing for its spec capabilities: "+strings.Join(missing, ", "), NextRebuild)
 			}
 			if never := unavailableListed(meta.UnavailableTools, listed); len(never) > 0 {
-				r.fail("✗ "+file+": tools a subagent never has: "+strings.Join(never, ", "), NextRebuild)
+				r.failAt(invalidAgent(rt, file), "✗ "+file+": tools a subagent never has: "+strings.Join(never, ", "), NextRebuild)
 			}
 		}
 	}

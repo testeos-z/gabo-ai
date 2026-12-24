@@ -93,7 +93,7 @@ func TestFormerAgentFilesOneLineEach(t *testing.T) {
 func TestFormerAgentFileWithoutVersionLinePasses(t *testing.T) {
 	t.Parallel()
 	p := claudeBuilt(t, "1.2.3")
-	p[".claude/agents/gabo-cycle.md"] = file("---\nname: gabo-cycle\n---\nmine\n")
+	p[".claude/agents/gabo-cycle.md"] = file("---\nname: gabo-cycle\nmodel: inherit\n---\nmine\n")
 	p[".claude/agents/gabo-reviewer.md"] = file("mine\n")
 	r := run(t, p, configFiles{projectFile: validConfig}, Settings{})
 	wantPassed(t, r, PassedLine)
@@ -106,8 +106,8 @@ func TestFormerAgentLineWaitsForTheCatalogUpgrade(t *testing.T) {
 	t.Parallel()
 	p := claudeBuilt(t, "1.2.3")
 	p[".gabo/skills/gabo-agent-templates/agents.yaml"] = file(strings.Replace(string(p[".gabo/skills/gabo-agent-templates/agents.yaml"].Data),
-		"agents:\n", "agents:\n  - id: gabo-cycle\n    role: old\n    tools: [read]\n    launched_by: main-session\n    template: agents/gabo-coder.md\n", 1))
-	p[".claude/agents/gabo-cycle.md"] = file("---\nname: gabo-cycle\ngabo-version: 1.2.3\n---\nbody\n")
+		"agents:\n", "agents:\n  - id: gabo-cycle\n    role: old\n    tools: [read]\n    launched_by: main-session\n    template: gabo-coder.md\n", 1))
+	p[".claude/agents/gabo-cycle.md"] = file("---\nname: gabo-cycle\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n")
 	r := run(t, p, configFiles{projectFile: validConfig}, Settings{})
 	noLineWith(t, r, "no longer in the agent spec")
 }
@@ -148,7 +148,7 @@ func TestDroppedCoderAliasIsFormer(t *testing.T) {
 		t.Fatal("embedded spec has no main_session entry")
 	}
 	p[spec] = file(head + "main_session:" + tail)
-	p[".claude/agents/gabo-coder.md"] = file("---\nname: gabo-coder\ngabo-version: 1.2.3\n---\nbody\n")
+	p[".claude/agents/gabo-coder.md"] = file("---\nname: gabo-coder\nmodel: inherit\ngabo-version: 1.2.3\n---\nbody\n")
 	r := run(t, p, configFiles{projectFile: validConfig}, Settings{})
 	wantFailed(t, r, formerLine(".claude/agents/gabo-coder.md", "gabo-coder"), NextRebuild)
 }

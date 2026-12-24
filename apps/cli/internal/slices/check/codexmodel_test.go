@@ -1,7 +1,6 @@
 package check
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,19 +8,16 @@ import (
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
-// codexModelLines is the model then effort line of build step 7 of
-// gabo-runtime-codex for one agent, from the team layer only; "" when unset.
+// codexModelLines is the effort line of build step 7 of gabo-runtime-codex for
+// one agent, from the team layer only; "" when unset. A Codex file carries no
+// model key (intent 0047 S8): the tier reaches Codex at launch.
 func codexModelLines(res *config.Resolution, id string) string {
 	if res == nil {
 		return ""
 	}
 	var b strings.Builder
-	if key, value, ok := res.TeamModelSetting("codex", id); ok {
-		b.WriteString(config.TOMLLine(key, value) + "\n")
-	}
 	if key, value, ok := res.TeamEffortSetting("codex", id); ok {
 		b.WriteString(config.TOMLLine(key, value) + "\n")
 	}
@@ -53,7 +49,7 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	if want := []string{"description", "developer_instructions", "model", "model_reasoning_effort", "name"}; !slices.Equal(keys, want) || kv["model"] != "m" || kv["model_reasoning_effort"] != "low" {
+	if want := []string{"description", "developer_instructions", "model_reasoning_effort", "name"}; !slices.Equal(keys, want) || kv["model_reasoning_effort"] != "low" {
 		t.Errorf("gabo-coder keys = %v, values %v", keys, kv)
 	}
 	for _, banned := range []string{"sandbox_mode", "features"} {
@@ -63,8 +59,8 @@ func TestCodexBuildWritesTheTeamModelAndEffort(t *testing.T) {
 	}
 	lines := strings.Split(doc, "\n")
 	for i, l := range lines {
-		if strings.HasPrefix(l, "description = ") && (i+2 >= len(lines) || lines[i+1] != `model = "m"` || lines[i+2] != `model_reasoning_effort = "low"`) {
-			t.Errorf("model lines not right after description:\n%s", doc)
+		if strings.HasPrefix(l, "description = ") && (i+1 >= len(lines) || lines[i+1] != `model_reasoning_effort = "low"`) {
+			t.Errorf("effort line not right after description:\n%s", doc)
 		}
 	}
 	for p, f := range base {
@@ -95,8 +91,8 @@ func TestCodexBuildUnsetAndOtherEngineWriteNothing(t *testing.T) {
 		}
 	}
 	onlyModel := agentTOML(t, string(codexBuiltModels(t, "1.2.3", teamConfig(t, "models:\n  codex:\n    default: light\n"))[".codex/agents/gabo-pm.toml"].Data))
-	if _, has := onlyModel["model_reasoning_effort"]; onlyModel["model"] != "light" || has {
-		t.Errorf("model alone: %v", onlyModel)
+	if _, has := onlyModel["model"]; has || len(onlyModel) != 3 {
+		t.Errorf("model alone writes a key (intent 0047 S8): %v", onlyModel)
 	}
 	onlyEffort := agentTOML(t, string(codexBuiltModels(t, "1.2.3", teamConfig(t, "effort:\n  codex:\n    default: high\n"))[".codex/agents/gabo-pm.toml"].Data))
 	if _, has := onlyEffort["model"]; onlyEffort["model_reasoning_effort"] != "high" || has {
@@ -128,32 +124,5 @@ func TestCodexBuildModelGolden(t *testing.T) {
 		if head != string(want) {
 			t.Errorf("%s: header =\n%s\nwant\n%s", name, head, want)
 		}
-	}
-}
-
-// Intent 0035 S12, T10: the runtime skill writes the team model and effort,
-// cites the T2 probe, says project agents load only in a trusted project and
-// no longer forbids a model key.
-func TestCodexRuntimeSkillDocumentsTheModelRule(t *testing.T) {
-	t.Parallel()
-	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-codex/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
-	for _, want := range []string{
-		"models.codex.<role>", "models.codex.default", "effort.codex.<role>", "effort.codex.default",
-		"model_reasoning_effort", "probes.md", "intent 0035 S4", "never `gabo.local.yaml`",
-		"trusted project", "codex exec -m", "the deprecated scalar `effort.<role>`",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("gabo-runtime-codex/SKILL.md lacks %q", want)
-		}
-	}
-	if strings.Contains(doc, "No `model`, `sandbox_mode` or `features` key") || strings.Contains(doc, "no TOML key, skill, model or rule") {
-		t.Error("the skill still forbids a model key")
-	}
-	if !strings.Contains(doc, "No `sandbox_mode` or `features` key") {
-		t.Error("the skill must keep forbidding sandbox_mode and features")
 	}
 }

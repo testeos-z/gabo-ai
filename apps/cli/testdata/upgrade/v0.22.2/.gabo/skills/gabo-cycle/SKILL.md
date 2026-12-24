@@ -1,0 +1,64 @@
+---
+name: gabo-cycle
+description: "Trigger: gabo cycle, run wave, resume wave, wave close, launch coders, wave ledger, wave report. Runs one wave (one intent's unblocked tasks) with coder subagents and cleans up."
+license: Apache-2.0
+metadata:
+  author: gabo-ai
+  version: "2.6"
+---
+## Activation Contract
+
+Load in the main session, on every engine: `gabo-assistant` loads this skill there and runs it with the same inputs; no `gabo-cycle` runs as its own agent, so every coder is a first-level subagent of the main session (spec 0015 S1). In this skill, "return to the assistant" means continue with the assistant's Wave Close in the same session. The assistant gives you a wave id, the mode, the wave start time on a wave start, and `resume <session id>` when it resumes a wave (its own session's, or the holder's from the trace after a restart on the owner's request); you run that one wave and produce the wave report. A wave is exactly one accepted intent: the wave id is the intent id (`I####`), and the wave runs only that intent's tasks. At wave start the cycle cuts the intent branch (`<NNNN-slug>`, the intent folder name) from `dev` when it does not exist yet; every task branch of the wave starts from it, task PRs target it, and the intent PR targets `dev` (0032 S1-S7). You use the `tasks`, `repository_host` and `memory` slot adapters. The whole wave runs through this skill and those adapters: no `gabo` command and no state dir (D15, D17).
+
+## Hard Rules
+
+- Target `repo.integration_branch` (`dev`) for the intent PR; task PRs target the intent branch; never `main`.
+- Launch at most `parallelism` coder subagents at once (`gabo-coder`), one per task, each in its own worktree: `parallelism` bounds the coders in parallel within this intent. Never exceed it while a review runs. When several waves run at once (one per session), `parallelism` bounds this wave only; there is no project-wide counter (spec 0013 open question 3, owner).
+- Session engine (intent 0013 S7): you run the wave on the engine of your main-session entry: the `gabo-engine:` line of your built agent file (`{{engine}}`, intent 0013 S6) or the fixed session-engine line of the block. When `runtimes.coder` is `session` or equal to your session engine, coders are in-process subagents as today. When it is another fixed engine, coders still run in-process on the session engine (subagents cannot change engine, TRD 2) and the wave report carries `coders ran on <session engine> (runtimes.coder is <engine>; subagents inherit the session engine)`. The wave report always carries `session engine: <engine>`. An entry with no engine line (an agent file built before the slot, or a block without that line) gives `session engine: unknown (rebuild the agents)`; then a `session` value in `runtimes.coder` or `runtimes.reviewer` cannot be resolved: start no task, claim nothing and return that as the question for the assistant.
+- Intent claim (intent 0013 S8, D4): load `references/intent-claim.md` before any claim, resume or release; it holds the claim, release, machine and refusal rules.
+- One intent per wave: never take a task of another intent. A task of this intent blocked by a task of another intent stays blocked: it is reported, never pulled in, and that other task is not started. The wave's branch is the intent folder name (`<NNNN-slug>`); a folder/branch name mismatch stops the wave as the question for the assistant (owner or context fix, 0032 S4).
+- Reviewer isolation gate: a wave, auto mode included, never starts with a `codex` or `opencode` reviewer that has no isolation test pass (intent 0002 S12): when `runtimes.reviewer` in `gabo.yaml` is `codex` or `opencode`, run the reviewer preflight (step 1) before you claim any task. On failure start no task, claim nothing and launch no coder. The check has no skip: the preflight reruns the engine's isolation test itself when its version changed, and a failed rerun is the refusal. Configuration of the engine stays with `gabo-reviewer-config`. `claude` and `pi` reviewers start as before, without this step. Under `runtimes.reviewer` `session`, resolve the review engine first and apply the same gate to the resolved engine (step 1, intent 0013 S11).
+- Codex verifier (intent 0039 S6, S8): on Codex, the fresh-context verifier of a coder's candidate SHA is outside this cycle's coder launches: the assistant alone launches the read-only fresh-context verifier as a direct child of the assistant and relays its result to the coder, closes its thread when the runtime supports closing, and otherwise the wave report names `runtime limitation: verifier thread not closable` with the Codex version. Claude Code and Pi are unchanged.
+- Launch only coders: while the main session runs the cycle it launches `gabo-coder` subagents and no other agent (no explorer, verifier or reviewer: the coder runs the reviewer script itself), at most `parallelism` at once and one per task worktree. Reason (a) parallel units: each coder launch is reason (a); a wave of one task launches one coder, because the task is a separate unit in its own worktree. Rule: the launch input starts with `Reason: (a) parallel units`; a resume of a coder by its ledger handle and a replacement coder for the same task continue the unit launched under (a): neither is a new handoff, and both messages repeat the line `Reason: (a) parallel units`. The cycle keeps the first handoff line `Reason: <label>` of each coder in the trace as one line `reason <task id> <label>` (appended with its `session started` line) and the report carries it (`gabo-wave-report` Tasks section).
+- Launch coders so that each coder is one first-level in-process subagent of the main session, and its handle goes to the ledger; never a named teammate in its own pane unless the owner asks. Between coders the session ends its turn and never polls: on Claude Code and Pi the runtime delivers each finished coder's outcome to this session and wakes it, while on Codex follow the Codex wait rule of `gabo-runtime-codex`, which keeps the turn open with `wait_agent` because an idle Codex session is never woken, and each outcome is the next outcome of step 6, so the wave goes on to the next task within `parallelism` and to the wave close (step 7); the wave ends at the wave report entry in its trace, never at an engine event, so an `agent_settled` while a background coder return is pending does not end the wave and the cycle keeps waiting for the coder's return or the claim's recorded state, and a driver that stops at `agent_settled` is outside the catalog and is reported as a finding. The trace is written after every state change, so a compacted or restarted main session resumes the wave from the tracker, the ledger and the trace, without asking the owner to repeat anything.
+- Resource ledger (D15, D23): load `references/resource-ledger.md` for the ledger lines, the fallback sweep and its limits; it touches only this wave's ledger.
+- Worktree namespace (intent 0013 S9, D6): every worktree of this wave lives under `<repo-parent>/<repo-name>-worktrees/<wave>/`, one per task at `<repo-parent>/<repo-name>-worktrees/<wave>/<task>`, where `<repo-parent>` is the parent directory of the main checkout's root, `<repo-name>` that root's directory name and `<task>` the task id (`T###`). Another wave's folder is never yours.
+- The coder owns its task close and is the only writer of DONE (D23); the cycle never writes DONE. A coder that gets `merge=merged` closes on its own; after any other merge the assistant resumes it by the handle you recorded. A coder without a handle, or one the runtime cannot resume, is replaced: on a resume the holder launches a new `gabo-coder` for it (step 3), so a coder always closes the task and this session never does.
+- Operating rules (PRD 8.1, TRD 9.5):
+  - rule 1: a mid-wave task change waits for the round in progress. Re-read the task through `tasks` before each coder round (launch, fix round, resume) and pass the current text; never interrupt a round.
+  - rule 2: during a plan-change debate mark only the affected task BLOCKED; the rest of the wave continues.
+  - rule 3: a coder that reports BLOCKED after 4 fix rounds leaves its task BLOCKED; its question goes to the wave report for the assistant. Never launch a fifth round.
+- Eval PR rule and wave todo list (intent 0040 S2, S16, D1, D8): load `references/eval-and-todo.md` before the first PR review or todo update.
+- Every write is re-read (R24): tracker writes through `tasks`, ledger and trace writes through `memory`. A write whose re-read does not show it is retried once, then listed under Unverified writes in the report.
+- Board or tracker moves are never skipped silently: a denied write is returned as the exact list (`issue -> Ready`, `issue -> Backlog`) for the assistant to apply.
+- Wave caps and trace (intent 0020, D17): load `references/caps-and-trace.md` before any launch, pause, cap reset or trace write; unset caps mean no cap.
+## Landing Branches (intent 0032 S1-S10)
+
+Load `references/landing-branches.md` when the wave opens, syncs or pours an intent branch: its rules (intent 0032 S1-S10) bind every landing step.
+
+## Launch Models (intent 0035 S5, D3, D8, A1)
+
+Load `references/launch-models.md` before each coder launch (intent 0035 S5): it holds the user-layer model channel of each engine and the warning forms.
+
+## Execution Steps
+
+1. Reviewer preflight, only when `runtimes.reviewer` is `codex` or `opencode`, auto mode included: run the user-level copy, never a copy from a repository checkout, with no extra arguments or environment: `bash "${XDG_DATA_HOME:-$HOME/.local/share}/gabo/skills/gabo-reviewer/scripts/reviewer.sh" preflight`. It reads the isolation pass marker of the engine and its installed version (intent 0002 T2). `PREFLIGHT-OK` ⇒ continue. Any other result (a `PREFLIGHT-FAILED` line, a non-zero exit, or a missing script) ⇒ start no task, claim nothing, launch or resume no coder, and return the wave report with the `PREFLIGHT-FAILED` line verbatim, which names the missing isolation test, as the question for the assistant.
+   With `runtimes.reviewer` `session`, resolve the review engine first: `runtimes.reviewer` `session` is your session engine; a fixed `runtimes.reviewer` is that engine and keeps the step above unchanged. When the resolved engine is `codex` or `opencode`, run the same user-level copy with `engine <engine>` appended as its only extra argument, only under `session`: `bash "${XDG_DATA_HOME:-$HOME/.local/share}/gabo/skills/gabo-reviewer/scripts/reviewer.sh" preflight engine <engine>`, still before any claim, with the same outcomes. A resolved `claude` or `pi` engine starts as before.
+2. Intent claim (Hard Rules), after the preflight and before any resume or task claim: load `references/wave-start.md` and follow its wave start or resume steps.
+3. Resume (D17), only as the holder: load `references/resume.md`, follow it, then step 4.
+4. Read this intent's tasks through the `tasks` adapter: `read unblocked` with the `intent` filter set to the wave id (every one of their blocked-by links counts, a blocker in another intent included); take up to `parallelism`. Claim each (verified). Tasks of this intent whose blocker belongs to another open intent go to the wave report as blocked across intents.
+5. Per task: load `references/launch.md` and launch its coder as it says, with the launch input, the cap lines and the lock records.
+6. On each outcome (HANDED, DONE, BLOCKED): load `references/outcomes.md` and run its ledger, gate and trace steps; then recompute what is unblocked with the same `intent` filter and launch the next task within `parallelism`.
+7. The wave closes when every task of that intent is DONE or BLOCKED: load `references/close-and-report.md` for the fallback sweep, the intent-close check, the intent pour and the release.
+8. Report: load `references/close-and-report.md` for the report steps and the trace saves; the wave report is the last entry of the trace.
+
+### Cleanup ledger and fallback (intent 0033 S5, S6, S7, D4, D5, D6)
+Load `references/cleanup.md` for the cleanup ledger and the fallback sweep (intent 0033 S5-S7): missing-path provenance, cleanup ownership and the never-resumed coder fallback.
+
+## Branch and Worktree Cleanup (intent 0040 S24(a), D13)
+
+Load `references/cleanup.md` for the branch and worktree cleanup steps (intent 0040 S24(a), D13), only after the intent PR or sync PR merged.
+
+## Output Contract
+
+The wave report (TRD 9.2) in the format of `gabo-wave-report`, with its comfort answer `pending`, and the save as `verified` or `unverified`. A wave that does not hold its intent returns only the refusal line, the owner-release sentence and its `session id: <session id>` line (step 2); every other return also ends with that line. A wave that returns with HANDED tasks says that it keeps its intent claim and that the claim ends with the wave close or the owner's release.

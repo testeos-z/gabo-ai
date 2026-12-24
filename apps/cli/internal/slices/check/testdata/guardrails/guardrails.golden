@@ -2,6 +2,7 @@
 exit 0
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 ! .pi/gentle-ai/runtime-guardrails.json: autonomousMode is not true (mode auto with pi); the Pi package that gives subagents asks before git push, so coders stop at push in an unattended wave unless GENTLE_PI_AUTONOMOUS_MODE=1 is set; next: run gabo init
 check passed: config, agents, slot coverage and catalog version
@@ -9,18 +10,21 @@ check passed: config, agents, slot coverage and catalog version
 exit 0
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 check passed: config, agents, slot coverage and catalog version
 === auto pi invalid JSON
 exit 1
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 ✗ .pi/gentle-ai/runtime-guardrails.json: invalid JSON (unexpected end of JSON input)
 === auto pi autonomousMode false
 exit 0
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 ! .pi/gentle-ai/runtime-guardrails.json: autonomousMode is not true (mode auto with pi); the Pi package that gives subagents asks before git push, so coders stop at push in an unattended wave unless GENTLE_PI_AUTONOMOUS_MODE=1 is set; next: run gabo init
 check passed: config, agents, slot coverage and catalog version
@@ -28,6 +32,7 @@ check passed: config, agents, slot coverage and catalog version
 exit 0
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 ! .pi/gentle-ai/runtime-guardrails.json: autonomousMode is not true (mode auto with pi); the Pi package that gives subagents asks before git push, so coders stop at push in an unattended wave unless GENTLE_PI_AUTONOMOUS_MODE=1 is set; next: run gabo init
 check passed: config, agents, slot coverage and catalog version
@@ -35,24 +40,28 @@ check passed: config, agents, slot coverage and catalog version
 exit 1
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 ✗ .pi/gentle-ai/runtime-guardrails.json: autonomousMode must be true or false
 === auto pi autonomousMode null
 exit 1
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 ✗ .pi/gentle-ai/runtime-guardrails.json: autonomousMode must be true or false
 === manual pi no file
 exit 0
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 check passed: config, agents, slot coverage and catalog version
 === manual pi autonomousMode false
 exit 0
 error: ""
 --- stdout
+! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check
 ! agent gabo-coder is an alias of gabo-worker-coder (runtime pi); the alias is removed in the next minor release (intent 0041 S9)
 check passed: config, agents, slot coverage and catalog version
 === auto without pi no file

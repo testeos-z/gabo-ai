@@ -178,24 +178,36 @@ func TestResolveRoleFromASingleFile(t *testing.T) {
 	}
 }
 
-// S14: the warning names the scalar key, the file and the engine form.
+// S14: the warning names the scalar key, the file and what replaces it: the
+// engine form for effort and provider, the tier keys for models, whose engine
+// form is deprecated too (intent 0047 S19).
 func TestScalarShorthandWarningText(t *testing.T) {
 	t.Parallel()
-	res := resolveWith(t, with("runtimes:\n  coder: codex\nmodels:\n  coder: m\n"), "", "")
-	want := projectFile + ": key \"models.coder\" is deprecated: use models.codex.coder"
-	if len(res.Warnings) != 1 || res.Warnings[0] != want {
-		t.Errorf("warnings = %q, want [%q]", res.Warnings, want)
+	for key, use := range map[string]string{
+		"models":   "models.agents and models.tiers",
+		"effort":   "effort.codex.coder",
+		"provider": "provider.codex.coder",
+	} {
+		res := resolveWith(t, with("runtimes:\n  coder: codex\n"+key+":\n  coder: m\n"), "", "")
+		want := projectFile + ": key \"" + key + ".coder\" is deprecated: use " + use
+		if len(res.Warnings) != 1 || res.Warnings[0] != want {
+			t.Errorf("warnings = %q, want [%q]", res.Warnings, want)
+		}
 	}
 }
 
-// 0034 behavior kept: a project with only engine-form keys, or none, warns of
-// nothing.
-func TestEngineFormAndNoKeysDoNotWarn(t *testing.T) {
+// A project with no role keys, or only engine-form effort, warns of nothing;
+// engine-form models give the one intent 0047 S19 warning and no scalar one.
+func TestEngineFormGivesNoScalarWarning(t *testing.T) {
 	t.Parallel()
-	for _, extra := range []string{"", "models:\n  claude:\n    coder: m\n"} {
+	for extra, want := range map[string][]string{
+		"":                                      nil,
+		"effort:\n  claude:\n    coder: high\n": nil,
+		"models:\n  claude:\n    coder: m\n":    {roleModelsWarning},
+	} {
 		res := resolveWith(t, with(extra), "", "")
-		if len(res.Warnings) != 0 {
-			t.Errorf("warnings = %q, want none for %q", res.Warnings, extra)
+		if !slices.Equal(res.Warnings, want) {
+			t.Errorf("warnings = %q, want %q for %q", res.Warnings, want, extra)
 		}
 	}
 }

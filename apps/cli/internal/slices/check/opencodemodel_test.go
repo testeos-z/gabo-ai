@@ -1,7 +1,6 @@
 package check
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +8,6 @@ import (
 	"testing/fstest"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
-	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
 // opencodeTeamConfig loads the OpenCode testdata gabo.yaml plus extra as the
@@ -115,38 +113,5 @@ func TestOpencodeBuildModelGolden(t *testing.T) {
 		if got != string(want) {
 			t.Errorf("%s: frontmatter =\n%s\nwant\n%s", name, got, want)
 		}
-	}
-}
-
-// Intent 0035 S12, T11: the runtime skill writes the team model, cites the T3
-// probe and amends the frontmatter-key rule.
-func TestOpencodeRuntimeSkillDocumentsTheModelRule(t *testing.T) {
-	t.Parallel()
-	b, err := fs.ReadFile(skills.Catalog(), "gabo-runtime-opencode/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(b)
-	for _, ref := range []string{"gabo-runtime-opencode/references/build-steps.md", "gabo-runtime-opencode/references/sources.md"} {
-		r, err := fs.ReadFile(skills.Catalog(), ref)
-		if err != nil {
-			t.Fatal(err)
-		}
-		doc += "\n" + string(r)
-	}
-	for _, want := range []string{
-		"models.opencode.<role>",
-		"provider.opencode.<role>",
-		"effort.opencode.<role>",
-		"probes.md",
-		"intent 0035 S4",
-		"never `gabo.local.yaml`",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("gabo-runtime-opencode/SKILL.md lacks %q", want)
-		}
-	}
-	if strings.Contains(doc, "no frontmatter key, permission, skill, model or rule") {
-		t.Error("the skill still forbids a model key")
 	}
 }

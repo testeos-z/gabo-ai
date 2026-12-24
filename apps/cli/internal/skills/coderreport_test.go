@@ -58,7 +58,7 @@ func TestCoderSkillNamesTheReportContract(t *testing.T) {
 
 func TestCoderTemplateNamesTheReportFields(t *testing.T) {
 	t.Parallel()
-	doc := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
+	doc := canonicalPrompts(t)[promptsPrefix+"gabo-worker-coder.md"]
 	for _, s := range []string{
 		"one fenced `toon` block", "`odd`", "`spec`", "`contract`", "`tests`", "`integration`",
 		"`checks`", "`commits`", "`rdd`", "`verifier`",
@@ -78,19 +78,17 @@ func TestCoderCopiesStayByteIdentical(t *testing.T) {
 	pairs := [][2]string{
 		{"apps/cli/internal/skills/gabo-coder/SKILL.md", ".gabo/skills/gabo-coder/SKILL.md"},
 		{"apps/cli/internal/skills/gabo-coder/SKILL.md", "plugins/codex/skills/gabo-coder/SKILL.md"},
-		{"apps/cli/internal/skills/gabo-agent-templates/agents/gabo-worker-coder.md", ".gabo/skills/gabo-agent-templates/agents/gabo-worker-coder.md"},
-		{"apps/cli/internal/skills/gabo-agent-templates/agents/gabo-worker-coder.md", "plugins/codex/skills/gabo-agent-templates/agents/gabo-worker-coder.md"},
 	}
 	for _, p := range pairs {
 		if readRepoDoc(t, p[0]) != readRepoDoc(t, p[1]) {
 			t.Errorf("%s differs from %s", p[1], p[0])
 		}
 	}
-	// the built agent carries the TOON outcome block the template names (intent 0041 T9).
-	built := readRepoDoc(t, ".claude/agents/gabo-coder.md")
+	// the prompt of the built agent carries the TOON outcome block the template names (intent 0041 T9).
+	built := builtCoderPrompt(t)
 	for _, s := range []string{"fenced `toon` block", "`odd`", "integer `exit`", "`rdd`"} {
 		if !strings.Contains(built, s) {
-			t.Errorf(".claude/agents/gabo-coder.md: missing %q (rebuild it from the template)", s)
+			t.Errorf(".gabo/agents/gabo-worker-coder.md: missing %q (run gabo init)", s)
 		}
 	}
 }

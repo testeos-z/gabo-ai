@@ -1,0 +1,32 @@
+#!/bin/sh
+# gabo base check affected-command: runs the command after "--" only when the diff
+# from the base ref to HEAD changes a path under one of the prefixes; otherwise it
+# prints a skip line and exits 0. If git cannot compare the two, the command runs.
+# Usage: affected-command <base-ref> <prefix>... -- <command> [args...]
+# A starting point: copy it with `gabo reviewer checks new <name> --from affected-command`.
+set -eu
+set -f
+[ "$#" -ge 1 ] || { echo "usage: affected-command <base-ref> <prefix>... -- <command> [args...]" >&2; exit 2; }
+base=$1
+shift
+count=0
+changed=
+git_failed=0
+for prefix in "$@"; do
+	[ "$prefix" = "--" ] && break
+	count=$((count + 1))
+	if out=$(git diff --name-only "$base" HEAD -- "$prefix" 2>/dev/null); then
+		changed="$changed$out"
+	else
+		git_failed=1
+	fi
+done
+[ "$count" -gt 0 ] || { echo "affected-command: give at least one path prefix" >&2; exit 2; }
+[ "$count" -lt "$#" ] || { echo "affected-command: missing -- before the command" >&2; exit 2; }
+shift $((count + 1))
+[ "$#" -gt 0 ] || { echo "affected-command: no command after --" >&2; exit 2; }
+if [ "$git_failed" -eq 0 ] && [ -z "$changed" ]; then
+	echo "affected-command: skipped, no change under the given prefixes"
+	exit 0
+fi
+exec "$@"

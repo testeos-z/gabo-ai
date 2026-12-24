@@ -7,10 +7,15 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
 // pmSkills is what a runtime skill writes for gabo-pm from the real catalog:
-// the spec skills, then the fixed-name links its template names.
+// the spec skills, then the fixed-name links its canonical prompt names.
 var pmSkills = []string{"gabo-pm", "gabo-plan-reviewer", "gabo-tasks", "gabo-repository-host", "gabo-memory"}
 
 // agentSkillsCase edits the skill list of the gabo-pm agent file; want holds
@@ -85,19 +90,19 @@ func wantSkillLines(t *testing.T, r Report, file string, want []string) {
 	}
 }
 
-// withoutMemorySlot rewrites the project's gabo-pm template so that it no
-// longer names {{adapter:memory}}.
+// withoutMemorySlot rewrites the project's gabo-pm canonical prompt so that it
+// no longer names the gabo-memory link (intent 0047 S1: prompts hold no slots).
 func withoutMemorySlot(t *testing.T, proj fstest.MapFS) fstest.MapFS {
 	t.Helper()
-	name := path.Join(CatalogDir, "gabo-agent-templates", "agents", "gabo-pm.md")
-	tmpl, err := fs.ReadFile(proj, name)
+	name := path.Join(agentspec.PromptsDir, "gabo-pm.md")
+	prompt, err := fs.ReadFile(proj, name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(tmpl), "{{adapter:memory}}") {
-		t.Fatalf("%s names no {{adapter:memory}}", name)
+	if !strings.Contains(string(prompt), "gabo-memory") {
+		t.Fatalf("%s names no gabo-memory", name)
 	}
-	return with(proj, map[string]string{name: strings.ReplaceAll(string(tmpl), "{{adapter:memory}}", "memory")})
+	return with(proj, map[string]string{name: strings.ReplaceAll(string(prompt), "gabo-memory", "memory")})
 }
 
 // memoryAdapterSlot adds a memory slot adapter skill named
@@ -113,6 +118,67 @@ func memoryAdapterSlot(t *testing.T, proj fstest.MapFS, skillDir string) string 
 	proj[adapter] = file("---\nname: gabo-memory-engram\n---\n" + string(contract))
 	proj[path.Join(skillDir, "gabo-memory")] = symlink("gabo-memory-engram")
 	return "  memory:\n    adapter: " + adapter + "\n"
+}
+
+// skillSlots makes the four slots that name a fixed-name link in the prompts
+// skill-folder adapters in skillDir, so the build lists their links (intent
+// 0047 S1). Each adapter covers its slot's contract, as memoryAdapterSlot
+// does for memory. It returns the slot entries to append to validConfig's
+// "slots:" key; callers set the agent's skill list themselves.
+func skillSlots(t *testing.T, proj fstest.MapFS, skillDir string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, slot := range []string{"tasks", "methodology", "repository_host"} {
+		name := "gabo-" + strings.ReplaceAll(slot, "_", "-")
+		contract, err := fs.ReadFile(proj, path.Join(CatalogDir, "gabo-contract-"+name[len("gabo-"):], "SKILL.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		adapter := path.Join(skillDir, name+"-engram", "SKILL.md")
+		proj[adapter] = file("---\nname: " + name + "-engram\n---\n" + string(contract))
+		proj[path.Join(skillDir, name)] = symlink(name + "-engram")
+		b.WriteString("  " + slot + ":\n    adapter: " + adapter + "\n")
+	}
+	return b.String() + memoryAdapterSlot(t, proj, skillDir)
+}
+
+// withLinks sets every spec agent's skill list in proj to what the build writes
+// once the four slots are skill folders (skillSlots): its spec skills, then the
+// fixed-name links its canonical prompt names in backticks, in prompt order
+// (intent 0047 S1). set writes one agent's list in the engine's file format.
+func withLinks(t *testing.T, set func(id string, list []string)) {
+	t.Helper()
+	spec, err := agentspec.Load(skills.Catalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range spec.Agents {
+		body, err := fs.ReadFile(agents.FS(), a.Prompt())
+		if err != nil {
+			t.Fatal(err)
+		}
+		common, _ := agents.Split(string(body))
+		list := slices.Clone(a.Skills)
+		links := []string{"gabo-methodology", "gabo-tasks", "gabo-repository-host", "gabo-memory"}
+		slices.SortStableFunc(links, func(x, y string) int {
+			return strings.Index(common, "`"+x+"`") - strings.Index(common, "`"+y+"`")
+		})
+		for _, name := range links {
+			if strings.Contains(common, "`"+name+"`") {
+				list = append(list, name)
+			}
+		}
+		set(a.ID, list)
+	}
+}
+
+// withSlots adds skillSlots' entries to a project config, under its "slots:"
+// key, which it adds when the config has none (intent 0047 S1).
+func withSlots(cfg, slots string) string {
+	if strings.Contains(cfg, "\nslots:\n") {
+		return cfg + slots
+	}
+	return cfg + "slots:\n" + slots
 }
 
 // Under GABO_UPGRADE_PR=1 no per-agent skill line prints (intent 0008 S9),
@@ -142,17 +208,19 @@ func TestAgentSkillsLinkAndAdapterNameListedTwice(t *testing.T) {
 	t.Run("claude", func(t *testing.T) {
 		t.Parallel()
 		proj := claudeBuilt(t, "1.2.3")
-		slots := memoryAdapterSlot(t, proj, ".claude/skills")
+		slots := skillSlots(t, proj, ".claude/skills")
+		withLinks(t, func(id string, l []string) { setClaudeSkills(t, proj, id, l) })
 		setClaudeSkills(t, proj, "gabo-pm", list)
-		r := run(t, proj, configFiles{projectFile: validConfig + "slots:\n" + slots}, Settings{})
+		r := run(t, proj, configFiles{projectFile: withSlots(validConfig, slots)}, Settings{})
 		wantSkillLines(t, r, ".claude/agents/gabo-pm.md", []string{"✗ agent gabo-pm (claude): skill gabo-memory-engram listed twice"})
 	})
 	t.Run("codex", func(t *testing.T) {
 		t.Parallel()
 		proj := codexBuilt(t, "1.2.3")
-		slots := memoryAdapterSlot(t, proj, ".agents/skills")
+		slots := skillSlots(t, proj, ".agents/skills")
+		withLinks(t, func(id string, l []string) { setCodexSkills(t, proj, id, l) })
 		setCodexSkills(t, proj, "gabo-pm", list)
-		r, err := NewUseCase(proj, configFiles{projectFile: codexConfig + slots}, codexUser(),
+		r, err := NewUseCase(proj, configFiles{projectFile: withSlots(codexConfig, slots)}, codexUser(),
 			Settings{Version: "1.2.3", Layers: layers(), Getenv: env("HOME", home), ReviewerDir: reviewerDir}).Run()
 		if err != nil {
 			t.Fatal(err)
@@ -207,11 +275,16 @@ func TestCompareSkills(t *testing.T) {
 	}
 }
 
-func TestTemplateLinks(t *testing.T) {
+func TestPromptLinks(t *testing.T) {
 	t.Parallel()
-	got := templateLinks([]byte("x {{methodology}} `{{adapter:repository_host}}` {{adapter:tasks}} {{methodology}} {{id}} {{reviewer_script}}"))
-	want := []templateLink{{slot: "methodology", name: "gabo-methodology"}, {slot: "repository_host", name: "gabo-repository-host"}, {slot: "tasks", name: "gabo-tasks"}}
+	cfg := config.Config{Slots: map[string]config.Slot{
+		config.SlotTasks:          {Adapter: "gabo-tasks/SKILL.md"},
+		config.SlotMethodology:    {Adapter: "gabo-methodology-tdd/SKILL.md"},
+		config.SlotRepositoryHost: {Adapter: "adapters/repo.md"},
+	}}
+	got := promptLinks([]byte("x `gabo-methodology` `gabo-repository-host` `gabo-tasks` `gabo-tasks` gabo-memory `gabo-profile-design` gabo-cycle"), cfg)
+	want := []templateLink{{slot: "methodology", name: "gabo-methodology"}, {slot: "tasks", name: "gabo-tasks"}}
 	if !slices.Equal(got, want) {
-		t.Fatalf("templateLinks = %+v, want %+v", got, want)
+		t.Fatalf("promptLinks = %+v, want %+v", got, want)
 	}
 }

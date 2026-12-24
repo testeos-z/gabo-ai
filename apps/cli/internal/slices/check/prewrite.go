@@ -245,7 +245,7 @@ func isPlan(rel string) bool {
 
 // humanOnlyRoute is the route a coder reads for a write to a human-only path
 // (intent 0028 S7, S11).
-const humanOnlyRoute = "a human edits this path"
+const humanOnlyRoute = "a human edits this path, or the owner's main session of Claude Code, Codex or OpenCode does; on Pi gabo cannot tell the main session from a coder"
 
 // WriteVerdict is what the file-tool hook mode prints and exits with: Exit
 // is 0 (the write runs), ExitFailed (blocked) or ExitAsk (the engine asks),
@@ -261,6 +261,8 @@ type WriteCall struct {
 	AgentID string
 	// Engine is the engine the call came from, "" when the hook does not name it.
 	Engine string
+	// Session is the session the engine declares (GABO_SESSION), "" when none.
+	Session string
 	// CanAsk reports whether the engine can show its yes/no prompt for an ask.
 	CanAsk bool
 	// Gated reports that the stage gate already blocks the call, so no prompt
@@ -278,14 +280,14 @@ type WriteCall struct {
 // named engine is judged as CoderSession judges it: claude and codex give an
 // id to subagents only, so their id-less calls are the main session, and every
 // other engine (pi, opencode) is a coder's.
-func writeSession(agentID, engine string) bool {
+func writeSession(agentID, engine, session string) bool {
 	if agentID != "" {
 		return true
 	}
 	if engine == "" {
 		return false
 	}
-	return CoderSession(agentID, engine)
+	return CoderSession(agentID, engine, session)
 }
 
 // JudgeWrites judges the paths one file-tool call writes under the
@@ -300,7 +302,7 @@ func writeSession(agentID, engine string) bool {
 // symlinks cannot be resolved, so such a path is not judged here. The test_files
 // lock judges the same paths after this one (judgeTestFiles).
 func (u *UseCase) JudgeWrites(paths []string, call WriteCall) WriteVerdict {
-	if !writeSession(call.AgentID, call.Engine) {
+	if !writeSession(call.AgentID, call.Engine, call.Session) {
 		return WriteVerdict{}
 	}
 	cfg, err := u.lockConfig()
@@ -382,8 +384,14 @@ func (u *UseCase) humanOnlyTarget(p string, entries []string) (string, bool) {
 	return "", false
 }
 
+// builtinReviewDir is the folder of the reviewer's own state. It is human-only
+// for a coder session with no entry in review.human_only_paths, as gabo.yaml is
+// (I0046 S13): the reviewer's built-in rule (BUILTIN_REVIEW) covers the same path.
+const builtinReviewDir = ".gabo/review"
+
 // humanOnlyPath reports whether rel, a project-relative target, is human-only:
-// gabo.yaml, or a path under an entry of review.human_only_paths. The match is
+// gabo.yaml, the folder builtinReviewDir, or a path under an entry of
+// review.human_only_paths. The match is
 // the reviewer's rule (is_human_only in the gabo-reviewer scripts): a
 // directory entry (trailing /) matches by prefix, a file entry by its exact
 // path or as a trailing path element. With fold the comparison ignores case.
@@ -396,6 +404,9 @@ func humanOnlyPath(rel string, entries []string, fold bool) bool {
 	}
 	r := norm(rel)
 	if r == norm("gabo.yaml") {
+		return true
+	}
+	if r == norm(builtinReviewDir) || strings.HasPrefix(r, norm(builtinReviewDir)+"/") {
 		return true
 	}
 	for _, e := range entries {

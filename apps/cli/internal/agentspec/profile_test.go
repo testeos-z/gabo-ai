@@ -15,11 +15,10 @@ func profileCatalog(skillDoc, skills string) fstest.MapFS {
 		"    tools: [read]\n" +
 		"    launched_by: main-session\n" +
 		"    profile: design\n" +
-		"    template: agents/gabo-worker-profile.md\n"
+		"    template: gabo-worker-profile.md\n"
 	return fstest.MapFS{
-		"gabo-agent-templates/agents.yaml":                   {Data: []byte(spec)},
-		"gabo-agent-templates/agents/gabo-worker-profile.md": {Data: []byte("You are {{id}}.\n")},
-		"gabo-profile-design/SKILL.md":                       {Data: []byte(skillDoc)},
+		"gabo-agent-templates/agents.yaml": {Data: []byte(spec)},
+		"gabo-profile-design/SKILL.md":     {Data: []byte(skillDoc)},
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -33,15 +33,15 @@ review:
   human_only_paths: [.github/]
 slots:
   tasks:
-    adapter: .gabo/skills/gabo-contract-tasks/examples/tasks-gh.md
+    adapter: .gabo/skills/gabo-contract-tasks/SKILL.md
   repository_host:
-    adapter: .gabo/skills/gabo-contract-repository-host/examples/host-github.md
+    adapter: .gabo/skills/gabo-contract-repository-host/SKILL.md
   memory:
-    adapter: .gabo/skills/gabo-contract-memory/examples/memory-engram.md
+    adapter: .gabo/skills/gabo-contract-memory/SKILL.md
   methodology:
-    adapter: .gabo/skills/gabo-contract-methodology/examples/methodology-tdd.md
+    adapter: .gabo/skills/gabo-contract-methodology/SKILL.md
   reviewer_placement:
-    adapter: .gabo/skills/gabo-contract-reviewer-placement/examples/reviewer-local.md
+    adapter: .gabo/skills/gabo-contract-reviewer-placement/SKILL.md
 `
 
 // checkProject runs the real `gabo init` at version, then adds gabo.yaml, a
@@ -80,17 +80,17 @@ func checkProject(t *testing.T, version string) string {
 	for _, a := range spec.Agents {
 		// The skills list of gabo-runtime-claude: spec skills, then the
 		// fixed-name links the template names (intent 0008 S1).
-		tmpl, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+		tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
 		if err != nil {
 			t.Fatal(err)
 		}
 		list := slices.Clone(a.Skills)
-		for _, l := range [][2]string{{"{{methodology}}", "gabo-methodology"}, {"{{adapter:tasks}}", "gabo-tasks"}, {"{{adapter:repository_host}}", "gabo-repository-host"}, {"{{adapter:memory}}", "gabo-memory"}} {
+		for _, l := range [][2]string{{"`gabo-methodology`", "gabo-methodology"}, {"`gabo-tasks`", "gabo-tasks"}, {"`gabo-repository-host`", "gabo-repository-host"}, {"`gabo-memory`", "gabo-memory"}} {
 			if strings.Contains(string(tmpl), l[0]) {
 				list = append(list, l[1])
 			}
 		}
-		write(".claude/agents/"+a.ID+".md", "---\nname: "+a.ID+"\nskills: ["+strings.Join(list, ", ")+"]\ngabo-version: "+version+"\n---\n")
+		write(".claude/agents/"+a.ID+".md", "---\nname: "+a.ID+"\nmodel: inherit\nskills: ["+strings.Join(list, ", ")+"]\ngabo-version: "+version+"\n---\n")
 		for _, name := range a.Skills {
 			link(t, "../../.gabo/skills/"+name, filepath.Join(project, ".claude", "skills", name))
 		}
@@ -101,7 +101,7 @@ func checkProject(t *testing.T, version string) string {
 	for _, name := range m.Skills {
 		link(t, "../../.gabo/skills/"+name, filepath.Join(project, ".claude", "skills", name))
 	}
-	write(".claude/agents/"+m.ID+".md", "---\nname: "+m.ID+"\ngabo-version: "+version+"\n---\n")
+	write(".claude/agents/"+m.ID+".md", "---\nname: "+m.ID+"\nmodel: inherit\ngabo-version: "+version+"\n---\n")
 	b, err := os.ReadFile(filepath.Join(project, ".claude", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -123,6 +123,13 @@ func checkProject(t *testing.T, version string) string {
 		t.Fatal(err)
 	}
 	link(t, dir, filepath.Join(os.Getenv("HOME"), ".claude", "skills", "gabo-reviewer"))
+	// The agent files above are hand-written stamped files of a project built
+	// before agents.lock. init now records a lock of what it renders, and the
+	// files written here would differ from those rows, so the fixture is a
+	// pre-lock project again: the lock is removed.
+	if err := os.Remove(filepath.Join(project, ".gabo", "agents.lock")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	return project
 }
 
@@ -315,7 +322,11 @@ func TestCheckUpgradePRValidatesOnlyTheConfig(t *testing.T) {
 	root.SetOut(&out)
 	root.SetArgs([]string{"check"})
 	err := root.Execute()
-	if exitOf(err) != 0 || out.String() != "upgrade PR: only config validated, human merge required\n" {
+	// The project config has no review.profiles, so the config warning of
+	// intent 0047 S25 prints before the upgrade PR line; the exit code is 0.
+	want := "! review.profiles is not set; next: ask your agent to propose review profiles with gabo-setup, then rerun gabo check\n" +
+		"upgrade PR: only config validated, human merge required\n"
+	if exitOf(err) != 0 || out.String() != want {
 		t.Fatalf("exit %d: %v\n%s", exitOf(err), err, out.String())
 	}
 }
@@ -367,11 +378,14 @@ func TestCheckNewerCLIReadsTheProjectSpec(t *testing.T) {
 	if !ok {
 		t.Fatal("embedded spec has no gabo-coder entry to drop")
 	}
-	_, tail, ok := strings.Cut(rest, "main_session:")
+	// Only the gabo-coder row goes: the rows after it keep their files, which
+	// would otherwise be orphans of the spec (intent 0047 S16).
+	const next = "  - id: gabo-worker-design\n"
+	_, tail, ok := strings.Cut(rest, next)
 	if !ok {
-		t.Fatal("embedded spec has no main_session entry")
+		t.Fatal("embedded spec has no gabo-worker-design entry after gabo-coder")
 	}
-	if err := os.WriteFile(specPath, []byte(head+"main_session:"+tail), 0o644); err != nil {
+	if err := os.WriteFile(specPath, []byte(head+next+tail), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(filepath.Join(project, ".claude", "agents", "gabo-coder.md")); err != nil {

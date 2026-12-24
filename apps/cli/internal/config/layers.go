@@ -190,6 +190,7 @@ func LoadFile(r Reader, name string) (Resolution, error) {
 	if err := yaml.Unmarshal(b, &doc); err == nil {
 		res.docs = []map[string]any{doc}
 		res.Warnings = append(res.Warnings, scalarWarnings(res, doc, name)...)
+		res.Warnings = append(res.Warnings, roleModelWarnings(res.docs)...)
 	}
 	return res, nil
 }
@@ -317,6 +318,7 @@ func LoadLayers(r Reader, layers []Layer) (Resolution, error) {
 			res.Warnings = append(res.Warnings, scalarWarnings(res, docs[i], res.Layers[i].Path)...)
 		}
 	}
+	res.Warnings = append(res.Warnings, roleModelWarnings(docs)...)
 	return res, nil
 }
 

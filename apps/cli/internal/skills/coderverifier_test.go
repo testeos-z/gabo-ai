@@ -42,7 +42,7 @@ func TestCoderSkillNamesTheFreshContextVerifier(t *testing.T) {
 
 func TestCoderTemplateNamesTheVerifierField(t *testing.T) {
 	t.Parallel()
-	doc := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
+	doc := canonicalPrompts(t)[promptsPrefix+"gabo-worker-coder.md"]
 	for _, s := range []string{"`verifier:`", "fresh-context verifier", "`verifier: not applicable: no behavior change`", "Before you open the PR", "starts without your conversation", "each mismatch against a linked S# or the done contract", "changes no file and never approves or blocks", "`commits`, `verifier`", "`verifier: not run: <reason>`"} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("gabo-coder template: missing %q", s)
@@ -50,13 +50,25 @@ func TestCoderTemplateNamesTheVerifierField(t *testing.T) {
 	}
 }
 
-// PD4: the verifier is a rule, not a file; the built coder agent carries the
-// field and no verifier agent file exists.
+// builtCoderPrompt returns the canonical prompt of the repository's coder, after
+// checking that the built Claude Code agent points to it (intent 0047: an agent
+// file is a pointer and its rules live in .gabo/agents).
+func builtCoderPrompt(t *testing.T) string {
+	t.Helper()
+	const prompt = ".gabo/agents/gabo-worker-coder.md"
+	if !strings.Contains(readRepoDoc(t, ".claude/agents/gabo-coder.md"), "read and follow "+prompt) {
+		t.Errorf(".claude/agents/gabo-coder.md does not point to %s (run gabo init)", prompt)
+	}
+	return readRepoDoc(t, prompt)
+}
+
+// PD4: the verifier is a rule, not a file; the prompt of the built coder agent
+// carries the field and no verifier agent file exists.
 func TestCoderVerifierAddsNoAgentFile(t *testing.T) {
 	t.Parallel()
-	built := readRepoDoc(t, ".claude/agents/gabo-coder.md")
+	built := builtCoderPrompt(t)
 	if !strings.Contains(built, "`verifier:`") {
-		t.Error(".claude/agents/gabo-coder.md: missing `verifier:` (rebuild it from the template)")
+		t.Error(".gabo/agents/gabo-worker-coder.md: missing `verifier:` (run gabo init)")
 	}
 	for _, p := range []string{".claude/agents/gabo-verifier.md", ".claude/agents/verifier.md"} {
 		if _, err := os.Stat(filepath.Join(repoRoot, p)); err == nil {
@@ -75,7 +87,7 @@ func TestCoderVerifierPinsNoModel(t *testing.T) {
 		t.Fatal("gabo-coder/SKILL.md: no Fresh-context verifier section")
 	}
 	rule, _, _ = strings.Cut(rule, "## Output Contract")
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
+	tmpl := canonicalPrompts(t)[promptsPrefix+"gabo-worker-coder.md"]
 	_, verifierBullet, _ := strings.Cut(tmpl, "- Before you open the PR")
 	verifierBullet, _, _ = strings.Cut(verifierBullet, "\n- ")
 	for name, doc := range map[string]string{"SKILL.md rule": rule, "template bullet": verifierBullet} {
