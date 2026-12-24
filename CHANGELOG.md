@@ -4,7 +4,7 @@ Release notes of every gabo-ai release, newest first. Each section links the ful
 
 ## v0.32.0 - 2026-12-24
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.32.0. Management reviews this text before any release. It ships the five requirements of intent 0047 that 0.30.0 left out. 0.31.0 was skipped.
+Published 2026-12-24 (UTC): tag `apps/cli/v0.32.0`, a GitHub release and the npm packages `@gabo-ai/opencode@0.32.0` and `@gabo-ai/pi@0.32.0`. It ships the five requirements of intent 0047 that 0.30.0 left out. 0.31.0 was skipped.
 
 - Feat: `gabo init` changes every project file or none; a failed write restores the project and exits 1 (issue #1553, PR #1593).
 - Feat: `gabo init` lists what it regenerates, keeps and leaves to you before its first write; `--dry-run` stops there. It announces new `gabo.yaml` keys and never writes them (issue #1554, PR #1594).
