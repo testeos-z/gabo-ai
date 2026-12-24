@@ -106,7 +106,7 @@ Use a scratch copy of the previous release's fixture, so no real project is touc
 
 - **Candidate.** Built from `948e5e20` with `-X main.buildVersion=0.30.0`; `gabo version` prints 0.30.0.
 - **Guard.** The hook of every session called the candidate itself, through a recording `gabo` first on PATH. Each session has at least three `gabo check --pre-command` calls of 0.30.0, all with exit 0. The hook's own version is in the row.
-- **OpenCode copy.** Byte-identical to `packages/opencode/gabo-stage-gate.js` of the release. `gabo init` writes `@gabo-ai/opencode@0.30.0` into the project, so OpenCode has no gabo guard until that package is on npm. Step 3a of the release script (now `scripts/release/publish-0.32.0.sh`) publishes it and checks the published package before the CLI tag.
+- **OpenCode copy.** Byte-identical to `packages/opencode/gabo-stage-gate.js` of the release. `gabo init` writes `@gabo-ai/opencode@0.30.0` into the project, so OpenCode has no gabo guard until that package is on npm. Step 3a of the release script (now `scripts/release/publish-0.32.2.sh`) publishes it and checks the published package before the CLI tag.
 - **Codex sandbox.** Codex ran with `--sandbox danger-full-access` in the scratch project, because its sandbox cannot start on this host.
 - **Earlier runs, not counted.** On 2026-12-23 the owner ran the steps on the four engines, also with exits 1, 0, 0. Those guards called gabo 0.22.99 instead of the candidate, and in the first Pi and OpenCode runs the guard was not loaded for every command. On 2026-12-24 the first Codex and OpenCode sessions stopped before any command ran: the Codex sandbox did not start, and OpenCode sent the message before its project agent was loaded.
 
