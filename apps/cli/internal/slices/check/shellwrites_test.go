@@ -82,7 +82,6 @@ func TestHumanOnlyShellWritesBlockedForms(t *testing.T) {
 		"rm -f gab{o,x}.yaml",
 		"echo x > {AGENTS,README}.md",
 		"cp x {apps,.github}/y",
-		"cp AGENTS.md /tmp/notes",
 		"bash -c 'env tee .github/a'",
 	}
 	for _, c := range blocked {
@@ -112,6 +111,7 @@ func TestHumanOnlyShellWritesAllowedNeighbours(t *testing.T) {
 		"tee out.txt",
 		"rm -f one.txt",
 		"cp x apps/y",
+		"cp AGENTS.md /tmp/notes",
 		"mv apps/a apps/b",
 		`echo "> .github/a"`,
 		"echo '>.github/x'",
