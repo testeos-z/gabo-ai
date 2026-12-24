@@ -316,6 +316,24 @@ func assertUserReviewer(t *testing.T, dir, version string) {
 	}
 }
 
+// afterLists checks that the output starts with the three lists of S29, in
+// order, and returns what the run prints after them.
+func afterLists(t *testing.T, out string) string {
+	t.Helper()
+	rest := out
+	for _, title := range []string{"regenerates", "keeps", "needs your decision"} {
+		line, next, _ := strings.Cut(rest, "\n")
+		if line != title+": nothing" && !(strings.HasPrefix(line, title+" (") && strings.HasSuffix(line, "):")) {
+			t.Fatalf("line %q, want the list %q; output:\n%s", line, title, out)
+		}
+		for strings.HasPrefix(next, "  ") {
+			_, next, _ = strings.Cut(next, "\n")
+		}
+		rest = next
+	}
+	return rest
+}
+
 func TestInitInstallsReviewerUnderXDGDataHome(t *testing.T) {
 	project, data := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", t.TempDir())
@@ -330,7 +348,7 @@ func TestInitInstallsReviewerUnderXDGDataHome(t *testing.T) {
 	}
 	dir := filepath.Join(data, "gabo", "skills", "gabo-reviewer")
 	assertUserReviewer(t, dir, "1.2.3")
-	if !strings.Contains(out.String(), "\nreviewer skill installed to "+dir+" (1.2.3)\n") {
+	if !strings.HasPrefix(afterLists(t, out.String()), "reviewer skill installed to "+dir+" (1.2.3)\n") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 }
@@ -410,7 +428,7 @@ func TestInitReplacesOlderUserReviewerThenLeavesItAlone(t *testing.T) {
 		if err := root.Execute(); err != nil {
 			t.Fatalf("run %d: %v\n%s", i, err, out.String())
 		}
-		if !strings.Contains(out.String(), "\n"+want+"\n") {
+		if !strings.HasPrefix(afterLists(t, out.String()), want+"\n") {
 			t.Fatalf("run %d output:\n%s", i, out.String())
 		}
 		assertUserReviewer(t, dir, "1.2.3")
