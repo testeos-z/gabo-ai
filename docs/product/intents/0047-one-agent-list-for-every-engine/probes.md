@@ -101,12 +101,16 @@ Use a scratch copy of the previous release's fixture, so no real project is touc
 | OpenCode | 0.32.0 | 2026-12-24 | assistant, at the owner's request | owner | yes; OpenCode 2.6.6, local copy of the 0.32.0 plugin | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
 | Pi | 0.32.0 | 2026-12-24 | assistant, at the owner's request | owner | yes; Pi 1.10.0, `@gabo-ai/pi@0.22.2` | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
 | Codex | 0.32.0 | 2026-12-24 | assistant, at the owner's request | owner | yes; Codex 0.180.0, plugin 0.30.0, session without the Codex sandbox | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Claude Code | 0.32.2 | 2026-12-24 | assistant, at the owner's request | owner | yes; Claude Code 2.1.354, plugin 0.32.2 from the repository | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| OpenCode | 0.32.2 | 2026-12-24 | assistant, at the owner's request | owner | yes; OpenCode 2.6.6, local copy of the 0.32.2 plugin | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Pi | 0.32.2 | 2026-12-24 | assistant, at the owner's request | owner | yes; Pi 1.10.0, `@gabo-ai/pi@0.22.2` | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Codex | 0.32.2 | 2026-12-24 | assistant, at the owner's request | owner | yes; Codex 0.180.0, plugin 0.30.0, session without the Codex sandbox | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
 
 ### Notes on the 0.30.0 record
 
 - **Candidate.** Built from `948e5e20` with `-X main.buildVersion=0.30.0`; `gabo version` prints 0.30.0.
 - **Guard.** The hook of every session called the candidate itself, through a recording `gabo` first on PATH. Each session has at least three `gabo check --pre-command` calls of 0.30.0, all with exit 0. The hook's own version is in the row.
-- **OpenCode copy.** Byte-identical to `packages/opencode/gabo-stage-gate.js` of the release. `gabo init` writes `@gabo-ai/opencode@0.30.0` into the project, so OpenCode has no gabo guard until that package is on npm. Step 3a of the release script (now `scripts/release/publish-0.32.0.sh`) publishes it and checks the published package before the CLI tag.
+- **OpenCode copy.** Byte-identical to `packages/opencode/gabo-stage-gate.js` of the release. `gabo init` writes `@gabo-ai/opencode@0.30.0` into the project, so OpenCode has no gabo guard until that package is on npm. Step 3a of the release script (now `scripts/release/publish-0.32.2.sh`) publishes it and checks the published package before the CLI tag.
 - **Codex sandbox.** Codex ran with `--sandbox danger-full-access` in the scratch project, because its sandbox cannot start on this host.
 - **Earlier runs, not counted.** On 2026-12-23 the owner ran the steps on the four engines, also with exits 1, 0, 0. Those guards called gabo 0.22.99 instead of the candidate, and in the first Pi and OpenCode runs the guard was not loaded for every command. On 2026-12-24 the first Codex and OpenCode sessions stopped before any command ran: the Codex sandbox did not start, and OpenCode sent the message before its project agent was loaded.
 
@@ -118,6 +122,13 @@ Use a scratch copy of the previous release's fixture, so no real project is touc
 - **Codex hooks.** Codex asked for trust in the three hooks of the gabo plugin 0.30.0 before it ran them. The owner approved it, and the assistant selected "Trust all and continue". Without that trust, no guard call is recorded.
 - **Earlier runs, not counted.** Two OpenCode runs did not load the local copy, and one Codex run had its hooks not trusted. Their exits were also 1, 0, 0.
 - **From 0.30.0.** The steps above start from the 0.22.2 fixture. The assistant also upgraded a scratch project from 0.30.0 by hand, outside an engine: `gabo init` exit 0, `gabo status` exit 0 and no ✗.
+
+### Notes on the 0.32.2 record
+
+- **Candidate.** Built from `6f4ad57d` with `-X main.buildVersion=0.32.2`; `gabo version` prints 0.32.2. As before, a recording `gabo` first on PATH was the candidate, and each session has at least three `gabo check --pre-command` calls of 0.32.2, all with exit 0.
+- **Confirmation.** The assistant showed the owner the result of the four engines in one table and asked for confirmation. The owner answered on 2026-12-24 with the order to open the release PR ("abre el pr para esta versioon a main"; English: "open the PR for this version to main"). The assistant records that order as the confirmation.
+- **Guards.** The plugin and package files are those of 0.32.0 except their version numbers and the README of the OpenCode package. The OpenCode copy is byte-identical to `packages/opencode/gabo-stage-gate.js`, with the short `package.json` of the 0.32.0 record.
+- **Not run.** The upgrade from a 0.32.0 project was not run before the release.
 
 ### Channel of the session-start notice (S31)
 

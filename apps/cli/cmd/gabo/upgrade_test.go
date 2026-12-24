@@ -20,7 +20,7 @@ import (
 // agents.lock existed, so no binary can produce them again.
 
 // upgradeVersion is the release the upgrade ends on.
-const upgradeVersion = "0.32.0"
+const upgradeVersion = "0.32.2"
 
 // fixtureDir is the 0.22.2 project committed as test data. It is made absolute
 // when the package loads, because a test changes its working directory into

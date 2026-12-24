@@ -275,3 +275,26 @@ func TestReleaseNotes0320NameTheFiveTasksAndArePublished(t *testing.T) {
 		}
 	}
 }
+
+// Release 0.32.2: the notes and the CHANGELOG section name both fixes and the
+// limit that stays.
+func TestReleaseNotes0322NameTheFixes(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.32.2.md"
+	body := read(t, note)
+	for _, want := range []string{"#1514", "#1586", "gabo update", "gabo init", "## Rollback", "2>/dev/null"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	_, rest, ok := strings.Cut(read(t, "CHANGELOG.md"), "## v0.32.2 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.32.2 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"#1514", "#1586", note} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.32.2: missing %q", want)
+		}
+	}
+}

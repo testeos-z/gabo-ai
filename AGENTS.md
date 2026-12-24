@@ -40,7 +40,7 @@ $ go -C apps/cli vet ./...
 exit: 0
 $ go -C apps/cli test ./...
 ok  	github.com/testeos-z/gabo-ai/apps/cli/cmd/gabo	(cached)
-?   	github.com/testeos-z/gabo-ai/apps/cli/e2e	[no test files]
+ok  	github.com/testeos-z/gabo-ai/apps/cli/e2e	7.786s
 ok  	github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec	(cached)
 ok  	github.com/testeos-z/gabo-ai/apps/cli/internal/config	0.112s
 ok  	github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig	(cached)
