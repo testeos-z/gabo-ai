@@ -161,6 +161,10 @@ type Init struct {
 	// Status prints the gabo status table that ends a run with a gabo.yaml
 	// (intent 0047 S22); nil prints none.
 	Status StatusTable
+	// DryRun prints the lists of the run and writes nothing (intent 0047 S29).
+	DryRun bool
+	// Show prints the lists before the first write.
+	Show func(lines []string) error
 }
 
 // StatusTable is the table of `gabo status` for the project, as the run ends
@@ -185,8 +189,13 @@ func (i *Init) Table(ctx context.Context) (string, bool, error) {
 // Run first offers the self-update when the stamp is newer than the binary;
 // an updated binary re-executes init, so nothing else runs here. Otherwise it
 // installs the reviewer on every run, whatever the repository stamp says,
-// then copies or refreshes the catalog; output keeps that order.
+// then copies or refreshes the catalog; output keeps that order. The project
+// part is computed first, and its lists are shown before the first write
+// (intent 0047 S29).
 func (i *Init) Run(ctx context.Context) (Output, error) {
+	if i.DryRun {
+		return i.Catalog.preview(ctx)
+	}
 	var pre []string
 	if want, have, ok := i.Catalog.newerStamp(); ok && i.Updater != nil {
 		lines, updated, err := i.Updater.Update(ctx, want, have)
@@ -195,11 +204,25 @@ func (i *Init) Run(ctx context.Context) (Output, error) {
 		}
 		pre = lines
 	}
+	p, perr := i.Catalog.prepare(ctx)
+	if perr == nil && p.unit != nil && i.Show != nil {
+		lists, err := p.lists(false)
+		if err == nil {
+			err = i.Show(lists)
+		}
+		if err != nil {
+			return Output{Lines: pre}, unchanged(err)
+		}
+	}
+	// The reviewer is its own unit (D20): a project that fails does not hold it back.
 	rev, err := i.Reviewer.Install(ctx)
 	if err != nil {
 		return Output{Lines: append(pre, rev.Lines...)}, err
 	}
 	lines := append(pre, rev.Lines...)
-	project, err := i.Catalog.runUnit(ctx)
+	if perr != nil {
+		return Output{Lines: lines}, perr
+	}
+	project, err := p.finish(ctx)
 	return Output{Lines: append(lines, project...)}, err
 }

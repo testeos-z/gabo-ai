@@ -330,7 +330,7 @@ func TestInitInstallsReviewerUnderXDGDataHome(t *testing.T) {
 	}
 	dir := filepath.Join(data, "gabo", "skills", "gabo-reviewer")
 	assertUserReviewer(t, dir, "1.2.3")
-	if !strings.HasPrefix(out.String(), "reviewer skill installed to "+dir+" (1.2.3)\n") {
+	if !strings.Contains(out.String(), "\nreviewer skill installed to "+dir+" (1.2.3)\n") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 }
@@ -410,7 +410,7 @@ func TestInitReplacesOlderUserReviewerThenLeavesItAlone(t *testing.T) {
 		if err := root.Execute(); err != nil {
 			t.Fatalf("run %d: %v\n%s", i, err, out.String())
 		}
-		if !strings.HasPrefix(out.String(), want+"\n") {
+		if !strings.Contains(out.String(), "\n"+want+"\n") {
 			t.Fatalf("run %d output:\n%s", i, out.String())
 		}
 		assertUserReviewer(t, dir, "1.2.3")

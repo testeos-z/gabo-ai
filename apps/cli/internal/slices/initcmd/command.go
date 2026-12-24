@@ -16,10 +16,10 @@ import (
 // Factory builds the init run lazily, so help never touches the filesystem.
 type Factory func(ctx context.Context) (*Init, error)
 
-// NewCommand builds the `init` driving adapter. Its only flag is --yes, which
-// counts as no answer to the star question (intent 0037 S11).
+// NewCommand builds the `init` driving adapter. --yes counts as no answer to
+// the star question (intent 0037 S11).
 func NewCommand(factory Factory) *cobra.Command {
-	var yes, replacePrelock bool
+	var yes, replacePrelock, dryRun bool
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Install the reviewer skill and copy the gabo skill catalog into this project",
@@ -77,6 +77,10 @@ func NewCommand(factory Factory) *cobra.Command {
 			"--replace-prelock it is copied to " + agentsbuild.BackupDir("<timestamp>") + "/ and replaced. " + backupIgnore + " is\n" +
 			"added to .gitignore when a copy is made. An edited file, or a pre-lock file without the flag, is kept\n" +
 			"and exits 1; a file with no lock row and no stamp is kept with a ! line and does not change the exit.\n" +
+			"Before it writes, init prints three lists: the project files it regenerates, the files it keeps and\n" +
+			"what needs your decision (files built before " + agentslock.Path + ", new configuration keys with a proposed\n" +
+			"value). --dry-run prints them with every path, writes nothing and exits 0, also when a real run\n" +
+			"would exit 1. The user-level reviewer, the badge and the questions are not in the lists.\n" +
 			"The project files change all together or not at all: when a write fails, init puts every file back\n" +
 			"and exits 1; a file it cannot put back is named with its copy in .gabo/backup/init-<timestamp>/.\n" +
 			"The user-level reviewer and the gabo binary are not part of this.\n" +
@@ -90,14 +94,19 @@ func NewCommand(factory Factory) *cobra.Command {
 			if uc.Catalog != nil {
 				uc.Catalog.SetReplacePrelock(replacePrelock)
 			}
-			out, err := uc.Run(cmd.Context())
 			w := cmd.OutOrStdout()
+			uc.DryRun = dryRun
+			uc.Show = func(lines []string) error {
+				_, err := fmt.Fprintln(w, strings.Join(lines, "\n"))
+				return err
+			}
+			out, err := uc.Run(cmd.Context())
 			if len(out.Lines) > 0 {
 				if _, werr := fmt.Fprintln(w, strings.Join(out.Lines, "\n")); werr != nil && err == nil {
 					err = werr
 				}
 			}
-			if out.Replaced {
+			if out.Replaced || dryRun {
 				return err
 			}
 			// The status table ends every run that reached the catalog step with a
@@ -167,6 +176,7 @@ func NewCommand(factory Factory) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star question and the delete-branch-on-merge offer; the badge pull request still opens")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print what init would change, keep and leave to you, and write nothing")
 	cmd.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+agentsbuild.BackupDir("<timestamp>"))
 	return cmd
 }
