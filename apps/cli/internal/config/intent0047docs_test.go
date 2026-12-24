@@ -52,8 +52,7 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 	})
 	note := readDoc(t, "docs/releases/v0.30.0.md")
 	requireAll(t, "release-note.md", note, []string{
-		"draft",
-		"not published",
+		"Published 2026-12-24",
 		"intent 0047",
 		"intent 0046",
 		"`models.tiers`",
