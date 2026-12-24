@@ -98,7 +98,7 @@ Every row was answered by the owner on 2026-12-21 (L4, the recommended answer of
 | 14 | Claude tier values (raised in the spec) | answered (L5): aliases only. Spec S8, D13 |
 | 15 | Pointer or inline engine file body (raised in the spec) | answered (L5): pointer guarded by the S14 canary; inline only for an engine whose probe fails. Spec S3, S14, D12 |
 | 16-22 | Raised by plan change #1524: edited files, agent sessions, rollback boundary, first upgrade from 0.22.2, live upgrade test, release split, identity line of an inline agent file | answered by the owner 2026-12-22: each recommended answer accepted (spec section 6) |
-| 23 | Raised by the plan change tasks of 2026-12-23: does a known project whose folder is gone stay in the list (S30) or leave it (D21)? | open, recommended answer in [spec](spec.md) section 6 |
+| 23 | Raised by the plan change tasks of 2026-12-23: does a known project whose folder is gone stay in the list (S30) or leave it (D21)? | answered by the owner 2026-12-24: it stays, shown as `gone`; see [spec](spec.md) section 6 |
 
 ## Links
 
