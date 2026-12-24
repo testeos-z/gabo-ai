@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that release 0.32.0 is carried by the CLI build, the Claude Code and
 # Codex plugin manifests and the Pi package (I0037 T13, S16, S17).
-# The Pi package keeps 0.10.0 only when packages/pi did not change since the
+# The Pi package may keep 0.10.0 only when packages/pi did not change since the
 # apps/cli/v0.10.0 tag, and docs/releases/v0.32.0.md records that reason.
 # REPO_ROOT overrides the repository root; the test uses a fixture with it.
 set -uo pipefail
