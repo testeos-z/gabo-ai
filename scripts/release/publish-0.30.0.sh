@@ -42,7 +42,7 @@ Run each command below yourself, in order, after reading it.
    a. Place opencode/pkg-up by hand, once, when the branch does not exist yet: git push origin <release commit>:refs/heads/opencode/pkg-up. After later pushes to main, sync-opencode-pkg-up.yml merges main into it.
    b. The publish runs through .github/workflows/publish-opencode.yml on opencode/pkg-up, not from a laptop. The merge of step 3 starts it; if no run started, dispatch it: gh workflow run publish-opencode.yml -R $REPO --ref opencode/pkg-up. Then gh run list -R $REPO --workflow publish-opencode.yml --limit 1 must show success.
    c. Read back the registry: npm view @gabo-ai/opencode@0.30.0 version prints 0.30.0.
-   d. One install check in OpenCode v2 of the registry package, in a scratch directory outside the repository: opencode plugin add @gabo-ai/opencode@0.30.0, then start OpenCode there and confirm that the stage gate loads and that both execute.before and execute.after hooks fire.
+   d. One install check in OpenCode v2 of the registry package, in a scratch directory outside the repository: opencode plugin add @gabo-ai/opencode@0.30.0, then start OpenCode there and confirm that the stage gate loads and that both execute.before and execute.after hooks fire. If the package does not install or the gate does not load, stop: do not push the tag of 3b (intent 0047 S27).
 3b. Tag the merged main commit, after 3a: git tag -a $TAG -m "gabo 0.30.0" && git push origin $TAG
 4. Check the binaries of the tagged release (S12, S13):
    gh run list -R $REPO --workflow release-cli.yml --limit 1

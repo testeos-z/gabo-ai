@@ -136,6 +136,15 @@ Dated 2026-12-23. The owner answered the Pi model question (section 6, L8): on P
 | D16 | 2026-12-23 (L8): a local Pi model is never a failure; the one informational line of S16 is the only output it causes. The failure rules of D16 are unchanged for every other piece. |
 | D18 | 2026-12-23 (L8): a Pi file whose only difference is a local line is not edited, so case (a) does not apply to it; it gets its lock row as a file that already renders (keepLocal). Cases (b) and (c) and every other difference keep their rules. |
 
+### 1.3 Amendment of 2026-12-24 (S27 Part B, owner answer L9)
+
+Dated 2026-12-24. The owner approved two rules for the live record. They amend S27 and the answer to question 20. Part A, the gate itself and every other row stay as they are.
+
+| id | amendment |
+|---|---|
+| S27 | 2026-12-24 (L9), who runs Part B: the owner runs it, or asks the assistant to operate the owner's terminal. The session is still a main session of the engine with its guard on. The record names who ran each row. A row the assistant ran holds `pass` only after the owner saw its result and confirmed it. No agent runs Part B or writes a `pass` without that request and that confirmation. |
+| S27 | 2026-12-24 (L9), unpublished guard package: the version under test cannot be on npm before its release. Part B may load a local copy of the engine's guard, byte-identical to the file the package ships, and the record says so. After the package is on npm and before the CLI tag, the published package is installed in a scratch project and must load the guard. If it does not, the CLI tag is not pushed. |
+
 ## 2. Design
 
 - **Recipe.** `agents.yaml` stays the agent list (fields unchanged, `tools` gains `spawn`); the body templates move to `.gabo/agents/<id>.md` as canonical prompts (S1). The `profile` workers share one canonical prompt as today, with the profile named in the thin file.
@@ -282,6 +291,7 @@ Owner lines recorded in this spec:
 | L6 | "perfecto lo agregaremos a este mismo intent" (English: "perfect, we will add it to this same intent"; places plan change #1524 inside intent 0047; it does not accept S20-S32, D14-D24, the amendments or questions 16-22; mode manual, 2026-12-22, relayed by the session that runs the 0047 wave) |
 | L7 | "tomo las propuestas" (English: "I take the proposals"; accepts the recommended answers of questions 16-22, given after L6; relayed by the session that runs the 0047 wave, 2026-12-22. The owner then merged the plan change PR #1541 into dev, which is the approval issue #1524 asks for) |
 | L8 | "el tema del modelo es local recuerda gabo no es para gentel-ai es para Pi, aqui casualdiad definimos los modelos usando genlte:profile para editar los modelos" (English: the model topic is local; remember gabo is not for that tool, it is for Pi; here we set the models with a profile tool). Owner answer on issue #1580, 2026-12-23, relayed by the coder session of task T1580 in mode auto. It amends S9, S16 and D6 as section 1.2 states; it does not accept or change the acceptance table. |
+| L9 | "si las apruebo" (English: "yes, I approve them"; accepts the two rules of section 1.3, asked by the wave assistant after the review of PR #1590; 2026-12-24). It amends S27 and question 20 only. |
 
 ## 7. Acceptance
 
