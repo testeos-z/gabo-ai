@@ -45,11 +45,14 @@ func opencodeBuilt(t *testing.T, version string) fstest.MapFS {
 }
 
 // opencodeBuiltModels is opencodeBuilt with the team layer of gabo.yaml: res,
-// when set, gives each agent file its model line (intent 0035 S4, T11),
-// through the same config.TeamModelSetting the skill's rule is written from.
+// when set, gives each agent file its resolved team model, written only where
+// the probe recorded no launch channel (intent 0047 S8, S14); the probe is
+// always written, recording that channel as missing.
 func opencodeBuiltModels(t *testing.T, version string, res *config.Resolution) fstest.MapFS {
 	t.Helper()
-	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n")}
+	// The probe that recorded no per-launch model channel for OpenCode: only
+	// then does a build write the team model into a file (intent 0047 S8, S14).
+	proj := fstest.MapFS{".gabo/VERSION": file(version + "\n"), ".gabo/engines.probe.json": probeJSON("opencode", "fail")}
 	files, err := skills.Files()
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +60,7 @@ func opencodeBuiltModels(t *testing.T, version string, res *config.Resolution) f
 	for _, f := range files {
 		proj[path.Join(CatalogDir, f.Path)] = &fstest.MapFile{Data: f.Data}
 	}
+	addPrompts(t, proj)
 	proj[".opencode/opencode.jsonc"] = file(withJSONKey(readTestdata(t, "opencode.jsonc"), "default_agent", assistantID))
 	spec, err := agentspec.Load(skills.Catalog())
 	if err != nil {
@@ -95,7 +99,13 @@ const opencodeWhere = ".agents/skills/<name>/SKILL.md"
 
 func runOpencode(t *testing.T, proj fs.FS, version string) Report {
 	t.Helper()
-	rep, err := NewUseCase(proj, configFiles{projectFile: readTestdata(t, "gabo.yaml")}, goodUser(),
+	return runOpencodeCfg(t, proj, readTestdata(t, "gabo.yaml"), version)
+}
+
+// runOpencodeCfg is runOpencode with the project config cfg.
+func runOpencodeCfg(t *testing.T, proj fs.FS, cfg string, version string) Report {
+	t.Helper()
+	rep, err := NewUseCase(proj, configFiles{projectFile: cfg}, goodUser(),
 		Settings{Version: version, Layers: layers(), Getenv: env("HOME", home), ReviewerDir: reviewerDir}).Run()
 	if err != nil {
 		t.Fatal(err)
@@ -283,8 +293,10 @@ func TestOpencodeBuiltAgentSkills(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			proj := opencodeBuilt(t, "1.2.3")
+			cfg := withSlots(readTestdata(t, "gabo.yaml"), skillSlots(t, proj, ".agents/skills"))
+			withLinks(t, func(id string, l []string) { setSkillsLine(t, proj, ".opencode/agents/"+id+".md", opencodeWhere, l) })
 			setSkillsLine(t, proj, ".opencode/agents/gabo-pm.md", opencodeWhere, tt.list)
-			wantSkillLines(t, runOpencode(t, proj, "1.2.3"), ".opencode/agents/gabo-pm.md", tt.want)
+			wantSkillLines(t, runOpencodeCfg(t, proj, cfg, "1.2.3"), ".opencode/agents/gabo-pm.md", tt.want)
 		})
 	}
 }
@@ -297,10 +309,12 @@ func TestOpencodeBuiltAgentSkillsIgnoreTheDirectory(t *testing.T) {
 		t.Run(where, func(t *testing.T) {
 			t.Parallel()
 			proj := opencodeBuilt(t, "1.2.3")
+			cfg := withSlots(readTestdata(t, "gabo.yaml"), skillSlots(t, proj, ".agents/skills"))
+			withLinks(t, func(id string, l []string) { setSkillsLine(t, proj, ".opencode/agents/"+id+".md", opencodeWhere, l) })
 			setSkillsLine(t, proj, ".opencode/agents/gabo-pm.md", where, pmSkills)
-			wantSkillLines(t, runOpencode(t, proj, "1.2.3"), ".opencode/agents/gabo-pm.md", nil)
+			wantSkillLines(t, runOpencodeCfg(t, proj, cfg, "1.2.3"), ".opencode/agents/gabo-pm.md", nil)
 			setSkillsLine(t, proj, ".opencode/agents/gabo-pm.md", where, missing)
-			wantSkillLines(t, runOpencode(t, proj, "1.2.3"), ".opencode/agents/gabo-pm.md",
+			wantSkillLines(t, runOpencodeCfg(t, proj, cfg, "1.2.3"), ".opencode/agents/gabo-pm.md",
 				[]string{"✗ agent gabo-pm (opencode): skill gabo-plan-reviewer missing"})
 		})
 	}

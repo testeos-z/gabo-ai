@@ -231,7 +231,7 @@ func TestMergeDeleteWithoutRepoAsksNothing(t *testing.T) {
 	}
 }
 
-// Through the command: the offer comes after the star and badge question and
+// Through the command: the offer comes after the star question and
 // reads the next line of the same input; --yes asks and writes nothing.
 func TestInitAsksMergeDeleteAfterTheStarQuestion(t *testing.T) {
 	for _, tc := range []struct {

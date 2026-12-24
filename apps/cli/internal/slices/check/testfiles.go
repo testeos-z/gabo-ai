@@ -17,7 +17,7 @@ import (
 // cannot be appended prints one line and the write still runs; a base that cannot
 // be read counts the file as not tracked, so nothing is recorded.
 func (u *UseCase) judgeTestFiles(paths []string, cfg config.Config, call WriteCall) string {
-	if !writeSession(call.AgentID, call.Engine) || cfg.Lock(config.LockTestFiles) == config.LockOff {
+	if !writeSession(call.AgentID, call.Engine, call.Session) || cfg.Lock(config.LockTestFiles) == config.LockOff {
 		return ""
 	}
 	if u.s.Base == nil || cfg.Repo.IntegrationBranch == "" {

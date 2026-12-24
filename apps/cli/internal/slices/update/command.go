@@ -13,18 +13,30 @@ func NewCommand(uc *UseCase) *cobra.Command {
 		Short: "Update gabo to the latest published release",
 		Long: "Find the latest published gabo release (tag apps/cli/vX.Y.Z). When it is newer than this\n" +
 			"binary, update gabo to it after you agree at a terminal: the release's checksums.txt must be\n" +
-			"minisign-signed by the key pinned in gabo and match the asset's SHA-256. Then run gabo init in\n" +
-			"each project. Otherwise print that gabo is up to date and change nothing. GABO_NO_SELF_UPDATE\n" +
-			"and CI skip the update, as they do for gabo init.",
+			"minisign-signed by the key pinned in gabo and match the asset's SHA-256. Then, in a gabo\n" +
+			"project (one with .gabo/VERSION or the project config), run the new gabo init there. Without\n" +
+			"a newer release, print that gabo is up to date and run gabo init there. A refused update\n" +
+			"(no terminal, CI, GABO_NO_SELF_UPDATE or a package manager) changes nothing and exits 1.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			out, err := uc.Run(cmd.Context())
-			for _, line := range out.Lines {
-				if _, werr := fmt.Fprintln(cmd.OutOrStdout(), line); werr != nil && err == nil {
-					err = werr
-				}
+			ctx := cmd.Context()
+			out, err := uc.Run(ctx)
+			err = printLines(cmd, out.Lines, err)
+			if err == nil && out.Restart {
+				restart, rerr := uc.Restart(ctx, out.Replaced)
+				err = printLines(cmd, restart.Lines, rerr)
 			}
 			return err
 		},
 	}
+}
+
+// printLines writes one line each and keeps the first error, the run's or a write's.
+func printLines(cmd *cobra.Command, lines []string, err error) error {
+	for _, line := range lines {
+		if _, werr := fmt.Fprintln(cmd.OutOrStdout(), line); werr != nil && err == nil {
+			err = werr
+		}
+	}
+	return err
 }

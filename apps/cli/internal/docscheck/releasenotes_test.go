@@ -212,9 +212,37 @@ func TestReleaseNotes0222NameTheMergedPRsAndStayADraft(t *testing.T) {
 		t.Fatal("CHANGELOG.md has no ## v0.22.2 section")
 	}
 	sec, _, _ := strings.Cut(rest, "\n## ")
-	for _, want := range []string{"#1441", "#1444", "#1446", "#1448", "#1447", "draft", "docs/releases/v0.22.2.md"} {
+	for _, want := range []string{"#1441", "#1444", "#1446", "#1448", "#1447", "Published 2026-12-19", "docs/releases/v0.22.2.md"} {
 		if !strings.Contains(sec, want) {
 			t.Errorf("CHANGELOG.md ## v0.22.2: missing %q", want)
+		}
+	}
+}
+
+// Release 0.30.0: the notes and the CHANGELOG section name both intents and the
+// upgrade step, and stay a draft for management review.
+func TestReleaseNotes0300NameBothIntentsAndStayADraft(t *testing.T) {
+	t.Parallel()
+	const note = "docs/releases/v0.30.0.md"
+	body := read(t, note)
+	for _, want := range []string{"0.22.2", "intent 0046", "intent 0047", "gabo init --replace-prelock", ".gabo/agents.lock", "gabo status", "## Rollback", "#1516", "#1517", "#1534", "#1564", "draft", "owner review", "management"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s: missing %q", note, want)
+		}
+	}
+	for _, banned := range []string{"AI Act", "low risk"} {
+		if strings.Contains(body, banned) {
+			t.Errorf("%s: makes a claim %q that management must not see", note, banned)
+		}
+	}
+	_, rest, ok := strings.Cut(read(t, "CHANGELOG.md"), "## v0.30.0 ")
+	if !ok {
+		t.Fatal("CHANGELOG.md has no ## v0.30.0 section")
+	}
+	sec, _, _ := strings.Cut(rest, "\n## ")
+	for _, want := range []string{"intent 0046", "intent 0047", "gabo init --replace-prelock", "draft", "docs/releases/v0.30.0.md"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("CHANGELOG.md ## v0.30.0: missing %q", want)
 		}
 	}
 }

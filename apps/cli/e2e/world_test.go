@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
 
@@ -175,7 +176,8 @@ func (w *world) sample() {
 	w.git(w.main, "init", "-q", "-b", "dev")
 	// gabo.yaml first: init writes the engine files of runtimes.assistant.
 	w.write("gabo.yaml", sampleConfig)
-	w.run(w.main, nil, w.bin, "init")
+	// CI=1: init opens no badge pull request, whatever gh is on PATH (#1584).
+	w.run(w.main, w.env("CI=1"), w.bin, "init")
 	w.write(".gabo/runtimes/gabo-runtime-claude/SKILL.md",
 		"---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\n")
 	spec, err := agentspec.Load(skills.Catalog())
@@ -186,7 +188,7 @@ func (w *world) sample() {
 		// The agent file lists its spec skills and the fixed-name links its
 		// template names (gabo check compares both).
 		listed := slices.Clone(a.Skills)
-		tmpl, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, a.Template))
+		tmpl, err := fs.ReadFile(agents.FS(), a.Prompt())
 		w.must(err)
 		for _, m := range templateSlotRE.FindAllStringSubmatch(string(tmpl), -1) {
 			link := "gabo-methodology"

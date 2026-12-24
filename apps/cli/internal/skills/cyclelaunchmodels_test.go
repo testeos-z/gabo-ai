@@ -9,17 +9,18 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 )
 
-// Intent 0035 S5, D3, D8, A1 (plan T14): the cycle applies a user-layer model
-// at launch through the per-launch channel of the session engine and never
-// touches the committed agent file. Every channel is pinned by the skill text;
-// the engine rows come from the native-key table of config.NativeKeysFor.
+// Intent 0035 S5, D3, D8, A1 (plan T14) and intent 0047 S7, D5 (plan T19): the
+// cycle resolves the model of every launch with `gabo models resolve` and
+// passes its value through the engine's launch channel. The committed agent
+// file is never touched. The engine rows come from the native-key table of
+// config.NativeKeysFor.
 
-// launchChannels maps each engine to the sentences the skill pins for it.
+// launchChannels maps each engine to the sentences the reference pins for it.
 var launchChannels = map[string][]string{
 	"claude": {
 		"the Agent tool `model` parameter, alias only",
 		"the Agent tool `effort` parameter",
-		"a full model ID is not applied: the launch uses the team value and prints one warning",
+		"a full model ID is not applied: `gabo models resolve` prints `not applied: claude launches take aliases only, not <model>`",
 	},
 	"codex": {
 		"`codex exec -m <model>`",
@@ -34,39 +35,71 @@ var launchChannels = map[string][]string{
 	},
 	"pi": {
 		"Pi has no per-launch model channel",
-		"not applied: set it in your Pi profile",
+		"`not applied: pi has no per-launch model channel`",
 	},
 }
 
-func TestCycleLaunchAppliesUserModelsThroughTheEngineChannel(t *testing.T) {
+// The cycle skill resolves every launch before it runs; the reference says
+// what each printed line means.
+func TestCycleLaunchResolvesTheModelBeforeEveryLaunch(t *testing.T) {
 	t.Parallel()
+	skill := readCatalog(t, "gabo-cycle/SKILL.md")
+	requireIn(t, "gabo-cycle SKILL.md", skill, []string{
+		"## Launch Models (intent 0035 S5, D3, D8, A1; intent 0047 S7, D5)",
+		"Before every launch, run `gabo models resolve <id> --engine <e> [--tier <t>]` from the main checkout",
+		"a resumed or replacement coder alike",
+		"Use `--tier` only when the owner picks a tier for that launch",
+		"Neither skill reads the models of `gabo.yaml` itself",
+		"Load `references/launch-models.md`",
+	})
+
 	doc := readCatalog(t, "gabo-cycle/references/launch-models.md")
-	requireIn(t, "gabo-cycle", doc, []string{
-		"## Launch Models (intent 0035 S5, D3, D8, A1)",
+	requireIn(t, "gabo-cycle launch-models.md", doc, []string{
+		"## Launch Models (intent 0035 S5, D3, D8, A1; intent 0047 S7, D5)",
 		// D3: team value in the file, user value at launch.
 		"A user-layer model never changes a committed agent file",
 		"the agent file still carries the team value",
-		// Where the values come from.
-		"`gabo config show models.<engine>.coder`, `gabo config show effort.<engine>.coder` and `gabo config show provider.<engine>.coder`",
+		// The four printed shapes of `gabo models resolve`.
+		"`<model> launch`",
+		"`<model> file`",
+		"`session`",
+		"`not applied: <reason>`",
+		"launch with no override",
+		// The resolver reads the model; effort and provider stay on config show.
+		"`gabo config show effort.<engine>.coder` and `gabo config show provider.<engine>.coder`",
 		"run from the main checkout",
-		"A value whose source is `local` or `user` is a user value",
-		// Fallback shape: one warning naming key, engine and reason.
-		"`warning: <key> on <engine>: <reason>`",
-		"naming the key, the engine and the reason",
-		"no per-launch model channel",
-		"not applied at launch: alias only",
-		"not applied at launch: subagent-mode agent",
+		// Ledger: every not applied line is recorded.
+		"record each `not applied: <reason>` line in the task's ledger entry",
 		// D8: no name validation, a refused model stops the task.
 		"stops that task as BLOCKED with the engine's error text on its ledger line",
 		"tries no other model",
 	})
+	if strings.Contains(doc, "config show models.") {
+		t.Error("gabo-cycle launch-models.md still reads models with `gabo config show models.`; the resolver reads them (intent 0047 S7)")
+	}
 	for engine, want := range launchChannels {
 		requireIn(t, "gabo-cycle ("+engine+")", doc, want)
 	}
 }
 
-// The skill covers exactly the engines of the native-key table: an engine with
-// a launch channel there has a pinned channel here, and one without has none.
+// The three copies of the cycle skill stay identical (catalog, .gabo, codex).
+func TestCycleSkillCopiesIdentical(t *testing.T) {
+	t.Parallel()
+	catalog := readCatalog(t, "gabo-cycle/SKILL.md")
+	for _, p := range []string{".gabo/skills/gabo-cycle/SKILL.md", "plugins/codex/skills/gabo-cycle/SKILL.md"} {
+		b, err := os.ReadFile(filepath.Join(repoRoot, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(b) != catalog {
+			t.Errorf("%s differs from the catalog gabo-cycle/SKILL.md", p)
+		}
+	}
+}
+
+// The cycle skill covers exactly the engines of the native-key table: an
+// engine with a launch channel there has a pinned channel here, and one without
+// has none.
 func TestCycleLaunchChannelsMatchTheNativeKeyTable(t *testing.T) {
 	t.Parallel()
 	doc := readCatalog(t, "gabo-cycle/references/launch-models.md")
@@ -85,20 +118,5 @@ func TestCycleLaunchChannelsMatchTheNativeKeyTable(t *testing.T) {
 	}
 	if !strings.Contains(doc, "An engine without a channel launches on the team value") {
 		t.Error("gabo-cycle: missing the no-channel fallback rule")
-	}
-}
-
-// The three copies of the cycle skill stay identical (catalog, .gabo, codex).
-func TestCycleSkillCopiesIdentical(t *testing.T) {
-	t.Parallel()
-	catalog := readCatalog(t, "gabo-cycle/SKILL.md")
-	for _, p := range []string{".gabo/skills/gabo-cycle/SKILL.md", "plugins/codex/skills/gabo-cycle/SKILL.md"} {
-		b, err := os.ReadFile(filepath.Join(repoRoot, p))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(b) != catalog {
-			t.Errorf("%s differs from the catalog gabo-cycle/SKILL.md", p)
-		}
 	}
 }

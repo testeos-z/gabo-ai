@@ -16,7 +16,7 @@ func profileRow(profile string, tools []string) []string {
 		"    tools: [" + strings.Join(tools, ", ") + "]",
 		"    launched_by: main-session",
 		"    profile: " + profile,
-		"    template: agents/gabo-worker-profile.md",
+		"    template: gabo-worker-profile.md",
 	}
 }
 

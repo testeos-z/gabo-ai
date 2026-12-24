@@ -117,6 +117,11 @@ case "${CLAUDE_MODE:-pass}" in
   drift) result $'Blocking issues found.\n\n1. [security] Important: apps/cli/main.go:3 leak\n- [bugs] Nit: apps/cli/main.go:4 naming' ;;
   nitcont) result "No blocking issues found."$'\n\n'"$(for i in 1 2 3 4 5 6; do printf -- '- [bugs] Nit: apps/cli/main.go:%d naming\n  continuation of nit %d\n' "$i" "$i"; done)" ;;
   imp_clean) result $'No blocking issues found.\n\n- [security] Important: apps/cli/main.go:3 secret in log' ;;
+  dashless) result $'Blocking issues found.\n\n[bugs] Important: apps/cli/main.go:3 nil dereference' ;;
+  dashless_space) result $'Blocking issues found.\n\n   [bugs] Important: apps/cli/main.go:3 nil dereference' ;;
+  imp_clean_dashless) result $'No blocking issues found.\n\n  [security] Important: apps/cli/main.go:3 secret in log' ;;
+  dashless_nit) result $'No blocking issues found.\n\n[compliance] Nit: apps/cli/main.go:3 naming' ;;
+  unrecognized) result $'Blocking issues found.\n\napps/cli/main.go:3 nil dereference here, no tag at all\n<!-- gbai-reviewer-bot sha=0000000000000000000000000000000000000000 -->' ;;
   loosened) result $'Blocking issues found.\n\n- [bugs] Important: apps/cli/main_test.go:6 loosened test TestMain: the second assertion was removed without a stated reason' ;;
   qa_pass) result $'No blocking issues found.\n\n[qa] S1: pass `gabo check` exit 0\n[qa] S2: pass `gabo version` exit 0\n[qa] S3: pass\n[qa] neighbor 1 (gabo version): pass `gabo version` exit 0\n[qa] neighbor 2 (gabo check): pass' ;;
   qa_exit1) result $'No blocking issues found.\n\n[qa] S1: pass `gabo check` exit 1' ;;
@@ -263,6 +268,7 @@ case "${1:-}" in
     fi
     [[ "${GABO_UPGRADE_PR:-}" != 1 ]] || echo "upgrade PR: only config validated, human merge required"
     echo "ok: $args" ;;
+  reviewer) [[ "${2:-}" == plan && -f "$FIXTURE/plan.json" ]] || { echo "unexpected gabo call: $args" >&2; exit 3; }; cat "$FIXTURE/plan.json" ;;
   *) echo "unexpected gabo call: $args" >&2; exit 3 ;;
 esac
 GABO
@@ -304,6 +310,8 @@ go -C apps/cli test ./...}"
     echo "# fixture config"
     echo "version: 1"
     echo "mode: auto"
+    # The real gabo binary of the worker profile tests validates this file.
+    [[ -z "${O_WORKERS:-}" ]] || echo "parallelism: 3"
     echo
     echo "repo:"
     echo "  name: ${O_REPO:-example-org/example-repo}"
@@ -328,6 +336,7 @@ go -C apps/cli test ./...}"
     done <<<"$checks"
     echo "  auto_merge: ${O_AUTO_MERGE:-false} # owner note"
     echo "  human_only_paths: [.github/, AGENTS.md, CLAUDE.md, gabo.yaml, .claude/]"
+    [[ -z "${O_PROFILES:-}" ]] || printf '  profiles:\n    - name: docs\n      paths: ["docs/**"]\n      checks: []\n'
     [[ -z "${O_PI_ENV:-}" ]] || echo "  pi_credential_env: $O_PI_ENV"
     if [[ -n "${O_CHECK_ENV:-}" ]]; then
       echo "  check_env:"
@@ -357,6 +366,13 @@ go -C apps/cli test ./...}"
 #            docs/product/spec.md (the dev copies must still rule the review)
 #   session  apps/cli/main.go plus a gabo.yaml with runtimes.reviewer: session
 #            and runtimes.assistant: [claude, pi, codex, opencode]
+# docsproduct: the head adds only docs/product/plan-notes.md (S18 fixture). O_CHECK_SCRIPT=1
+# puts an executable .gabo/review/checks/check-links on the base; docsproduct
+# then also edits that script on the head (S5).
+# O_PROFILES=1 gives the base gabo.yaml one review.profiles entry, docs.
+# O_WORKERS=1 gives the base the worker profile design (review type
+# gabo-review-design); O_WORKERS=head also changes that type to
+# gabo-review-e2e on a docsproduct head (the base copy must rule).
 # The base holds REVIEW.md and docs/product/spec.md unless O_NO_POLICY is set.
 # Sets BASE_SHA, DEV_SHA, HEAD_SHA, MERGE_SHA.
 make_origin() {
@@ -379,7 +395,20 @@ make_origin() {
     mkdir -p "$src/tests" && echo "echo run" >"$src/tests/run.sh"
   fi
   write_yaml "$src/gabo.yaml"
+  if [[ -n "${O_CHECK_SCRIPT:-}" ]]; then
+    mkdir -p "$src/.gabo/review/checks"
+    printf '#!/usr/bin/env bash
+echo "script-check base args=$*"
+' >"$src/.gabo/review/checks/check-links"
+    chmod 755 "$src/.gabo/review/checks/check-links"
+  fi
   printf -- '---\nname: gabo-coder\n---\nCoder rules.\n' >"$src/.gabo/skills/gabo-coder/SKILL.md"
+  if [[ -n "${O_WORKERS:-}" ]]; then
+    mkdir -p "$src/.gabo/skills/gabo-agent-templates" "$src/.gabo/skills/gabo-profile-design"
+    printf 'agents:\n  - id: gabo-worker-design\n    skills: [gabo-profile-design]\n    profile: design\n' \
+      >"$src/.gabo/skills/gabo-agent-templates/agents.yaml"
+    echo "Review type: gabo-review-design" >"$src/.gabo/skills/gabo-profile-design/SKILL.md"
+  fi
   printf -- '---\nname: gabo-runtime-claude\nmetadata:\n  agent_dir: .claude/agents\n---\nRuntime.\n' \
     >"$src/.gabo/skills/gabo-runtime-claude/SKILL.md"
   printf -- '---\nname: gabo-coder\n---\ngabo-version: 0.4.0\n' >"$src/.claude/agents/gabo-coder.md"
@@ -391,6 +420,13 @@ make_origin() {
   case "${O_PR:-code}" in
     code) printf 'package main\n\nfunc main() {}\n' >"$src/apps/cli/main.go" ;;
     docs) mkdir -p "$src/docs" && echo "# Notes" >"$src/docs/notes.md" ;;
+    docsproduct)
+      mkdir -p "$src/docs/product" && echo "# Plan notes" >"$src/docs/product/plan-notes.md"
+      [[ "${O_WORKERS:-}" != head ]] || echo "Review type: gabo-review-e2e" >"$src/.gabo/skills/gabo-profile-design/SKILL.md"
+      [[ -z "${O_CHECK_SCRIPT:-}" ]] || printf '#!/usr/bin/env bash
+echo "script-check pr args=$*"
+' >"$src/.gabo/review/checks/check-links"
+      ;;
     skills) echo "Edited coder rules." >>"$src/.gabo/skills/gabo-coder/SKILL.md" ;;
     upgrade)
       echo "${O_HEAD_STAMP:-9.9.9}" >"$src/.gabo/VERSION"

@@ -26,6 +26,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
 
 // Project-relative locations (TRD 9.4).
@@ -100,6 +101,9 @@ type Settings struct {
 	// (GABO_TASK, GABO_ENGINE).
 	Task   string
 	Engine string
+	// Session is the session the engine declares for the call (GABO_SESSION):
+	// "main" only from an OpenCode main session, anything else is a coder's.
+	Session string
 	// Base reads whether a test file is tracked at the worktree's base commit
 	// (intent 0028 D6); nil reads nothing, so no test file is recorded.
 	Base BaseTracker
@@ -115,6 +119,13 @@ type Settings struct {
 type Report struct {
 	Lines  []string
 	Failed bool
+	// Findings holds one record per failure or warning in Lines, in the same
+	// order (intent 0047 S20, D16). Lines stays the printed output.
+	Findings []Finding
+	// Judged is true when the agents, links, settings and main session were
+	// judged, which needs a valid project config (intent 0047 S20). Without
+	// one they are not judged, and gabo status reads their cells as not judged.
+	Judged bool
 }
 
 // UseCase runs the checks. It only reads.
@@ -123,6 +134,12 @@ type UseCase struct {
 	config  config.Reader
 	user    UserFS
 	s       Settings
+	// locked holds the files a row of .gabo/agents.lock covers (intent 0047
+	// S12): their stamps are not compared and they are not pre-lock files.
+	locked map[string]bool
+	// lockedAgents holds "<engine> <agent id>" of each lock row (S16): an agent
+	// with a row and no file is the lock guard's finding, not checkAgents'.
+	lockedAgents map[string]bool
 }
 
 // NewUseCase wires the use case: project is rooted at the project directory
@@ -151,8 +168,15 @@ func (u *UseCase) Run() (Report, error) {
 	}
 	stamp, hasStamp := u.checkStamp(&r)
 	u.checkCatalogCopies(&r, stamp, hasStamp)
+	rows, present := u.readLock(&r)
+	u.locked = lockedPaths(rows)
+	u.lockedAgents = lockedAgents(rows)
 	if ok {
+		r.Judged = true
 		if err := u.checkAgents(&r, res, stamp, hasStamp); err != nil {
+			return Report{}, err
+		}
+		if err := u.checkLock(&r, cfg, rows, present); err != nil {
 			return Report{}, err
 		}
 		u.checkModelKeys(&r, res)
@@ -188,12 +212,31 @@ func (u *UseCase) Run() (Report, error) {
 	return r, nil
 }
 
-func (r *Report) fail(lines ...string) {
+func (r *Report) fail(lines ...string) { r.failAt(Finding{}, lines...) }
+
+// failAt records a failure that judges the engine and piece of f; lines[0] is
+// its text and its "next:" line, if any, is its next step.
+func (r *Report) failAt(f Finding, lines ...string) {
 	r.Failed = true
 	r.Lines = append(r.Lines, lines...)
+	if len(lines) == 0 {
+		return
+	}
+	f.Result = "fail"
+	f.Text = lines[0]
+	f.Next = nextOf(lines[0], lines[1:])
+	r.Findings = append(r.Findings, f)
 }
 
-func (r *Report) warn(line string) { r.Lines = append(r.Lines, "! "+line) }
+func (r *Report) warn(line string) { r.warnAt(Finding{}, line) }
+
+// warnAt records a warning that judges the engine and piece of f.
+func (r *Report) warnAt(f Finding, line string) {
+	r.Lines = append(r.Lines, "! "+line)
+	f.Result = "warn"
+	f.Text = "! " + line
+	r.Findings = append(r.Findings, f)
+}
 
 // checkFormer fails for each config location still under its name from
 // before the gabo-ai rename, with the rename to make, once per location. It
@@ -269,6 +312,10 @@ func (u *UseCase) checkConfig(r *Report) (config.Resolution, bool, error) {
 	if err != nil {
 		return config.Resolution{}, false, err
 	}
+	if err := u.checkProfileScripts(r, projectPath, res.Config); err != nil {
+		return config.Resolution{}, false, err
+	}
+	checkProfilesSet(r, res.Config)
 	if err := u.checkProjectLimits(r, projectPath); err != nil {
 		return config.Resolution{}, false, err
 	}
@@ -355,6 +402,12 @@ func (u *UseCase) checkStamp(r *Report) (string, bool) {
 // (checkAgentEngine).
 func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, hasStamp bool) error {
 	cfg := res.Config
+	// Only an OpenCode model depends on the probe (intent 0047 S8): a project
+	// without OpenCode never reads it, so a malformed probe file cannot fail it.
+	var probe engineconfig.Results
+	if slices.Contains(runtimesOf(cfg), "opencode") {
+		probe = u.readProbe(r)
+	}
 	checkVersionsComparable(r, hasStamp)
 	catalog, err := fs.Sub(u.project, CatalogDir)
 	if err != nil {
@@ -364,6 +417,16 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 	if err != nil {
 		r.fail("✗ agent spec: "+err.Error(), "next: run gabo init to restore the catalog, then rerun gabo check")
 		return nil
+	}
+	u.checkPrompts(r, spec)
+	// models.agents names agents.yaml ids (intent 0047 S5); config cannot
+	// check them alone, the catalog is not config.
+	ids := spec.IDs()
+	if spec.MainSession != nil {
+		ids = append(ids, spec.MainSession.ID)
+	}
+	for _, e := range cfg.Models.AgentErrors(ids) {
+		r.fail("✗ "+e.Error(), "next: fix or remove the key in the config file that sets it")
 	}
 	var checked []string
 	for _, rt := range runtimesOf(cfg) {
@@ -382,12 +445,20 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 			}
 			names := files[id]
 			if len(names) == 0 {
-				r.fail("✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)
+				// A locked agent with no file is judged once, by the lock guard
+				// (lock row but no file), so one missing file is one finding.
+				if !u.lockedAgents[rt+" "+id] {
+					r.failAt(Finding{Engine: rt, Class: "missing"}, "✗ agent "+id+" missing", fmt.Sprintf("why: no file named %s in %s (runtime %s)", id, dir, rt), NextBuildAgent)
+				}
 				continue
 			}
 			for _, name := range names {
-				if err := u.checkAgentVersion(r, id, rt, path.Join(dir, name), stamp, hasStamp); err != nil {
-					return err
+				// The stamp rule is for files built before the lock (S12); a
+				// locked file has no stamp and its hash is checked by checkLock.
+				if file := path.Join(dir, name); !u.locked[file] {
+					if err := u.checkAgentVersion(r, id, rt, file, stamp, hasStamp); err != nil {
+						return err
+					}
 				}
 				if err := u.checkAgentSkills(r, cfg, rt, spec, id, path.Join(dir, name)); err != nil {
 					return err
@@ -396,7 +467,7 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
 					return err
 				}
-				if err := u.checkAgentModel(r, res, rt, id, path.Join(dir, name)); err != nil {
+				if err := u.checkAgentModel(r, res, probe, rt, id, path.Join(dir, name)); err != nil {
 					return err
 				}
 			}
@@ -407,11 +478,17 @@ func (u *UseCase) checkAgents(r *Report, res config.Resolution, stamp string, ha
 				if err := u.checkAgentEngine(r, rt, path.Join(dir, name)); err != nil {
 					return err
 				}
+				if err := u.checkAgentModel(r, res, probe, rt, m.ID, path.Join(dir, name)); err != nil {
+					return err
+				}
 			}
 		}
 		if err := u.checkFormerAgents(r, dir, files, spec); err != nil {
 			return err
 		}
+	}
+	if slices.Contains(runtimesOf(cfg), "pi") {
+		return u.checkPiSubagents(r, res, spec.IDs())
 	}
 	return nil
 }

@@ -24,8 +24,8 @@ const (
 	formFrontmatter = "frontmatter"
 	// formTOML reads a top-level TOML string under <key>.
 	formTOML = "toml"
-	// formLine reads the first line whose trimmed text starts with <prefix>,
-	// also inside a TOML multi-line string.
+	// formLine reads the value after the first <prefix> of the first line that
+	// holds it, also inside a TOML multi-line string.
 	formLine = "line"
 )
 
@@ -132,11 +132,12 @@ func tomlString(b []byte, key string) string {
 	return s
 }
 
-// lineAfter returns the text after prefix on the first line whose trimmed
-// text starts with prefix.
+// lineAfter returns the text after the first occurrence of prefix on the first
+// line that holds it. The prefix may sit mid-line: the renderer ends a pointer
+// line with the skills part (intent 0047 S3), so the list runs to the line's end.
 func lineAfter(b []byte, prefix string) (string, bool) {
 	for line := range strings.SplitSeq(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
-		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), prefix); ok {
+		if _, rest, ok := strings.Cut(line, prefix); ok {
 			return rest, true
 		}
 	}
@@ -202,7 +203,7 @@ func (u *UseCase) checkAgentEngine(r *Report, rt, file string) error {
 		return fmt.Errorf("read %s: %w", file, err)
 	}
 	if v := builtFor(b); v != "" && v != rt {
-		r.fail(fmt.Sprintf("✗ %s: built for %s, not %s", file, v, rt), NextRebuild)
+		r.failAt(Finding{Engine: rt, Piece: file, Class: "invalid"}, fmt.Sprintf("✗ %s: built for %s, not %s", file, v, rt), NextRebuild)
 	}
 	return nil
 }

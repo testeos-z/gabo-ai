@@ -17,7 +17,7 @@ var want = []string{
 	"gabo-adapter-writer", "gabo-agent-host-local", "gabo-agent-host-railway-orca", "gabo-agent-templates", "gabo-assistant", "gabo-coder", "gabo-config-writer", "gabo-contract-agent-host", "gabo-contract-direct-sessions",
 	"gabo-contract-memory", "gabo-contract-methodology", "gabo-contract-notifications",
 	"gabo-contract-repository-host", "gabo-contract-reviewer-placement", "gabo-contract-tasks", "gabo-cycle", "gabo-db-master", "gabo-dev-lead",
-	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-profile-design", "gabo-profile-docs", "gabo-profile-math", "gabo-review-design", "gabo-review-e2e", "gabo-review-rubric", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-standards", "gabo-status", "gabo-status-task", "gabo-status-wave",
+	"gabo-direct-sessions-orca", "gabo-doc-guide", "gabo-eval-runner", "gabo-frontend", "gabo-plan-reviewer", "gabo-pm", "gabo-profile-design", "gabo-profile-docs", "gabo-profile-math", "gabo-review-design", "gabo-review-e2e", "gabo-review-rubric", "gabo-reviewer-config", "gabo-reviewer-notes", "gabo-reviewer-placement-local", "gabo-runtime-builder", "gabo-runtime-claude", "gabo-runtime-codex", "gabo-runtime-opencode", "gabo-runtime-pi", "gabo-setup", "gabo-standards", "gabo-status", "gabo-status-setting", "gabo-status-task", "gabo-status-wave",
 	"gabo-wave-report", "gabo-workers",
 }
 

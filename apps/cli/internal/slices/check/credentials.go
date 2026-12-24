@@ -26,7 +26,7 @@ const envExample = ".env.example"
 // coder session, an off lock judges nothing, and each violating path is one
 // record and one Explain block. It returns the exit code and the text to print.
 func (u *UseCase) judgeCredentials(paths []string, cfg config.Config, call WriteCall) (int, string) {
-	if !writeSession(call.AgentID, call.Engine) || cfg.Lock(config.LockCredentials) == config.LockOff {
+	if !writeSession(call.AgentID, call.Engine, call.Session) || cfg.Lock(config.LockCredentials) == config.LockOff {
 		return 0, ""
 	}
 	exit := 0

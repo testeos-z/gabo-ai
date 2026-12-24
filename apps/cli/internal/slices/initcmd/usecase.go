@@ -4,6 +4,7 @@
 package initcmd
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	skillcatalog "github.com/testeos-z/gabo-ai/apps/cli/internal/catalog"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/engineconfig"
 )
@@ -41,6 +43,18 @@ type Settings struct {
 	// Pi is the subagent-package probe of the Pi section; nil means no
 	// package is found (intent 0016 S2).
 	Pi PiProbe
+	// Prompts are the canonical agent prompts (intent 0047 S1, D11), paths
+	// relative to agentspec.PromptsDir; the catalog copy installs them there.
+	Prompts []File
+	// Agents renders the agent files before the engine step and migrates them
+	// with agents.lock (intent 0047 S15); nil skips it.
+	Agents *Agents
+	// Links writes the user-level reviewer links (intent 0047 S23 c); nil
+	// skips the step. ReviewerDir is the target of each link and Getenv
+	// expands the declared link path (HOME, CLAUDE_CONFIG_DIR).
+	Links       UserLinks
+	ReviewerDir string
+	Getenv      func(string) string
 }
 
 // Output is the human-readable report.
@@ -108,8 +122,21 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 			}
 			return u.withEngines([]string{
 				"catalog refreshed " + bin.String() + ": content differs from the embedded catalog",
-				"next: ask your agent to rebuild the agents, then run gabo check",
+				"next: run gabo check",
 			}, hasConfig, bin)
+		}
+		current, err := u.promptsCurrent()
+		if err != nil {
+			return Output{}, err
+		}
+		if !current {
+			if err := u.checkOwnPaths(); err != nil {
+				return Output{}, err
+			}
+			if err := u.copyPrompts(); err != nil {
+				return Output{}, err
+			}
+			return u.withEngines([]string{PromptsRestoredLine}, hasConfig, bin)
 		}
 		return u.withEngines([]string{"catalog is current (" + bin.String() + "); nothing changed"}, hasConfig, bin)
 	case hasStamp && cur.compare(bin) > 0:
@@ -125,7 +152,7 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 	}
 	return u.withEngines([]string{
 		"catalog updated " + old + " → " + bin.String(),
-		"next: ask your agent to rebuild the agents, then run gabo check",
+		"next: run gabo check",
 	}, hasConfig, bin)
 }
 
@@ -135,6 +162,7 @@ func (u *UseCase) Run(context.Context) (Output, error) {
 // no-gabo.yaml line) nothing is added. gabo.yaml is only read. A ✗ line
 // returns ErrEngineFailures after the report.
 func (u *UseCase) withEngines(lines []string, hasConfig bool, bin version) (Output, error) {
+	// The agent step runs before the engine step (intent 0047 S15); see agentStep.
 	if !hasConfig {
 		return Output{Lines: lines}, nil
 	}
@@ -147,9 +175,16 @@ func (u *UseCase) withEngines(lines []string, hasConfig bool, bin version) (Outp
 		line := engineconfig.FailurePrefix + " " + ConfigFile + ": " + err.Error() + "; fix it and run gabo init again"
 		return Output{Lines: append(lines, line)}, ErrEngineFailures
 	}
+	ag := u.agentStep(bin.String())
+	lines = append(lines, ag.Lines...)
 	report := u.engineStep(set, assistant, configMode(b), bin.String())
 	lines = append(lines, strings.Split(strings.TrimSuffix(report.Render(), "\n"), "\n")...)
-	if report.Failed() {
+	links, linksFailed := u.reviewerLinkStep(set)
+	lines = append(lines, links...)
+	if ag.Kept > 0 {
+		lines = append(lines, keptLine(ag.Kept))
+	}
+	if ag.Failed || ag.Blocked || report.Failed() || linksFailed {
 		return Output{Lines: lines}, ErrEngineFailures
 	}
 	return Output{Lines: lines}, nil
@@ -179,6 +214,9 @@ func (u *UseCase) copyCatalog(v version) error {
 	dir := u.path(CatalogDir)
 	owned, rows, err := u.ownerCopies(dir)
 	if err != nil {
+		return err
+	}
+	if err := u.copyPrompts(); err != nil {
 		return err
 	}
 	if err := u.store.RemoveAll(dir); err != nil {
@@ -231,8 +269,57 @@ func (u *UseCase) ownerCopies(dir string) ([]File, []byte, error) {
 	return owned, skillcatalog.OwnerRows(old[skillcatalog.AgentsFile], builtIn), nil
 }
 
-// contentHash is the digest of the embedded catalog (see digest).
-func (u *UseCase) contentHash() string { return digest(u.files) }
+// copyPrompts replaces agentspec.PromptsDir with the canonical prompts.
+func (u *UseCase) copyPrompts() error {
+	dir := u.path(agentspec.PromptsDir)
+	if err := u.store.RemoveAll(dir); err != nil {
+		return fmt.Errorf("remove %s: %w", dir, err)
+	}
+	for _, f := range u.s.Prompts {
+		target := filepath.Join(dir, filepath.FromSlash(f.Path))
+		if err := u.store.WriteFile(target, f.Data); err != nil {
+			return fmt.Errorf("write %s: %w", target, err)
+		}
+	}
+	return nil
+}
+
+// PromptsRestoredLine reports that init rewrote agentspec.PromptsDir because
+// it differed from the embedded canonical prompts while the catalog was current.
+const PromptsRestoredLine = "canonical prompts restored in " + agentspec.PromptsDir
+
+// promptsCurrent reports whether agentspec.PromptsDir holds exactly the
+// embedded canonical prompts: no file missing, changed or extra.
+func (u *UseCase) promptsCurrent() (bool, error) {
+	dir := u.path(agentspec.PromptsDir)
+	have, err := u.store.ReadTree(dir)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", dir, err)
+	}
+	if len(have) != len(u.s.Prompts) {
+		return false, nil
+	}
+	for _, f := range u.s.Prompts {
+		if b, ok := have[f.Path]; !ok || !bytes.Equal(b, f.Data) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// promptsKey prefixes the canonical prompts in the content hash; no catalog
+// skill path starts with it.
+const promptsKey = "../agents/"
+
+// contentHash is the digest of the embedded catalog and the canonical prompts
+// (see digest).
+func (u *UseCase) contentHash() string {
+	files := slices.Clone(u.files)
+	for _, f := range u.s.Prompts {
+		files = append(files, File{Path: promptsKey + f.Path, Data: f.Data})
+	}
+	return digest(files)
+}
 
 // digest is the content digest of a set of files (catalog.Digest): the catalog
 // (HashFile) and the user-level reviewer (ReviewerHashFile) stamp it, and the check
@@ -252,13 +339,14 @@ func (u *UseCase) sameContent() (bool, error) {
 	return strings.TrimSpace(string(b)) == u.contentHash(), nil
 }
 
-// checkOwnPaths refuses a .gabo, .gabo/skills or stamp that is a symlink or of
-// the wrong kind, so removing and writing never leave the project.
+// checkOwnPaths refuses a .gabo, .gabo/skills, .gabo/agents (the canonical
+// prompts), stamp or content hash that is a symlink or of the wrong kind, so
+// removing and writing never leave the project.
 func (u *UseCase) checkOwnPaths() error {
 	for _, p := range []struct {
 		rel, kind string
 		dir       bool
-	}{{".gabo", "directory", true}, {CatalogDir, "directory", true}, {StampFile, "regular file", false}, {HashFile, "regular file", false}} {
+	}{{".gabo", "directory", true}, {CatalogDir, "directory", true}, {agentspec.PromptsDir, "directory", true}, {StampFile, "regular file", false}, {HashFile, "regular file", false}} {
 		mode, err := u.store.Lstat(u.path(p.rel))
 		switch {
 		case errors.Is(err, fs.ErrNotExist):

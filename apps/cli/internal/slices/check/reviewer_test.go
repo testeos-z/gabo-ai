@@ -66,8 +66,8 @@ func TestReviewerRuleSkipsUndeclaredEngines(t *testing.T) {
 func TestReviewerInAgentSkillsFails(t *testing.T) {
 	t.Parallel()
 	p := with(linkedProject(), map[string]string{
-		".claude/agents/alpha.md": "---\nname: alpha\nskills:\n  - sk-a\n  - sk-b\n  - gabo-reviewer\ngabo-version: 1.2.3\n---\nbody\n",
-		".claude/agents/mine.md":  "---\nname: mine\nskills: [gabo-reviewer]\n---\nbody\n",
+		".claude/agents/alpha.md": "---\nname: alpha\nmodel: inherit\nskills:\n  - sk-a\n  - sk-b\n  - gabo-reviewer\ngabo-version: 1.2.3\n---\nbody\n",
+		".claude/agents/mine.md":  "---\nname: mine\nmodel: inherit\nskills: [gabo-reviewer]\n---\nbody\n",
 	})
 	r := runReviewer(t, p, linkedConfig, Settings{})
 	wantFailed(t, r,
@@ -80,7 +80,7 @@ func TestReviewerInAgentSkillsFails(t *testing.T) {
 func TestReviewerConfigIsNotTheReviewer(t *testing.T) {
 	t.Parallel()
 	p := with(linkedProject(), map[string]string{
-		".claude/agents/beta.md": "---\nname: beta\nskills: [sk-b, gabo-reviewer-config]\ngabo-version: 1.2.3\n---\nbody\n",
+		".claude/agents/beta.md": "---\nname: beta\nmodel: inherit\nskills: [sk-b, gabo-reviewer-config]\ngabo-version: 1.2.3\n---\nbody\n",
 	})
 	p[".claude/skills/gabo-reviewer-config/SKILL.md"] = file("# config\n")
 	r := runReviewer(t, p, linkedConfig, Settings{})

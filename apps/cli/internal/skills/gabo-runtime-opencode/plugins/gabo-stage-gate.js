@@ -5,7 +5,8 @@
 // default definition (`id` and `setup`) that loads no module from disk and
 // needs no package.json. For each shell call and each edit, write or patch
 // call, its `execute.before` hook sends the call to gabo, unchanged, with
-// GABO_ENGINE=opencode, and applies gabo's exit:
+// GABO_ENGINE=opencode and GABO_SESSION (main or child, see sessionOf), and
+// applies gabo's exit:
 //   shell call          -> gabo check --pre-command, with the tool-call JSON on stdin;
 //   edit, write, patch  -> gabo check --pre-write <path...>;
 //   0                   -> the call runs;
@@ -63,11 +64,13 @@ function targetPaths(tool, input, headers = PATCH_HEADERS) {
 
 // The gabo hook mode that judges one call, its arguments and its stdin, or
 // null when the call is not judged. The shell call goes as the tool-call JSON
-// with no agent_id: OpenCode gives the hook a session id for the parent's calls
-// too, so gabo judges every OpenCode session with the coder rules.
+// with no agent_id; its workdir goes with it when the call names one, so gabo
+// reads the relative paths of the command from that folder (issue #1514).
 function gaboCall(tool, input) {
   if (tool === SHELL_TOOL) {
-    return { kind: "command", args: ["check", "--pre-command"], stdin: JSON.stringify({ tool_input: { command: input?.command } }) };
+    const toolInput = { command: input?.command };
+    if (input?.workdir !== undefined && input?.workdir !== null) toolInput.workdir = input.workdir;
+    return { kind: "command", args: ["check", "--pre-command"], stdin: JSON.stringify({ tool_input: toolInput }) };
   }
   if (!WRITE_TOOLS.has(tool)) return null;
   const paths = targetPaths(tool, input);
@@ -79,12 +82,48 @@ function warn(kind, problem) {
   console.warn(`gabo stage-gate warning: gabo check --pre-${kind} could not run (${problem}); the call is not gated`);
 }
 
+// How long the session lookup may take before the session counts as a child.
+const SESSION_LOOKUP_MS = 2000;
+
+// The session gabo judges a call for (GABO_SESSION): "main" only when the
+// session is a root session (its lookup finds no parent) and the hook event names
+// an owner agent: gabo-assistant, or an agent outside gabo's roles (build). Every
+// other gabo agent (gabo-coder, gabo-pm, ...), a missing or non-string agent, a
+// subagent, and a failed or slow lookup are "child". Known limit: a root session
+// started by other means (opencode run with no role agent, a script) counts as
+// main, as a claude -p session does for Claude Code.
+function ownerAgent(agent) {
+  if (typeof agent !== "string" || agent === "") return false;
+  return agent === "gabo-assistant" || !agent.startsWith("gabo-");
+}
+
+async function sessionOf(ctx, event) {
+  const sessionID = event?.sessionID;
+  if (typeof sessionID !== "string" || sessionID === "") return "child";
+  let timer;
+  try {
+    const info = await Promise.race([
+      Promise.resolve().then(() => ctx.session.get({ sessionID })),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), SESSION_LOOKUP_MS);
+      }),
+    ]);
+    if (!(info && typeof info === "object" && info.id === sessionID && info.parentID == null)) return "child";
+    return ownerAgent(event?.agent) ? "main" : "child";
+  } catch {
+    return "child";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Runs gabo without blocking OpenCode's event loop; resolves with the exit
 // status (null when a signal killed it), the signal, its output, or the spawn
 // error. The call's stdin is closed after the input, so gabo sees its end.
-function runGabo(spawn, args, stdin, cwd) {
+// GABO_SESSION is always set, so an inherited value never reaches gabo.
+function runGabo(spawn, args, stdin, cwd, session) {
   return new Promise((resolve) => {
-    const child = spawn("gabo", args, { cwd, env: { ...process.env, GABO_ENGINE: ENGINE } });
+    const child = spawn("gabo", args, { cwd, env: { ...process.env, GABO_ENGINE: ENGINE, GABO_SESSION: session } });
     let out = "";
     child.stdout.on("data", (d) => { out += d; });
     child.stderr.on("data", (d) => { out += d; });
@@ -166,7 +205,8 @@ export default {
     ctx.tool.hook("execute.before", async (event) => {
       const call = gaboCall(event?.tool, event?.input);
       if (!call) return;
-      const result = await runGabo(spawn, call.args, call.stdin, cwd);
+      const session = await sessionOf(ctx, event);
+      const result = await runGabo(spawn, call.args, call.stdin, cwd, session);
       if (result.error) {
         if (result.error.code === "ENOENT") {
           warn(call.kind, "gabo not found on PATH");
@@ -184,7 +224,7 @@ export default {
       const root = cwd.replace(/\/+$/, "");
       if (!targetPaths(event.tool, event.input, POST_WRITE_HEADERS).some((p) => isGaboPath(root, p))) return;
       if (!existsSync(`${root}/.gabo/VERSION`)) return;
-      const note = postWriteNote(await runGabo(spawn, ["check"], "", cwd));
+      const note = postWriteNote(await runGabo(spawn, ["check"], "", cwd, "child"));
       if (note === null) return;
       const content = Array.isArray(event.result.content) ? event.result.content : [];
       event.result.content = [...content, { type: "text", text: note }];

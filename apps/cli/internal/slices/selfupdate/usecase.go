@@ -39,6 +39,13 @@ const (
 	// FailedPrefix starts each line of a self-update that found the release
 	// but did not replace the binary (download, signature or checksum failure).
 	FailedPrefix = "self-update failed: "
+	// SkippedPrefix starts the line of a self-update refused before the
+	// question: CI, the opt-out or no terminal (gabo update exits 1, S26).
+	SkippedPrefix = "self-update skipped: "
+	// UnavailablePrefix starts the line of a self-update this build cannot run.
+	UnavailablePrefix = "self-update unavailable: "
+	// ManagedPrefix starts the line of a binary a package manager owns.
+	ManagedPrefix = "installed by a package manager at "
 )
 
 // packageManagerPrefixes are install locations owned by a package manager
@@ -84,29 +91,29 @@ func NewUseCase(rel Releases, bin Binary, con Console, s Settings) *UseCase {
 func (u *UseCase) Update(ctx context.Context, want, have string) (lines []string, updated bool, err error) {
 	switch {
 	case u.s.CI:
-		return []string{"self-update skipped: CI is set"}, false, nil
+		return []string{SkippedPrefix + "CI is set"}, false, nil
 	case u.s.OptOut:
-		return []string{"self-update skipped: " + OptOutEnv + " is set"}, false, nil
+		return []string{SkippedPrefix + OptOutEnv + " is set"}, false, nil
 	case !u.s.Interactive:
-		return []string{"self-update skipped: stdin is not a terminal"}, false, nil
+		return []string{SkippedPrefix + "stdin is not a terminal"}, false, nil
 	case strings.TrimSpace(u.s.PublicKey) == "":
-		return []string{"self-update unavailable: this gabo build pins no release signing key"}, false, nil
+		return []string{UnavailablePrefix + "this gabo build pins no release signing key"}, false, nil
 	}
 	key, err := parsePublicKey(u.s.PublicKey)
 	if err != nil {
-		return []string{"self-update unavailable: pinned release signing key: " + err.Error()}, false, nil
+		return []string{UnavailablePrefix + "pinned release signing key: " + err.Error()}, false, nil
 	}
 	exe, err := u.bin.Executable()
 	if err != nil {
-		return []string{"self-update unavailable: cannot locate the running gabo: " + err.Error()}, false, nil
+		return []string{UnavailablePrefix + "cannot locate the running gabo: " + err.Error()}, false, nil
 	}
 	for _, p := range packageManagerPrefixes {
 		if strings.HasPrefix(exe, p) {
-			return []string{"installed by a package manager at " + exe + ": upgrade it to " + want + " with that package manager"}, false, nil
+			return []string{ManagedPrefix + exe + ": upgrade it to " + want + " with that package manager"}, false, nil
 		}
 	}
 	if err := u.bin.Writable(filepath.Dir(exe)); err != nil {
-		return []string{"self-update unavailable: cannot write " + filepath.Dir(exe) + ": " + err.Error()}, false, nil
+		return []string{UnavailablePrefix + "cannot write " + filepath.Dir(exe) + ": " + err.Error()}, false, nil
 	}
 	question := "this repo needs gabo " + want + ", you have " + have + ". Update? This affects all your projects."
 	if u.s.Standalone {

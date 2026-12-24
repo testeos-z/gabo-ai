@@ -34,7 +34,7 @@ func runBuild(t *testing.T, env []string, args ...string) (string, error) {
 // slice reads: one archive per platform, a checksums file that lists them, a
 // signature when a key is given, and a host binary that reports the version.
 func TestBuildCLILayout(t *testing.T) {
-	const version = "0.22.2"
+	const version = "0.30.0"
 	out := t.TempDir()
 	env := []string{"MINISIGN_SECRET_KEY=", "MINISIGN_PASSWORD="}
 	var pub string
@@ -42,7 +42,7 @@ func TestBuildCLILayout(t *testing.T) {
 		dir := t.TempDir()
 		pub = filepath.Join(dir, "minisign.pub")
 		sec := filepath.Join(dir, "minisign.key")
-		if b, err := exec.Command("minisign", "-G", "-E", "-W", "-p", pub, "-s", sec).CombinedOutput(); err != nil {
+		if b, err := generateKeyPair(pub, sec); err != nil {
 			t.Fatalf("minisign -G: %v\n%s", err, b)
 		}
 		env = []string{"MINISIGN_SECRET_KEY=" + sec, "MINISIGN_PASSWORD="}
@@ -135,4 +135,17 @@ func TestBuildCLIRejectsBadVersion(t *testing.T) {
 	if entries, _ := os.ReadDir(out); len(entries) != 0 {
 		t.Errorf("a refused build wrote %d entries", len(entries))
 	}
+}
+
+// generateKeyPair makes a password-less minisign key pair. minisign 0.12 and
+// later take -W alone and reject -E; some builds also want -E, so the plain
+// form runs first and the -E form only when it fails.
+func generateKeyPair(pub, sec string) ([]byte, error) {
+	b, err := exec.Command("minisign", "-G", "-W", "-p", pub, "-s", sec).CombinedOutput()
+	if err == nil {
+		return b, nil
+	}
+	_ = os.Remove(pub)
+	_ = os.Remove(sec)
+	return exec.Command("minisign", "-G", "-E", "-W", "-p", pub, "-s", sec).CombinedOutput()
 }
