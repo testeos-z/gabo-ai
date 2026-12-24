@@ -30,8 +30,8 @@ func TestIntent0047DocsREADME(t *testing.T) {
 		"`.gabo/agents.lock`",
 		"`--replace-prelock`",
 		".gabo/backup/agents-<timestamp>/",
-		// Fix round 2 (S28, S15): no automatic rollback, and the 0.22.2 first upgrade.
-		"There is no automatic rollback.",
+		// S28: all or nothing; S15: the 0.22.2 first upgrade.
+		"`gabo init` changes the whole project or nothing.",
 		"replaces only the binary",
 	})
 }
@@ -52,8 +52,7 @@ func TestIntent0047DocsMigrationsAndReleaseNote(t *testing.T) {
 	})
 	note := readDoc(t, "docs/releases/v0.30.0.md")
 	requireAll(t, "release-note.md", note, []string{
-		"draft",
-		"not published",
+		"Published 2026-12-24",
 		"intent 0047",
 		"intent 0046",
 		"`models.tiers`",

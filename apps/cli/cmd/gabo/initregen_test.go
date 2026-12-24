@@ -350,3 +350,44 @@ func TestInitFailureEndsWithTheTableAndNoTrailingLine(t *testing.T) {
 		t.Fatalf("exit code %d with trailing output %q; want 1 and none", code, tail.String())
 	}
 }
+
+// Intent 0047 S29: --dry-run of the wired command writes no file, neither in
+// the project nor in the user's folders, asks nothing and exits 0.
+func TestInitDryRunWritesNothing(t *testing.T) {
+	sandbox, _ := agentsProject(t)
+	before := fileTree(t, sandbox)
+	out, err := runHere(t, "init", "--dry-run")
+	if err != nil {
+		t.Fatalf("init --dry-run: %v\n%s", err, out)
+	}
+	if after := fileTree(t, sandbox); !sameTree(before, after) {
+		t.Fatalf("the dry run changed files:\n%s", diffTrees(before, after))
+	}
+	if !strings.HasPrefix(out, "regenerates (") || !strings.Contains(out, "create "+assistantFile) || !strings.HasSuffix(out, "dry run: no file changed\n") {
+		t.Fatalf("output:\n%s", out)
+	}
+}
+
+// Intent 0047 S30: gabo init records its project in the user's list.
+func TestInitRecordsTheProject(t *testing.T) {
+	sandbox, project := agentsProject(t)
+	if out, err := runHere(t, "init"); !engineFailureOnly(err) {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	list := filepath.Join(sandbox, "home", "XDG_STATE_HOME", "gabo", "projects.json")
+	b, err := os.ReadFile(list)
+	if err != nil || strings.Count(string(b), `"path": "`+project+`"`) != 1 {
+		t.Fatalf("list = %s, %v", b, err)
+	}
+	// A list that cannot be read is a warning and stays as it is.
+	if err := os.WriteFile(list, []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runHere(t, "init")
+	if !engineFailureOnly(err) || strings.Count(out, "! this project is not in the list that gabo update shows") != 1 {
+		t.Fatalf("init with a broken list: %v\n%s", err, out)
+	}
+	if b, _ := os.ReadFile(list); string(b) != "broken" {
+		t.Fatalf("the broken list was overwritten: %s", b)
+	}
+}

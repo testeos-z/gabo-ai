@@ -39,10 +39,13 @@ type agentsStep struct {
 	Lines []string
 	// Kept counts the agent files left unchanged.
 	Kept int
-	// Failed is true when the step could not build or write the agent files.
+	// Failed is true when the step could not write the agent files; Err is why.
 	Failed bool
+	Err    error
 	// Blocked is true when an edited or pre-lock file was kept: the run exits 1 (D16).
 	Blocked bool
+	// Left are the agent files and links left unchanged, for the lists of S29.
+	Left []agentsbuild.Left
 }
 
 // agentStep renders the agent files and applies the lock migration (S15). A
@@ -59,7 +62,7 @@ func (u *UseCase) agentStep(version string) agentsStep {
 	}
 	// A write that fails is an engine-style failure, like the engine files.
 	fail := func(err error) agentsStep {
-		return agentsStep{Failed: true, Lines: []string{engineconfig.FailurePrefix + " agents: " + err.Error() + "; fix it and run gabo init again"}}
+		return agentsStep{Failed: true, Err: fmt.Errorf("agents: %w", err), Lines: []string{engineconfig.FailurePrefix + " agents: " + err.Error() + "; fix it and run gabo init again"}}
 	}
 	in, err := agentsbuild.Load(a.Tree, a.Renderers, version)
 	if err != nil {
@@ -69,11 +72,7 @@ func (u *UseCase) agentStep(version string) agentsStep {
 	if err != nil {
 		return notBuilt(err)
 	}
-	now := a.Now
-	if now == nil {
-		now = time.Now
-	}
-	stamp := now().UTC().Format(backupStamp)
+	stamp := u.stamp()
 	m := agentsbuild.Migrate(in, set, agentsbuild.MigrateOptions{ReplacePrelock: a.ReplacePrelock, Stamp: stamp})
 	if len(m.Backup) > 0 {
 		if _, err := agentsbuild.Backup(a.Out, stamp, m.Backup); err != nil {
@@ -90,7 +89,16 @@ func (u *UseCase) agentStep(version string) agentsStep {
 	for _, n := range m.Set.Notes {
 		lines = append(lines, "! "+n)
 	}
-	return agentsStep{Lines: lines, Kept: len(m.Kept), Blocked: len(m.Blocking) > 0}
+	return agentsStep{Lines: lines, Kept: len(m.Kept), Blocked: len(m.Blocking) > 0, Left: m.Set.Left}
+}
+
+// stamp is the time of the run as the backup folders are named.
+func (u *UseCase) stamp() string {
+	now := time.Now
+	if u.s.Agents != nil && u.s.Agents.Now != nil {
+		now = u.s.Agents.Now
+	}
+	return now().UTC().Format(backupStamp)
 }
 
 // keptLine closes the output of an init that kept agent files (intent 0047 S15).

@@ -8,7 +8,7 @@ Add the package to the `plugins` list of the project's OpenCode config (`opencod
 
 ```json
 {
-  "plugins": ["@gabo-ai/opencode@0.30.0"]
+  "plugins": ["@gabo-ai/opencode@0.32.0"]
 }
 ```
 

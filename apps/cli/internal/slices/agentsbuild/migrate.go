@@ -15,6 +15,9 @@ import (
 // agents.lock carry in their header.
 var stampRE = regexp.MustCompile(`(?m)gabo-version:[ \t]*([0-9A-Za-z.+-]+)`)
 
+// prelockWhy starts the reason of a kept file built before agents.lock.
+const prelockWhy = "built before agents.lock"
+
 // MigrateOptions are init's choices for the agent files that already exist
 // (intent 0047 S15, D10).
 type MigrateOptions struct {
@@ -52,11 +55,12 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 	m.Set = set
 	m.Set.Files = nil
 	m.Set.Notes = slices.Clone(set.Notes)
+	m.Set.Left = slices.Clone(set.Left)
 	for _, f := range set.Files {
 		// A path that exists but cannot be read is never replaced: its bytes
 		// are unknown, and a link out of the project is never followed.
 		if err, bad := in.Unreadable[f.Path]; bad {
-			m.keep(f.Path, f.Path+" cannot be read ("+err.Error()+"); left unchanged", false)
+			m.keep(f.Path, "cannot be read ("+err.Error()+"); left unchanged", false)
 			continue
 		}
 		cur, exists := in.Current[f.Path]
@@ -78,7 +82,7 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 				m.Set.Files = append(m.Set.Files, withLocal(f, locals))
 				continue
 			}
-			m.keep(f.Path, f.Path+" edited since the last build; left unchanged", true)
+			m.keep(f.Path, "edited since the last build; left unchanged", true)
 			continue
 		}
 		// A link into the catalog is gabo's own, with or without a row; the
@@ -94,9 +98,9 @@ func Migrate(in Inputs, set Set, opt MigrateOptions) Migration {
 			m.Set.Files = append(m.Set.Files, withLocal(f, locals))
 			m.Set.note(fmt.Sprintf("%s built before agents.lock; replaced, its old copy is in %s/%s", f.Path, BackupDir(opt.Stamp), f.Path))
 		case stamped:
-			m.keep(f.Path, f.Path+" built before agents.lock; left unchanged, run gabo init --replace-prelock to replace it", true)
+			m.keep(f.Path, prelockWhy+"; left unchanged, run gabo init --replace-prelock to replace it", true)
 		default:
-			m.keep(f.Path, f.Path+" is not in agents.lock and has no gabo-version stamp; left unchanged", false)
+			m.keep(f.Path, "is not in agents.lock and has no gabo-version stamp; left unchanged", false)
 		}
 	}
 	m.formerAgents(in, set, opt)
@@ -144,7 +148,7 @@ var formerAgentPaths = []string{
 func (m *Migration) formerAgents(in Inputs, set Set, opt MigrateOptions) {
 	for _, p := range formerAgentPaths {
 		if err, bad := in.Unreadable[p]; bad {
-			m.keep(p, p+" cannot be read ("+err.Error()+"); left unchanged", false)
+			m.keep(p, "cannot be read ("+err.Error()+"); left unchanged", false)
 			continue
 		}
 		cur, exists := in.Current[p]
@@ -152,23 +156,23 @@ func (m *Migration) formerAgents(in Inputs, set Set, opt MigrateOptions) {
 			continue
 		}
 		if cur.Link != "" || cur.Dir {
-			m.keep(p, p+" is not a file gabo wrote; left unchanged", false)
+			m.keep(p, "is not a file gabo wrote; left unchanged", false)
 			continue
 		}
 		if row, ok := lockRow(in.Lock, p); ok {
 			if cur.hash() == row.SHA256 {
 				m.removeFormer(p)
 			} else {
-				m.keep(p, p+" edited since the last build; left unchanged", true)
+				m.keep(p, "edited since the last build; left unchanged", true)
 			}
 			continue
 		}
 		if !stampRE.Match(cur.Data) {
-			m.keep(p, p+" is not in agents.lock and has no gabo-version stamp; left unchanged", false)
+			m.keep(p, "is not in agents.lock and has no gabo-version stamp; left unchanged", false)
 			continue
 		}
 		if !opt.ReplacePrelock {
-			m.keep(p, p+" built before agents.lock; left unchanged, run gabo init --replace-prelock to remove it", true)
+			m.keep(p, prelockWhy+"; left unchanged, run gabo init --replace-prelock to remove it", true)
 			continue
 		}
 		m.Backup[p] = cur.Data
@@ -187,9 +191,9 @@ func (m *Migration) removeFormer(p string) {
 
 // keep records path as kept, adds its warning line, and records it as blocking
 // when the run must fail.
-func (m *Migration) keep(path, note string, blocking bool) {
+func (m *Migration) keep(path, why string, blocking bool) {
 	m.Kept = append(m.Kept, path)
-	m.Set.note(note)
+	m.Set.leave(Left{Path: path, Why: why, Prelock: strings.HasPrefix(why, prelockWhy)})
 	if blocking {
 		m.Blocking = append(m.Blocking, path)
 	}
