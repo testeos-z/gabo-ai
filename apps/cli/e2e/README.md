@@ -1,6 +1,6 @@
 # End-to-end mini wave (T034)
 
-`go test ./...` runs this package, so the reviewer runs it on every PR (`review.checks`). `go test -short` skips the mini wave.
+`go test ./...` runs this package, with `-short` too, because the review profiles run `go test -short ./...`.
 
 ```bash
 go -C apps/cli test ./e2e/   # or: bun run --cwd apps/cli test:e2e

@@ -45,9 +45,6 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("the mini wave builds gabo and runs the reviewer scripts")
-	}
 	for _, tool := range []string{"bash", "git", "jq", "flock", "setsid"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("the mini wave needs %s on PATH", tool)

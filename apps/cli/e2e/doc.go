@@ -1,5 +1,5 @@
 // Package e2e holds the end-to-end mini wave (plan task T034). The default
-// `go test ./...` runs it, and -short skips the wave:
+// `go test ./...` runs it, with -short too:
 //
 //	go -C apps/cli test ./e2e/
 //
