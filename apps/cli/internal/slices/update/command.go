@@ -8,7 +8,8 @@ import (
 
 // NewCommand builds the `update` driving adapter.
 func NewCommand(uc *UseCase) *cobra.Command {
-	return &cobra.Command{
+	var yes bool
+	cmd := &cobra.Command{
 		Use:   "update",
 		Short: "Update gabo to the latest published release",
 		Long: "Find the latest published gabo release (tag apps/cli/vX.Y.Z). When it is newer than this\n" +
@@ -19,10 +20,17 @@ func NewCommand(uc *UseCase) *cobra.Command {
 			"other known projects with their gabo version and the command that updates each one; it never\n" +
 			"writes in them. gabo init adds a project to that list, a file only you can read in\n" +
 			"${XDG_STATE_HOME:-~/.local/state}/gabo/projects.json that gabo sends nowhere. A refused update\n" +
-			"(no terminal, CI, GABO_NO_SELF_UPDATE or a package manager) changes nothing and exits 1.",
+			"(no terminal, CI, GABO_NO_SELF_UPDATE or a package manager) changes nothing and exits 1.\n" +
+			"--yes answers the terminal question, so the update also runs without a terminal; every other\n" +
+			"check stays. It is for you and your main session: gabo blocks it in a coder session, because it\n" +
+			"changes the gabo of all your projects. gabo init --yes is another flag: it means no answer to the\n" +
+			"questions of init, and it never updates gabo.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
+			if yes {
+				uc.AssumeYes()
+			}
 			out, err := uc.Run(ctx)
 			err = printLines(cmd, out.Lines, err)
 			if err == nil && out.Restart {
@@ -32,6 +40,8 @@ func NewCommand(uc *UseCase) *cobra.Command {
 			return err
 		},
 	}
+	cmd.Flags().BoolVar(&yes, "yes", false, "update without the terminal question; the signature and checksum checks, CI, GABO_NO_SELF_UPDATE and the package-manager refusal stay")
+	return cmd
 }
 
 // printLines writes one line each and keeps the first error, the run's or a write's.

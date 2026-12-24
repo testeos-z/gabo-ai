@@ -19,7 +19,10 @@ type fakeUpdater struct {
 	updated bool
 	err     error
 	calls   [][2]string
+	yes     bool
 }
+
+func (f *fakeUpdater) AssumeYes() { f.yes = true }
 
 func (f *fakeUpdater) Update(_ context.Context, want, have string) ([]string, bool, error) {
 	f.calls = append(f.calls, [2]string{want, have})

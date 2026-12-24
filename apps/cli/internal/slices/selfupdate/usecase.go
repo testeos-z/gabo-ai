@@ -68,6 +68,10 @@ type Settings struct {
 	// Standalone is gabo update: it asks about the latest release, replaces
 	// the binary and returns without re-executing init.
 	Standalone bool
+	// Yes is gabo update --yes (intent 0047 S32): the user already answered, so
+	// no terminal is needed and nothing is asked. Every other check stays. Only a
+	// standalone run reads it.
+	Yes bool
 }
 
 // UseCase runs one self-update decision.
@@ -83,6 +87,9 @@ func NewUseCase(rel Releases, bin Binary, con Console, s Settings) *UseCase {
 	return &UseCase{rel: rel, bin: bin, con: con, s: s}
 }
 
+// AssumeYes makes a standalone run ask nothing and need no terminal.
+func (u *UseCase) AssumeYes() { u.s.Yes = u.s.Standalone }
+
 // Update asks to update gabo from have to want and, on yes, replaces the
 // running binary with the verified release binary and re-executes init.
 // updated is false when nothing changed; lines then say why. updated is true
@@ -94,7 +101,7 @@ func (u *UseCase) Update(ctx context.Context, want, have string) (lines []string
 		return []string{SkippedPrefix + "CI is set"}, false, nil
 	case u.s.OptOut:
 		return []string{SkippedPrefix + OptOutEnv + " is set"}, false, nil
-	case !u.s.Interactive:
+	case !u.s.Interactive && !u.s.Yes:
 		return []string{SkippedPrefix + "stdin is not a terminal"}, false, nil
 	case strings.TrimSpace(u.s.PublicKey) == "":
 		return []string{UnavailablePrefix + "this gabo build pins no release signing key"}, false, nil
@@ -119,9 +126,11 @@ func (u *UseCase) Update(ctx context.Context, want, have string) (lines []string
 	if u.s.Standalone {
 		question = "gabo " + want + " is the latest release, you have " + have + ". Update? This affects all your projects."
 	}
-	answer, err := u.con.Ask(question)
-	if a := strings.ToLower(strings.TrimSpace(answer)); err != nil || (a != "y" && a != "yes") {
-		return []string{"not updated"}, false, nil
+	if !u.s.Yes {
+		answer, err := u.con.Ask(question)
+		if a := strings.ToLower(strings.TrimSpace(answer)); err != nil || (a != "y" && a != "yes") {
+			return []string{"not updated"}, false, nil
+		}
 	}
 	binary, err := u.fetch(ctx, key, want)
 	if err != nil {

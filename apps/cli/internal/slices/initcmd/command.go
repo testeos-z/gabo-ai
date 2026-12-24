@@ -175,7 +175,7 @@ func NewCommand(factory Factory) *cobra.Command {
 			return finish(nil)
 		},
 	}
-	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star question and the delete-branch-on-merge offer; the badge pull request still opens")
+	cmd.Flags().BoolVar(&yes, "yes", false, "count as no answer to the star question and the delete-branch-on-merge offer; the badge pull request still opens; it never updates gabo, as gabo update --yes does")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print what init would change, keep and leave to you, and write nothing")
 	cmd.Flags().BoolVar(&replacePrelock, "replace-prelock", false, "replace agent files built before agents.lock, after copying each to "+agentsbuild.BackupDir("<timestamp>"))
 	return cmd

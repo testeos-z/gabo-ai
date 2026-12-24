@@ -55,6 +55,14 @@ func (u *UseCase) WithInit(i Init) *UseCase {
 	return u
 }
 
+// AssumeYes is gabo update --yes (intent 0047 S32): the update needs no
+// terminal and asks nothing. Every other check stays.
+func (u *UseCase) AssumeYes() {
+	if u.updater != nil {
+		u.updater.AssumeYes()
+	}
+}
+
 // Run returns the lines to print. Lookup failures, a build without a release
 // version and failed downloads are errors, and nothing changed in any of them.
 // A refused update (no terminal, CI, opt-out, package manager) changes nothing
