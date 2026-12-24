@@ -15,7 +15,10 @@ func NewCommand(uc *UseCase) *cobra.Command {
 			"binary, update gabo to it after you agree at a terminal: the release's checksums.txt must be\n" +
 			"minisign-signed by the key pinned in gabo and match the asset's SHA-256. Then, in a gabo\n" +
 			"project (one with .gabo/VERSION or the project config), run the new gabo init there. Without\n" +
-			"a newer release, print that gabo is up to date and run gabo init there. A refused update\n" +
+			"a newer release, print that gabo is up to date and run gabo init there. It also lists your\n" +
+			"other known projects with their gabo version and the command that updates each one; it never\n" +
+			"writes in them. gabo init adds a project to that list, a file only you can read in\n" +
+			"${XDG_STATE_HOME:-~/.local/state}/gabo/projects.json that gabo sends nowhere. A refused update\n" +
 			"(no terminal, CI, GABO_NO_SELF_UPDATE or a package manager) changes nothing and exits 1.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
