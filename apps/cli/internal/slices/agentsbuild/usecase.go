@@ -389,7 +389,6 @@ func (s *Set) render(in Inputs, r Renderer) error {
 	return nil
 }
 
-// note adds each line once.
 // leave records a path the build does not touch, with its line.
 func (s *Set) leave(l Left) {
 	s.note(l.Path + " " + l.Why)
@@ -398,6 +397,7 @@ func (s *Set) leave(l Left) {
 	}
 }
 
+// note adds each line once.
 func (s *Set) note(lines ...string) {
 	for _, l := range lines {
 		if !slices.Contains(s.Notes, l) {
