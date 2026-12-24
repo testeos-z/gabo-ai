@@ -44,6 +44,8 @@ type agentsStep struct {
 	Err    error
 	// Blocked is true when an edited or pre-lock file was kept: the run exits 1 (D16).
 	Blocked bool
+	// Left are the agent files and links left unchanged, for the lists of S29.
+	Left []agentsbuild.Left
 }
 
 // agentStep renders the agent files and applies the lock migration (S15). A
@@ -87,7 +89,7 @@ func (u *UseCase) agentStep(version string) agentsStep {
 	for _, n := range m.Set.Notes {
 		lines = append(lines, "! "+n)
 	}
-	return agentsStep{Lines: lines, Kept: len(m.Kept), Blocked: len(m.Blocking) > 0}
+	return agentsStep{Lines: lines, Kept: len(m.Kept), Blocked: len(m.Blocking) > 0, Left: m.Set.Left}
 }
 
 // stamp is the time of the run as the backup folders are named.

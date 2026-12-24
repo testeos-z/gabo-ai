@@ -350,3 +350,20 @@ func TestInitFailureEndsWithTheTableAndNoTrailingLine(t *testing.T) {
 		t.Fatalf("exit code %d with trailing output %q; want 1 and none", code, tail.String())
 	}
 }
+
+// Intent 0047 S29: --dry-run of the wired command writes no file, neither in
+// the project nor in the user's folders, asks nothing and exits 0.
+func TestInitDryRunWritesNothing(t *testing.T) {
+	sandbox, _ := agentsProject(t)
+	before := fileTree(t, sandbox)
+	out, err := runHere(t, "init", "--dry-run")
+	if err != nil {
+		t.Fatalf("init --dry-run: %v\n%s", err, out)
+	}
+	if after := fileTree(t, sandbox); !sameTree(before, after) {
+		t.Fatalf("the dry run changed files:\n%s", diffTrees(before, after))
+	}
+	if !strings.HasPrefix(out, "regenerates (") || !strings.Contains(out, "create "+assistantFile) || !strings.HasSuffix(out, "dry run: no file changed\n") {
+		t.Fatalf("output:\n%s", out)
+	}
+}

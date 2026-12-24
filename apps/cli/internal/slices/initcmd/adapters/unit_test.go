@@ -68,8 +68,20 @@ func project(t *testing.T) string {
 	return dir
 }
 
+// options are the flags of one run; show is called when the lists print.
+type options struct {
+	dryRun, replacePrelock bool
+	show                   func(home string)
+}
+
 // run is one `gabo init --replace-prelock` over disk.
 func run(t *testing.T, dir string, disk *stagetest.Disk) (string, error) {
+	t.Helper()
+	return start(t, dir, disk, options{replacePrelock: true})
+}
+
+// start is one `gabo init` over disk; it returns everything the run printed.
+func start(t *testing.T, dir string, disk *stagetest.Disk, o options) (string, error) {
 	t.Helper()
 	catalog, err := skills.Files()
 	if err != nil {
@@ -84,7 +96,16 @@ func run(t *testing.T, dir string, disk *stagetest.Disk) (string, error) {
 		files = append(files, initcmd.File{Path: f.Path, Data: f.Data})
 	}
 	home := t.TempDir()
+	var printed []string
 	in := &initcmd.Init{
+		DryRun: o.dryRun,
+		Show: func(lines []string) error {
+			if o.show != nil {
+				o.show(home)
+			}
+			printed = append(printed, lines...)
+			return nil
+		},
 		Reviewer: initcmd.NewReviewer(osfs.FS{}, nil, initcmd.ReviewerSettings{
 			Dir: filepath.Join(home, "reviewer"), ProjectDir: dir, Version: "2.0.0",
 		}),
@@ -93,13 +114,13 @@ func run(t *testing.T, dir string, disk *stagetest.Disk) (string, error) {
 			Begin: func() initcmd.Unit { return adapters.NewUnit(dir, disk) },
 			Agents: &initcmd.Agents{
 				Tree: disk.FS(), Out: buildadapters.Disk{Root: dir}, Lock: buildadapters.NewLock(dir),
-				Renderers: buildadapters.Renderers(), ReplacePrelock: true,
+				Renderers: buildadapters.Renderers(), ReplacePrelock: o.replacePrelock,
 				Now: func() time.Time { return time.Date(2026, 12, 24, 1, 2, 3, 0, time.UTC) },
 			},
 		}),
 	}
 	out, err := in.Run(context.Background())
-	return strings.Join(out.Lines, "\n"), err
+	return strings.Join(append(printed, out.Lines...), "\n"), err
 }
 
 func finished(err error) bool { return err == nil || errors.Is(err, initcmd.ErrEngineFailures) }

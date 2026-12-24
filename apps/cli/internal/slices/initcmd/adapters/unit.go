@@ -130,6 +130,20 @@ var lastWrites = []string{agentslock.Path, initcmd.HashFile, initcmd.StampFile}
 // WorkDir is the folder a run prepares its files and backups in.
 func WorkDir(stamp string) string { return ".gabo/backup/init-" + stamp }
 
+var verbs = map[stage.Kind]initcmd.Verb{
+	stage.Create: initcmd.Create, stage.Replace: initcmd.Replace, stage.Remove: initcmd.Remove,
+}
+
+// Changes returns what Commit would do.
+func (u *Unit) Changes() ([]initcmd.Change, error) {
+	list, err := u.stage.Changes()
+	out := make([]initcmd.Change, len(list))
+	for i, c := range list {
+		out[i] = initcmd.Change{Path: c.Path, Verb: verbs[c.Kind]}
+	}
+	return out, err
+}
+
 // Commit writes the changes of the run, or puts every file back.
 func (u *Unit) Commit(stamp string) ([]string, error) {
 	leftover, err := u.stage.Commit(stage.Options{WorkDir: WorkDir(stamp), Last: lastWrites})
