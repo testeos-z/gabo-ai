@@ -39,6 +39,8 @@ type UseCase struct {
 	updater Updater
 	init    Init
 	have    string
+	// projects is nil when no list is wired.
+	projects Projects
 }
 
 // NewUseCase wires the use case; have is the running version.
@@ -74,14 +76,14 @@ func (u *UseCase) Run(ctx context.Context) (Output, error) {
 		return Output{}, fmt.Errorf("latest gabo release %q is not x.y.z; nothing changed", latest)
 	}
 	if want.compare(have) <= 0 {
-		return Output{Lines: []string{"gabo " + have.String() + " is up to date"}, Restart: u.inProject(ctx)}, nil
+		return Output{Lines: append([]string{"gabo " + have.String() + " is up to date"}, u.otherProjects(ctx, have)...), Restart: u.inProject(ctx)}, nil
 	}
 	lines, updated, err := u.updater.Update(ctx, want.String(), have.String())
 	if err != nil {
 		return Output{Lines: lines}, err
 	}
 	if updated {
-		return Output{Restart: u.inProject(ctx), Replaced: true}, nil
+		return Output{Lines: u.otherProjects(ctx, want), Restart: u.inProject(ctx), Replaced: true}, nil
 	}
 	for _, l := range lines {
 		if strings.HasPrefix(l, selfupdate.FailedPrefix) {

@@ -161,6 +161,9 @@ type Init struct {
 	// Status prints the gabo status table that ends a run with a gabo.yaml
 	// (intent 0047 S22); nil prints none.
 	Status StatusTable
+	// Remember adds the project to the user's list of known projects (intent
+	// 0047 S30); nil skips it.
+	Remember func(project string) error
 	// DryRun prints the lists of the run and writes nothing (intent 0047 S29).
 	DryRun bool
 	// Show prints the lists before the first write.
@@ -171,6 +174,21 @@ type Init struct {
 // with it. failed is true when the table holds a failure (exit 1).
 type StatusTable interface {
 	Table(ctx context.Context) (text string, failed bool, err error)
+}
+
+// remember records a project with a gabo.yaml. A list that cannot be written
+// is one warning and never the failure of a run.
+func (i *Init) remember() []string {
+	if i.Remember == nil {
+		return nil
+	}
+	if ok, err := i.Catalog.exists(ConfigFile); err != nil || !ok {
+		return nil
+	}
+	if err := i.Remember(i.Catalog.s.ProjectDir); err != nil {
+		return []string{"! this project is not in the list that gabo update shows: " + err.Error()}
+	}
+	return nil
 }
 
 // Table returns the status table that ends the run. A project with no
@@ -224,5 +242,9 @@ func (i *Init) Run(ctx context.Context) (Output, error) {
 		return Output{Lines: lines}, perr
 	}
 	project, err := p.finish(ctx)
-	return Output{Lines: append(lines, project...)}, err
+	lines = append(lines, project...)
+	if err == nil || errors.Is(err, ErrEngineFailures) {
+		lines = append(lines, i.remember()...)
+	}
+	return Output{Lines: lines}, err
 }
