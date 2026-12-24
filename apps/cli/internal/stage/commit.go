@@ -13,7 +13,7 @@ import (
 // Options place the work folder of a Commit and order its last writes.
 type Options struct {
 	// WorkDir holds the prepared files (new/) and the backups (old/) while
-	// Commit runs. It is removed at the end, except when a restore failed.
+	// Commit runs, and a .gitignore that keeps them all out of git. It is removed at the end, except when a restore failed.
 	WorkDir string
 	// Last are the paths written after every other one, in this order, so an
 	// interrupted run is seen as not finished.
@@ -96,6 +96,11 @@ func (c *commit) oldPath(p string) string { return path.Join(c.work, "old", p) }
 // prepare writes every new file and every backup into the work folder and
 // reads each one back; no project file changes before it ends.
 func (c *commit) prepare(list []change) error {
+	// The copies may hold files that git ignores in their own place, and a
+	// killed run leaves them behind: the folder ignores itself from the start.
+	if err := c.create(path.Join(c.work, ".gitignore"), entry{data: []byte("*\n")}, filePerm); err != nil {
+		return fmt.Errorf("prepare %s: %w", c.work, err)
+	}
 	for _, ch := range list {
 		if ch.Kind != Create {
 			if err := c.create(c.oldPath(ch.Path), ch.old, ch.oldPerm); err != nil {
@@ -236,6 +241,9 @@ func (c *commit) cutEmpty(dir string) error {
 		}
 		if err := c.s.disk.Remove(d); err != nil {
 			return fmt.Errorf("remove %s: %w", d, err)
+		}
+		if _, err := fs.Lstat(c.s.base, d); !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove %s: it is still there", d)
 		}
 		c.cutDirs = append(c.cutDirs, d)
 	}
