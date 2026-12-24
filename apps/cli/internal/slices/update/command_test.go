@@ -79,3 +79,30 @@ func TestRestartRunsOnlyAfterOutputIsPrinted(t *testing.T) {
 		t.Fatalf("Execute() = %v, restarts = %d; want one restart of gabo init", err, in.restarts)
 	}
 }
+
+// Intent 0047 S32: --yes reaches the updater, and only when it is given.
+func TestYesFlagReachesTheUpdater(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{}, {"--yes"}, {"--yes=false"}} {
+		up := &fakeUpdater{updated: true}
+		cmd := NewCommand(NewUseCase(fakeLatest{v: "0.32.0"}, up, "0.30.0"))
+		cmd.SetOut(&bytes.Buffer{})
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if want := len(args) == 1 && args[0] == "--yes"; up.yes != want || len(up.calls) != 1 {
+			t.Errorf("%v: yes = %v, calls %v; want yes %v and one call", args, up.yes, up.calls, want)
+		}
+	}
+}
+
+func TestHelpSeparatesTheTwoYesFlags(t *testing.T) {
+	t.Parallel()
+	long := NewCommand(NewUseCase(fakeLatest{}, &fakeUpdater{}, "0.30.0")).Long
+	for _, want := range []string{"blocks it in a coder session", "gabo init --yes is another flag", "never updates gabo"} {
+		if !strings.Contains(long, want) {
+			t.Errorf("help does not say %q", want)
+		}
+	}
+}

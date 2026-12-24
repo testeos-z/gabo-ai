@@ -12,6 +12,8 @@ type Latest interface {
 // lines say why, and a failure line starts with selfupdate.FailedPrefix.
 type Updater interface {
 	Update(ctx context.Context, want, have string) (lines []string, updated bool, err error)
+	// AssumeYes replaces the terminal question of Update, and nothing else.
+	AssumeYes()
 }
 
 // Init is the project of the current directory and the run of gabo init in
