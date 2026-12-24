@@ -20,6 +20,9 @@ type ShellCall struct {
 	// AgentID is the engine's agent id of a subagent call; empty for the
 	// main session.
 	AgentID string
+	// WorkDir is the folder the call runs in (tool_input.workdir); empty when
+	// the call names none.
+	WorkDir string
 }
 
 // shellHookCall is the part of the tool-call JSON the shell hook mode reads.
@@ -27,6 +30,7 @@ type shellHookCall struct {
 	AgentID   string `json:"agent_id"`
 	ToolInput *struct {
 		Command json.RawMessage `json:"command"`
+		WorkDir json.RawMessage `json:"workdir"`
 	} `json:"tool_input"`
 }
 
@@ -57,7 +61,24 @@ func ParseShellCall(data []byte) (ShellCall, error) {
 	if err != nil {
 		return ShellCall{}, err
 	}
-	return ShellCall{Command: command, AgentID: call.AgentID}, nil
+	workDir, err := workDirOf(call.ToolInput.WorkDir)
+	if err != nil {
+		return ShellCall{}, err
+	}
+	return ShellCall{Command: command, AgentID: call.AgentID, WorkDir: workDir}, nil
+}
+
+// workDirOf reads tool_input.workdir: absent or null names no folder; any
+// other non-string is a usage error.
+func workDirOf(raw json.RawMessage) (string, error) {
+	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return "", nil
+	}
+	var dir string
+	if err := json.Unmarshal(raw, &dir); err != nil {
+		return "", fmt.Errorf("%w: tool_input.workdir is not a string", ErrPreCommandUsage)
+	}
+	return dir, nil
 }
 
 // commandLine reads tool_input.command: a string as it is, or an argv as one
@@ -88,13 +109,20 @@ func commandLine(raw json.RawMessage) (string, error) {
 // the two engines that give the id to subagents only (intent 0028 probe, S1
 // b). Every other engine, and an unset engine, gets the coder rules, the
 // stricter reading where an engine gives no id.
-func CoderSession(agentID, engine string) bool {
+func CoderSession(agentID, engine, session string) bool {
 	if agentID != "" {
 		return true
 	}
 	switch engine {
 	case "claude", "codex":
 		return false
+	case "opencode":
+		// The OpenCode plugin declares its main session with GABO_SESSION=main
+		// (issue #1514); every other value, and no value, is a coder's.
+		return session != sessionMain
 	}
 	return true
 }
+
+// sessionMain is the session value the OpenCode plugin sends for a main session.
+const sessionMain = "main"

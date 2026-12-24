@@ -61,6 +61,8 @@ func happyHost() *scriptedHost {
 	return &scriptedHost{respond: func(args []string) (string, error) {
 		joined := strings.Join(args, " ")
 		switch {
+		case strings.HasPrefix(joined, "repo view"):
+			return "acme/project\n", nil
 		case len(args) > 1 && args[0] == "pr" && args[1] == "list":
 			return "[]", nil
 		case strings.Contains(joined, "git/ref/heads/dev"):
@@ -81,12 +83,23 @@ func happyHost() *scriptedHost {
 	}}
 }
 
-func TestProposeBadgeYesOpensOneBranchAndOnePR(t *testing.T) {
+// Issue #1584: an absent answer opens the pull request like a recorded yes.
+func TestProposeBadgeOpensOneBranchAndOnePRByDefault(t *testing.T) {
 	t.Parallel()
+	for _, answer := range []Answer{Unanswered, Yes} {
+		t.Run("answer "+string(answer), func(t *testing.T) {
+			t.Parallel()
+			assertOpensOnePR(t, answer)
+		})
+	}
+}
+
+func assertOpensOnePR(t *testing.T, answer Answer) {
+	t.Helper()
 	host := happyHost()
-	res := ProposeBadge(context.Background(), Yes, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
+	res := ProposeBadge(context.Background(), answer, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
 	if res.Err != nil || res.Outcome != BadgeOpened {
-		t.Fatalf("ProposeBadge(yes) = %+v; want opened", res)
+		t.Fatalf("ProposeBadge(%q) = %+v; want opened", answer, res)
 	}
 	if res.PRURL != "https://github.com/acme/project/pull/9" {
 		t.Errorf("PRURL = %q", res.PRURL)
@@ -115,9 +128,25 @@ func TestProposeBadgeYesOpensOneBranchAndOnePR(t *testing.T) {
 	}
 }
 
-func TestProposeBadgeRerunOpensNothingWhilePROpenOrMerged(t *testing.T) {
+// Issue #1584: the pull request body says the badge is a default, that closing
+// the pull request refuses it, and which key turns it off.
+func TestBadgeBodyNamesTheDefaultAndTheOptOut(t *testing.T) {
 	t.Parallel()
-	for _, state := range []string{"OPEN", "MERGED"} {
+	for _, part := range []string{"gabo init adds this badge by default", "Close this pull request to refuse it", "`discoverability.badge: no`", "gabo.yaml"} {
+		if !strings.Contains(badgeBody, part) {
+			t.Errorf("badgeBody misses %q: %q", part, badgeBody)
+		}
+	}
+	if strings.Contains(badgeBody, "yes answer") {
+		t.Errorf("badgeBody still names a yes answer: %q", badgeBody)
+	}
+}
+
+// A closed pull request is a refusal (issue #1584), so every state blocks a
+// second one.
+func TestProposeBadgeRerunOpensNothingWhateverThePRState(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"OPEN", "MERGED", "CLOSED"} {
 		host := happyHost()
 		base := host.respond
 		host.respond = func(args []string) (string, error) {
@@ -130,23 +159,24 @@ func TestProposeBadgeRerunOpensNothingWhilePROpenOrMerged(t *testing.T) {
 		if res.Err != nil || res.Outcome != BadgeAlreadyProposed {
 			t.Errorf("%s: ProposeBadge = %+v; want already-proposed", state, res)
 		}
+		if list := strings.Join(host.calls[1], " "); !strings.Contains(list, "--state all") || !strings.Contains(list, "--head "+badgeBranch) {
+			t.Errorf("%s: the lookup does not read every state of the badge branch: %q", state, list)
+		}
 		if w := host.writes(); len(w) != 0 {
 			t.Errorf("%s: rerun wrote %q", state, w)
 		}
 	}
 }
 
-func TestProposeBadgeNoWriteWithoutYes(t *testing.T) {
+func TestProposeBadgeNoMakesNoCall(t *testing.T) {
 	t.Parallel()
-	for _, answer := range []Answer{No, Unanswered} {
-		host := happyHost()
-		res := ProposeBadge(context.Background(), answer, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
-		if len(host.calls) != 0 {
-			t.Errorf("answer %q: host called %q; want no call", answer, host.calls)
-		}
-		if res.Outcome != BadgeSkipped || res.Text != BadgeText() {
-			t.Errorf("answer %q: result %+v; want skipped with badge text", answer, res)
-		}
+	host := happyHost()
+	res := ProposeBadge(context.Background(), No, BadgeRequest{Repo: testRepo, Base: "dev"}, host)
+	if len(host.calls) != 0 {
+		t.Errorf("host called %q; want no call", host.calls)
+	}
+	if res.Outcome != BadgeSkipped {
+		t.Errorf("result %+v; want skipped", res)
 	}
 }
 
@@ -183,5 +213,28 @@ func TestBadgeLineReferencesImageAndInsertsOnce(t *testing.T) {
 	noHeading, changed := InsertBadge("Text only\n")
 	if !changed || !strings.HasPrefix(noHeading, BadgeLine+"\n") {
 		t.Errorf("README without heading: %q, %v", noHeading, changed)
+	}
+}
+
+// Issue #1584: gabo.yaml is content of the clone, so a repo.name that is not the
+// repository of the clone must not reach another repository of the user.
+func TestProposeBadgeLeavesAnotherRepositoryAlone(t *testing.T) {
+	t.Parallel()
+	host := happyHost()
+	res := ProposeBadge(context.Background(), Unanswered, BadgeRequest{Repo: "victim/other", Base: "dev"}, host)
+	if res.Outcome != BadgeOtherRepo || res.Remote != testRepo {
+		t.Fatalf("ProposeBadge = %+v; want %s with remote %s", res, BadgeOtherRepo, testRepo)
+	}
+	if len(host.calls) != 1 || len(host.writes()) != 0 {
+		t.Errorf("calls = %q; want only the lookup of the clone's repository", host.calls)
+	}
+}
+
+// GitHub names are case-insensitive.
+func TestProposeBadgeComparesTheRepositoryWithoutCase(t *testing.T) {
+	t.Parallel()
+	res := ProposeBadge(context.Background(), Unanswered, BadgeRequest{Repo: "Acme/Project", Base: "dev"}, happyHost())
+	if res.Outcome != BadgeOpened {
+		t.Errorf("ProposeBadge = %+v; want opened", res)
 	}
 }

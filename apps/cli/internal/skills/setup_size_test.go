@@ -19,6 +19,7 @@ func TestSetupSkillUnder20000(t *testing.T) {
 		"gabo-setup/references/ask-details.md",
 		"gabo-setup/references/branch-protection.md",
 		"gabo-setup/references/product-model.md",
+		"gabo-setup/references/review-profiles.md",
 	}
 	for _, ref := range refs {
 		if !strings.Contains(doc, "references/"+strings.TrimPrefix(ref, "gabo-setup/references/")) {

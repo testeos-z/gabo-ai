@@ -4,13 +4,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agents"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentspec"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/skills"
 )
@@ -18,8 +18,9 @@ import (
 // assistantID is the main_session id of the embedded agents.yaml.
 const assistantID = "gabo-assistant"
 
-// mainSessionTemplate reads a main_session template of the embedded catalog.
-func mainSessionTemplate(t *testing.T, field func(agentspec.MainSessionEntry) string) string {
+// mainSessionPrompt reads the canonical prompt of the main session from the
+// embedded prompts (intent 0047 S1); the build inlines its common text.
+func mainSessionPrompt(t *testing.T) string {
 	t.Helper()
 	spec, err := agentspec.Load(skills.Catalog())
 	if err != nil {
@@ -28,24 +29,42 @@ func mainSessionTemplate(t *testing.T, field func(agentspec.MainSessionEntry) st
 	if spec.MainSession == nil || spec.MainSession.ID != assistantID {
 		t.Fatalf("embedded main_session = %+v, want id %s", spec.MainSession, assistantID)
 	}
-	b, err := fs.ReadFile(skills.Catalog(), path.Join(agentspec.Dir, field(*spec.MainSession)))
+	b, err := fs.ReadFile(agents.FS(), spec.MainSession.Prompt())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(b)
 }
 
-// assistantBody is the assistant agent template without its first line.
+// assistantBody is the common text of the assistant canonical prompt, the body
+// a built agent file carries.
 func assistantBody(t *testing.T) string {
 	t.Helper()
-	_, rest, _ := strings.Cut(mainSessionTemplate(t, func(m agentspec.MainSessionEntry) string { return m.Template }), "\n")
-	return strings.TrimPrefix(rest, "\n")
+	common, _ := agents.Split(mainSessionPrompt(t))
+	return common
 }
 
-// assistantBlock is the scoped block template, copied verbatim.
+// assistantBlock is the scoped block `gabo agents build` writes (intent
+// 0047 T14): the scope and session-engine lines of intent 0013 S16, then
+// one pointer to the canonical prompt of the embedded spec. The check
+// fixtures built with it (codexBuilt, piBuilt) are correct builds of that
+// block, in the first existing instructions file.
 func assistantBlock(t *testing.T) string {
 	t.Helper()
-	return mainSessionTemplate(t, func(m agentspec.MainSessionEntry) string { return m.Block })
+	spec, err := agentspec.Load(skills.Catalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.MainSession == nil || spec.MainSession.ID != assistantID {
+		t.Fatalf("embedded main_session = %+v, want id %s", spec.MainSession, assistantID)
+	}
+	m := *spec.MainSession
+	return assistantStart + "\n" +
+		"Scope: this block applies only to the owner's interactive main session. A session started with a role prompt (any gabo agent, a reviewer prompt) or run headless (`codex exec`, `pi --print`) ignores this block and keeps its role.\n" +
+		"Session engine: loaded by Codex, this session's engine is `codex`; loaded by Pi, it is `pi`.\n" +
+		"\n" +
+		"You are " + m.ID + " (" + m.Role + "). Before any other step, read and follow .gabo/agents/" + m.Prompt() + ".\n" +
+		assistantEnd + "\n"
 }
 
 // withJSONKey adds "key": "value" as the first member of the JSON (or

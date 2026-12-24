@@ -18,10 +18,8 @@ func workerCatalog(t *testing.T, dir string) {
 	files := map[string]string{
 		".gabo/skills/gabo-agent-templates/agents.yaml": "# catalog comment\n" +
 			"agents:\n" +
-			"  - id: gabo-pm\n    role: Directiva product manager.\n    skills: [gabo-pm]\n    tools: [read]\n    launched_by: main-session\n    template: agents/gabo-pm.md\n" +
-			"  - id: gabo-worker-design\n    role: Design worker.\n    skills: [gabo-profile-design]\n    tools: [read]\n    launched_by: main-session\n    profile: design\n    template: agents/gabo-worker-profile.md\n",
-		".gabo/skills/gabo-agent-templates/agents/gabo-pm.md":             "pm\n",
-		".gabo/skills/gabo-agent-templates/agents/gabo-worker-profile.md": "You are {{id}}.\n",
+			"  - id: gabo-pm\n    role: Directiva product manager.\n    skills: [gabo-pm]\n    tools: [read]\n    launched_by: main-session\n    template: gabo-pm.md\n" +
+			"  - id: gabo-worker-design\n    role: Design worker.\n    skills: [gabo-profile-design]\n    tools: [read]\n    launched_by: main-session\n    profile: design\n    template: gabo-worker-profile.md\n",
 		".gabo/skills/gabo-pm/SKILL.md":                                   "---\nname: gabo-pm\n---\n",
 		".gabo/skills/gabo-profile-design/SKILL.md":                       "---\nname: gabo-profile-design\n---\n## Done contract\n\n- `go test ./...` exits 0\n",
 		".gabo/skills/gabo-profile-docs/SKILL.md":                         "---\nname: gabo-profile-docs\n---\n## Done contract\n\n- the rubric passed\n",

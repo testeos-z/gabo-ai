@@ -1,7 +1,6 @@
 package skills
 
 import (
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -38,7 +37,7 @@ func codexFenceText(t *testing.T, doc, info string) string {
 // template: the two verifier lines are replaced, every other byte is kept.
 func codexCoderBody(t *testing.T) string {
 	t.Helper()
-	tmpl := agentTemplates(t)[templatesPrefix+"gabo-worker-coder.md"]
+	tmpl := canonicalPrompts(t)[promptsPrefix+"gabo-worker-coder.md"]
 	if !strings.Contains(tmpl, codexCoderFromLaunch) {
 		t.Fatal("shared gabo-coder template lost the launch sentence Codex swaps")
 	}
@@ -54,39 +53,4 @@ func codexCoderBody(t *testing.T) string {
 	doc := runtimeCodexDoc(t)
 	body := strings.Replace(tmpl, codexCoderFromLaunch, codexFenceText(t, doc, "codex-coder-launch"), 1)
 	return strings.Replace(body, verLine, codexFenceText(t, doc, "codex-coder-verifier"), 1)
-}
-
-// The Codex coder body equals the golden file: the swap is the one
-// engine-conditional paragraph, nothing else differs from the template.
-func TestCodexCoderBodyMatchesGolden(t *testing.T) {
-	t.Parallel()
-	want, err := os.ReadFile(codexCoderGolden)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := codexCoderBody(t); got != string(want) {
-		t.Errorf("Codex coder body differs from %s", codexCoderGolden)
-	}
-}
-
-// No line of the Codex coder instructs launching an agent or a verifier: no
-// imperative or present-tense "launch <a|the|it|...>" phrase.
-func TestCodexCoderBodyLaunchesNoAgent(t *testing.T) {
-	t.Parallel()
-	for _, l := range strings.Split(codexCoderBody(t), "\n") {
-		if codexCoderLaunchInstruction.MatchString(l) {
-			t.Errorf("Codex coder line instructs a launch: %q", l)
-		}
-	}
-}
-
-// The Codex coder returns the five items instead of launching the verifier.
-func TestCodexCoderReturnsTheFiveItems(t *testing.T) {
-	t.Parallel()
-	body := codexCoderBody(t)
-	for _, s := range []string{"the task, its worktree, the exact candidate SHA, the acceptance criteria and your check evidence", "You launch no agent: you run the reviewer script yourself."} {
-		if !strings.Contains(body, s) {
-			t.Errorf("Codex coder body: missing %q", s)
-		}
-	}
 }

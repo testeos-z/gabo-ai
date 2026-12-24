@@ -92,6 +92,10 @@ var baseKeyClasses = []KeyClassEntry{
 	{"runtimes.coder", ClassTeamDefault},
 	{"models.assistant", ClassTeamDefault},
 	{"models.coder", ClassTeamDefault},
+	// Intent 0047 S5, D4 (plan resolved decision 4): a user layer may pick
+	// other tiers; they apply at launch only, never in a file.
+	{"models.tiers.*", ClassTeamDefault},
+	{"models.agents.*", ClassTeamDefault},
 	{"effort.assistant", ClassTeamDefault},
 	{"effort.coder", ClassTeamDefault},
 	{"provider.assistant", ClassTeamDefault},

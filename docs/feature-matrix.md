@@ -15,14 +15,28 @@ Every partial or not covered reason is one line and names its source file or a T
 | command | Claude Code | Codex | OpenCode | Pi |
 |---|---|---|---|---|
 | `gabo update` | full | full | full | full |
+| `gabo agents build` | partial: the renderer is por conectar until intent 0047 T9, so no file is built (apps/cli/internal/slices/agentsbuild/adapters/adapters.go) | partial: the renderer is por conectar until intent 0047 T11, so no file is built (apps/cli/internal/slices/agentsbuild/adapters/adapters.go) | partial: the renderer is por conectar until intent 0047 T10, so no file is built (apps/cli/internal/slices/agentsbuild/adapters/adapters.go) | partial: the renderer is por conectar until intent 0047 T12, so no file is built (apps/cli/internal/slices/agentsbuild/adapters/adapters.go) |
 | `gabo check` | full | full | full | full |
 | `gabo config show` | full | full | full | partial: a Pi role model is not applied and is set in the Pi profile (apps/cli/internal/config/rolerows.go) |
+| `gabo engines probe` | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) | partial: the engine driver is por conectar until intent 0047 T4, so the probe records not run (apps/cli/internal/slices/enginesprobe/adapters/adapters.go) |
+| `gabo models resolve` | full | full | full | partial: Pi has no per-launch model channel, so --tier is not applied (apps/cli/internal/slices/modelsresolve/usecase.go) |
 | `gabo init` | full | full | full | partial: Pi keys are written only when a Pi subagent package is installed, and gabo refuses without one (docs/compatibility.md, Pi row; apps/cli/internal/slices/initcmd/engines.go) |
 | `gabo outcome new` | full | full | full | full |
 | `gabo outcome validate` | full | full | full | full |
 | `gabo outcome stop` | full | full | full | full |
 | `gabo prompt` | full | full | full | full |
 | `gabo reviewer model` | full | full | full | full |
+| `gabo reviewer profiles add` | full | full | full | full |
+| `gabo reviewer profiles edit` | full | full | full | full |
+| `gabo reviewer profiles remove` | full | full | full | full |
+| `gabo reviewer profiles list` | full | full | full | full |
+| `gabo reviewer profiles show` | full | full | full | full |
+| `gabo reviewer explain` | full | full | full | full |
+| `gabo reviewer plan` | full | full | full | full |
+| `gabo reviewer head` | full | full | full | full |
+| `gabo reviewer checks new` | full | full | full | full |
+| `gabo reviewer checks list` | full | full | full | full |
+| `gabo status` | full | full | full | full |
 | `gabo version` | full | full | full | full |
 | `gabo worker add` | full | full | full | full |
 | `gabo worker list` | full | full | full | full |
@@ -73,6 +87,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-setup` | full | full | full | full |
 | `gabo-standards` | full | full | full | full |
 | `gabo-status` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status/SKILL.md) | full |
+| `gabo-status-setting` | full | full | full | full |
 | `gabo-status-wave` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-wave/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-wave/SKILL.md) | full |
 | `gabo-status-task` | full | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-task/SKILL.md) | not covered: runs in a Claude Code or Pi session only (apps/cli/internal/skills/gabo-status-task/SKILL.md) | full |
 | `gabo-wave-report` | full | full | full | full |

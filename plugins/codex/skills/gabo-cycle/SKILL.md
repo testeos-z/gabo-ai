@@ -36,9 +36,9 @@ Load in the main session, on every engine: `gabo-assistant` loads this skill the
 
 Load `references/landing-branches.md` when the wave opens, syncs or pours an intent branch: its rules (intent 0032 S1-S10) bind every landing step.
 
-## Launch Models (intent 0035 S5, D3, D8, A1)
+## Launch Models (intent 0035 S5, D3, D8, A1; intent 0047 S7, D5)
 
-Load `references/launch-models.md` before each coder launch (intent 0035 S5): it holds the user-layer model channel of each engine and the warning forms.
+Before every launch, run `gabo models resolve <id> --engine <e> [--tier <t>]` from the main checkout, with `<id>` the agent (`gabo-coder`) and `<e>` the session engine; a resumed or replacement coder alike. Use `--tier` only when the owner picks a tier for that launch. Pass its value through the engine's launch channel: `<model> launch` passes the model, while `session`, `<model> file` and `not applied: <reason>` launch with no override. Record each `not applied` line in the task's ledger entry. Neither skill reads the models of `gabo.yaml` itself. Load `references/launch-models.md` for the channel of each engine.
 
 ## Execution Steps
 

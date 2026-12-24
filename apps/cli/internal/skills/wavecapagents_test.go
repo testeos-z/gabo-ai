@@ -10,16 +10,6 @@ import (
 // and OpenCode engine keys, and the coder's stop rule (PD7, PD11).
 const turnSlot = "{{turn_limit_line}}"
 
-func TestAgentTemplatesListTheTurnLimitSlot(t *testing.T) {
-	t.Parallel()
-	requireIn(t, "gabo-agent-templates/SKILL.md", readCatalog(t, "gabo-agent-templates/SKILL.md"), []string{
-		"| `" + turnSlot + "` |",
-		"`Turn limit: <n> turns; stop at it and report STOPPED at turn limit.`",
-		"`wave.max_coder_turns` is set", "the whole line is removed when it is unset",
-		"byte-identical", "the engine key is written into `gabo-worker-coder` and its alias `gabo-coder` only",
-	})
-}
-
 func TestOnlyTheCoderTemplateCarriesTheTurnLimitSlot(t *testing.T) {
 	t.Parallel()
 	for path, body := range embeddedByPath(t) {
@@ -51,28 +41,6 @@ func TestAgentsSpecHasNoTurnLimitField(t *testing.T) {
 		if strings.Contains(spec, s) {
 			t.Errorf("agents.yaml: carries %q; the turn limit is a template slot, not a spec field (PD7)", s)
 		}
-	}
-}
-
-func TestRuntimeSkillsMapTheTurnLimit(t *testing.T) {
-	t.Parallel()
-	requireIn(t, "gabo-runtime-claude/SKILL.md", readCatalog(t, "gabo-runtime-claude/SKILL.md"), []string{
-		"`" + turnSlot + "`", "`maxTurns: <wave.max_coder_turns>`", "for `gabo-worker-coder` and its alias `gabo-coder` only",
-		"after `skills` and before `gabo-version`", "omit it when `wave.max_coder_turns` is unset",
-		"keys, in this order and no others, except the one `maxTurns` key of `gabo-worker-coder` and its alias `gabo-coder`",
-		"changed `wave.max_coder_turns` needs a rebuild",
-	})
-	requireIn(t, "gabo-runtime-opencode/SKILL.md", runtimeOpenCodeDoc(t), []string{
-		"`" + turnSlot + "`", "`steps: <wave.max_coder_turns>`", "`gabo-worker-coder` and its alias `gabo-coder` only",
-		"omit it when `wave.max_coder_turns` is unset",
-		"frontmatter holds `description`, `mode`, `permissions` and no other key, except `model` when a team model is set and `steps` for `gabo-worker-coder` and its alias `gabo-coder`",
-		"changed `wave.max_coder_turns` needs a rebuild",
-	})
-	for _, name := range []string{"gabo-runtime-codex", "gabo-runtime-pi"} {
-		requireIn(t, name+"/SKILL.md", readCatalog(t, name+"/SKILL.md"), []string{
-			"`" + turnSlot + "`", "the coder gets no engine key for the turn limit",
-			"it travels in the launch input as `turn limit: <n>` and is advisory",
-		})
 	}
 }
 

@@ -29,7 +29,7 @@ type MergeDelete struct {
 	Store       Store
 	ProjectDir  string
 	Interactive bool
-	// In is shared with the star and badge question, which reads first.
+	// In is shared with the star question, which reads first.
 	In  *bufio.Reader
 	Out io.Writer
 	// GH runs the gh CLI (the GitHub repository host).

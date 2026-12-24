@@ -17,6 +17,10 @@ type Section struct {
 // order (S9).
 type Report struct {
 	Sections []Section
+	// Removals are the project files a rule asks the caller to delete, sorted by
+	// the rules that name them; the caller removes them before any write of the
+	// same engine (intent 0047 S23 d).
+	Removals []string
 }
 
 // Failed reports whether any line is a failure; the run then exits 1 after

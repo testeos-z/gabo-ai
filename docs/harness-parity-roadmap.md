@@ -1,6 +1,6 @@
 # Harness Parity Matrix & Improvement Roadmap
 
-Status verified against the repository at release `0.22.2` (`apps/cli/v0.22.2`, the release current on `dev`). The repository's own catalog marker `.gabo/VERSION` reads `0.16.0`. `docs/compatibility.md` now reflects `0.22.2`: it covers `--pre-command`, the hook locks, and the Pi and OpenCode parity merged in intent 0038.
+Status verified against the repository at release `0.30.0` (`apps/cli/v0.30.0`, the release current on `dev`). The repository's own catalog marker `.gabo/VERSION` reads `0.30.0`. `docs/compatibility.md` now reflects `0.30.0`: it covers `--pre-command`, the hook locks, and the Pi and OpenCode parity merged in intent 0038.
 
 ## Legend
 
@@ -15,7 +15,7 @@ Status verified against the repository at release `0.22.2` (`apps/cli/v0.22.2`, 
 │ Capability        │ Claude Code               │ Codex                     │ Pi                        │ OpenCode                  │ Flexible            │
 ╞═══════════════════╪═══════════════════════════╪═══════════════════════════╪═══════════════════════════╪═══════════════════════════╪═════════════════════╡
 │ Plugin / Package  │ 🟢 Yes: gabo@gabo-ai      │ 🟢 Yes: gabo@gabo-ai      │ 🟡 Yes: @gabo-ai/pi, but  │ 🟡 npm:                   │ 🔴 No plugin or     │
-│                   │ (plugins/claude-code)     │ (plugins/codex)           │ Pi core lacks subagents:  │ @gabo-ai/opencode@0.22.2, │ package             │
+│                   │ (plugins/claude-code)     │ (plugins/codex)           │ Pi core lacks subagents:  │ @gabo-ai/opencode@0.30.0, │ package             │
 │                   │                           │                           │ requires external pkg     │ publish: owner step.      │                     │
 │                   │                           │                           │ (gentle-pi)               │ Fallback: the file copy   │                     │
 │                   │                           │                           │                           │ of the plugin:            │                     │
