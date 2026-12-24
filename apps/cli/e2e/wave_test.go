@@ -1,5 +1,3 @@
-//go:build e2e
-
 package e2e
 
 import (
@@ -211,12 +209,21 @@ func TestMiniWaveInterruptedAndResumed(t *testing.T) {
 // TestSkillsCarryTheRulesTheWaveFollows ties the steps played above to the
 // skill text the real agents follow, so the two cannot drift apart silently.
 func TestSkillsCarryTheRulesTheWaveFollows(t *testing.T) {
+	// A skill is its SKILL.md and the references it loads.
 	read := func(name string) string {
-		b, err := fs.ReadFile(skills.Catalog(), name+"/SKILL.md")
+		files, err := fs.Glob(skills.Catalog(), name+"/references/*.md")
 		if err != nil {
 			t.Fatal(err)
 		}
-		return string(b)
+		var text strings.Builder
+		for _, f := range append([]string{name + "/SKILL.md"}, files...) {
+			b, err := fs.ReadFile(skills.Catalog(), f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text.Write(b)
+		}
+		return text.String()
 	}
 	for skill, rules := range map[string][]string{
 		"gabo-cycle": {
