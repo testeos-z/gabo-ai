@@ -138,6 +138,46 @@ func TestCommitWritesEveryChangeAndLeavesNoPreparedFile(t *testing.T) {
 	}
 }
 
+// done is the project after a good run.
+func done(t *testing.T) map[string]string {
+	t.Helper()
+	dir := project(t)
+	s := stage.New(stagetest.Open(t, dir))
+	change(t, s)
+	if _, err := commit(s); err != nil {
+		t.Fatal(err)
+	}
+	return stagetest.Snapshot(t, dir)
+}
+
+// The copies of a run that is killed never reach git: the work folder ignores
+// itself before it holds any of them.
+func TestTheWorkFolderIgnoresItselfFirst(t *testing.T) {
+	t.Parallel()
+	dir := project(t)
+	disk := stagetest.Open(t, dir)
+	ignored := false
+	disk.Fail = func(_ int, op, name string) bool {
+		if op == "WriteFile" && strings.HasPrefix(name, work+"/") && !ignored {
+			ignored = true
+			if name != work+"/.gitignore" {
+				t.Errorf("the first file is %s", name)
+			}
+		}
+		if op == "Rename" { // the project is still unchanged here
+			if b, err := os.ReadFile(filepath.Join(dir, work, ".gitignore")); err != nil || string(b) != "*\n" {
+				t.Errorf(".gitignore = %q, %v", b, err)
+			}
+		}
+		return false
+	}
+	s := stage.New(disk)
+	change(t, s)
+	if _, err := commit(s); err != nil || !ignored {
+		t.Fatal(err, ignored)
+	}
+}
+
 // Intent 0047 S28: a write that fails at any step leaves every project file as
 // it was, and no prepared file.
 func TestCommitThatFailsAtAnyStepRestoresEveryFile(t *testing.T) {
@@ -150,6 +190,7 @@ func TestCommitThatFailsAtAnyStepRestoresEveryFile(t *testing.T) {
 			t.Parallel()
 			dir := project(t)
 			before := stagetest.Snapshot(t, dir)
+			good := done(t)
 			for at := 1; ; at++ {
 				disk := stagetest.Open(t, dir)
 				fault(disk, at)
@@ -166,6 +207,11 @@ func TestCommitThatFailsAtAnyStepRestoresEveryFile(t *testing.T) {
 					// Only the last cleanup can fail after a good run; put the project back.
 					if name == "fails" && left != work {
 						t.Fatalf("write %d failed and Commit reported nothing", at)
+					}
+					after := stagetest.Snapshot(t, dir)
+					maps.DeleteFunc(after, func(p, _ string) bool { return p == ".gabo/backup" || strings.HasPrefix(p, work) })
+					if !maps.Equal(good, after) {
+						t.Fatalf("write %d: Commit reported success with\n%v\nwant\n%v", at, after, good)
 					}
 					dir = project(t)
 					continue
