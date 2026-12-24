@@ -3,6 +3,9 @@ package initcmd
 import (
 	"context"
 	"io/fs"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/agentslock"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/agentsbuild"
 )
 
 // Store reads and writes the project files init owns.
@@ -19,6 +22,23 @@ type Store interface {
 	// Lstat returns the mode of name without following a final symlink, or an
 	// error matching fs.ErrNotExist.
 	Lstat(name string) (fs.FileMode, error)
+}
+
+// Unit is the project during one init run: every read and write goes through
+// it, no project file changes before Commit, and Commit writes all of the run
+// or none of it (intent 0047 S28, D20). Store names are absolute, Writer names
+// are relative to the project.
+type Unit interface {
+	Store
+	agentsbuild.Writer
+	// Tree is the project with the changes made so far.
+	Tree() fs.FS
+	// Lock is the agents.lock of the project.
+	Lock() agentslock.Store
+	// Commit writes the changes. stamp names the folder of its backups. The
+	// lines are for the user: a file that could not be restored after a failure,
+	// or a work folder that could not be removed.
+	Commit(stamp string) (lines []string, err error)
 }
 
 // UserLinks writes the user-level reviewer link of an engine (intent 0047

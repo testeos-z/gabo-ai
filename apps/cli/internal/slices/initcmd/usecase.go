@@ -49,6 +49,9 @@ type Settings struct {
 	// Agents renders the agent files before the engine step and migrates them
 	// with agents.lock (intent 0047 S15); nil skips it.
 	Agents *Agents
+	// Begin starts the all-or-nothing unit of a run (intent 0047 S28); nil
+	// writes each file as the run reaches it.
+	Begin func() Unit
 	// Links writes the user-level reviewer links (intent 0047 S23 c); nil
 	// skips the step. ReviewerDir is the target of each link and Getenv
 	// expands the declared link path (HOME, CLAUDE_CONFIG_DIR).
@@ -70,6 +73,8 @@ type UseCase struct {
 	store Store
 	files []File
 	s     Settings
+	// staged is true inside a Unit: a write that fails ends the run.
+	staged bool
 }
 
 // NewUseCase wires the use case. files must already exclude gabo-reviewer,
@@ -176,6 +181,9 @@ func (u *UseCase) withEngines(lines []string, hasConfig bool, bin version) (Outp
 		return Output{Lines: append(lines, line)}, ErrEngineFailures
 	}
 	ag := u.agentStep(bin.String())
+	if ag.Err != nil && u.staged {
+		return Output{Lines: lines}, ag.Err
+	}
 	lines = append(lines, ag.Lines...)
 	report := u.engineStep(set, assistant, configMode(b), bin.String())
 	lines = append(lines, strings.Split(strings.TrimSuffix(report.Render(), "\n"), "\n")...)

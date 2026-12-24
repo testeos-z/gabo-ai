@@ -308,7 +308,7 @@ A file that gabo wrote is replaced again only while its bytes still match its lo
 | stamped gabo file with no lock row (built before the lock) | kept, with `! <path> built before agents.lock` | 1 until replaced |
 | no lock row and no gabo stamp | kept, with `! <path> is not in agents.lock; left unchanged` | unchanged |
 
-There is no automatic rollback. A failed or stopped `gabo init` does not undo the files it already wrote. The copies in `.gabo/backup/` (made by `--replace-prelock`) are the only copies gabo makes; project files are normally in git, so use `git` to restore one. gabo does not do this for you.
+`gabo init` changes the whole project or nothing. It prepares every file and a copy of each file it will replace or remove in `.gabo/backup/init-<timestamp>/`, and only then changes the project. When a write fails, it puts every file back and exits 1. When it cannot put one back, it names that file and its copy and keeps the copy. A good run removes the folder. The reviewer in your user folder and the gabo binary are not part of this. A run that is killed cannot put anything back: its copies stay in that folder, and the next `gabo init` completes the update.
 
 To keep an edit, move it into `.gabo/agents/<id>.md`, delete the agent file and run `gabo init`. To replace the files built before the lock, run `gabo init --replace-prelock` (or `gabo agents build --replace-prelock`): each one is first copied to `.gabo/backup/agents-<timestamp>/`, and `.gitignore` gets `.gabo/backup/` the first time a copy is made.
 

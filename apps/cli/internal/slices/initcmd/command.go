@@ -77,6 +77,9 @@ func NewCommand(factory Factory) *cobra.Command {
 			"--replace-prelock it is copied to " + agentsbuild.BackupDir("<timestamp>") + "/ and replaced. " + backupIgnore + " is\n" +
 			"added to .gitignore when a copy is made. An edited file, or a pre-lock file without the flag, is kept\n" +
 			"and exits 1; a file with no lock row and no stamp is kept with a ! line and does not change the exit.\n" +
+			"The project files change all together or not at all: when a write fails, init puts every file back\n" +
+			"and exits 1; a file it cannot put back is named with its copy in .gabo/backup/init-<timestamp>/.\n" +
+			"The user-level reviewer and the gabo binary are not part of this.\n" +
 			"A run that reached the agent step ends with the gabo status table and its exit code.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
