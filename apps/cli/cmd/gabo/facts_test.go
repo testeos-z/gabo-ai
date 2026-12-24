@@ -147,8 +147,8 @@ func TestCheckPreWriteFactsVersionRule(t *testing.T) {
 				}
 			}
 			stdin := hookJSON(t, map[string]any{"gabo_facts": 1, "event": "session_start", "engine": "pi", "tools": gentle, "package_version": "0.5.0"})
-			out, err := runCheckStdin(t, project, tt.binary, stdin, "--pre-write")
-			if code := exitOf(err); code != 0 || out != tt.out {
+			out, code := runPreWriteStdinVersion(t, project, tt.binary, stdin)
+			if code != 0 || out != tt.out {
 				t.Fatalf("exit %d, output %q; want exit 0, output %q", code, out, tt.out)
 			}
 		})
