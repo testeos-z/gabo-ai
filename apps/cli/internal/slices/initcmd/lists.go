@@ -103,7 +103,7 @@ func (p *prepared) announced() ([]string, error) {
 	}
 	list, err := gaboconfig.PendingAnnouncements(b)
 	if err != nil {
-		return nil, nil
+		return nil, nil // the run reads the same file and reports it
 	}
 	var out []string
 	for _, a := range list {
