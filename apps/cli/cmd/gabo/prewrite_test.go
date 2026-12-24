@@ -297,8 +297,14 @@ func TestCheckPreWriteBadStdinExitsTwo(t *testing.T) {
 // like runPreWriteIn.
 func runPreWriteStdinIn(t *testing.T, project, stdin string) (string, int) {
 	t.Helper()
+	return runPreWriteStdinVersion(t, project, "1.2.3", stdin)
+}
+
+// runPreWriteStdinVersion is runPreWriteStdinIn with the version of the binary.
+func runPreWriteStdinVersion(t *testing.T, project, version, stdin string) (string, int) {
+	t.Helper()
 	before, beforeTimes := snapshot(t, project), modes(t, project)
-	out, err := runCheckStdin(t, project, "1.2.3", stdin, "--pre-write")
+	out, err := runCheckStdin(t, project, version, stdin, "--pre-write")
 	if !maps.Equal(before, snapshot(t, project)) || !maps.Equal(beforeTimes, modes(t, project)) {
 		t.Fatal("check --pre-write changed the project tree or modification times")
 	}

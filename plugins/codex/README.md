@@ -25,7 +25,8 @@ The plugin does not replace `gabo init` and builds no agents. Per-project config
 |---|---|
 | `.codex-plugin/plugin.json` | Manifest: name `gabo`, `version`, `skills` (`./skills/`) and `hooks` (`./hooks/hooks.codex.json`). No apps and no MCP servers. |
 | `skills/` | A real copy (not a symlink) of every catalog skill in `apps/cli/internal/skills/` except those that run reviews (`gabo-reviewer`, `gabo-reviewer-placement-local`): the same set as the Claude Code plugin. Codex leaves symlinked skill folders and files out of its plugin cache, so the copies are real files. |
-| `hooks/hooks.codex.json` | `PreToolUse` on `apply_patch` and on `Bash` (the shell tool), and `PostToolUse` on `apply_patch`, each running a script with the argument `codex`. A file of its own, so Codex does not load the Claude Code `hooks/hooks.json`. |
+| `hooks/hooks.codex.json` | `SessionStart` on `startup\|resume`, `PreToolUse` on `apply_patch` and on `Bash` (the shell tool), and `PostToolUse` on `apply_patch`, each running a script with the argument `codex`. A file of its own, so Codex does not load the Claude Code `hooks/hooks.json`. |
+| `scripts/gabo-session-start.sh` | Session-start hook: runs `gabo check --session-start` and shows its one line when the project and the installed gabo have different versions, with the command that fixes it. It never blocks. Codex runs a new or changed hook only after you trust it in `/hooks`. |
 | `scripts/gabo-pre-write.sh` | Pre-write hook: pipes every patch to `gabo check --pre-write`, gabo paths or not; a patch gabo denies is denied with gabo's reason. |
 | `scripts/gabo-pre-command.sh` | Pre-command hook: pipes every shell call to `gabo check --pre-command`; a call gabo denies is denied with gabo's reason. |
 | `scripts/gabo-check.sh` | Post-write hook: runs `gabo check` and returns its failures to Codex as additional context. |
@@ -36,7 +37,7 @@ The hooks hold no check rule; every rule lives in `gabo check`. To turn them off
 
 ## Keeping the copies equal
 
-The three scripts are real copies of `plugins/claude-code/scripts/`, and each skill folder is a real copy of its catalog folder. `apps/cli/internal/skills/codexplugin_test.go` fails unless every copy is byte-identical, with the same mode, to its source, and unless `skills/` holds exactly the expected skill set. It names the first drifted path.
+The scripts are real copies of `plugins/claude-code/scripts/`, and each skill folder is a real copy of its catalog folder. `apps/cli/internal/skills/codexplugin_test.go` fails unless every copy is byte-identical, with the same mode, to its source, and unless `skills/` holds exactly the expected skill set. It names the first drifted path.
 
 When you change a catalog skill or a shared hook script, refresh its copy in the same commit, from the repository root:
 
