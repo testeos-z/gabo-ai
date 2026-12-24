@@ -1,6 +1,17 @@
 {
-  "description": "gabo checks: before Codex applies a patch or runs a shell command, gabo check --pre-write or --pre-command judges the call and can deny it; after a patch, gabo check runs and its failures come back as additional context.",
+  "description": "gabo checks: at session start, one notice when the project and the installed gabo have different versions; before Codex applies a patch or runs a shell command, gabo check --pre-write or --pre-command judges the call and can deny it; after a patch, gabo check runs and its failures come back as additional context.",
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${PLUGIN_ROOT}/scripts/gabo-session-start.sh\" codex"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "apply_patch",

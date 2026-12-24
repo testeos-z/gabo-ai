@@ -78,6 +78,14 @@ func (f File) lockData() []byte {
 	return f.Data
 }
 
+// Left is one path a build leaves as it is.
+type Left struct {
+	Path, Why string
+	// Prelock marks a file built before agents.lock: it waits for the user's
+	// decision (--replace-prelock).
+	Prelock bool
+}
+
 // Set is the complete result of a build, not yet written.
 type Set struct {
 	// Files are sorted by path. A caller may drop one before Apply: its
@@ -92,6 +100,9 @@ type Set struct {
 	// Edited are the paths of Files whose content on disk differs from its
 	// row in the last lock, sorted. Shared files are left out: users edit them.
 	Edited []string
+	// Left are the paths gabo would own and leaves as they are, each with its
+	// reason; every one has its line in Notes.
+	Left []Left
 	// Blocking are the paths a migration kept that make the run fail (D16):
 	// they are named again here so the caller can exit 1 after the lock.
 	Blocking []string
@@ -376,6 +387,14 @@ func (s *Set) render(in Inputs, r Renderer) error {
 		s.Files = append(s.Files, File{Path: f.Path, Engine: e.Name, Data: f.Data, Shared: true, Entries: f.Entries})
 	}
 	return nil
+}
+
+// leave records a path the build does not touch, with its line.
+func (s *Set) leave(l Left) {
+	s.note(l.Path + " " + l.Why)
+	if !slices.ContainsFunc(s.Left, func(o Left) bool { return o.Path == l.Path }) {
+		s.Left = append(s.Left, l)
+	}
 }
 
 // note adds each line once.

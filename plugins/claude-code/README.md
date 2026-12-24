@@ -21,7 +21,8 @@ The plugin does not replace `gabo init`. Per-project config (`gabo.yaml`), slots
 |---|---|
 | `.claude-plugin/plugin.json` | Manifest: name `gabo`, `version`, and the `checks` option (boolean, default `true`). |
 | `skills/` | One relative symlink per catalog skill into `apps/cli/internal/skills/`, every catalog skill except those that run reviews (`gabo-reviewer`, `gabo-reviewer-placement-local`). Claude Code copies them into its plugin cache on install. |
-| `hooks/hooks.json` | `PreToolUse` on `Write\|Edit` and on `Bash`, and `PostToolUse` on `Write\|Edit`. |
+| `hooks/hooks.json` | `SessionStart` on `startup\|resume`, `PreToolUse` on `Write\|Edit` and on `Bash`, and `PostToolUse` on `Write\|Edit`. |
+| `scripts/gabo-session-start.sh` | Session-start hook: runs `gabo check --session-start` and shows its one line when the project and the installed gabo have different versions, with the command that fixes it. It never blocks. |
 | `scripts/gabo-pre-command.sh` | Pre-command hook: pipes every shell call, unchanged, to `gabo check --pre-command` with `GABO_ENGINE=claude`; gabo's block stops the call with its lines. |
 | `scripts/gabo-pre-write.sh` | Pre-write hook: pipes every file call, unchanged, to `gabo check --pre-write`; gabo's block stops the write with its lines. |
 | `scripts/gabo-check.sh` | Post-write hook: runs `gabo check` and reports its failures to Claude. |

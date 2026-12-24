@@ -336,7 +336,7 @@ func (s *Set) addLink(current map[string]Node, lockRows map[string]agentslock.Ro
 		}
 	}
 	blocked[c.Path] = true
-	s.note(c.Path + " is not a link to " + c.Target)
+	s.leave(Left{Path: c.Path, Why: "is not a link to " + c.Target})
 }
 
 // linkRemovals names the leftover gabo links to remove and drops the lock
@@ -388,7 +388,7 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 			continue
 		}
 		if reason := linkBlocker(r.Path, node, r); reason != "" {
-			s.note(r.Path + " " + reason + "; left unchanged")
+			s.leave(Left{Path: r.Path, Why: reason + "; left unchanged"})
 			continue
 		}
 		droppedRows[r.Path] = true
@@ -402,7 +402,7 @@ func (s *Set) linkRemovals(in Inputs, enginesBuilt []string, only string, desire
 		// A gabo-named directory is not a link the build could remove, but
 		// it is kept and named as a piece with no lock row (S23).
 		if isGaboLink(p, node, folders) || (node.Dir && strings.HasPrefix(path.Base(p), "gabo-")) {
-			s.note(p + " is not in agents.lock; left unchanged")
+			s.leave(Left{Path: p, Why: "is not in agents.lock; left unchanged"})
 		}
 	}
 	slices.Sort(s.Removals)

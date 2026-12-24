@@ -161,12 +161,34 @@ type Init struct {
 	// Status prints the gabo status table that ends a run with a gabo.yaml
 	// (intent 0047 S22); nil prints none.
 	Status StatusTable
+	// Remember adds the project to the user's list of known projects (intent
+	// 0047 S30); nil skips it.
+	Remember func(project string) error
+	// DryRun prints the lists of the run and writes nothing (intent 0047 S29).
+	DryRun bool
+	// Show prints the lists before the first write.
+	Show func(lines []string) error
 }
 
 // StatusTable is the table of `gabo status` for the project, as the run ends
 // with it. failed is true when the table holds a failure (exit 1).
 type StatusTable interface {
 	Table(ctx context.Context) (text string, failed bool, err error)
+}
+
+// remember records a project with a gabo.yaml. A list that cannot be written
+// is one warning and never the failure of a run.
+func (i *Init) remember() []string {
+	if i.Remember == nil {
+		return nil
+	}
+	if ok, err := i.Catalog.exists(ConfigFile); err != nil || !ok {
+		return nil
+	}
+	if err := i.Remember(i.Catalog.s.ProjectDir); err != nil {
+		return []string{"! this project is not in the list that gabo update shows: " + err.Error()}
+	}
+	return nil
 }
 
 // Table returns the status table that ends the run. A project with no
@@ -185,8 +207,13 @@ func (i *Init) Table(ctx context.Context) (string, bool, error) {
 // Run first offers the self-update when the stamp is newer than the binary;
 // an updated binary re-executes init, so nothing else runs here. Otherwise it
 // installs the reviewer on every run, whatever the repository stamp says,
-// then copies or refreshes the catalog; output keeps that order.
+// then copies or refreshes the catalog; output keeps that order. The project
+// part is computed first, and its lists are shown before the first write
+// (intent 0047 S29).
 func (i *Init) Run(ctx context.Context) (Output, error) {
+	if i.DryRun {
+		return i.Catalog.preview(ctx)
+	}
 	var pre []string
 	if want, have, ok := i.Catalog.newerStamp(); ok && i.Updater != nil {
 		lines, updated, err := i.Updater.Update(ctx, want, have)
@@ -195,23 +222,29 @@ func (i *Init) Run(ctx context.Context) (Output, error) {
 		}
 		pre = lines
 	}
+	p, perr := i.Catalog.prepare(ctx)
+	if perr == nil && p.unit != nil && i.Show != nil {
+		lists, err := p.lists(false)
+		if err == nil {
+			err = i.Show(lists)
+		}
+		if err != nil {
+			return Output{Lines: pre}, unchanged(err)
+		}
+	}
+	// The reviewer is its own unit (D20): a project that fails does not hold it back.
 	rev, err := i.Reviewer.Install(ctx)
 	if err != nil {
 		return Output{Lines: append(pre, rev.Lines...)}, err
 	}
-	cat, err := i.Catalog.Run(ctx)
 	lines := append(pre, rev.Lines...)
-	if err != nil && !errors.Is(err, ErrEngineFailures) {
-		return Output{Lines: append(lines, cat.Lines...)}, err
+	if perr != nil {
+		return Output{Lines: lines}, perr
 	}
-	// The .gitignore line comes before the catalog lines, which end with the
-	// next step or the setup prompt.
-	added, gerr := i.Catalog.ensureGitignore()
-	if gerr != nil {
-		return Output{Lines: append(lines, cat.Lines...)}, errors.Join(err, gerr)
+	project, err := p.finish(ctx)
+	lines = append(lines, project...)
+	if err == nil || errors.Is(err, ErrEngineFailures) {
+		lines = append(lines, i.remember()...)
 	}
-	if added {
-		lines = append(lines, "added "+localLayerFile+" to "+gitignoreFile+": it holds per-user settings and is never committed")
-	}
-	return Output{Lines: append(lines, cat.Lines...)}, err
+	return Output{Lines: lines}, err
 }

@@ -268,7 +268,7 @@ func dirNames(t *testing.T, dir string) []string {
 // spec open question 5 option c): codex-cli leaves symlinked files out of its
 // plugin cache. gabo-hook-filter.sh is sourced by every hook script; the two
 // relays (intent 0028 T11) run as `codex`.
-var codexHookScripts = []string{"gabo-check.sh", "gabo-hook-filter.sh", "gabo-pre-command.sh", "gabo-pre-write.sh"}
+var codexHookScripts = []string{"gabo-check.sh", "gabo-hook-filter.sh", "gabo-pre-command.sh", "gabo-pre-write.sh", "gabo-session-start.sh"}
 
 // The Codex plugin's scripts/ holds exactly the shared hook scripts (plus
 // their tests), each a regular file byte-identical, with the same mode, to its

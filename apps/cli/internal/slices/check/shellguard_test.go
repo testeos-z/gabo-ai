@@ -1,6 +1,7 @@
 package check
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -188,6 +189,33 @@ func TestShellGuardRmNeedsRecursiveAndGlobOrWorktree(t *testing.T) {
 		}
 	}
 	for _, c := range allowed {
+		if vs := judged(t, c, true); len(vs) != 0 {
+			t.Errorf("coder: %q is blocked by %+v; want allowed", c, vs)
+		}
+	}
+}
+
+// Intent 0047 S32 (question 17): a coder session never runs gabo update --yes,
+// and the refusal names the owner's route. Every other session may.
+func TestUpdateYesIsForTheOwner(t *testing.T) {
+	t.Parallel()
+	for _, c := range []string{
+		"gabo update --yes",
+		"gabo --yes update",
+		"gabo update --yes=true",
+		"/usr/local/bin/gabo update --yes",
+		"cd /tmp && gabo update --yes",
+		"bash -c 'gabo update --yes'",
+	} {
+		vs := judged(t, c, true)
+		if len(vs) != 1 || vs[0].Rule != ruleUpdateYes || !strings.Contains(vs[0].Route, "the owner runs gabo update") {
+			t.Errorf("coder: %q gives %+v; want the update rule", c, vs)
+		}
+		if vs := judged(t, c, false); len(vs) != 0 {
+			t.Errorf("main session: %q is blocked by %+v", c, vs)
+		}
+	}
+	for _, c := range []string{"gabo update", "gabo update --yes=false", "gabo init --yes", "gabo update --help"} {
 		if vs := judged(t, c, true); len(vs) != 0 {
 			t.Errorf("coder: %q is blocked by %+v; want allowed", c, vs)
 		}

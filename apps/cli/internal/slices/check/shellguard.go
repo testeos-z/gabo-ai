@@ -2,6 +2,7 @@ package check
 
 import (
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -29,6 +30,8 @@ const (
 	routeRmGlob       = "name each path to remove, without a glob"
 	ruleRmWorktrees   = "rm with a recursive flag under a *-worktrees/ folder is blocked in a coder session"
 	routeRmWorktrees  = "a worktree is removed by its Task Close, never by rm"
+	ruleUpdateYes     = "gabo update --yes is blocked in a coder session: it changes the gabo of every project"
+	routeUpdateYes    = "the owner runs gabo update at a terminal, or gabo update --yes from a main session; gabo init needs no update and runs in any session"
 )
 
 // ShellViolations returns the shell-guard violations of one command line, in
@@ -339,8 +342,8 @@ func judgeArgv(argv []string, visit func(argv []string) []ShellViolation, unwrap
 	return visit(argv)
 }
 
-// judgeCommand judges one shell-guard command by its name: git, and rm in a
-// coder session.
+// judgeCommand judges one shell-guard command by its name: git, and rm and
+// gabo in a coder session.
 func judgeCommand(argv []string, coder bool) []ShellViolation {
 	switch path.Base(argv[0]) {
 	case "git":
@@ -348,6 +351,33 @@ func judgeCommand(argv []string, coder bool) []ShellViolation {
 	case "rm":
 		if coder {
 			return judgeRm(argv[1:])
+		}
+	case "gabo":
+		if coder {
+			return judgeGabo(argv[1:])
+		}
+	}
+	return nil
+}
+
+// judgeGabo judges gabo update --yes (intent 0047 S32, question 17). An
+// explicit false value is no --yes.
+func judgeGabo(args []string) []ShellViolation {
+	update, yes := false, false
+	for _, a := range args {
+		switch {
+		case a == "--":
+			return nil // the words after it are arguments, which gabo update refuses
+		case a == "--yes":
+			yes = true
+		case strings.HasPrefix(a, "--yes="):
+			v, err := strconv.ParseBool(strings.TrimPrefix(a, "--yes="))
+			yes = err != nil || v
+		case a == "update":
+			update = true
+		}
+		if update && yes {
+			return []ShellViolation{{Rule: ruleUpdateYes, Route: routeUpdateYes}}
 		}
 	}
 	return nil
