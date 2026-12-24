@@ -30,8 +30,8 @@ func TestIntent0047DocsREADME(t *testing.T) {
 		"`.gabo/agents.lock`",
 		"`--replace-prelock`",
 		".gabo/backup/agents-<timestamp>/",
-		// Fix round 2 (S28, S15): no automatic rollback, and the 0.22.2 first upgrade.
-		"There is no automatic rollback.",
+		// S28: all or nothing; S15: the 0.22.2 first upgrade.
+		"`gabo init` changes the whole project or nothing.",
 		"replaces only the binary",
 	})
 }

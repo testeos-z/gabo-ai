@@ -125,6 +125,8 @@ func initFactory(runner kernel.Runner, version string, upd updateDeps) initcmd.F
 				ProjectDir: project, Version: version, SetupPrompt: setupprompt.Text,
 				Pi: piProbe{project: project}, Prompts: prompts,
 				Links: initadapters.UserLinks{}, ReviewerDir: dir, Getenv: os.Getenv,
+				// Every project file of the run is written, or none (intent 0047 S28).
+				Begin: func() initcmd.Unit { return initadapters.NewUnit(project, tree) },
 				Agents: &initcmd.Agents{
 					Tree: tree.FS(), Out: buildadapters.Disk{Root: project},
 					Lock: buildadapters.NewLock(project), Renderers: buildadapters.Renderers(),
