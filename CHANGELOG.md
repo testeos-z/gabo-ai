@@ -2,9 +2,23 @@
 
 Release notes of every gabo-ai release, newest first. Each section links the full notes in `docs/releases`.
 
-## v0.30.0 - 2026-12-23
+## v0.32.0 - 2026-12-24
 
-This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.30.0. Management reviews this text before any release. It ships intent 0046 (incremental reviewer) and intent 0047 (one agent list for every engine). Each project built by an earlier release needs `gabo init`, then `gabo init --replace-prelock` once.
+This is a draft for owner review; not yet approved for publication, and not published: no tag and no npm package exists for 0.32.0. Management reviews this text before any release. It ships the five requirements of intent 0047 that 0.30.0 left out. 0.31.0 was skipped.
+
+- Feat: `gabo init` changes every project file or none; a failed write restores the project and exits 1 (issue #1553, PR #1593).
+- Feat: `gabo init` lists what it regenerates, keeps and leaves to you before its first write; `--dry-run` stops there. It announces new `gabo.yaml` keys and never writes them (issue #1554, PR #1594).
+- Feat: `gabo update` lists your other gabo projects with their version and the command that updates each one; the list stays on your machine (issue #1555).
+- Feat: one line at session start says when the project and the installed gabo have different versions (issue #1556).
+- Feat: `gabo update --yes` updates without a terminal; gabo blocks it in a coder session (issue #1557).
+
+Known limit: a killed `gabo init` cannot restore the project; run it again to complete the update.
+
+[Release notes](docs/releases/v0.32.0.md)
+
+## v0.30.0 - 2026-12-24
+
+Published 2026-12-24 (UTC): tag `apps/cli/v0.30.0`, a GitHub release and the npm packages `@gabo-ai/opencode@0.30.0` and `@gabo-ai/pi@0.30.0`. It ships intent 0046 (incremental reviewer) and intent 0047 (one agent list for every engine). Each project built by an earlier release needs `gabo init`, then `gabo init --replace-prelock` once.
 
 - Feat: `gabo agents build` and `gabo init` render the agents of Claude Code, OpenCode, Codex and Pi from one list, record each file in `.gabo/agents.lock` and keep edited files (intent 0047, issue #1466).
 - Feat: `models.tiers` and `models.agents` set the model per tier and per agent; `gabo models resolve` prints the model of a launch. `models.<engine>.<role>` is deprecated (intent 0047).
