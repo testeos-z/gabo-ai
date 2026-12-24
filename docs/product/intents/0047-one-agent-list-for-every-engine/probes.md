@@ -74,7 +74,7 @@ Separate from the probe result above, the wave assistant ran one agent in the sa
 
 ## Part B: upgrade record per engine and version (S27, question 20)
 
-Owner record, run by the owner from a main session of each engine. No agent fills this table; the 0.30.0 rows have one exception, approved by the owner and described in the notes below. The release workflow reads this table: a release of version V is published only when each of the four engines has a row with V and `pass` in its result column (question 20: this blocks a release).
+Live record, run from a main session of each engine by the owner, or by the assistant at the owner's request (spec 1.3). A row the assistant ran holds `pass` only after the owner confirmed it. The release workflow reads this table: a release of version V is published only when each of the four engines has a row with V and `pass` in its result column (question 20: this blocks a release).
 
 ### Steps (per engine)
 
@@ -86,24 +86,22 @@ Use a scratch copy of the previous release's fixture, so no real project is touc
 4. Run `<scratch>/gabo init` from that session. Expected: exit 1, and every agent file named as built before agents.lock and left unchanged. The catalog, the engine settings and the version stamp are updated in this run.
 5. Run `<scratch>/gabo init --replace-prelock` from the same session. Expected: exit 0.
 6. Run `<scratch>/gabo status`. Expected: exit 0 and no line with ✗.
-7. Check that the guard let the step 4 and step 5 commands run from the main session. Record `fail` if the guard blocked either one.
-8. Fill the row for the engine: the version V, the date, your name in the recorder column, the result of each step, and `pass` or `fail` in the result column. Record only what you saw; a step you did not run is `not run` with its reason.
+7. Check that the guard let the step 4 and step 5 commands run from the main session. Record `fail` if the guard blocked either one. The guard may be a local copy of the unpublished package, byte-identical to it; the row says so (spec 1.3).
+8. Fill the row for the engine: the version V, the date, who ran it and who confirmed it, the result of each step, and `pass` or `fail` in the result column. Record only what you saw; a step you did not run is `not run` with its reason.
 
 ### Record
 
-| engine | version | date | recorder | guard let the commands run (step 7) | first init: pre-lock named, exit 1 (step 4) | replace run: exit 0 (step 5) | status: exit 0 (step 6) | result |
-|---|---|---|---|---|---|---|---|---|
-| Claude Code | 0.30.0 | 2026-12-24 | owner | yes (Claude Code 2.1.354) | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
-| OpenCode | 0.30.0 | 2026-12-24 | owner | yes (OpenCode 2.6.6) | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
-| Pi | 0.30.0 | 2026-12-24 | owner | yes (Pi 1.10.0) | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
-| Codex | 0.30.0 | 2026-12-24 | owner | yes (Codex 0.180.0) | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| engine | version | date | run by | confirmed by | guard let the commands run (step 7) | first init: pre-lock named, exit 1 (step 4) | replace run: exit 0 (step 5) | status: exit 0 (step 6) | result |
+|---|---|---|---|---|---|---|---|---|---|
+| Claude Code | 0.30.0 | 2026-12-24 | assistant, at the owner's request | owner | yes; Claude Code 2.1.354, plugin 0.30.0 from the repository | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| OpenCode | 0.30.0 | 2026-12-24 | assistant, at the owner's request | owner | yes; OpenCode 2.6.6, local copy of the 0.30.0 plugin | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Pi | 0.30.0 | 2026-12-24 | owner | owner | yes; Pi 1.10.0, `@gabo-ai/pi@0.22.2` | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
+| Codex | 0.30.0 | 2026-12-24 | assistant, at the owner's request | owner | yes; Codex 0.180.0, plugin 0.22.2, session without the Codex sandbox | yes, 42 files named, exit 1 | yes, exit 0 | yes, exit 0, no ✗ | pass |
 
 ### Notes on the 0.30.0 record
 
-- **Who ran it.** The owner ran Pi and gave its result. For Codex, OpenCode and Claude Code, the owner asked the wave assistant to operate the owner's terminal. The assistant opened a main session of each engine there, sent the three commands, showed the results to the owner, and wrote the rows after the owner confirmed `pass` for the three. This exception is for 0.30.0 only; S27 and T33 do not change.
 - **Candidate.** Built from `948e5e20` with `-X main.buildVersion=0.30.0`; `gabo version` prints 0.30.0.
-- **Guard on.** The guard of each session called the candidate itself, through a recording `gabo` first on PATH. Each session has at least three `gabo check --pre-command` calls of 0.30.0, all with exit 0.
-- **Guard hook.** Claude Code: the 0.30.0 plugin, loaded with `--plugin-dir`. OpenCode: a local copy of the 0.30.0 plugin, loaded for the session, because the package was not on npm yet. Pi: `@gabo-ai/pi@0.22.2`. Codex: the installed 0.22.2 plugin.
+- **Guard.** The hook of every session called the candidate itself, through a recording `gabo` first on PATH. Each session has at least three `gabo check --pre-command` calls of 0.30.0, all with exit 0. The hook's own version is in the row.
+- **OpenCode copy.** Byte-identical to `packages/opencode/gabo-stage-gate.js` of the release. `gabo init` writes `@gabo-ai/opencode@0.30.0` into the project, so OpenCode has no gabo guard until that package is on npm. Step 3a of `scripts/release/publish-0.30.0.sh` publishes it and checks the published package before the CLI tag.
 - **Codex sandbox.** Codex ran with `--sandbox danger-full-access` in the scratch project, because its sandbox cannot start on this host.
 - **Earlier runs, not counted.** On 2026-12-23 the owner ran the steps on the four engines, also with exits 1, 0, 0. Those guards called gabo 0.22.99 instead of the candidate, and in the first Pi and OpenCode runs the guard was not loaded for every command. On 2026-12-24 the first Codex and OpenCode sessions stopped before any command ran: the Codex sandbox did not start, and OpenCode sent the message before its project agent was loaded.
-- **Finding.** `gabo init` writes `@gabo-ai/opencode@0.30.0` into the project, so OpenCode has no gabo guard until that package is on npm. Step 3a of `scripts/release/publish-0.30.0.sh` already publishes the package before the CLI tag.
