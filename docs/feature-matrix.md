@@ -25,6 +25,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo outcome validate` | full | full | full | full |
 | `gabo outcome stop` | full | full | full | full |
 | `gabo prompt` | full | full | full | full |
+| `gabo read` | full | full | full | full |
 | `gabo reviewer model` | full | full | full | full |
 | `gabo reviewer profiles add` | full | full | full | full |
 | `gabo reviewer profiles edit` | full | full | full | full |
