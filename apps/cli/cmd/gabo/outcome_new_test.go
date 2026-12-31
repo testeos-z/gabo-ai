@@ -2,14 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
 )
@@ -285,5 +290,298 @@ func TestOutcomeNewBaseDefaultMatchesTheCoderSkill(t *testing.T) {
 	}
 	if usage := newOutcomeNewCommand(nil).Flags().Lookup("base").Usage; !strings.Contains(usage, "intent branch") {
 		t.Errorf("--base usage = %q, want the intent branch named as the default", usage)
+	}
+}
+
+// planPolicy is the gabo.yaml of the plan tests: two review.checks commands, each owned by a
+// profile, and a script check the docs profile runs too.
+const planPolicy = `version: 1
+runtimes:
+  coder: session
+  reviewer: session
+  assistant: [claude]
+repo:
+  name: testeos-z/gabo-ai
+  integration_branch: dev
+parallelism: 1
+review:
+  checks:
+    - sh tools/docs.sh
+    - sh tools/code.sh
+  human_only_paths: [gabo.yaml]
+  profiles:
+    - name: docs
+      paths: ["docs/**"]
+      checks:
+        - sh tools/docs.sh
+        - script: check-links
+    - name: code
+      paths: ["apps/**"]
+      checks:
+        - sh tools/code.sh
+`
+
+// planPolicyNoProfiles is planPolicy without review.profiles: the plan runs the full list.
+const planPolicyNoProfiles = `version: 1
+runtimes:
+  coder: session
+  reviewer: session
+  assistant: [claude]
+repo:
+  name: testeos-z/gabo-ai
+  integration_branch: dev
+parallelism: 1
+review:
+  checks:
+    - sh tools/docs.sh
+    - sh tools/code.sh
+  human_only_paths: [gabo.yaml]
+`
+
+// planRepo is a real repository for the plan tests: the base branch dev holds the policy,
+// the check scripts and the check script of the docs profile; the test adds its change on task.
+func planRepo(t *testing.T, policy string) string {
+	t.Helper()
+	dir := t.TempDir()
+	planWrite(t, dir, "gabo.yaml", policy, 0o644)
+	planWrite(t, dir, "tools/docs.sh", "echo docs ok\n", 0o644)
+	planWrite(t, dir, "tools/code.sh", "echo code ok\n", 0o644)
+	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho base link ok\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/slow-check", "#!/bin/sh\nexec sleep 5\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/slow-child", "#!/bin/sh\nsleep 5\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/background", "#!/bin/sh\n(sleep 5) &\necho background ok\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/background-timed", "#!/bin/sh\n(sleep 5) &\necho background ok\n", 0o755)
+	planGit(t, dir, "init", "-q", "-b", "dev")
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "chore: base")
+	planGit(t, dir, "checkout", "-q", "-b", "task")
+	return dir
+}
+
+func planWrite(t *testing.T, dir, name, body string, mode os.FileMode) {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), mode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func planGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	full := append([]string{"-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"}, args...)
+	if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// planRunner runs real commands, so a check's timeout context reaches the process; only gh is faked.
+type planRunner struct{}
+
+func (planRunner) Run(ctx context.Context, cmd kernel.Command) (kernel.Result, error) {
+	if cmd.Name == "gh" {
+		return kernel.Result{Stdout: []byte(`{"title":"I0049/T6: x","body":"Spec refs: S14."}`)}, nil
+	}
+	return execrunner.New().Run(ctx, cmd)
+}
+
+// runPlanOutcome runs gabo outcome new in dir with real git and real checks; only gh is faked.
+func runPlanOutcome(t *testing.T, dir string, args ...string) (*bytes.Buffer, error) {
+	t.Helper()
+	t.Setenv("GABO_ENGINE", "claude")
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Chdir(dir)
+	var out bytes.Buffer
+	root := newRootCommand(deps{version: "1.2.3", runner: planRunner{}})
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+	root.SetArgs(append([]string{"outcome", "new"}, args...))
+	return &out, root.Execute()
+}
+
+// checkByCommand returns the checks entry of one command, failing the test when there is none.
+func checkByCommand(t *testing.T, m map[string]any, command string) map[string]any {
+	t.Helper()
+	checks, _ := m["checks"].([]any)
+	for _, c := range checks {
+		if e := c.(map[string]any); e["command"] == command {
+			return e
+		}
+	}
+	t.Fatalf("no check %q in %v", command, checks)
+	return nil
+}
+
+// S14: a docs-only change runs the checks of its profile; the other command reads not run with
+// the plan's reason, and the profile's script check reports the output of its base copy.
+func TestOutcomeNewPlanRunsOnlyTheChecksOfADocsChange(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if docs := checkByCommand(t, m, "sh tools/docs.sh"); docs["exit"] != float64(0) || docs["output"] != "docs ok\n" {
+		t.Errorf("docs check = %v, want exit 0 and its output", docs)
+	}
+	code := checkByCommand(t, m, "sh tools/code.sh")
+	if code["exit"] != float64(-1) || code["output"] != "not run: no matched profile needs it" {
+		t.Errorf("code check = %v, want exit -1 and the plan's reason", code)
+	}
+	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
+		t.Errorf("script check = %v, want exit 0 and the output of the base copy", link)
+	}
+}
+
+// S14: no review.profiles runs the full list, as today.
+func TestOutcomeNewPlanWithoutProfilesRunsTheFullList(t *testing.T) {
+	dir := planRepo(t, planPolicyNoProfiles)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
+		t.Errorf("code check = %v, want it to run in the full list", code)
+	}
+}
+
+// S14: a base the plan cannot read runs the full list, never a narrowed one.
+func TestOutcomeNewPlanUnknownBaseRunsTheFullList(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "origin/missing")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
+		t.Errorf("code check = %v, want it to run in the full list", code)
+	}
+}
+
+// S14: an uncommitted change is never narrowed: the full list runs.
+func TestOutcomeNewPlanUncommittedChangeRunsTheFullList(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	planWrite(t, dir, "apps/new.txt", "not committed\n", 0o644)
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
+		t.Errorf("code check = %v, want it to run with an uncommitted change", code)
+	}
+	// The matched profile's own script check stays in the full list, not lost in the fallback.
+	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
+		t.Errorf("script check = %v, want the profile's check in the full list", link)
+	}
+}
+
+// S14: a script check runs from the copy at the base commit, not the one in the head.
+func TestOutcomeNewPlanScriptCheckRunsFromItsBaseCopy(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho head link ok\n", 0o755)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "chore: change the script and a doc")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
+		t.Errorf("script check = %v, want the output of the base copy", link)
+	}
+}
+
+// planPolicyScripts is planPolicy with a docs profile whose script checks fail in two ways: one
+// times out, and one is not on the base commit.
+const planPolicyScripts = `version: 1
+runtimes:
+  coder: session
+  reviewer: session
+  assistant: [claude]
+repo:
+  name: testeos-z/gabo-ai
+  integration_branch: dev
+parallelism: 1
+review:
+  checks:
+    - sh tools/docs.sh
+  human_only_paths: [gabo.yaml]
+  profiles:
+    - name: docs
+      paths: ["docs/**"]
+      checks:
+        - script: slow-check
+          timeout: 1
+        - script: slow-child
+          timeout: 1
+        - script: background
+        - script: background-timed
+          timeout: 1
+        - script: no-such
+`
+
+// S14: a script check that times out reads its timeout, not a bare signal, and a script missing at
+// the base commit reads not run with the reason, each with exit -1.
+func TestOutcomeNewPlanScriptFailuresAreNamed(t *testing.T) {
+	dir := planRepo(t, planPolicyScripts)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	start := time.Now()
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if slow := checkByCommand(t, m, "script slow-check"); slow["exit"] != float64(-1) || slow["output"] != "timed out after 1s" {
+		t.Errorf("slow script = %v, want exit -1 and timed out after 1s", slow)
+	}
+	if child := checkByCommand(t, m, "script slow-child"); child["exit"] != float64(-1) || child["output"] != "timed out after 1s" {
+		t.Errorf("script with a child = %v, want exit -1 and timed out after 1s", child)
+	}
+	if bg := checkByCommand(t, m, "script background"); bg["exit"] != float64(0) || bg["output"] != "background ok\n" {
+		t.Errorf("script that exits 0 with a child = %v, want exit 0 and its output", bg)
+	}
+	if bt := checkByCommand(t, m, "script background-timed"); bt["exit"] != float64(0) || bt["output"] != "background ok\n" {
+		t.Errorf("script with a timeout that exits 0 with a child = %v, want exit 0 and its output", bt)
+	}
+	if elapsed := time.Since(start); elapsed > 7*time.Second {
+		t.Errorf("outcome new took %v: a child that keeps the output open held it past the timeout", elapsed)
+	}
+	missing := checkByCommand(t, m, "script no-such")
+	if missing["exit"] != float64(-1) || !strings.HasPrefix(missing["output"].(string), "not run: script no-such is not an executable file") {
+		t.Errorf("missing script = %v, want exit -1 and the reason", missing)
+	}
+}
+
+// S14 (intent 0046 S9 default): a script check with no timeout still has a limit, the reviewer's
+// CHECK_TIMEOUT default of 1800 seconds, so gabo never waits on it forever.
+func TestScriptLimitDefaultsToTheReviewerLimit(t *testing.T) {
+	if got := scriptLimit(outcome.Entry{Command: "script x", Script: true}); got != 1800 {
+		t.Errorf("scriptLimit without a timeout = %d, want 1800", got)
+	}
+	if got := scriptLimit(outcome.Entry{Command: "script x", Script: true, Timeout: 5}); got != 5 {
+		t.Errorf("scriptLimit with timeout 5 = %d, want 5", got)
 	}
 }

@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
@@ -19,6 +22,8 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewplan/adapters/gitrepo"
 )
 
 // newOutcomeCommand is `gabo outcome`, the worker outcome object (intent 0040
@@ -156,8 +161,11 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 		Long: "Print the outcome TOON object of one task with every required field.\n\n" +
 			"Prefilled: trace_id (new per run), author and model (the engine of --engine or GABO_ENGINE and its models.<engine>.coder: the value when applied, else default), prompt_version (the project's gabo-coder skill), cost and sources (unknown and not run: no run record, as no engine report or run record is read here), review_status (not run), task (the T# of the issue title), one spec slot per S# the task\n" +
 			"issue links (its \"Spec refs:\" line when it has one), commits (git log\n" +
-			"<base>..HEAD) and checks (each review.checks command of gabo.yaml, run at the\n" +
-			"project root, with its output and exit code). When the task issue cannot be\n" +
+			"<base>..HEAD) and checks: the checks of the review plan of base..HEAD (the plan of\n" +
+			"gabo reviewer plan), each with its output and exit code; each other review.checks\n" +
+			"command reads \"not run: <reason>\" with exit -1. An uncommitted change, a base that\n" +
+			"cannot be read or no matched profile runs every review.checks command; a script check\n" +
+			"runs from its copy at the base commit. When the task issue cannot be\n" +
 			"read, contract reads \"not run: no task issue\". Every other slot is empty:\n" +
 			"the worker fills it, then runs `gabo outcome validate <file>`; an unfilled\n" +
 			"skeleton fails validation.",
@@ -192,7 +200,6 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 			ports := outcome.Ports{
 				Issues:  gh,
 				Commits: gitCommits{runner: runner, ctx: ctx, dir: root},
-				Checks:  checkRun{runner: runner, ctx: ctx, dir: root},
 			}
 			run := outcome.RunOf(facts)
 			if !isIssue {
@@ -209,7 +216,12 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 				}
 				base = "origin/" + slug
 			}
-			b, err := outcome.GatherRun(task, ports, base, cfg.Review.Checks, run)
+			entries, baseCommit, err := planEntries(ctx, runner, root, cfg, base, c.ErrOrStderr())
+			if err != nil {
+				return err
+			}
+			ports.Checks = checkRun{runner: runner, ctx: ctx, dir: root, base: baseCommit}
+			b, err := outcome.GatherPlanned(task, ports, base, entries, run)
 			if err != nil {
 				return err
 			}
@@ -358,15 +370,20 @@ func boundCheckOutput(b []byte) string {
 	return s
 }
 
-// checkRun runs one review.checks command split on whitespace, as the reviewer does.
+// checkRun runs one check entry: a command split on whitespace, as the reviewer does, or a script
+// from its copy at the base commit.
 type checkRun struct {
 	runner kernel.Runner
 	ctx    context.Context
 	dir    string
+	base   string // the base commit the script checks are copied from; "" when unreadable
 }
 
-func (g checkRun) Run(command string) (outcome.Check, error) {
-	f := strings.Fields(command)
+func (g checkRun) Run(e outcome.Entry) (outcome.Check, error) {
+	if e.Script {
+		return g.script(e)
+	}
+	f := strings.Fields(e.Command)
 	if len(f) == 0 {
 		return outcome.Check{}, errors.New("empty check command")
 	}
@@ -374,9 +391,185 @@ func (g checkRun) Run(command string) (outcome.Check, error) {
 	if err != nil {
 		return outcome.Check{}, err
 	}
+	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: boundCheckOutput(combined(r))}, nil
+}
+
+// script runs a script check from the copy at the base commit (intent 0046 S9): the head copy never
+// runs, and the base file must be an executable blob there, as the reviewer requires.
+func (g checkRun) script(e outcome.Entry) (outcome.Check, error) {
+	f := strings.Fields(strings.TrimPrefix(e.Command, "script "))
+	if len(f) == 0 || !config.ValidScriptName(f[0]) {
+		return outcome.Check{}, fmt.Errorf("script check %q: the name must be lower case letters, digits and dashes", e.Command)
+	}
+	if g.base == "" {
+		return outcome.Check{}, errors.New("the base commit is unreadable, so the script has no base copy")
+	}
+	dir, err := os.MkdirTemp("", "gabo-check-")
+	if err != nil {
+		return outcome.Check{}, err
+	}
+	defer os.RemoveAll(dir)
+	bin := filepath.Join(dir, f[0])
+	if err := g.copyBase(f[0], bin); err != nil {
+		return outcome.Check{}, err
+	}
+	limit := scriptLimit(e)
+	ctx, cancel := context.WithTimeout(g.ctx, time.Duration(limit)*time.Second)
+	defer cancel()
+	r, exited, err := runScript(ctx, bin, f[1:], g.dir)
+	if !exited && ctx.Err() == context.DeadlineExceeded {
+		return outcome.Check{Command: e.Command, Exit: -1, Output: fmt.Sprintf("timed out after %ds", limit)}, nil
+	}
+	if err != nil {
+		return outcome.Check{}, err
+	}
+	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: boundCheckOutput(combined(r))}, nil
+}
+
+// copyBase writes .gabo/review/checks/<name> at the base commit to dest, with the executable bit.
+func (g checkRun) copyBase(name, dest string) error {
+	ls, err := g.runner.Run(g.ctx, kernel.Command{Name: "git", Args: []string{"ls-tree", g.base, "--", ".gabo/review/checks/" + name}, Dir: g.dir})
+	if err != nil {
+		return err
+	}
+	fields := strings.Fields(string(ls.Stdout))
+	if ls.ExitCode != 0 || len(fields) < 3 || fields[0] != "100755" || fields[1] != "blob" {
+		return fmt.Errorf("script %s is not an executable file at the base commit", name)
+	}
+	blob, err := g.runner.Run(g.ctx, kernel.Command{Name: "git", Args: []string{"cat-file", "blob", fields[2]}, Dir: g.dir})
+	if err != nil {
+		return err
+	}
+	if blob.ExitCode != 0 {
+		return fmt.Errorf("script %s: git cat-file exited %d", name, blob.ExitCode)
+	}
+	return os.WriteFile(dest, blob.Stdout, 0o700)
+}
+
+// runScript runs a script check with os/exec, as piProbe does: WaitDelay bounds the wait for its
+// output, so a child that keeps stdout or stderr open cannot hold gabo after the script ends. The
+// bool reports that the script ended by itself (its exit code is its own), not killed by a limit.
+func runScript(ctx context.Context, bin string, args []string, dir string) (kernel.Result, bool, error) {
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Dir = dir
+	cmd.WaitDelay = time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	res := kernel.Result{Stdout: stdout.Bytes(), Stderr: stderr.Bytes()}
+	if st := cmd.ProcessState; st != nil {
+		res.ExitCode = st.ExitCode()
+		return res, st.Exited(), nil
+	}
+	return res, false, err
+}
+
+// defaultScriptLimit is the reviewer's CHECK_TIMEOUT default in seconds: a script check with no
+// timeout still has a limit, so gabo never waits on it forever (intent 0046 S9).
+const defaultScriptLimit = 1800
+
+// scriptLimit is the limit of a script check in seconds: its timeout, else the default.
+func scriptLimit(e outcome.Entry) int {
+	if e.Timeout > 0 {
+		return e.Timeout
+	}
+	return defaultScriptLimit
+}
+
+// combined is the stdout of a command with its stderr after it.
+func combined(r kernel.Result) []byte {
 	out := r.Stdout
 	if len(r.Stderr) > 0 {
 		out = append(bytes.Clone(out), r.Stderr...)
 	}
-	return outcome.Check{Command: command, Exit: r.ExitCode, Output: boundCheckOutput(out)}, nil
+	return out
+}
+
+// planEntries are the checks of the final report (intent 0049 S14): the review plan of base..HEAD
+// (the plan of gabo reviewer plan) runs its checks, and each other review.checks command reads not
+// run with the plan's reason. An uncommitted change, a base the plan cannot read or a project with
+// no matched profile runs the full list, as the reviewer does. It returns the base commit the
+// script checks are copied from, "" when the base cannot be read.
+func planEntries(ctx context.Context, runner kernel.Runner, root string, cfg config.Config, base string, warn io.Writer) ([]outcome.Entry, string, error) {
+	repo := gitrepo.Git{Runner: runner, Dir: root}
+	baseCommit, _ := repo.Commit(base)
+	var reason string
+	dirty, err := uncommitted(ctx, runner, root)
+	switch {
+	case err != nil:
+		reason = err.Error()
+	case dirty:
+		reason = "uncommitted change"
+	default:
+		res, rerr := reviewplan.Reader{Repo: repo}.Read(base, "HEAD")
+		if rerr == nil {
+			return entriesOf(cfg, res.Plan), baseCommit, nil
+		}
+		reason = rerr.Error()
+	}
+	fmt.Fprintf(warn, "gabo outcome new: review plan: full list: %s\n", oneLine(reason))
+	plan, err := reviewplan.Build(reviewplan.Input{Checks: cfg.Review.Checks, Profiles: cfg.Review.Profiles})
+	if err != nil {
+		return nil, baseCommit, err
+	}
+	// Fail closed: with no changed path to match, every profile's checks join the full list.
+	for _, p := range cfg.Review.Profiles {
+		if p.Checks != nil {
+			plan.Checks = append(plan.Checks, *p.Checks...)
+		}
+	}
+	return entriesOf(cfg, plan), baseCommit, nil
+}
+
+// entriesOf lists the review.checks commands in their order, each run or not run with the plan's
+// reason, then the plan's own checks that review.checks does not list (profile and script checks).
+func entriesOf(cfg config.Config, plan reviewplan.Plan) []outcome.Entry {
+	skipped := map[string]string{}
+	for _, s := range plan.Skipped {
+		skipped[checkWords(s.Check)] = s.Reason
+	}
+	listed := map[string]bool{}
+	var out []outcome.Entry
+	for _, c := range cfg.Review.Checks {
+		listed[checkWords(c)] = true
+		out = append(out, outcome.Entry{Command: c, NotRun: skipped[checkWords(c)]})
+	}
+	for _, e := range plan.Checks {
+		key, display := checkWords(e.Command), e.Command
+		if e.Script != nil {
+			key, display = "script "+checkWords(*e.Script), "script "+*e.Script
+		}
+		if listed[key] {
+			continue
+		}
+		listed[key] = true
+		entry := outcome.Entry{Command: display, Script: e.Script != nil}
+		if e.Timeout != nil {
+			entry.Timeout = *e.Timeout
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+// checkWords is a check's words joined by one space, so the same command with other spacing is one check.
+func checkWords(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// uncommitted reports whether the worktree holds a change that is not committed (ignored files do not count).
+func uncommitted(ctx context.Context, runner kernel.Runner, root string) (bool, error) {
+	r, err := runner.Run(ctx, kernel.Command{Name: "git", Args: []string{"status", "--porcelain"}, Dir: root})
+	if err != nil {
+		return false, err
+	}
+	if r.ExitCode != 0 {
+		return false, fmt.Errorf("git status exited %d: %s", r.ExitCode, strings.TrimSpace(string(r.Stderr)))
+	}
+	return len(bytes.TrimSpace(r.Stdout)) > 0, nil
+}
+
+// oneLine is s with its runs of white space joined by one space, for one-line messages.
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
 }
