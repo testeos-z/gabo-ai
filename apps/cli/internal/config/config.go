@@ -138,6 +138,16 @@ type Config struct {
 	Tone             string   `yaml:"tone,omitempty"`
 	Language         string   `yaml:"language,omitempty"`
 	Conventions      []string `yaml:"conventions,omitempty"`
+	// Reading holds the languages and place of a planning document (intent
+	// 0049 S16): personal, read from the user layers only.
+	Reading Reading `yaml:"reading,omitempty"`
+}
+
+// Reading is reading.languages and reading.place (intent 0049 S16): the BCP 47
+// languages a person reads a planning document in, and where it opens.
+type Reading struct {
+	Languages []string `yaml:"languages,omitempty"`
+	Place     string   `yaml:"place,omitempty"`
 }
 
 // Worktree configures the cycle's wave cleanup.
