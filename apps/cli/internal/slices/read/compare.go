@@ -15,7 +15,9 @@ type Verdict struct {
 
 // Compare checks that translation keeps the structure of original: the same
 // heading levels, table rows, ids, code blocks, inline code, numbers and quotes,
-// in the same order. The text of headings and cells may change.
+// in the same order. The text of headings and cells may change. Headings and
+// table rows are compared by their level and cell count only: a reorder of them
+// is seen only where it moves an id, a number, code or a quote.
 func Compare(original, translation string) Verdict {
 	want, got := Extract(original), Extract(translation)
 	var reasons []string

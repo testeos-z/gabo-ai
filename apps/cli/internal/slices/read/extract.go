@@ -35,7 +35,7 @@ type Document struct {
 }
 
 var (
-	idPattern        = regexp.MustCompile(`\b[A-Z]{1,4}[0-9]+(?:\.[0-9]+)*\b`)
+	idPattern        = regexp.MustCompile(`\b[A-Z]{1,4}(?:-[0-9]+|[0-9]+[a-z]?)(?:\.[0-9]+)*\b`)
 	numberPattern    = regexp.MustCompile(`[0-9]+(?:[.,][0-9]+)*`)
 	codeSpanPattern  = regexp.MustCompile("`[^`\n]*`")
 	quotePattern     = regexp.MustCompile(`"[^"\n]*"|“[^”\n]*”|«[^»\n]*»`)

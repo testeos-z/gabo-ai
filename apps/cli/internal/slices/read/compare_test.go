@@ -82,6 +82,26 @@ func TestCompareRefusesAChangedInlineCode(t *testing.T) {
 	requireRefused(t, variant(t, "`gabo read`", "`gabo leer`"), "inline code")
 }
 
+func TestCompareRefusesAnIDWithAHyphenThatTheTranslationChanges(t *testing.T) {
+	t.Parallel()
+	verdict := read.Compare("D-4 and S17 apply.\n", "S-4 and S17 apply.\n")
+	requireVerdict(t, verdict, "ids", "lacks \"D-4\"", "adds \"S-4\"")
+}
+
+func TestCompareRefusesAnIDWithALetterSuffixThatTheTranslationChanges(t *testing.T) {
+	t.Parallel()
+	verdict := read.Compare("P2a and P2b apply.\n", "P2b and P2b apply.\n")
+	requireVerdict(t, verdict, "ids", "lacks \"P2a\"", "adds \"P2b\"")
+}
+
+func TestExtractListsIDsWithAHyphenOrALetterSuffix(t *testing.T) {
+	t.Parallel()
+	doc := read.Extract("D-4 and P2a, but not COVID-19 or S17.2.\n")
+	if want := []string{"D-4", "P2a", "S17.2"}; !slices.Equal(doc.IDs, want) {
+		t.Errorf("IDs = %v, want %v", doc.IDs, want)
+	}
+}
+
 func TestExtractListsHeadingsRowsAndIDsOutsideCodeBlocks(t *testing.T) {
 	t.Parallel()
 	doc := read.Extract(originalDoc)
