@@ -288,15 +288,31 @@ func TestApprovePartlyAcceptedSpecHasNoButton(t *testing.T) {
 	}
 }
 
-func TestApproveRefusesTemplateRowInRecord(t *testing.T) {
-	text := strings.Replace(specDraft, "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n", "| <name> | <YYYY-MM-DD> | <conditions or \"—\"> |\n", 1)
+// templateRow is the example row that the spec and plan templates ship in their record.
+const templateRow = "| <name> | <YYYY-MM-DD> | <conditions or \"—\"> |\n"
+
+func TestApproveReplacesTemplateRowInPlace(t *testing.T) {
+	text := strings.Replace(specDraft, "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n", templateRow, 1)
 	store := newFakeStore(map[string]string{specPath: text})
-	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
-	if !errors.Is(err, ErrUnknownTable) {
-		t.Fatalf("err = %v, want ErrUnknownTable", err)
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
+		t.Fatalf("Approve: %v", err)
 	}
-	if len(store.saves) != 0 {
-		t.Errorf("saves = %v, want none", store.saves)
+	want := strings.Replace(strings.Replace(text, "| status | Draft |", "| status | Accepted |", 1), templateRow, "| Ana | 2026-12-31 | channel: page |\n", 1)
+	if store.files[specPath] != want {
+		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[specPath], want)
+	}
+}
+
+func TestApproveRefusesNameThatIsNotFilled(t *testing.T) {
+	for _, name := range []string{"", "—", "-", "<name>"} {
+		store := newFakeStore(map[string]string{specPath: specDraft})
+		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: name, Date: "2026-12-31", Channel: ChannelPage})
+		if !errors.Is(err, ErrRequest) {
+			t.Errorf("name %q: err = %v, want ErrRequest", name, err)
+		}
+		if len(store.saves) != 0 {
+			t.Errorf("name %q: saves = %v, want none", name, store.saves)
+		}
 	}
 }
 

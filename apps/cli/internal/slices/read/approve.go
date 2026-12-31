@@ -117,8 +117,8 @@ func Approve(store DocumentStore, req ApproveRequest) ([]ApprovedFile, error) {
 // checkRequest accepts one spec, or one plan with its proof document in the same folder.
 func checkRequest(req ApproveRequest) error {
 	name := strings.TrimSpace(req.Name)
-	if name == "" || strings.ContainsAny(req.Name, "|\r\n") {
-		return fmt.Errorf("%w: the name must be one line without a pipe", ErrRequest)
+	if !filledName(name) || strings.ContainsAny(req.Name, "|\r\n") {
+		return fmt.Errorf("%w: the name must be a filled cell of one line without a pipe", ErrRequest)
 	}
 	if _, err := time.Parse("2006-01-02", req.Date); err != nil {
 		return fmt.Errorf("%w: the date must be YYYY-MM-DD", ErrRequest)
@@ -141,6 +141,11 @@ func checkRequest(req ApproveRequest) error {
 		return fmt.Errorf("%w: name one spec, or one plan and its proof document", ErrRequest)
 	}
 	return nil
+}
+
+// filledName is the test gabo check applies to an accepted row: not empty, a dash or a <placeholder>.
+func filledName(name string) bool {
+	return name != "" && name != "—" && name != "-" && !(strings.HasPrefix(name, "<") && strings.HasSuffix(name, ">"))
 }
 
 // restore writes back the original text of the documents already written and reports the failure.
@@ -178,10 +183,10 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	last := sepAt
+	last, placeholder := sepAt, -1
 	for j := sepAt + 1; j < end && !fenced[j] && isRow(lines[j]); j++ {
-		if cells, ok := cellsOf(lines[j]); ok && len(cells) > 0 && strings.HasPrefix(cells[0], "<") {
-			return "", fmt.Errorf("the record still holds a template row: %w", ErrUnknownTable)
+		if cells, ok := cellsOf(lines[j]); ok && len(cells) > 0 && strings.HasPrefix(cells[0], "<") && placeholder < 0 {
+			placeholder = j
 		}
 		last = j
 	}
@@ -198,9 +203,12 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 		if i == statusAt {
 			body = setStatus(body, acceptedStatus)
 		}
+		if i == placeholder {
+			body = row
+		}
 		b.WriteString(body)
 		b.WriteString(term)
-		if i == last {
+		if i == last && placeholder < 0 {
 			if term == "" {
 				b.WriteString(eol)
 				b.WriteString(row)
