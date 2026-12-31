@@ -80,6 +80,12 @@ shopt -s nullglob
 here="$(cd "$(dirname "$0")" && pwd -P)"
 set_script="$here/eval-set.sh"
 
+# `case` runs one skill case of evals/skills/ (intent 0049 S9, plan T4); see eval-case.sh.
+if [[ "${1:-}" == case ]]; then
+  shift
+  exec bash "$here/eval-case.sh" "$@"
+fi
+
 usage() {
   echo "usage: eval-run.sh run <evals-dir> --head <ref> --config <gabo.yaml> [--repo <dir>] [--config-path <path>]... [--pr <n>] [--engine <claude|codex|opencode|pi|all>[,...]]..." >&2
   exit 2

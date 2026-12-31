@@ -1804,5 +1804,78 @@ else
   sed 's/^/      | /' <<<"$out"
 fi
 
+
+# T4 (intent 0049 S2, S9, S11; plan T4): eval-run.sh case runs one skill case in a
+# scratch copy of its fixture project. The answer file is never copied there, a case
+# with no acceptance record, no fixture or no check is refused before any engine starts.
+cr="$work/case-repo"
+mkdir -p "$cr/evals/fixtures/t4/one/src" "$cr/evals/skills/gabo-eval-runner" "$cr/evals/fixtures/t4/linked"
+printf 'a\n' >"$cr/evals/fixtures/t4/one/src/app.txt"
+printf 'ANSWER-SECRET-T4\n' >"$cr/evals/fixtures/t4/one/answer.txt"
+ln -s "$cr/evals/fixtures/t4/one/answer.txt" "$cr/evals/fixtures/t4/linked/answer-link.txt"
+t4_base='{"id":"skill-t4-001","skill":"gabo-eval-runner","task_input":"Do the task in this project.","fixture":"evals/fixtures/t4/one","answer":"evals/fixtures/t4/one/answer.txt","outcome_checks":["grep -qx done out.txt","test ! -e answer.txt","! grep -rq ANSWER-SECRET-T4 ."],"acceptance":{"accepted_by":"owner","accepted_on":"2026-12-31"}}'
+t4_case() { # t4_case <name> <jq filter>: a case file from the base case with the filter applied
+  local f="$cr/evals/skills/gabo-eval-runner/$1.json"
+  jq "$2" <<<"$t4_base" >"$f"
+  printf '%s\n' "$f"
+}
+t4_run() { # t4_run <name> <case file>: the case command with the fake engine and the gh shim first on PATH
+  local name="$1" f="$2"
+  FAKE_COUNT="$work/$name.count" FAKE_RUNS="$work/$name.runs" FAKE_FAIL_RUN="${T4_FAIL:-0}" FAKE_OUTCOME=none \
+    GH_ENTERPRISE_TOKEN=ghe-secret GITHUB_ENTERPRISE_TOKEN=ghe-secret SSH_AUTH_SOCK=/tmp/agent.sock \
+    GH_TOKEN=gh-secret GITHUB_TOKEN=gh-secret \
+    GABO_EVAL_ENGINE_CMD="$fake" PATH="$work/shim:$PATH" \
+    bash "$script" case "$f" --repo "$cr" --config "$cfg_coder" 2>&1
+}
+
+ok_case="$(t4_case t4-pass '.')"
+out="$(t4_run t4-pass "$ok_case")"
+code=$?
+has "T4 case: each outcome check prints one line with its result" "$code" 0 "check: grep -qx done out.txt: pass (exit 0)" "$out"
+has "T4 case: the verdict line names the case and the engine" "$code" 0 "case skill-t4-001 on claude: pass" "$out"
+has "T4 case: the scratch path is printed so the output is kept" "$code" 0 "scratch: " "$out"
+if [[ "$(cat "$work/t4-pass.count" 2>/dev/null)" == 1 ]] && grep -Fq "token=unset/unset" "$work/t4-pass.runs" && grep -Fq "ssh=unset" "$work/t4-pass.runs"; then
+  ok "T4 case: the engine runs once and sees no GitHub token or SSH agent"
+else
+  bad "T4 case: the engine runs once and sees no GitHub token or SSH agent"
+  sed 's/^/      | /' "$work/t4-pass.runs" 2>/dev/null
+fi
+t4_scratch="$(sed -n 's/^scratch: //p' <<<"$out")"
+if [[ -n "$t4_scratch" && -z "$(find "$t4_scratch" \( -name answer.txt -o -name ".claude.json" \) 2>/dev/null)" ]]; then
+  ok "T4 case: the answer file is not in the scratch project and no login file is kept there"
+else
+  bad "T4 case: the answer file is not in the scratch project and no login file is kept there"
+fi
+
+out="$(T4_FAIL=1 t4_run t4-fail "$ok_case")"
+code=$?
+has "T4 case: a failing check prints fail with its exit code and the case fails" "$code" 1 "case skill-t4-001 on claude: fail: check grep -qx done out.txt failed (exit 1)" "$out"
+has "T4 case: the failing check line keeps its exit code" "$code" 1 "check: grep -qx done out.txt: fail (exit 1)" "$out"
+
+for spec in \
+  "t4-noacc|del(.acceptance)|no acceptance record" \
+  "t4-nullacc|.acceptance=null|no acceptance record" \
+  "t4-nofix|del(.fixture)|missing fixture" \
+  "t4-nofixdir|.fixture=\"evals/fixtures/t4/none\"|fixture evals/fixtures/t4/none is not a directory" \
+  "t4-nochk|.outcome_checks=[]|missing outcome_checks" \
+  "t4-blankchk|.outcome_checks=[\" \"]|missing outcome_checks" \
+  "t4-link|.fixture=\"evals/fixtures/t4/linked\"|fixture holds a symbolic link" \
+  "t4-noans|.answer=\"evals/answers/none.txt\"|answer file missing"; do
+  IFS='|' read -r name filter reason <<<"$spec"
+  f="$(t4_case "$name" "$filter")"
+  out="$(t4_run "$name" "$f")"
+  code=$?
+  if [[ "$code" == 1 ]] && grep -Fq "refused $f: $reason" <<<"$out" && [[ ! -e "$work/$name.count" ]]; then
+    ok "T4 case refused before any engine starts: $reason"
+  else
+    bad "T4 case refused before any engine starts: $reason (exit $code)"
+    sed 's/^/      | /' <<<"$out"
+  fi
+done
+
+out="$(bash "$script" case "$ok_case" --repo "$cr" --config "$cfg_coder" --bogus 2>&1)"
+code=$?
+has "T4 case: bad usage exits 2" "$code" 2 "usage: eval-run.sh case" "$out"
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
