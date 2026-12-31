@@ -166,7 +166,7 @@ refused() {
   exit 1
 }
 bash "$set_script" config runs_per_task --config "$config" >/dev/null || exit 1
-cap_turns=""
+cap_turns="$(bash "$set_script" config turns_per_task_run --config "$config")" || exit 1
 limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
 
@@ -239,8 +239,11 @@ git -C "$tree" -c core.excludesFile=/dev/null add -A --force || refused "fixture
 GIT_AUTHOR_NAME=gabo-eval GIT_AUTHOR_EMAIL=eval@example.invalid \
   GIT_COMMITTER_NAME=gabo-eval GIT_COMMITTER_EMAIL=eval@example.invalid \
   GIT_AUTHOR_DATE=2026-01-01T00:00:00+00:00 GIT_COMMITTER_DATE=2026-01-01T00:00:00+00:00 \
-  git -C "$tree" -c core.hooksPath=/dev/null -c commit.gpgSign=false commit -q --allow-empty -m "chore: eval case start tree"
+  git -C "$tree" -c core.hooksPath=/dev/null -c commit.gpgSign=false commit -q --allow-empty -m "chore: eval case start tree" || refused "starting tree could not be committed"
 printf '%s\n' "$task_input" >"$scratch/prompt.txt"
+if [[ -n "$cap_turns" && "$engine" != claude ]]; then
+  printf 'Turn limit for this run: %s turns. Stop and report at this limit.\n' "$cap_turns" >>"$scratch/prompt.txt"
+fi
 
 # The engine functions of eval-run.sh read these globals.
 model_args "$engine"
@@ -248,9 +251,17 @@ prepare_home "$engine" "$scratch/home"
 ecode=0
 engine_run "$engine" "$tree" "$scratch/prompt.txt" "$scratch/engine.log" "$scratch/gh-config" || ecode=$?
 
+turn_cut=0
+if [[ -n "$cap_turns" && "$engine" == claude ]] && grep -Eq '^Error: Reached max turns' "$scratch/engine.log"; then
+  turn_cut=1
+fi
 failed=0
 why=""
 for c in "${checks[@]}"; do
+  if ((turn_cut)); then
+    echo "check: $(one_line "$c"): not run (cap eval.cap.turns_per_task_run)"
+    continue
+  fi
   rc=0
   (cd "$tree" && isolate_vars "$scratch/home" && export CI=1 && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
   if ((rc == 0)); then
@@ -265,19 +276,29 @@ done
 chmod -R u+w "$scratch/home" 2>/dev/null
 rm -rf "$scratch/home"
 
-reason=""
-if ((ecode != 0)); then
-  reason="engine exit $ecode"
-  if ((ecode == 124)); then reason+=" (timeout after $limit s)"; fi
-elif ((failed)); then
-  reason="$why"
-fi
-if [[ -z "$reason" ]]; then
-  echo "case $id on $engine: pass ($model_desc)"
+# A GABO_EVAL_ENGINE_CMD replaces the engine: the verdict line says so, as run's report does.
+fake=""
+[[ -z "${GABO_EVAL_ENGINE_CMD:-}" ]] || fake="; fake engine command GABO_EVAL_ENGINE_CMD"
+exit_code=0
+if ((turn_cut)); then
+  echo "case $id on $engine: not run: cap eval.cap.turns_per_task_run ($model_desc$fake)"
+  exit_code=3
 else
-  echo "case $id on $engine: fail: $reason ($model_desc)"
+  reason=""
+  if ((ecode != 0)); then
+    reason="engine exit $ecode"
+    if ((ecode == 124)); then reason+=" (timeout after $limit s)"; fi
+  elif ((failed)); then
+    reason="$why"
+  fi
+  if [[ -z "$reason" ]]; then
+    echo "case $id on $engine: pass ($model_desc$fake)"
+  else
+    echo "case $id on $engine: fail: $reason ($model_desc$fake)"
+    exit_code=1
+  fi
 fi
 echo "engine log: $scratch/engine.log"
 echo "checks log: $scratch/checks.log"
 echo "scratch: $scratch"
-[[ -z "$reason" ]]
+exit "$exit_code"

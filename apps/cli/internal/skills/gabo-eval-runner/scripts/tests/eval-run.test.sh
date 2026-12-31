@@ -1821,11 +1821,11 @@ t4_case() { # t4_case <name> <jq filter>: a case file from the base case with th
 }
 t4_run() { # t4_run <name> <case file>: the case command with the fake engine and the gh shim first on PATH
   local name="$1" f="$2"
-  FAKE_COUNT="$work/$name.count" FAKE_RUNS="$work/$name.runs" FAKE_FAIL_RUN="${T4_FAIL:-0}" FAKE_OUTCOME=none \
+  FAKE_COUNT="$work/$name.count" FAKE_RUNS="$work/$name.runs" FAKE_FAIL_RUN="${T4_FAIL:-0}" FAKE_CAP_RUN="${T4_CAP:-0}" FAKE_OUTCOME=none \
     GH_ENTERPRISE_TOKEN=ghe-secret GITHUB_ENTERPRISE_TOKEN=ghe-secret SSH_AUTH_SOCK=/tmp/agent.sock \
     GH_TOKEN=gh-secret GITHUB_TOKEN=gh-secret \
     GABO_EVAL_ENGINE_CMD="$fake" PATH="$work/shim:$PATH" \
-    bash "$script" case "$f" --repo "$cr" --config "$cfg_coder" 2>&1
+    bash "$script" case "$f" --repo "$cr" --config "${T4_CFG:-$cfg_coder}" 2>&1
 }
 
 ok_case="$(t4_case t4-pass '.')"
@@ -1874,6 +1874,27 @@ for spec in \
     sed 's/^/      | /' <<<"$out"
   fi
 done
+
+# A turn cap of eval.cap.turns_per_task_run that the engine reaches (claude prints its
+# max-turns line) reads not run: cap, the checks are not run, and the exit is 3, never fail.
+out="$(T4_CFG="$cfg_turn_cap" T4_CAP=1 t4_run t4-cut "$ok_case")"
+code=$?
+has "T4 case: a turn cap the engine reaches reads not run, never fail" "$code" 3 "case skill-t4-001 on claude: not run: cap eval.cap.turns_per_task_run" "$out"
+has "T4 case: the checks of a cut case are not run" "$code" 3 "check: grep -qx done out.txt: not run (cap eval.cap.turns_per_task_run)" "$out"
+has "T4 case: a fake engine command is named in the verdict line" 0 0 "fake engine command GABO_EVAL_ENGINE_CMD" "$(t4_run t4-label "$ok_case")"
+
+# The login files the engine gets are copied from HOME and removed with the checks: none is kept in scratch.
+mkdir -p "$work/t4-home"
+printf '{}\n' >"$work/t4-home/.claude.json"
+out="$(export HOME="$work/t4-home"; t4_run t4-login "$ok_case")"
+code=$?
+t4_scratch="$(sed -n 's/^scratch: //p' <<<"$out")"
+if [[ "$code" == 0 && -n "$t4_scratch" && -z "$(find "$t4_scratch" -name ".claude.json" 2>/dev/null)" ]]; then
+  ok "T4 case: the owner's login copy is removed from scratch with the checks"
+else
+  bad "T4 case: the owner's login copy is removed from scratch with the checks (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
 
 out="$(export GABO_EVAL_GABO="gabo --version"; t4_run t4-gabo "$ok_case")"
 code=$?
