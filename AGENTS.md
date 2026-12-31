@@ -19,6 +19,7 @@ Read `docs/cloud-agent-flow.md` before any change: it defines the agent flow, th
 - `internal/engineconfig/`: pure engine integration domain (engine set, keys, merge rules, report) shared by `initcmd` and `check`; no ports, no I/O.
 - `internal/stage/`: holds the project changes of one `gabo init` in memory and commits all of them or none.
 - `internal/knownprojects/`: the user's list of gabo projects, in the user state folder.
+- `internal/checkrecord/`: the record of the review checks gabo ran, in the user state folder, outside every repository; reused only when passed, under 24 hours and with the same identity.
 - `internal/slices/<name>/`: `usecase.go` (core logic and domain types), `ports.go` (slice-specific ports), `command.go` (driving adapter), `adapters/` (slice-specific driven adapters). The core never imports cobra, `os/exec` or adapters; use-case tests use hand-written in-memory fakes.
 
 ## Conventions
