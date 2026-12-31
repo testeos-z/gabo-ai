@@ -3,6 +3,7 @@ package adapters
 import (
 	"fmt"
 	"os/exec"
+	"time"
 )
 
 // Browser opens a link in the person's browser with the system opener (intent 0049 S19).
@@ -25,7 +26,11 @@ func openerCommand(goos string) (string, []string, error) {
 	return "", nil, fmt.Errorf("no browser opener for %s", goos)
 }
 
-// Open starts the system opener with url and does not wait for the browser.
+// openWait is how long the opener may take to report a failure before the page counts as open.
+const openWait = 3 * time.Second
+
+// Open starts the system opener with url. It reports the opener's failure when the opener
+// exits with an error within openWait; a browser that stays open is not waited for.
 func (b Browser) Open(url string) error {
 	name, args, err := openerCommand(b.GOOS)
 	if err != nil {
@@ -39,6 +44,16 @@ func (b Browser) Open(url string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go func() { _ = cmd.Wait() }()
-	return nil
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("%s failed: %w", name, err)
+		}
+		return nil
+	case <-time.After(openWait):
+		// Still running after the wait: the opener is handing the link to the browser.
+		return nil
+	}
 }
