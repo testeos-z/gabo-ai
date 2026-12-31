@@ -39,14 +39,14 @@ func approvedRow(draft string) string {
 }
 
 type fakeStore struct {
-	files    map[string]string
-	saves    []string
-	failPath string
-	failed   bool
+	files  map[string]string
+	saves  []string
+	calls  map[string]int // Save calls per path
+	failAt map[string]int // the Save call number of a path that fails
 }
 
 func newFakeStore(files map[string]string) *fakeStore {
-	return &fakeStore{files: files}
+	return &fakeStore{files: files, calls: map[string]int{}, failAt: map[string]int{}}
 }
 
 func (f *fakeStore) Load(path string) (DocFile, error) {
@@ -59,8 +59,8 @@ func (f *fakeStore) Load(path string) (DocFile, error) {
 
 func (f *fakeStore) Save(path string, expected Version, text string) error {
 	f.saves = append(f.saves, path)
-	if path == f.failPath && !f.failed {
-		f.failed = true
+	f.calls[path]++
+	if f.failAt[path] == f.calls[path] {
 		return errors.New("disk full")
 	}
 	if VersionOf(f.files[path]) != expected {
@@ -162,9 +162,9 @@ func TestApproveRefusesUnknownTable(t *testing.T) {
 
 func TestApproveRefusesDocumentThatDoesNotWait(t *testing.T) {
 	for name, status := range map[string]string{
-		"accepted":        "Accepted",
-		"partly accepted": "Draft (partly accepted: S1 only)",
-		"superseded":      "Superseded",
+		"accepted":   "Accepted",
+		"superseded": "Superseded",
+		"unclosed":   "Draft (partly accepted: S14 to S19",
 	} {
 		text := strings.Replace(specDraft, "| status | Draft |", "| status | "+status+" |", 1)
 		store := newFakeStore(map[string]string{specPath: text})
@@ -249,7 +249,7 @@ func TestApprovePlanRefusesWhenProofChanged(t *testing.T) {
 
 func TestApprovePlanRollsBackWhenSecondWriteFails(t *testing.T) {
 	store := newFakeStore(map[string]string{planPath: planDraft, proofPath: proofDraft})
-	store.failPath = proofPath
+	store.failAt[proofPath] = 1
 	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, planPath), seen(store, proofPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if err == nil {
 		t.Fatal("Approve succeeded, want the write error")
@@ -259,5 +259,53 @@ func TestApprovePlanRollsBackWhenSecondWriteFails(t *testing.T) {
 	}
 	if store.files[proofPath] != proofDraft {
 		t.Errorf("proof changed after a failed write")
+	}
+}
+
+// partlySpec is a spec accepted only in part: the status says what is left.
+var partlySpec = strings.Replace(specDraft, "| status | Draft |", "| status | Draft (partly accepted: S14 to S19) |", 1)
+
+func TestApprovePartlyAcceptedSpecTakesOnlyTheChat(t *testing.T) {
+	store := newFakeStore(map[string]string{specPath: partlySpec})
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelChat}); err != nil {
+		t.Fatalf("chat approval: %v", err)
+	}
+	want := strings.Replace(partlySpec, "| status | Draft (partly accepted: S14 to S19) |", "| status | Accepted |", 1)
+	want = strings.Replace(want, "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n", "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n| Ana | 2026-12-31 | channel: chat |\n", 1)
+	if store.files[specPath] != want {
+		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[specPath], want)
+	}
+}
+
+func TestApprovePartlyAcceptedSpecHasNoButton(t *testing.T) {
+	store := newFakeStore(map[string]string{specPath: partlySpec})
+	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	if !errors.Is(err, ErrNotWaiting) {
+		t.Fatalf("page approval: err = %v, want ErrNotWaiting", err)
+	}
+	if len(store.saves) != 0 {
+		t.Errorf("saves = %v, want none", store.saves)
+	}
+}
+
+func TestApproveRefusesTemplateRowInRecord(t *testing.T) {
+	text := strings.Replace(specDraft, "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n", "| <name> | <YYYY-MM-DD> | <conditions or \"—\"> |\n", 1)
+	store := newFakeStore(map[string]string{specPath: text})
+	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	if !errors.Is(err, ErrUnknownTable) {
+		t.Fatalf("err = %v, want ErrUnknownTable", err)
+	}
+	if len(store.saves) != 0 {
+		t.Errorf("saves = %v, want none", store.saves)
+	}
+}
+
+func TestApprovePlanReportsWhenRestoreFailsToo(t *testing.T) {
+	store := newFakeStore(map[string]string{planPath: planDraft, proofPath: proofDraft})
+	store.failAt[proofPath] = 1
+	store.failAt[planPath] = 2 // the restore of the plan fails
+	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, planPath), seen(store, proofPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	if err == nil || !strings.Contains(err.Error(), "restoring") || !strings.Contains(err.Error(), planPath) {
+		t.Fatalf("err = %v, want the restore failure naming the plan", err)
 	}
 }

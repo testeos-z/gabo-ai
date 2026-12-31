@@ -64,7 +64,14 @@ const (
 	acceptanceHeader = "accepted by|date|notes"
 	draftStatus      = "Draft"
 	acceptedStatus   = "Accepted"
+	partialPrefix    = "Draft (partly accepted: "
 )
+
+// isPartial reports whether a status is a spec accepted only in part, written
+// "Draft (partly accepted: <what is left>)". The page has no button for it; the chat accepts what is left.
+func isPartial(status string) bool {
+	return strings.HasPrefix(status, partialPrefix) && strings.HasSuffix(status, ")") && len(status) > len(partialPrefix)+1
+}
 
 // Approve writes one approval: a spec, or a plan together with its proof document.
 // Every document is checked before any is written, and a failed write restores the
@@ -160,8 +167,12 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if value != draftStatus {
+	partial := isPartial(value)
+	if value != draftStatus && !partial {
 		return "", fmt.Errorf("status is %q: %w", value, ErrNotWaiting)
+	}
+	if partial && req.Channel == ChannelPage {
+		return "", fmt.Errorf("accepted only in part: the rest is accepted in the chat: %w", ErrNotWaiting)
 	}
 	sepAt, end, err := acceptanceTable(lines, fenced)
 	if err != nil {
@@ -169,6 +180,9 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 	}
 	last := sepAt
 	for j := sepAt + 1; j < end && !fenced[j] && isRow(lines[j]); j++ {
+		if cells, ok := cellsOf(lines[j]); ok && len(cells) > 0 && strings.HasPrefix(cells[0], "<") {
+			return "", fmt.Errorf("the record still holds a template row: %w", ErrUnknownTable)
+		}
 		last = j
 	}
 	eol := "\n"
@@ -199,22 +213,21 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 	return b.String(), nil
 }
 
-// fenceMask marks the lines of fenced code blocks, fences included.
+// fenceMask marks the lines of fenced code blocks, fences included, with the reader of extract.go.
 func fenceMask(lines []string) []bool {
 	mask := make([]bool, len(lines))
-	open := ""
+	marker := ""
 	for i, line := range lines {
-		t := strings.TrimSpace(line)
-		if open == "" {
-			if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-				open = t[:3]
+		if marker == "" {
+			if m, _, ok := openFence(line); ok {
+				marker = m
 				mask[i] = true
 			}
 			continue
 		}
 		mask[i] = true
-		if strings.HasPrefix(t, open) {
-			open = ""
+		if closesFence(line, marker) {
+			marker = ""
 		}
 	}
 	return mask
