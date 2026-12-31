@@ -165,18 +165,18 @@ Only the page of S16 to S19 is graphical. This is the design by `gabo-frontend` 
 
 | surface | entry points | primary action | empty and error states |
 |---|---|---|---|
-| Reading page | the person's browser, their tool (through the `open page` adapter, D9), or the link | read, switch language or document, and approve when the document waits | a language not offered; a file that changed; a page that closed; no document waiting (read only) |
+| Reading page | the person's browser, their tool (through the `open page` adapter, D9), or the link | read, switch language, and approve when the document waits | a language not offered; a file that changed; a page that closed; no document waiting (read only); a plan whose proof document is not opened yet |
 | Chat | the place `chat`, or no page can be reached (S19) | read the document as it was opened, and answer | an unclear answer: gabo asks again and writes nothing |
 
-**Journeys.** One per changed path.
+**Journeys.** One per changed path. One call of `gabo read` opens one document.
 
 **J1. Read and approve on the page** (S16 to S18)
 - Trigger: a document is ready, or the person asks to read one.
 - Actors: the person; the assistant, which writes the translations; the program, which serves the page and writes the record.
-- Steps: (1) gabo reads the saved languages and place; with none saved, it asks both questions in the chat first (S16). (2) The assistant writes the translations, and the program compares them with the original. (3) The page opens at the chosen place, on a random address on this machine. (4) The person reads, and switches language or document. (5) On a document that waits, the person presses Approve, types the name and confirms. (6) The program checks that the file is the one that was opened, and writes the row of section 7.
-- Decision points: does the place work? (no: the reason and the link, then J2); does the translation match? (no: that language is not offered); is the owner present? (no: no page opens and the document waits); did the file change? (yes: refused, open again); does the document wait for approval? (no: no button).
-- Outcome: one row with name, date and `page`; status Accepted; nothing committed, pushed or merged.
-- Failure: the cases of the messages table. Twelve hours without an answer close the page, and nothing is approved.
+- Steps: (1) gabo reads the saved languages and place; with none saved, it asks both questions in the chat first (S16). (2) The assistant writes the translations, and the program compares them with the original. (3) The page opens at the chosen place, for one document, on a random address on this machine. (4) The person reads and switches language. (5) On a document that waits, the person presses Approve, reads "You approve as {name}" and confirms. (6) The program checks that the file is the one that was opened, and writes one row in the approval table of that document: section 7 of a spec, or the plan's own table.
+- Decision points: does the place work? (no: the reason and the link, then J2); does the translation match? (no: that language is not offered); is the owner present, by gabo's existing owner-present rule? (no: no page opens and the document waits); for a plan, is its proof document opened too? (no: the button is disabled); did the file change? (yes: refused, open again); does the document wait for approval? (no: no button).
+- Outcome: one row with the name, date and `page`; status Accepted; nothing committed, pushed or merged.
+- Failure: the cases of the messages table. The page closes with its close button, with an approval, with `gabo read --close` or after twelve hours; closing only the browser tab does not close it.
 - Escalation: the close summary lists each document that still waits.
 
 **J2. Read and approve in the chat** (S18, S19)
@@ -195,7 +195,7 @@ flowchart TD
   B -- "no" --> C["Ask both questions in the chat"]
   B -- "yes" --> D["Translate and compare"]
   C --> D
-  D --> E{"Owner present?"}
+  D --> E{"Owner present, by the existing rule?"}
   E -- "no" --> W["No page opened: document waits"]
   E -- "yes" --> F{"Saved place"}
   F -- "chat" --> H["Chat: document as it was opened"]
@@ -204,55 +204,57 @@ flowchart TD
   L -- "no" --> H
   L -- "yes" --> P["Reading page"]
   G -- "yes" --> P
-  P -- "no answer in 12 hours" --> X["Page closed: nothing approved"]
-  P -- "Approve, name, confirm" --> M{"File unchanged?"}
+  P -- "close button, --close or 12 hours" --> X["Page closed: nothing approved"]
+  P -- "Approve and confirm, spec" --> M{"File unchanged?"}
+  P -- "Approve and confirm, plan" --> Q{"Proof document opened too?"}
+  Q -- "no" --> N["Approve disabled: open the proof document too"]
+  N --> P
+  Q -- "yes" --> M
   H -- "explicit yes" --> M
   H -- "unclear answer" --> H
   M -- "no" --> R["Refused: open again"]
   M -- "yes" --> O["Row written: page or chat"]
+  O --> Y["Page ends: Accepted shown"]
 ```
 
 **Components.** Stories are written with the code (T14 and T18), not in this design. Interface text stays in English; only the body of a document is translated.
 
 | component | level | states | stories | used by |
 |---|---|---|---|---|
-| Button: Approve, Cancel, Open again, Close page | atom | default, hover, focus, disabled (Approve while the name is empty), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
+| Button: Approve, Cancel, Open again, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
 | Status badge: Waiting for approval, Accepted, Read only, Changed: open again, Closed | atom | default | to add with the code (T14) | Reading page |
 | Translation banner | atom | default | to add with the code (T14) | Document view |
 | Language list: the original and the offered translations, each named in its own language | molecule | default, hover, focus, disabled (while a translation loads), empty (only the original is offered; a notice gives the reason) | to add with the code (T14) | Reading page |
-| Document tabs: intent, spec, plan, proof document | molecule | default, hover, focus, selected | to add with the code (T14) | Reading page |
 | Notice: a language not offered, HTML shown as text, a failed place, a refused request | molecule | default (information), error (refused, failed) | to add with the code (T14, T18) | Reading page, Chat |
-| Approval dialog: name field, Approve, Cancel | organism | default, focus (on the name field), disabled (Approve), loading, error (name missing) | to add with the code (T18) | Reading page |
-| Approval panel: status and Approve button; absent for intents and accepted specs | organism | default, hover, focus, disabled, loading, error (file changed) | to add with the code (T18) | Reading page |
+| Approval dialog: the line "You approve as {name}", Cancel, Approve | organism | default, focus (on Cancel), loading | to add with the code (T18) | Reading page |
+| Approval panel: status and Approve button; absent for intents and accepted specs | organism | default, hover, focus, disabled (plan, until its proof document is opened too: "Open the proof document too, then approve: ask gabo to open it"), loading, error (file changed) | to add with the code (T18) | Reading page |
 | Document view: the text of one document in the chosen language, with its banner and notices | organism | default, loading ("Preparing the translation"), error (language not offered) | to add with the code (T14) | Reading page |
-| Reading page: one page per open, with its footer note | page | default, loading (page opens), error (place failed, page closed), empty (no document waits: read only) | to add with the code (T14) | Reading page |
+| Reading page: one document per page, with its footer note | page | default, loading (page opens), error (place failed, page closed), ended (after an approval), empty (no document waits: read only) | to add with the code (T14) | Reading page |
 
 The chat surface has no components: it uses the wording of the messages table.
 
-**Keyboard order.**
-1. Document tabs: the arrow keys move between the four documents; Tab leaves the group.
-2. Language list: the arrow keys move between the languages and apply the choice at once; Tab leaves the group.
-3. Notices and the translation banner: read by a screen reader when they appear; they are not focus stops.
-4. Document view: one focus stop; the arrow keys and Page Down scroll it.
-5. Approval panel: Approve, which is absent when no document waits. Enter opens the dialog.
-6. Approval dialog: focus starts on the name field. Tab goes to Approve, then Cancel, and focus stays inside the dialog until it closes. Enter in the name field does not approve. Escape closes the dialog and returns focus to Approve.
-7. Close page: the last stop.
+**Keyboard order.** The page can be used only with the keyboard: every action is possible with the keyboard alone.
+1. Language list: the arrow keys move between the languages and apply the choice at once; Tab leaves the group.
+2. Notices and the translation banner: read by a screen reader when they appear; they are not focus stops.
+3. Document view: one focus stop; the arrow keys and Page Down scroll it.
+4. Approval panel: Approve, which is absent when no document waits and disabled for a plan until its proof document is opened too. Enter opens the dialog.
+5. Approval dialog: focus starts on Cancel. Tab goes to Approve, and focus stays inside the dialog until it closes. Escape closes it without approving and returns focus to Approve.
+6. Close page: the last stop.
 
-**Confirmation of the approval.** The dialog title is "Approve this document?". Its text: "You approve the English original of {document} as it is now. Your name, today's date and the channel `page` are written in its section 7. Nothing is committed, pushed or merged." On the plan it adds: "The approval covers the plan and its proof document." The buttons are "Approve" and "Cancel"; nothing is approved by default.
+**Confirmation of the approval.** The dialog title is "Approve this document?". Its first line is "You approve as {name}". {name} is the `alias` in the person's user file, or else their git name; the dialog does not ask for it and does not change it. Then: "You approve the English original of {document} as it is now. Today's date and the channel `page` are written in its approval table: section 7 for a spec, the plan's own table for a plan. Nothing is committed, pushed or merged." On the plan it adds: "The approval covers the plan and its proof document, and both must be opened first." The buttons are "Approve" and "Cancel". Focus starts on Cancel, and nothing is approved by default.
 
 **Marks of a translation.**
 - A banner at the top of the document view, as text and not only colour: "Translation into {language}, made by gabo from the English original. The English original decides."
 - The original has no banner and is labelled "English (original)" in the language list.
 - Ids, code, numbers and quotes are shown as in the original, not translated.
-- A translation shows the footer note "Temporary translation: deleted when you close this page."
+- A translation shows the footer note "Temporary translation: deleted when this page closes."
 
 **Accessibility.**
 - Contrast: body text at least 4.5:1 against its background; control borders, the focus ring and status badges at least 3:1.
 - Labels: every control has a visible text label. A status is written in words, never only as a colour or an icon.
 - Keyboard: every control is reached with Tab and shows a visible focus ring. The dialog is the only place where focus stays held until it closes.
-- The page works with the keyboard alone and with a screen reader.
 
-**States of S17 to S19 on the page.**
+**States of S17 to S19 on the page.** Failures before a page exists (a place that fails, an owner who is absent) are shown in the chat: the page has no state for them.
 
 | requirement | state | where it shows |
 |---|---|---|
@@ -260,18 +262,19 @@ The chat surface has no components: it uses the wording of the messages table.
 | S17 | a translation marked as one | Translation banner, and the selected language in the list |
 | S17 | a language not offered | Notice next to the language list |
 | S17 | HTML inside the document | Notice above the text: it is shown as text |
-| S17 | four documents, one at a time | Document tabs |
+| S17 | one document per page; the others are opened by asking gabo again | Reading page, with the title of its one document |
 | S17 | page closed, translated copies deleted | Footer note; the closed state of the reading page |
 | S18 | button only for a document that waits | Approval panel; absent for intents and accepted specs, whose status reads Read only |
-| S18 | approval recorded | Status badge Accepted; focus moves to it |
+| S18 | plan whose proof document is not opened too | Approval panel, disabled, with "Open the proof document too, then approve: ask gabo to open it" |
+| S18 | approval recorded | Status badge Accepted; focus moves to it; the page then shows the ended state |
 | S18 | file changed after opening | Notice in the approval panel, with Open again |
 | S18 | request from another site or without the random address | Refused response, with no document content |
 | S18 | explicit yes or unclear answer in the chat | Chat surface (no page element) |
-| S19 | place failed: reason and link | Chat, because no page exists yet (see question 2) |
+| S19 | place failed: reason and link | Chat |
 | S19 | link not reached, remote session | Chat surface |
 | S19 | page listens on no other address | No page element; only the local random address is used |
-| S19 | twelve hours without an answer | Reading page, closed state, with its notice |
-| S19 | owner absent | No page opens; the document waits in the chat and the close summary (see question 2) |
+| S19 | close by the close button, by an approval, by `gabo read --close` or after twelve hours | Reading page, closed state without an approval, or ended state with one |
+| S19 | owner absent | No page opens; the document waits, shown in the chat and in the close summary |
 
 **Messages.**
 
@@ -279,13 +282,14 @@ The chat surface has no components: it uses the wording of the messages table.
 |---|---|---|---|
 | the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Press Open again: gabo opens the current text. |
 | an answer that is not a yes | "Not approved yet. Your answer is not a clear yes." | An approval needs an explicit yes, and nothing was written. | Answer yes or no. gabo asks again. |
-| the name is missing | "Enter your name to approve." | The record needs a name. | Type your name, then press Approve. |
+| a plan before its proof document | "Approval is not open yet for this plan." | The plan is approved together with its proof document, and that one was not opened. | "Open the proof document too, then approve: ask gabo to open it." |
 | a language not offered | "French is not offered for this document." | Its translation lacks a row or an id of the original, so it may not match. | Read the English original, or ask gabo to translate it again. |
 | HTML inside a document | "This document contains HTML. It is shown as text." | A document never runs HTML. | Nothing to do; read it as text. |
 | the place failed | "The page did not open in {place}." | The tool gave this reason: {reason}. | Open the link, or answer in the chat. |
 | no page can be reached | "No page can be reached from this session." | A remote or cloud session, or no browser. | The document is shown in the chat. |
 | request refused | "Request refused. This page works only on this machine, from the link gabo opened." | The request came from another site, or without the random address. | Ask gabo to open the document again. |
-| page closed | "This page is closed. Nothing was approved." | No answer came in twelve hours, or the page was already answered. | Ask gabo to open the document again. |
+| page closed without an approval | "This page is closed. Nothing was approved." | The page was closed, or twelve hours passed, before any approval. | Ask gabo to open the document again. |
+| page ended after an approval | "Accepted by {name} on {date} with {channel}. This page has ended." | The approval was written; the page closed with it. | Nothing to do. |
 | owner absent | "No page was opened. The document waits for you." | The owner is away, so no page opens and nothing is approved. | Ask gabo to open it when you are back. |
 | no approval here | "This document does not wait for approval." | Intents and accepted specs are read only. | Read it; nothing to do. |
 
