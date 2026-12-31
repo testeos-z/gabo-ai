@@ -26,6 +26,7 @@ func markdown(src string) (string, bool, error) {
 		goldmark.WithRenderer(renderer.NewRenderer(renderer.WithNodeRenderers(
 			util.Prioritized(ghtml.NewRenderer(), 1000),
 			util.Prioritized(&rawHTMLRenderer{found: &found}, rawHTMLPriority),
+			util.Prioritized(imageRenderer{}, rawHTMLPriority),
 		))),
 	)
 	var buf bytes.Buffer
@@ -75,6 +76,19 @@ func (r *rawHTMLRenderer) renderRawHTML(w util.BufWriter, source []byte, n ast.N
 		text.Write(seg.Value(source))
 	}
 	return ast.WalkSkipChildren, writeEscaped(w, "<code>", text.Bytes(), "</code>")
+}
+
+// imageRenderer writes no image element: an image of a document is shown as its
+// alt text, so no request leaves the page for an image source.
+type imageRenderer struct{}
+
+// RegisterFuncs registers the renderer of the image node kind.
+func (imageRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(ast.KindImage, renderImage)
+}
+
+func renderImage(_ util.BufWriter, _ []byte, _ ast.Node, _ bool) (ast.WalkStatus, error) {
+	return ast.WalkContinue, nil
 }
 
 // writeEscaped writes before, the escaped text and after.

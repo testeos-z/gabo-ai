@@ -55,8 +55,10 @@ var languageNames = map[string][2]string{
 	"pt": {"Português", "Portuguese"},
 }
 
+// languageName looks a BCP 47 tag up by its primary language subtag, so es-MX is Spanish.
 func languageName(tag string) (own, english string) {
-	if names, ok := languageNames[tag]; ok {
+	base := strings.ToLower(strings.SplitN(tag, "-", 2)[0])
+	if names, ok := languageNames[base]; ok {
 		return names[0], names[1]
 	}
 	return tag, tag
@@ -105,7 +107,7 @@ func (p Page) Render(selected string) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("<!DOCTYPE html>\n<html lang=\"" + html.EscapeString(lang) + "\">\n<head>\n<meta charset=\"utf-8\">\n")
+	b.WriteString("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
 	b.WriteString("<meta http-equiv=\"Content-Security-Policy\" content=\"" + contentSecurityPolicy + "\">\n")
 	b.WriteString("<title>" + html.EscapeString(p.Document) + " · gabo read</title>\n")
 	b.WriteString("<style>" + pageStyle + "</style>\n</head>\n<body>\n")

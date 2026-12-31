@@ -113,3 +113,31 @@ func TestPageShowsStatusInWords(t *testing.T) {
 		}
 	}
 }
+
+func TestPageBCP47TagShowsLanguageName(t *testing.T) {
+	page := NewPage("spec.md", original, []Translation{{Tag: "es-MX", Text: spanish}}, StatusReadOnly)
+	if len(page.Offered) != 1 {
+		t.Fatalf("offered %d translations; want 1", len(page.Offered))
+	}
+	html := page.Render("es-MX")
+	for _, want := range []string{"Español", "Translation into Spanish, made by gabo", "href=\"?lang=es-MX\""} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the es-MX view lacks %q", want)
+		}
+	}
+}
+
+func TestPageHTMLLangStaysEnglish(t *testing.T) {
+	page := NewPage("spec.md", original, []Translation{{Tag: "es-MX", Text: spanish}}, StatusReadOnly)
+	html := page.Render("es-MX")
+	if !strings.Contains(html, "<html lang=\"en\">") {
+		t.Errorf("the html element of a translation is not lang en")
+	}
+	if !strings.Contains(html, "<article lang=\"es-MX\">") {
+		t.Errorf("the article of a translation lacks its own language")
+	}
+	orig := page.Render("")
+	if !strings.Contains(orig, "<html lang=\"en\">") || !strings.Contains(orig, "<article lang=\"en\">") {
+		t.Errorf("the original view is not lang en")
+	}
+}
