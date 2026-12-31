@@ -32,6 +32,13 @@ Load when a gabo agent proposes, validates or runs the agent eval set of intent 
 - `eval-set.sh check` prints one line per skill eval, `skill <skill>/<file>: accepted`, `skill <skill>/<file>: not accepted` or `skill <skill>/<file>: refused: <reason>`, then `skill evals: <accepted> accepted of <evals> in <skills> skills`. A skill folder with no eval, or a file directly in `evals/skills/`, is refused. Skill evals sit outside `eval.min_tasks` and `eval.max_tasks`, and no skill eval line starts with `accepted `, so `eval-run.sh` never runs one as a task.
 - A task or skill eval with no outcome check (no `outcome_checks`, an empty list, or only blank checks) is refused: every case must say how its outcome is checked.
 
+## Skill case run (intent 0049 S9, plan T4)
+
+- `bash <skill dir>/scripts/eval-run.sh case <case file> --config gabo.yaml [--repo <dir>]` runs one skill case of `evals/skills/`; the `case` word hands over to `eval-case.sh`. The case also holds `fixture`: a relative repository directory with the project the engine works in, with no `.git`, no symbolic link and no `..`. An optional `answer` names a file the scratch project never receives; inside the fixture its copy is removed.
+- The fixture is copied to a `mktemp -d` scratch directory as one git commit. The engine gets `task_input` only, with the engine environment of `run`; the owner's login copies are removed after the checks. Each outcome check runs there (`bash -c`, `CI=1`) and prints `check: <cmd>: pass|fail (exit n)`, then `case <id> on <engine>: pass|fail: <reason>`, the engine and checks log paths and `scratch: <path>`. Exit 0 only when the engine and every check pass; a turn cap (`eval.cap.turns_per_task_run`) that the engine reaches reads `not run: cap`, exit 3.
+- Refused before any engine starts, as `refused <file>: <reason>`: no acceptance record, a missing `id`, `skill`, `task_input` or `fixture`, a fixture that is not a directory, one with a symbolic link or `.git`, a missing answer file, no outcome check or a blank one, and a token or key pattern anywhere in the file (`eval-set.sh secret <file>`, the task refusal).
+- The case command accepts nothing, writes no set, baseline or notice, and never runs a real engine in a fixture test.
+
 ## Rules
 
 - A run counts only accepted tasks. A task with no acceptance record that is well formed reads `not accepted` and is skipped.
