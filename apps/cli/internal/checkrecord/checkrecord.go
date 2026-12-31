@@ -29,8 +29,9 @@ var commitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // Identity is what must be the same for a check result to be reused.
 type Identity struct {
-	// Commit is the full SHA the check ran on.
-	Commit string `json:"commit"`
+	// Tree is the full SHA of the tree the check ran on: the content that the
+	// check sees, not the commit that holds it.
+	Tree string `json:"tree"`
 	// Command is the review.checks command, or "script <path> <arguments>".
 	Command string `json:"command"`
 	// ScriptHash is ContentHash of the script that ran; empty without a script.
@@ -51,14 +52,18 @@ func (id Identity) Key() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Record is one check that ran: its identity, who ran it, and what it printed.
+// Record is one check that ran: its identity, the commit it ran on, who ran
+// it, and what it printed. The commit is not part of the identity.
 type Record struct {
 	Identity
+	// Commit is the full SHA of the commit the check ran on.
+	Commit string `json:"commit"`
 	// By is "coder" or "reviewer".
-	By     string    `json:"by"`
-	Exit   int       `json:"exit"`
-	Output string    `json:"output"`
-	At     time.Time `json:"at"`
+	By      string    `json:"by"`
+	Exit    int       `json:"exit"`
+	Output  string    `json:"output"`
+	Seconds int       `json:"seconds"`
+	At      time.Time `json:"at"`
 }
 
 // SetNames keeps the names whose variable has a value, sorted, for Identity.Env.
@@ -94,6 +99,9 @@ func normalizeNames(names []string) []string {
 }
 
 func (r Record) validate() error {
+	if !commitPattern.MatchString(r.Tree) {
+		return fmt.Errorf("tree %q is not a full SHA", r.Tree)
+	}
 	if !commitPattern.MatchString(r.Commit) {
 		return fmt.Errorf("commit %q is not a full SHA", r.Commit)
 	}

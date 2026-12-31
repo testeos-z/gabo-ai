@@ -16,7 +16,7 @@ var t0 = time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
 
 func baseIdentity() Identity {
 	return Identity{
-		Commit:      testCommit,
+		Tree:        testCommit,
 		Command:     "go -C apps/cli test ./...",
 		Machine:     "box-1",
 		GaboVersion: "0.32.2",
@@ -33,7 +33,7 @@ func newStore(t *testing.T, now time.Time) Store {
 }
 
 func passed(id Identity, at time.Time) Record {
-	return Record{Identity: id, By: "reviewer", Exit: 0, Output: "ok", At: at}
+	return Record{Identity: id, Commit: testCommit, By: "reviewer", Exit: 0, Output: "ok", At: at}
 }
 
 func TestLookupReusesAPassUntilTwentyFourHours(t *testing.T) {
@@ -65,7 +65,7 @@ func TestLookupRefusesAnyChangedIdentityField(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*Identity){
-		"commit":       func(i *Identity) { i.Commit = "1123456789abcdef0123456789abcdef01234567" },
+		"tree":         func(i *Identity) { i.Tree = "1123456789abcdef0123456789abcdef01234567" },
 		"command":      func(i *Identity) { i.Command = "go -C apps/cli test -short ./..." },
 		"script":       func(i *Identity) { i.ScriptHash = ContentHash([]byte("changed")) },
 		"machine":      func(i *Identity) { i.Machine = "box-2" },
@@ -106,7 +106,7 @@ func TestLookupRefusesAFailureAndAFutureRecord(t *testing.T) {
 	if _, ok := s.Lookup(baseIdentity()); ok {
 		t.Error("a failed check was reused")
 	}
-	future := Record{Identity: Identity{Commit: testCommit, Command: "other", Machine: "m", GaboVersion: "v"}, By: "coder", Exit: 0, At: t0.Add(time.Hour)}
+	future := Record{Identity: Identity{Tree: testCommit, Command: "other", Machine: "m", GaboVersion: "v"}, Commit: testCommit, By: "coder", Exit: 0, At: t0.Add(time.Hour)}
 	if err := s.Put(future); err != nil {
 		t.Fatal(err)
 	}
@@ -266,5 +266,48 @@ func TestDefaultPathIsInTheUserStateFolder(t *testing.T) {
 		if tt.want != "" && s.Path != filepath.FromSlash(tt.want) {
 			t.Errorf("state=%q home=%q: path = %q, want %q", tt.state, tt.home, s.Path, tt.want)
 		}
+	}
+}
+
+func TestTheSameTreeFromAnotherCommitIsReused(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, t0)
+	coder := passed(baseIdentity(), t0)
+	coder.Commit = "2123456789abcdef0123456789abcdef01234567"
+	if err := s.Put(coder); err != nil {
+		t.Fatal(err)
+	}
+	merged := passed(baseIdentity(), t0)
+	merged.Commit = "3123456789abcdef0123456789abcdef01234567"
+	merged.By = "coder"
+	if err := s.Put(merged); err != nil {
+		t.Fatal(err)
+	}
+	recs, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 1 {
+		t.Fatalf("records = %d; want one record for the identity", len(recs))
+	}
+	got, ok := s.Lookup(baseIdentity())
+	if !ok || got.Commit != merged.Commit {
+		t.Errorf("Lookup = %+v, %v; want the record of the second commit", got, ok)
+	}
+}
+
+func TestAFailureReplacesAPassWithTheSameIdentity(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, t0)
+	if err := s.Put(passed(baseIdentity(), t0)); err != nil {
+		t.Fatal(err)
+	}
+	failed := passed(baseIdentity(), t0)
+	failed.Exit = 1
+	if err := s.Put(failed); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.Lookup(baseIdentity()); ok {
+		t.Error("a pass was reused after a failure of the same identity")
 	}
 }
