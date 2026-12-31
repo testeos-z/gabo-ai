@@ -29,6 +29,10 @@ const (
 // alphanumeric subtags.
 var languagePattern = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
 
+// readingPlacePattern accepts browser, link, chat, or the name of an open page
+// adapter skill (intent 0049 S16); the three words are also skill-name shaped.
+var readingPlacePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
 // dropPersonalKeys deletes every personal key from a project layer and
 // returns one warning per key removed, in PersonalKeys order.
 func dropPersonalKeys(doc map[string]any, file string) []string {
@@ -78,6 +82,14 @@ func (c Config) validateKeyClasses() []error {
 		if credentialValue.MatchString(v) {
 			errs = append(errs, fmt.Errorf("conventions: a value looks like a credential; set a convention, never a secret (R21)"))
 		}
+	}
+	for _, l := range c.Reading.Languages {
+		if !languagePattern.MatchString(l) {
+			errs = append(errs, fmt.Errorf("reading.languages: must be BCP 47 language tags, got %q", l))
+		}
+	}
+	if c.Reading.Place != "" && !readingPlacePattern.MatchString(c.Reading.Place) {
+		errs = append(errs, fmt.Errorf("reading.place: must be browser, link, chat or an open page adapter name, got %q", c.Reading.Place))
 	}
 	if c.Language != "" && !languagePattern.MatchString(c.Language) {
 		errs = append(errs, fmt.Errorf("language: must be a BCP 47 language tag, got %q", c.Language))
