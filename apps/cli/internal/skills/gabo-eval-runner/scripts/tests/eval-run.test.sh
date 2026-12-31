@@ -1706,7 +1706,7 @@ has "1283 a check that calls gabo check passes without a reviewer link, as in CI
 # the checks still see the head's files.
 e="$work/start-tree/evals"
 mkdir -p "$e"
-task "$start" | jq '.outcome_checks = ["git rev-parse HEAD >/dev/null", "[ \"$(git show HEAD:AGENTS.md)\" = \"rule: old\" ]", "[ \"$(git log -1 --format=%an:%ae:%aI:%cI)\" = \"gabo-eval:eval@example.invalid:2026-01-01T00:00:00+00:00:2026-01-01T00:00:00+00:00\" ]", "[ \"$(git log -1 --format=%G?)\" = N ]", "grep -qx \"rule: new\" AGENTS.md", "grep -qx a src/app.txt", "grep -qx done out.txt"]' >"$e/eval-001.json"
+task "$start" | jq '.outcome_checks = ["git rev-parse HEAD >/dev/null", "[ \"$(git show HEAD:AGENTS.md)\" = \"rule: old\" ]", "[ \"$(git log -1 --format=%an:%ae:%at:%ct)\" = \"gabo-eval:eval@example.invalid:1767225600:1767225600\" ]", "[ \"$(git log -1 --format=%G?)\" = N ]", "grep -qx \"rule: new\" AGENTS.md", "grep -qx a src/app.txt", "grep -qx done out.txt"]' >"$e/eval-001.json"
 out="$(run_eval start-tree "$e" "$cfg_coder")"
 code=$?
 has "1283 the scratch tree is a git repository and git rev-parse HEAD works" "$code" 0 \
