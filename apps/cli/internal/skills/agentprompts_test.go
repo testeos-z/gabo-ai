@@ -139,6 +139,10 @@ func TestCatalogHasSixAgentsLaunchedByTheMainSession(t *testing.T) {
 	if strings.Contains(skill, "`subagents`") {
 		t.Error("gabo-agent-templates/SKILL.md: still lists `subagents`")
 	}
+	if !strings.Contains(skill, "gets the link of every `main_session.skills` entry:") ||
+		regexp.MustCompile("`gabo-(assistant|cycle|wave-report)`, `gabo-(assistant|cycle|wave-report)`").MatchString(skill) {
+		t.Error("gabo-agent-templates/SKILL.md: repeats the main_session.skills list; agents.yaml is the only list")
+	}
 }
 
 // mainSessionContent is what spec 0009 S2 asks every main-session entry to
@@ -327,6 +331,36 @@ func TestCoderPromptMergesDevOnAConflictingCleanPR(t *testing.T) {
 	} {
 		if !strings.Contains(doc, s) {
 			t.Errorf("gabo-worker-coder prompt: missing %q", s)
+		}
+	}
+}
+
+// The plan reviewer prompt runs every step of the skill's Review instead of
+// restating a subset of the checks.
+func TestPlanReviewerPromptRunsEverySkillReviewStep(t *testing.T) {
+	t.Parallel()
+	doc := canonicalPrompts(t)[promptsPrefix+"gabo-plan-reviewer.md"]
+	for _, s := range []string{
+		"your role is the one your agent file states",
+		"Run every step of the `## Review` of the `gabo-plan-reviewer` skill",
+		"You start with no context from the session that wrote the proposal",
+		"You are read-only: never edit files, push, comment, label or merge",
+		"Input: `PLAN-REVIEW PR #<n>` and the plan-change proposal",
+		"`AGREE` followed by at most 5 lines of evidence (file:line)",
+		"`COUNTER-PROPOSAL` followed by the different improvement, why, and the evidence",
+		"You never apply anything. A rejected proposal goes to the owner.",
+	} {
+		if !strings.Contains(doc, s) {
+			t.Errorf("gabo-plan-reviewer prompt: missing %q", s)
+		}
+	}
+	for _, s := range []string{
+		"1. Index the repository yourself",
+		"2. Check:",
+		"3. Decide. Agree only if",
+	} {
+		if strings.Contains(doc, s) {
+			t.Errorf("gabo-plan-reviewer prompt: still restates the Review step %q", s)
 		}
 	}
 }

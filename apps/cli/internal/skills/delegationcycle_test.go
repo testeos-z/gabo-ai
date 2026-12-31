@@ -11,7 +11,8 @@ func TestCycleLaunchesCodersOnlyUnderReasonA(t *testing.T) {
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		// S4: coders only, at most parallelism at once, one per task worktree.
 		"while the main session runs the cycle it launches `gabo-coder` subagents and no other agent",
-		"no explorer, verifier or reviewer: the coder runs the reviewer script itself",
+		"no explorer or reviewer: the coder runs the reviewer script itself",
+		"The one exception is the fresh-context verifier of the Codex verifier rule, launched by the assistant: it is not a coder launch and does not count toward `parallelism`",
 		// S2: each coder launch is reason (a); a wave of one task launches one coder.
 		"each coder launch is reason (a)",
 		"the launch input starts with `Reason: (a) parallel units`",
@@ -25,4 +26,5 @@ func TestCycleLaunchesCodersOnlyUnderReasonA(t *testing.T) {
 		"never a named teammate",
 		"`wave.max_coders`",
 	})
+	mustLackIn(t, "gabo-cycle/SKILL.md", doc, "no explorer, verifier or reviewer")
 }
