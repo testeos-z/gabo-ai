@@ -288,7 +288,7 @@ func TestOutcomeNewBaseDefaultMatchesTheCoderSkill(t *testing.T) {
 	if !strings.Contains(string(skill), "--base origin/<intent-branch>") {
 		t.Errorf("gabo-coder skill does not name --base origin/<intent-branch>")
 	}
-	if usage := newOutcomeNewCommand(nil).Flags().Lookup("base").Usage; !strings.Contains(usage, "intent branch") {
+	if usage := newOutcomeNewCommand(nil, "").Flags().Lookup("base").Usage; !strings.Contains(usage, "intent branch") {
 		t.Errorf("--base usage = %q, want the intent branch named as the default", usage)
 	}
 }
@@ -396,6 +396,9 @@ func runPlanOutcome(t *testing.T, dir string, args ...string) (*bytes.Buffer, er
 	t.Setenv("GABO_ENGINE", "claude")
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
+	if os.Getenv("XDG_STATE_HOME") == "" {
+		t.Setenv("XDG_STATE_HOME", t.TempDir())
+	}
 	t.Chdir(dir)
 	var out bytes.Buffer
 	root := newRootCommand(deps{version: "1.2.3", runner: planRunner{}})

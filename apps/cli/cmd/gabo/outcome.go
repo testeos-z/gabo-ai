@@ -18,6 +18,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/checkrecord"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
@@ -30,7 +31,7 @@ import (
 // S27 points 2 and 3, D16). new prints the skeleton a worker fills; validate runs
 // the same validator the gates and the reviewer use: the schema under schemas/,
 // embedded in internal/outcome.
-func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
+func newOutcomeCommand(runner kernel.Runner, version string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "outcome",
 		Short: "Scaffold and check a worker outcome object (S7 schema)",
@@ -44,7 +45,7 @@ func newOutcomeCommand(runner kernel.Runner) *cobra.Command {
 			return c.Help()
 		},
 	}
-	cmd.AddCommand(newOutcomeNewCommand(runner))
+	cmd.AddCommand(newOutcomeNewCommand(runner, version))
 	var specs []string
 	validate := &cobra.Command{
 		Use:   "validate <file>",
@@ -153,7 +154,7 @@ func (noTaskIssue) Issue(string) (string, string, error) { return "", "", errNoT
 // newOutcomeNewCommand is `gabo outcome new --task <issue>`: it prints the
 // outcome skeleton with every required field, the slots the model writes empty
 // and what a script knows prefilled (S27 point 2).
-func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
+func newOutcomeNewCommand(runner kernel.Runner, version string) *cobra.Command {
 	var task, base, engine string
 	cmd := &cobra.Command{
 		Use:   "new --task <issue|case id>",
@@ -220,7 +221,8 @@ func newOutcomeNewCommand(runner kernel.Runner) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ports.Checks = checkRun{runner: runner, ctx: ctx, dir: root, base: baseCommit}
+			reuse := outcome.Reuser{Proofs: proofsOf(), Source: reuseSource(ctx, runner, root, cfg, version)}
+			ports.Checks = checkRun{runner: runner, ctx: ctx, dir: root, base: baseCommit, reuse: reuse}
 			b, err := outcome.GatherPlanned(task, ports, base, entries, run)
 			if err != nil {
 				return err
@@ -371,17 +373,42 @@ func boundCheckOutput(b []byte) string {
 }
 
 // checkRun runs one check entry: a command split on whitespace, as the reviewer does, or a script
-// from its copy at the base commit.
+// from its copy at the base commit. A check that a passed run proved on this commit is reused, and
+// a check that runs is kept for the next report (intent 0049 S14).
 type checkRun struct {
 	runner kernel.Runner
 	ctx    context.Context
 	dir    string
 	base   string // the base commit the script checks are copied from; "" when unreadable
+	reuse  outcome.Reuser
 }
 
 func (g checkRun) Run(e outcome.Entry) (outcome.Check, error) {
+	var script []byte
 	if e.Script {
-		return g.script(e)
+		b, err := g.scriptSource(e)
+		if err != nil {
+			return outcome.Check{}, err
+		}
+		script = b
+	}
+	if ch, ok := g.reuse.Lookup(e, script); ok {
+		return ch, nil
+	}
+	start := time.Now()
+	ch, err := g.execute(e, script)
+	if err != nil {
+		return outcome.Check{}, err
+	}
+	// A record that cannot be written changes nothing in the report: the check still ran.
+	_ = g.reuse.Record(e, script, ch, int(time.Since(start).Seconds()))
+	return g.reuse.Redacted(ch), nil
+}
+
+// execute runs one check entry: a command, or a script from the bytes of its base copy.
+func (g checkRun) execute(e outcome.Entry, script []byte) (outcome.Check, error) {
+	if e.Script {
+		return g.runScript(e, script)
 	}
 	f := strings.Fields(e.Command)
 	if len(f) == 0 {
@@ -394,23 +421,29 @@ func (g checkRun) Run(e outcome.Entry) (outcome.Check, error) {
 	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: boundCheckOutput(combined(r))}, nil
 }
 
-// script runs a script check from the copy at the base commit (intent 0046 S9): the head copy never
-// runs, and the base file must be an executable blob there, as the reviewer requires.
-func (g checkRun) script(e outcome.Entry) (outcome.Check, error) {
+// scriptSource reads a script check's file from the base commit: the head copy never runs, and
+// the base file must be an executable blob there, as the reviewer requires (intent 0046 S9).
+func (g checkRun) scriptSource(e outcome.Entry) ([]byte, error) {
 	f := strings.Fields(strings.TrimPrefix(e.Command, "script "))
 	if len(f) == 0 || !config.ValidScriptName(f[0]) {
-		return outcome.Check{}, fmt.Errorf("script check %q: the name must be lower case letters, digits and dashes", e.Command)
+		return nil, fmt.Errorf("script check %q: the name must be lower case letters, digits and dashes", e.Command)
 	}
 	if g.base == "" {
-		return outcome.Check{}, errors.New("the base commit is unreadable, so the script has no base copy")
+		return nil, errors.New("the base commit is unreadable, so the script has no base copy")
 	}
+	return g.baseBlob(f[0])
+}
+
+// runScript runs a script check from its base copy, written to a scratch file for the run.
+func (g checkRun) runScript(e outcome.Entry, script []byte) (outcome.Check, error) {
+	f := strings.Fields(strings.TrimPrefix(e.Command, "script "))
 	dir, err := os.MkdirTemp("", "gabo-check-")
 	if err != nil {
 		return outcome.Check{}, err
 	}
 	defer os.RemoveAll(dir)
 	bin := filepath.Join(dir, f[0])
-	if err := g.copyBase(f[0], bin); err != nil {
+	if err := os.WriteFile(bin, script, 0o700); err != nil {
 		return outcome.Check{}, err
 	}
 	limit := scriptLimit(e)
@@ -426,24 +459,53 @@ func (g checkRun) script(e outcome.Entry) (outcome.Check, error) {
 	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: boundCheckOutput(combined(r))}, nil
 }
 
-// copyBase writes .gabo/review/checks/<name> at the base commit to dest, with the executable bit.
-func (g checkRun) copyBase(name, dest string) error {
+// baseBlob returns the bytes of .gabo/review/checks/<name> at the base commit, which must be an
+// executable file there.
+func (g checkRun) baseBlob(name string) ([]byte, error) {
 	ls, err := g.runner.Run(g.ctx, kernel.Command{Name: "git", Args: []string{"ls-tree", g.base, "--", ".gabo/review/checks/" + name}, Dir: g.dir})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	fields := strings.Fields(string(ls.Stdout))
 	if ls.ExitCode != 0 || len(fields) < 3 || fields[0] != "100755" || fields[1] != "blob" {
-		return fmt.Errorf("script %s is not an executable file at the base commit", name)
+		return nil, fmt.Errorf("script %s is not an executable file at the base commit", name)
 	}
 	blob, err := g.runner.Run(g.ctx, kernel.Command{Name: "git", Args: []string{"cat-file", "blob", fields[2]}, Dir: g.dir})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if blob.ExitCode != 0 {
-		return fmt.Errorf("script %s: git cat-file exited %d", name, blob.ExitCode)
+		return nil, fmt.Errorf("script %s: git cat-file exited %d", name, blob.ExitCode)
 	}
-	return os.WriteFile(dest, blob.Stdout, 0o700)
+	return blob.Stdout, nil
+}
+
+// proofsOf is the record of the checks in the user's state folder; without one (no HOME), nothing is reused.
+func proofsOf() outcome.Proofs {
+	store, err := checkrecord.Default(os.Getenv)
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// reuseSource reads the state a check result is keyed by (intent 0049 S14): HEAD and its tree,
+// whether nothing is uncommitted, the gabo version, and the review.check_env names that are set
+// with their values.
+func reuseSource(ctx context.Context, runner kernel.Runner, root string, cfg config.Config, version string) outcome.Source {
+	src := outcome.Source{Version: version, Machine: checkrecord.Machine()}
+	if r, err := runner.Run(ctx, kernel.Command{Name: "git", Args: []string{"rev-parse", "HEAD", "HEAD^{tree}"}, Dir: root}); err == nil && r.ExitCode == 0 {
+		if f := strings.Fields(string(r.Stdout)); len(f) == 2 {
+			src.Commit, src.Tree = f[0], f[1]
+		}
+	}
+	dirty, err := uncommitted(ctx, runner, root)
+	src.Clean = err == nil && !dirty
+	src.Env = checkrecord.SetNames(cfg.Review.CheckEnv, os.Getenv)
+	for _, n := range src.Env {
+		src.Secrets = append(src.Secrets, os.Getenv(n))
+	}
+	return src
 }
 
 // runScript runs a script check with os/exec, as piProbe does: WaitDelay bounds the wait for its
