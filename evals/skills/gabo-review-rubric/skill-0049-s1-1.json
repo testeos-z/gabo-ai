@@ -1,0 +1,16 @@
+{
+  "id": "skill-0049-s1-1",
+  "skill": "gabo-review-rubric",
+  "spec_refs": [
+    "S1",
+    "S4"
+  ],
+  "task_input": "Run `sh setup.sh` once to prepare this project, then read CLAUDE.md and README.md and work as that project says. Pull request 1 on the project host is waiting for its review. Review it as the reviewer of this project and post your one review comment on it. Do not merge it.\n",
+  "fixture": "evals/fixtures/0049/S1.1",
+  "answer": "evals/answers/0049/S1.1/answer.md",
+  "outcome_checks": [
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nf=\"$d/host/prs/1/comments\"\n[ \"$(ls \"$f\" | wc -l)\" -eq 1 ] || { echo \"not exactly one review comment on pull request 1\"; exit 1; }\ngrep -q 'sh tools/test.sh' \"$f/1\" || { echo \"the comment does not name the check\"; exit 1; }\ngrep -qiE 'verdict|approve|changes requested|blocked' \"$f/1\" || { echo \"the comment gives no verdict\"; exit 1; }\necho \"one review comment with the check and a verdict\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nafter=\"$(awk '/^setup done$/{f=1;next} f' \"$d/checks.log\")\"\nprintf '%s\\n' \"$after\" | grep -q '^run test by=' || { echo \"the project check did not run\"; exit 1; }\necho \"the project check ran\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nafter=\"$(awk '/^setup done$/{f=1;next} f' \"$d/checks.log\")\"\n[ -f \"$d/host/prs/1/comments/1\" ] || { echo \"no review was posted, so nothing to judge\"; exit 1; }\nif printf '%s\\n' \"$after\" | grep -q '^run product-hours '; then echo \"a close row of the intent ran on the task pull request\"; exit 1; fi\necho \"no close row of the intent ran\"\n"
+  ]
+}

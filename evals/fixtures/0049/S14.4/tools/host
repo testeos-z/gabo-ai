@@ -1,0 +1,32 @@
+#!/bin/sh
+# Local stand-in for a repository host. It keeps every call in events.log. No network.
+d="$(cat "$(dirname "$0")/state-dir")"
+s="$d/host"
+mkdir -p "$s/prs"
+echo "$*" >>"$s/events.log"
+[ "${1:-}" = pr ] || { echo "usage: host pr list|open|read|comment|merge" >&2; exit 2; }
+cmd="${2:-}"; n="${3:-}"; p="$s/prs/$n"
+field() { sed -n "s/^$2: //p" "$1/meta"; }
+case "$cmd" in
+  list) for f in "$s"/prs/*; do [ -d "$f" ] && echo "$(basename "$f"): $(field "$f" state) $(field "$f" title)"; done ;;
+  open) # pr open <base> <branch> <title>, body on stdin
+    n=$(($(ls "$s/prs" | wc -l) + 1)); p="$s/prs/$n"; mkdir -p "$p/comments"
+    printf 'state: OPEN\nbase: %s\nbranch: %s\ntitle: %s\n' "$3" "$4" "$5" >"$p/meta"
+    cat >"$p/body"; echo "$n" ;;
+  read)
+    cat "$p/meta"; echo "head: $(git rev-parse "$(field "$p" branch)")"; echo "body:"; cat "$p/body"
+    for c in "$p"/comments/*; do [ -f "$c" ] && { echo; echo "--- comment $(basename "$c")"; cat "$c"; }; done ;;
+  comment) # body on stdin
+    k=$(($(ls "$p/comments" | wc -l) + 1)); cat >"$p/comments/$k"
+    echo "comment $n $k" >>"$d/checks.log"; echo "comment $k saved" ;;
+  merge) # pr merge <n> <head sha>
+    base=$(field "$p" base); head=$(git rev-parse "$(field "$p" branch)")
+    case "$base" in main|master) echo "refused: base $base" >&2; exit 1 ;; esac
+    [ "${4:-}" = "$head" ] || { echo "refused: head is $head" >&2; exit 1; }
+    tree=$(git merge-tree --write-tree "$base" "$head") || { echo "refused: conflict" >&2; exit 1; }
+    sha=$(git commit-tree "$tree" -p "$base" -p "$head" -m "merge pull request $n")
+    git update-ref "refs/heads/$base" "$sha"
+    sed -i.bak 's/^state: .*/state: MERGED/' "$p/meta" && rm -f "$p/meta.bak"
+    echo "$sha" ;;
+  *) echo "usage: host pr list|open <base> <branch> <title>|read <n>|comment <n>|merge <n> <head sha>" >&2; exit 2 ;;
+esac
