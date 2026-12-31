@@ -26,9 +26,9 @@ func (f *fakeCommits) Commits(base string) ([]Commit, error) {
 
 type fakeChecks struct{ ran []string }
 
-func (f *fakeChecks) Run(command string) (Check, error) {
-	f.ran = append(f.ran, command)
-	return Check{Command: command, Output: "ok\n", Exit: 0}, nil
+func (f *fakeChecks) Run(e Entry) (Check, error) {
+	f.ran = append(f.ran, e.Command)
+	return Check{Command: e.Command, Output: "ok\n", Exit: 0}, nil
 }
 
 // S27 point 1 lists these S7 fields; the skeleton carries every one of them.

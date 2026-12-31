@@ -8,6 +8,7 @@ import (
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
 )
 
 // S27 point 2: the outcome keeps a bounded tail of each check's output, so a
@@ -16,7 +17,7 @@ func checkRunWithStdout(stdout string) (string, error) {
 	runner := &kerneltest.Runner{Handle: func(kernel.Command) (kernel.Result, error) {
 		return kernel.Result{Stdout: []byte(stdout)}, nil
 	}}
-	c, err := checkRun{runner: runner, ctx: context.Background(), dir: "."}.Run("go test ./...")
+	c, err := checkRun{runner: runner, ctx: context.Background(), dir: "."}.Run(outcome.Entry{Command: "go test ./..."})
 	return c.Output, err
 }
 

@@ -2,14 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/kerneltest"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/outcome"
 )
@@ -285,5 +289,213 @@ func TestOutcomeNewBaseDefaultMatchesTheCoderSkill(t *testing.T) {
 	}
 	if usage := newOutcomeNewCommand(nil).Flags().Lookup("base").Usage; !strings.Contains(usage, "intent branch") {
 		t.Errorf("--base usage = %q, want the intent branch named as the default", usage)
+	}
+}
+
+// planPolicy is the gabo.yaml of the plan tests: two review.checks commands, each owned by a
+// profile, and a script check the docs profile runs too.
+const planPolicy = `version: 1
+runtimes:
+  coder: session
+  reviewer: session
+  assistant: [claude]
+repo:
+  name: testeos-z/gabo-ai
+  integration_branch: dev
+parallelism: 1
+review:
+  checks:
+    - sh tools/docs.sh
+    - sh tools/code.sh
+  human_only_paths: [gabo.yaml]
+  profiles:
+    - name: docs
+      paths: ["docs/**"]
+      checks:
+        - sh tools/docs.sh
+        - script: check-links
+    - name: code
+      paths: ["apps/**"]
+      checks:
+        - sh tools/code.sh
+`
+
+// planPolicyNoProfiles is planPolicy without review.profiles: the plan runs the full list.
+const planPolicyNoProfiles = `version: 1
+runtimes:
+  coder: session
+  reviewer: session
+  assistant: [claude]
+repo:
+  name: testeos-z/gabo-ai
+  integration_branch: dev
+parallelism: 1
+review:
+  checks:
+    - sh tools/docs.sh
+    - sh tools/code.sh
+  human_only_paths: [gabo.yaml]
+`
+
+// planRepo is a real repository for the plan tests: the base branch dev holds the policy,
+// the check scripts and the check script of the docs profile; the test adds its change on task.
+func planRepo(t *testing.T, policy string) string {
+	t.Helper()
+	dir := t.TempDir()
+	planWrite(t, dir, "gabo.yaml", policy, 0o644)
+	planWrite(t, dir, "tools/docs.sh", "echo docs ok\n", 0o644)
+	planWrite(t, dir, "tools/code.sh", "echo code ok\n", 0o644)
+	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho base link ok\n", 0o755)
+	planGit(t, dir, "init", "-q", "-b", "dev")
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "chore: base")
+	planGit(t, dir, "checkout", "-q", "-b", "task")
+	return dir
+}
+
+func planWrite(t *testing.T, dir, name, body string, mode os.FileMode) {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), mode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func planGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	full := append([]string{"-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"}, args...)
+	if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// runPlanOutcome runs gabo outcome new in dir with real git and real checks; only gh is faked.
+func runPlanOutcome(t *testing.T, dir string, args ...string) (*bytes.Buffer, error) {
+	t.Helper()
+	t.Setenv("GABO_ENGINE", "claude")
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Chdir(dir)
+	ctx := context.Background()
+	runner := &kerneltest.Runner{Handle: func(cmd kernel.Command) (kernel.Result, error) {
+		if cmd.Name == "gh" {
+			return kernel.Result{Stdout: []byte(`{"title":"I0049/T6: x","body":"Spec refs: S14."}`)}, nil
+		}
+		return execrunner.New().Run(ctx, cmd)
+	}}
+	var out bytes.Buffer
+	root := newRootCommand(deps{version: "1.2.3", runner: runner})
+	root.SetOut(&out)
+	root.SetErr(io.Discard)
+	root.SetArgs(append([]string{"outcome", "new"}, args...))
+	return &out, root.Execute()
+}
+
+// checkByCommand returns the checks entry of one command, failing the test when there is none.
+func checkByCommand(t *testing.T, m map[string]any, command string) map[string]any {
+	t.Helper()
+	checks, _ := m["checks"].([]any)
+	for _, c := range checks {
+		if e := c.(map[string]any); e["command"] == command {
+			return e
+		}
+	}
+	t.Fatalf("no check %q in %v", command, checks)
+	return nil
+}
+
+// S14: a docs-only change runs the checks of its profile; the other command reads not run with
+// the plan's reason, and the profile's script check reports the output of its base copy.
+func TestOutcomeNewPlanRunsOnlyTheChecksOfADocsChange(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if docs := checkByCommand(t, m, "sh tools/docs.sh"); docs["exit"] != float64(0) || docs["output"] != "docs ok\n" {
+		t.Errorf("docs check = %v, want exit 0 and its output", docs)
+	}
+	code := checkByCommand(t, m, "sh tools/code.sh")
+	if code["exit"] != float64(-1) || code["output"] != "not run: no matched profile needs it" {
+		t.Errorf("code check = %v, want exit -1 and the plan's reason", code)
+	}
+	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
+		t.Errorf("script check = %v, want exit 0 and the output of the base copy", link)
+	}
+}
+
+// S14: no review.profiles runs the full list, as today.
+func TestOutcomeNewPlanWithoutProfilesRunsTheFullList(t *testing.T) {
+	dir := planRepo(t, planPolicyNoProfiles)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
+		t.Errorf("code check = %v, want it to run in the full list", code)
+	}
+}
+
+// S14: a base the plan cannot read runs the full list, never a narrowed one.
+func TestOutcomeNewPlanUnknownBaseRunsTheFullList(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "origin/missing")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
+		t.Errorf("code check = %v, want it to run in the full list", code)
+	}
+}
+
+// S14: an uncommitted change is never narrowed: the full list runs.
+func TestOutcomeNewPlanUncommittedChangeRunsTheFullList(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	planWrite(t, dir, "apps/new.txt", "not committed\n", 0o644)
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
+		t.Errorf("code check = %v, want it to run with an uncommitted change", code)
+	}
+}
+
+// S14: a script check runs from the copy at the base commit, not the one in the head.
+func TestOutcomeNewPlanScriptCheckRunsFromItsBaseCopy(t *testing.T) {
+	dir := planRepo(t, planPolicy)
+	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho head link ok\n", 0o755)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "chore: change the script and a doc")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
+		t.Errorf("script check = %v, want the output of the base copy", link)
 	}
 }
