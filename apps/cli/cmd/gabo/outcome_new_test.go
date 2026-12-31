@@ -346,6 +346,7 @@ func planRepo(t *testing.T, policy string) string {
 	planWrite(t, dir, "tools/docs.sh", "echo docs ok\n", 0o644)
 	planWrite(t, dir, "tools/code.sh", "echo code ok\n", 0o644)
 	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho base link ok\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/slow-check", "#!/bin/sh\nexec sleep 5\n", 0o755)
 	planGit(t, dir, "init", "-q", "-b", "dev")
 	planGit(t, dir, "add", "-A")
 	planGit(t, dir, "commit", "-q", "-m", "chore: base")
@@ -375,6 +376,16 @@ func planGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// planRunner runs real commands, so a check's timeout context reaches the process; only gh is faked.
+type planRunner struct{}
+
+func (planRunner) Run(ctx context.Context, cmd kernel.Command) (kernel.Result, error) {
+	if cmd.Name == "gh" {
+		return kernel.Result{Stdout: []byte(`{"title":"I0049/T6: x","body":"Spec refs: S14."}`)}, nil
+	}
+	return execrunner.New().Run(ctx, cmd)
+}
+
 // runPlanOutcome runs gabo outcome new in dir with real git and real checks; only gh is faked.
 func runPlanOutcome(t *testing.T, dir string, args ...string) (*bytes.Buffer, error) {
 	t.Helper()
@@ -382,15 +393,8 @@ func runPlanOutcome(t *testing.T, dir string, args ...string) (*bytes.Buffer, er
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Chdir(dir)
-	ctx := context.Background()
-	runner := &kerneltest.Runner{Handle: func(cmd kernel.Command) (kernel.Result, error) {
-		if cmd.Name == "gh" {
-			return kernel.Result{Stdout: []byte(`{"title":"I0049/T6: x","body":"Spec refs: S14."}`)}, nil
-		}
-		return execrunner.New().Run(ctx, cmd)
-	}}
 	var out bytes.Buffer
-	root := newRootCommand(deps{version: "1.2.3", runner: runner})
+	root := newRootCommand(deps{version: "1.2.3", runner: planRunner{}})
 	root.SetOut(&out)
 	root.SetErr(io.Discard)
 	root.SetArgs(append([]string{"outcome", "new"}, args...))
@@ -497,5 +501,50 @@ func TestOutcomeNewPlanScriptCheckRunsFromItsBaseCopy(t *testing.T) {
 	m := decodeSkeleton(t, out.Bytes())
 	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
 		t.Errorf("script check = %v, want the output of the base copy", link)
+	}
+}
+
+// planPolicyScripts is planPolicy with a docs profile whose script checks fail in two ways: one
+// times out, and one is not on the base commit.
+const planPolicyScripts = `version: 1
+runtimes:
+  coder: session
+  reviewer: session
+  assistant: [claude]
+repo:
+  name: testeos-z/gabo-ai
+  integration_branch: dev
+parallelism: 1
+review:
+  checks:
+    - sh tools/docs.sh
+  human_only_paths: [gabo.yaml]
+  profiles:
+    - name: docs
+      paths: ["docs/**"]
+      checks:
+        - script: slow-check
+          timeout: 1
+        - script: no-such
+`
+
+// S14: a script check that times out reads its timeout, not a bare signal, and a script missing at
+// the base commit reads not run with the reason, each with exit -1.
+func TestOutcomeNewPlanScriptFailuresAreNamed(t *testing.T) {
+	dir := planRepo(t, planPolicyScripts)
+	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
+	if err != nil {
+		t.Fatalf("outcome new: %v", err)
+	}
+	m := decodeSkeleton(t, out.Bytes())
+	if slow := checkByCommand(t, m, "script slow-check"); slow["exit"] != float64(-1) || slow["output"] != "timed out after 1s" {
+		t.Errorf("slow script = %v, want exit -1 and timed out after 1s", slow)
+	}
+	missing := checkByCommand(t, m, "script no-such")
+	if missing["exit"] != float64(-1) || !strings.HasPrefix(missing["output"].(string), "not run: script no-such is not an executable file") {
+		t.Errorf("missing script = %v, want exit -1 and the reason", missing)
 	}
 }

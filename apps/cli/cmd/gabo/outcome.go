@@ -419,6 +419,9 @@ func (g checkRun) script(e outcome.Entry) (outcome.Check, error) {
 		defer cancel()
 	}
 	r, err := g.runner.Run(ctx, kernel.Command{Name: bin, Args: f[1:], Dir: g.dir})
+	if ctx.Err() == context.DeadlineExceeded {
+		return outcome.Check{Command: e.Command, Exit: -1, Output: fmt.Sprintf("timed out after %ds", e.Timeout)}, nil
+	}
 	if err != nil {
 		return outcome.Check{}, err
 	}
