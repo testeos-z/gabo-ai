@@ -382,3 +382,16 @@ func TestClaimCommentRecordsTheMachine(t *testing.T) {
 		"a claim comment without the machine is a valid claim, and its Machine is `unknown`, never an invented value",
 	})
 }
+
+// The wave runs through the skill and its adapters; a `gabo` command is
+// allowed only when this skill or one of its references names it.
+func TestCycleForbidsOnlyUnnamedGaboCommands(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-cycle/SKILL.md")
+	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
+		"no `gabo` command except the ones this skill or a file under its `references/` names",
+		"Each launched coder runs the commands of its own agent file and `gabo-coder`",
+		"no state dir (D15, D17)",
+	})
+	mustLackIn(t, "gabo-cycle/SKILL.md", doc, "no `gabo` command and no state dir")
+}

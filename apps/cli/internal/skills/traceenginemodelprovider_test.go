@@ -24,7 +24,7 @@ const (
 	traceAppliedRule       = "the recorded model and provider are the applied ones: the value when the fourth column of its line is `agent file` or `launch`, and `default` when the fourth column starts with `not applied`"
 	traceColumn4           = "the fourth column is how the value is applied"
 	traceLabels            = "in the order engine, model, provider: the labels are the words engine, model and provider, each followed by a colon, a space and then the value"
-	traceColumn            = "the value is the second column of each line (the tab-separated `<key>`, `<value>`, `<source>`)"
+	traceColumn            = "the value is the second column of each line (the four tab-separated columns are `<key>`, `<value>`, `<source>` and `<applied>`)"
 	traceEngineConfigCmd   = "gabo config show runtimes.coder"
 )
 
@@ -205,6 +205,9 @@ func TestTraceRecordsTheAppliedProviderOnly(t *testing.T) {
 		{"unset", "", "", "provider.opencode.coder", "default"},
 	} {
 		cols := showLine(t, loadRoles(t, tc.project, tc.local), tc.key)
+		if len(cols) != 4 {
+			t.Errorf("%s: `gabo config show %s` printed %d columns, want 4: %q", tc.name, tc.key, len(cols), cols)
+		}
 		if got := recordedValue(cols, v, a); got != tc.want {
 			t.Errorf("%s: recorded %q, want %q (line %q)", tc.name, got, tc.want, cols)
 		}

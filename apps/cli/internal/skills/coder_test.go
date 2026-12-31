@@ -36,18 +36,19 @@ func TestCoderClosesOnlyItsOwnWaveResources(t *testing.T) {
 	}
 }
 
-// Intent 0015 S3, S4, D5 (plan T5): the coder runs the reviewer script itself
-// on every engine; its catalog skill has one review rule and no Pi exception,
-// and neither it nor the notes send the coder to a relay agent.
-func TestCoderRunsTheReviewerScriptOnEveryEngine(t *testing.T) {
+// Intent 0015 S3, S4, D5 (plan T5): the coder runs the reviewer command its
+// agent file gives on every engine; its catalog skill has one review rule and
+// no Pi exception, and neither it nor the notes send the coder to a relay agent.
+func TestCoderRunsTheReviewerCommandOnEveryEngine(t *testing.T) {
 	t.Parallel()
 	doc := readCatalog(t, "gabo-coder/SKILL.md")
 	requireIn(t, "gabo-coder/SKILL.md", doc, []string{
-		"After every push, run the user-level reviewer script yourself from the main checkout, never from your worktree",
+		"After every push, run the reviewer command of your agent file yourself, from the main checkout, never from your worktree",
 		"exactly as your agent file says, and act on its `VERDICT` line",
 		"Questions go back to the assistant in your outcome",
 	})
 	mustLackIn(t, "gabo-coder/SKILL.md", doc,
+		"run the user-level reviewer script yourself",
 		"Pi exception", "gabo-reviewer` subagent", "launched by `gabo-cycle`", "back to the cycle", "intent 0013 S20")
 	notes := readCatalog(t, "gabo-reviewer-notes/SKILL.md")
 	requireIn(t, "gabo-reviewer-notes/SKILL.md", notes, []string{
