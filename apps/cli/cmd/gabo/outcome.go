@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -418,7 +419,7 @@ func (g checkRun) script(e outcome.Entry) (outcome.Check, error) {
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(e.Timeout)*time.Second)
 		defer cancel()
 	}
-	r, err := g.runner.Run(ctx, kernel.Command{Name: bin, Args: f[1:], Dir: g.dir})
+	r, err := runScript(ctx, bin, f[1:], g.dir)
 	if ctx.Err() == context.DeadlineExceeded {
 		return outcome.Check{Command: e.Command, Exit: -1, Output: fmt.Sprintf("timed out after %ds", e.Timeout)}, nil
 	}
@@ -446,6 +447,28 @@ func (g checkRun) copyBase(name, dest string) error {
 		return fmt.Errorf("script %s: git cat-file exited %d", name, blob.ExitCode)
 	}
 	return os.WriteFile(dest, blob.Stdout, 0o700)
+}
+
+// runScript runs a script check with os/exec, as piProbe does: WaitDelay bounds the wait for its
+// output, so a child that keeps stdout or stderr open cannot hold gabo after the timeout.
+func runScript(ctx context.Context, bin string, args []string, dir string) (kernel.Result, error) {
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Dir = dir
+	cmd.WaitDelay = time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	res := kernel.Result{}
+	err := cmd.Run()
+	res.Stdout, res.Stderr = stdout.Bytes(), stderr.Bytes()
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &exitErr):
+		res.ExitCode = exitErr.ExitCode()
+	default:
+		return res, err
+	}
+	return res, nil
 }
 
 // combined is the stdout of a command with its stderr after it.
@@ -483,6 +506,12 @@ func planEntries(ctx context.Context, runner kernel.Runner, root string, cfg con
 	plan, err := reviewplan.Build(reviewplan.Input{Checks: cfg.Review.Checks, Profiles: cfg.Review.Profiles})
 	if err != nil {
 		return nil, baseCommit, err
+	}
+	// Fail closed: with no changed path to match, every profile's checks join the full list.
+	for _, p := range cfg.Review.Profiles {
+		if p.Checks != nil {
+			plan.Checks = append(plan.Checks, *p.Checks...)
+		}
 	}
 	return entriesOf(cfg, plan), baseCommit, nil
 }

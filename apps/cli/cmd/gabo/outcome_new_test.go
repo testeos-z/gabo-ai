@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/execrunner"
@@ -347,6 +348,7 @@ func planRepo(t *testing.T, policy string) string {
 	planWrite(t, dir, "tools/code.sh", "echo code ok\n", 0o644)
 	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho base link ok\n", 0o755)
 	planWrite(t, dir, ".gabo/review/checks/slow-check", "#!/bin/sh\nexec sleep 5\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/slow-child", "#!/bin/sh\nsleep 5\n", 0o755)
 	planGit(t, dir, "init", "-q", "-b", "dev")
 	planGit(t, dir, "add", "-A")
 	planGit(t, dir, "commit", "-q", "-m", "chore: base")
@@ -485,6 +487,10 @@ func TestOutcomeNewPlanUncommittedChangeRunsTheFullList(t *testing.T) {
 	if code := checkByCommand(t, m, "sh tools/code.sh"); code["exit"] != float64(0) || code["output"] != "code ok\n" {
 		t.Errorf("code check = %v, want it to run with an uncommitted change", code)
 	}
+	// The matched profile's own script check stays in the full list, not lost in the fallback.
+	if link := checkByCommand(t, m, "script check-links"); link["exit"] != float64(0) || link["output"] != "base link ok\n" {
+		t.Errorf("script check = %v, want the profile's check in the full list", link)
+	}
 }
 
 // S14: a script check runs from the copy at the base commit, not the one in the head.
@@ -525,6 +531,8 @@ review:
       checks:
         - script: slow-check
           timeout: 1
+        - script: slow-child
+          timeout: 1
         - script: no-such
 `
 
@@ -535,6 +543,7 @@ func TestOutcomeNewPlanScriptFailuresAreNamed(t *testing.T) {
 	planWrite(t, dir, "docs/a.md", "# a\n", 0o644)
 	planGit(t, dir, "add", "-A")
 	planGit(t, dir, "commit", "-q", "-m", "docs: a")
+	start := time.Now()
 	out, err := runPlanOutcome(t, dir, "--task", "1616", "--base", "dev")
 	if err != nil {
 		t.Fatalf("outcome new: %v", err)
@@ -542,6 +551,12 @@ func TestOutcomeNewPlanScriptFailuresAreNamed(t *testing.T) {
 	m := decodeSkeleton(t, out.Bytes())
 	if slow := checkByCommand(t, m, "script slow-check"); slow["exit"] != float64(-1) || slow["output"] != "timed out after 1s" {
 		t.Errorf("slow script = %v, want exit -1 and timed out after 1s", slow)
+	}
+	if child := checkByCommand(t, m, "script slow-child"); child["exit"] != float64(-1) || child["output"] != "timed out after 1s" {
+		t.Errorf("script with a child = %v, want exit -1 and timed out after 1s", child)
+	}
+	if elapsed := time.Since(start); elapsed > 4*time.Second {
+		t.Errorf("outcome new took %v: a child that keeps the output open held it past the timeout", elapsed)
 	}
 	missing := checkByCommand(t, m, "script no-such")
 	if missing["exit"] != float64(-1) || !strings.HasPrefix(missing["output"].(string), "not run: script no-such is not an executable file") {
