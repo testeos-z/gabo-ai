@@ -349,6 +349,7 @@ func planRepo(t *testing.T, policy string) string {
 	planWrite(t, dir, ".gabo/review/checks/check-links", "#!/bin/sh\necho base link ok\n", 0o755)
 	planWrite(t, dir, ".gabo/review/checks/slow-check", "#!/bin/sh\nexec sleep 5\n", 0o755)
 	planWrite(t, dir, ".gabo/review/checks/slow-child", "#!/bin/sh\nsleep 5\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/background", "#!/bin/sh\n(sleep 5) &\necho background ok\n", 0o755)
 	planGit(t, dir, "init", "-q", "-b", "dev")
 	planGit(t, dir, "add", "-A")
 	planGit(t, dir, "commit", "-q", "-m", "chore: base")
@@ -533,6 +534,7 @@ review:
           timeout: 1
         - script: slow-child
           timeout: 1
+        - script: background
         - script: no-such
 `
 
@@ -555,7 +557,10 @@ func TestOutcomeNewPlanScriptFailuresAreNamed(t *testing.T) {
 	if child := checkByCommand(t, m, "script slow-child"); child["exit"] != float64(-1) || child["output"] != "timed out after 1s" {
 		t.Errorf("script with a child = %v, want exit -1 and timed out after 1s", child)
 	}
-	if elapsed := time.Since(start); elapsed > 4*time.Second {
+	if bg := checkByCommand(t, m, "script background"); bg["exit"] != float64(0) || bg["output"] != "background ok\n" {
+		t.Errorf("script that exits 0 with a child = %v, want exit 0 and its output", bg)
+	}
+	if elapsed := time.Since(start); elapsed > 7*time.Second {
 		t.Errorf("outcome new took %v: a child that keeps the output open held it past the timeout", elapsed)
 	}
 	missing := checkByCommand(t, m, "script no-such")

@@ -463,6 +463,9 @@ func runScript(ctx context.Context, bin string, args []string, dir string) (kern
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
+	case errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil:
+		// The script ended; only a child still held its output. Its own exit code stands.
+		res.ExitCode = cmd.ProcessState.ExitCode()
 	case errors.As(err, &exitErr):
 		res.ExitCode = exitErr.ExitCode()
 	default:
