@@ -112,11 +112,9 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 	}
 	switch {
 	case req.Chat || reading.Place == "chat":
-		return Opened{Place: reading.Place, Chat: text}, nil
+		return chatOpened(reading.Place, text, req, ""), nil
 	case u.Settings.Remote():
-		return Opened{Place: reading.Place, Chat: text, Notes: []string{
-			"this session is remote: no page is opened, the document goes to the chat",
-		}}, nil
+		return chatOpened(reading.Place, text, req, "this session is remote: no page is opened, the document goes to the chat"), nil
 	}
 
 	translations, err := u.translations(req.Translations)
@@ -146,6 +144,22 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 		out.Notes = append(out.Notes, fmt.Sprintf("the tool %s opens the link with its open page adapter", reading.Place))
 	}
 	return out, nil
+}
+
+// chatOpened gives the document to the chat. The page options have no page to act on here, so
+// each one is named in a note rather than dropped without a word.
+func chatOpened(place, text string, req Request, reason string) Opened {
+	out := Opened{Place: place, Chat: text}
+	if reason != "" {
+		out.Notes = append(out.Notes, reason)
+	}
+	for _, t := range req.Translations {
+		out.Notes = append(out.Notes, fmt.Sprintf("translation %s is not offered: the document goes to the chat, which has no page", t.Tag))
+	}
+	if req.CloseAfter > 0 {
+		out.Notes = append(out.Notes, "--close-after does not apply: the chat has no page")
+	}
+	return out
 }
 
 // Close ends the live pages of one document and returns how many it ended.

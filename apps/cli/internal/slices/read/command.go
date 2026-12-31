@@ -41,6 +41,9 @@ func NewCommand(uc UseCase) *cobra.Command {
 				fmt.Fprintf(out, "closed %d page(s) of %s\n", n, doc)
 				return nil
 			}
+			if chat && (len(translations) > 0 || cmd.Flags().Changed("close-after")) {
+				return fmt.Errorf("--chat serves no page: --translation and --close-after do not apply")
+			}
 			req := Request{Document: doc, Chat: chat}
 			for _, v := range translations {
 				tf, err := parseTranslation(v)

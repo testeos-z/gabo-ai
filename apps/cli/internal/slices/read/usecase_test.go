@@ -316,3 +316,26 @@ func TestCloseRefusesOtherFiles(t *testing.T) {
 		t.Fatal("a refused file closes nothing")
 	}
 }
+func TestOpenChatNamesThePageOptionsItCannotUse(t *testing.T) {
+	t.Parallel()
+	for _, settings := range []fakeSettings{
+		{reading: Reading{Place: "chat"}},
+		{reading: Reading{Place: "browser"}, remote: true},
+	} {
+		pages := &fakePages{}
+		files := repoWith(map[string]string{"/scratch/fr.md": "# Spécification 0049\n\nS17.1 la page\n"})
+		uc := UseCase{Files: files, Settings: settings, Pages: pages, Opener: &fakeOpener{}}
+		got, err := uc.Open(context.Background(), Request{
+			Document:     specPath,
+			Translations: []TranslationFile{{Tag: "fr", Path: "/scratch/fr.md"}},
+			CloseAfter:   time.Hour,
+		})
+		if err != nil || got.Chat != specText || len(pages.served) != 0 {
+			t.Fatalf("%+v: got = %+v, served = %d, err = %v", settings, got, len(pages.served), err)
+		}
+		joined := strings.Join(got.Notes, "\n")
+		if !strings.Contains(joined, "translation fr is not offered") || !strings.Contains(joined, "--close-after does not apply") {
+			t.Fatalf("%+v: the dropped page options are not named in the notes: %v", settings, got.Notes)
+		}
+	}
+}

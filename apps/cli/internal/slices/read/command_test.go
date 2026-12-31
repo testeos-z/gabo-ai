@@ -89,3 +89,15 @@ func TestCommandPrintsTheLinkAndWaitsForTheClose(t *testing.T) {
 		t.Fatalf("close: out = %q, closed = %v, err = %v", out, pages.closed, err)
 	}
 }
+func TestCommandRejectsChatWithPageOptions(t *testing.T) {
+	t.Parallel()
+	uc := UseCase{Files: repoWith(nil), Settings: fakeSettings{reading: Reading{Place: "link"}}, Pages: &fakePages{}}
+	for _, args := range [][]string{
+		{specPath, "--chat", "--translation", "fr=/scratch/fr.md"},
+		{specPath, "--chat", "--close-after", "1h"},
+	} {
+		if _, err := runCommand(t, uc, args...); err == nil {
+			t.Fatalf("%v: no error for a page option with --chat", args)
+		}
+	}
+}
