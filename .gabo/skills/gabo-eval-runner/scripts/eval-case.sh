@@ -227,7 +227,12 @@ task_input="$(jq -r '.task_input' "$case_file")"
 checks=()
 while IFS= read -r -d '' c; do checks+=("$c"); done < <(jq -j '.outcome_checks[] | ., "\u0000"' "$case_file")
 
-scratch="$(mktemp -d "${TMPDIR:-/tmp}/gabo-eval-case.XXXXXX")"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/gabo-eval-case.XXXXXX")" && [[ -d "$scratch" ]] || refused "scratch directory could not be made"
+# The engine's login copies live in scratch/home: an EXIT, INT or TERM removes them.
+cleanup_home() { chmod -R u+w "$scratch/home" 2>/dev/null; rm -rf "$scratch/home"; }
+trap cleanup_home EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 tree="$scratch/tree"
 mkdir -p "$tree" "$scratch/gh-config"
 cp -a "$src/." "$tree/" || refused "fixture could not be copied"
@@ -263,7 +268,7 @@ for c in "${checks[@]}"; do
     continue
   fi
   rc=0
-  (cd "$tree" && isolate_vars "$scratch/home" && export CI=1 && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
+  (cd "$tree" && unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK && export GH_CONFIG_DIR="$scratch/gh-config" && isolate_vars "$scratch/home" && export CI=1 && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
   if ((rc == 0)); then
     echo "check: $(one_line "$c"): pass (exit 0)"
   else

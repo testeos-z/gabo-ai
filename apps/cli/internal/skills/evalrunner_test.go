@@ -26,7 +26,7 @@ func TestEvalRunnerShipsItsScriptAndCopies(t *testing.T) {
 	}
 	for _, rel := range []string{
 		"SKILL.md", "scripts/eval-set.sh", "scripts/tests/eval-set.test.sh",
-		"scripts/eval-run.sh", "scripts/tests/eval-run.test.sh",
+		"scripts/eval-run.sh", "scripts/eval-case.sh", "scripts/tests/eval-run.test.sh",
 		"scripts/wave-case.sh", "scripts/tests/wave-case.test.sh",
 		"references/notice.md",
 	} {

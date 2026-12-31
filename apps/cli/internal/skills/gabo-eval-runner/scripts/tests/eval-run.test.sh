@@ -1909,5 +1909,47 @@ out="$(bash "$script" case "$ok_case" --repo "$cr" --config "$cfg_coder" --bogus
 code=$?
 has "T4 case: bad usage exits 2" "$code" 2 "usage: eval-run.sh case" "$out"
 
+
+# Review round 3 (T4): the outcome checks get the engine's environment (no GitHub token, no SSH agent,
+# GH_CONFIG_DIR at the scratch folder); a failing mktemp refuses at once; an interrupt removes the login copies.
+mkdir -p "$cr/evals/fixtures/t4/env"
+printf '%s\n' 'printf "GH_TOKEN=[%s] GITHUB_TOKEN=[%s] GH_ENTERPRISE_TOKEN=[%s] GITHUB_ENTERPRISE_TOKEN=[%s] SSH_AUTH_SOCK=[%s]\n" "$GH_TOKEN" "$GITHUB_TOKEN" "$GH_ENTERPRISE_TOKEN" "$GITHUB_ENTERPRISE_TOKEN" "$SSH_AUTH_SOCK"' 'printf "GH_CONFIG_DIR=[%s]\n" "$GH_CONFIG_DIR"' >"$cr/evals/fixtures/t4/env/envcheck.sh"
+ec_case="$(t4_case t4-envchk '.fixture="evals/fixtures/t4/env" | .outcome_checks=["bash envcheck.sh"] | del(.answer)')"
+out="$(t4_run t4-envchk "$ec_case")"
+code=$?
+ecl="$(sed -n 's/^checks log: //p' <<<"$out")"
+if [[ "$code" == 0 && -n "$ecl" ]] && grep -Fq 'GH_TOKEN=[] GITHUB_TOKEN=[] GH_ENTERPRISE_TOKEN=[] GITHUB_ENTERPRISE_TOKEN=[] SSH_AUTH_SOCK=[]' "$ecl" && grep -Eq 'GH_CONFIG_DIR=\[[^]]*/gh-config\]' "$ecl"; then
+  ok "T4 case: the outcome checks see no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder"
+else
+  bad "T4 case: the outcome checks see no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder (exit $code)"
+  sed 's/^/      | /' "$ecl" 2>/dev/null
+fi
+
+out="$(export TMPDIR=/nonexistent-t4-dir/x; t4_run t4-tmp "$ok_case")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "scratch directory could not be made" <<<"$out" && [[ ! -e "$work/t4-tmp.count" ]]; then
+  ok "T4 case: an invalid TMPDIR refuses at once, before any engine starts"
+else
+  bad "T4 case: an invalid TMPDIR refuses at once, before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
+t4_int_home="$work/t4-int-home"
+mkdir -p "$t4_int_home"
+printf '{}\n' >"$t4_int_home/.claude.json"
+rm -f "$work/t4-int.started"
+env HOME="$t4_int_home" GABO_EVAL_ENGINE_CMD="touch $work/t4-int.started; sleep 3" PATH="$work/shim:$PATH" \
+  bash "$script" case "$ok_case" --repo "$cr" --config "$cfg_coder" >"$work/t4-int.out" 2>&1 &
+t4_int_pid=$!
+for _ in $(seq 100); do [[ -e "$work/t4-int.started" ]] && break; sleep 0.1; done
+kill -TERM "$t4_int_pid" 2>/dev/null
+wait "$t4_int_pid" 2>/dev/null
+if [[ -e "$work/t4-int.started" && -z "$(find "$work/tmp" -name .claude.json 2>/dev/null)" ]]; then
+  ok "T4 case: an interrupt removes the engine's login copies from scratch"
+else
+  bad "T4 case: an interrupt removes the engine's login copies from scratch"
+  find "$work/tmp" -name .claude.json 2>/dev/null | sed 's/^/      | /'
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]
