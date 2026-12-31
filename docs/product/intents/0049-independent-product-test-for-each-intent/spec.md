@@ -159,44 +159,135 @@ Words used here:
 
 ## 3. UX and app flow (optional)
 
-Only the page of S16 to S19 is graphical. This is a first draft by `gabo-pm`; `gabo-frontend` has not contributed yet (question 12). The repository has no `DESIGN.md`, so no rule id is cited. Command output, the summaries and the wave report are in S5, S6, S8 and S13 to S15.
+Only the page of S16 to S19 is graphical. This is the design by `gabo-frontend` (plan task T3). It adds no requirement and changes no requirement text. The repository has no `DESIGN.md`, so no rule id is cited; the accessibility rules below apply until one exists. Command output, the summaries and the wave report are in S5, S6, S8 and S13 to S15.
+
+**Surfaces.**
 
 | surface | entry points | primary action | empty and error states |
 |---|---|---|---|
-| Reading page | the person's browser, their tool, or the link | read, and approve when the document waits | a language that does not match the original; a file that changed; a page that already closed |
-| Chat | the place `chat`, or no page can be reached | read, and answer | an unclear answer: gabo asks again |
+| Reading page | the person's browser, their tool (through the `open page` adapter, D9), or the link | read, switch language or document, and approve when the document waits | a language not offered; a file that changed; a page that closed; no document waiting (read only) |
+| Chat | the place `chat`, or no page can be reached (S19) | read the document as it was opened, and answer | an unclear answer: gabo asks again and writes nothing |
 
-- **Journey.** A document is ready → gabo reads the preferences, or asks → the assistant translates → the page opens, or the link or the chat is used → the person reads and changes language → approves, or answers in the chat, or closes → gabo writes the record or leaves the document waiting. The page can be used only with the keyboard, and pressing the button asks for a confirmation.
-- **Flow.**
+**Journeys.** One per changed path.
+
+**J1. Read and approve on the page** (S16 to S18)
+- Trigger: a document is ready, or the person asks to read one.
+- Actors: the person; the assistant, which writes the translations; the program, which serves the page and writes the record.
+- Steps: (1) gabo reads the saved languages and place; with none saved, it asks both questions in the chat first (S16). (2) The assistant writes the translations, and the program compares them with the original. (3) The page opens at the chosen place, on a random address on this machine. (4) The person reads, and switches language or document. (5) On a document that waits, the person presses Approve, types the name and confirms. (6) The program checks that the file is the one that was opened, and writes the row of section 7.
+- Decision points: does the place work? (no: the reason and the link, then J2); does the translation match? (no: that language is not offered); is the owner present? (no: no page opens and the document waits); did the file change? (yes: refused, open again); does the document wait for approval? (no: no button).
+- Outcome: one row with name, date and `page`; status Accepted; nothing committed, pushed or merged.
+- Failure: the cases of the messages table. Twelve hours without an answer close the page, and nothing is approved.
+- Escalation: the close summary lists each document that still waits.
+
+**J2. Read and approve in the chat** (S18, S19)
+- Trigger: the place is `chat`, the link cannot be reached (a remote or cloud session, or no browser), or the place failed.
+- Actors: the person; the assistant.
+- Steps: (1) gabo shows the document in the chat, in the version it opened. (2) The person reads, asks and answers. (3) An explicit yes writes the row with `chat`.
+- Decision points: is the answer an explicit yes? (unclear: nothing is written and gabo asks again); did the file change? (yes: the current text is shown again).
+- Outcome: the row says `chat`, or the document still waits.
+- Failure and escalation: as in J1. With no answer the document waits, and nothing is approved.
+
+**Flow.**
 
 ```mermaid
 flowchart TD
-  A[Document ready] --> B{Preferences saved?}
-  B -- no --> C[Ask languages and place] --> D[Translate and compare]
-  B -- yes --> D
-  D --> E{Does the place work?}
-  E -- yes --> F[Page]
-  E -- no --> G[Reason and link]
-  G -- reached --> F
-  G -- not reached --> H[Chat]
-  F --> I{Approved?}
-  H --> I
-  I -- no --> J[Still waits]
-  I -- yes --> K{Same version?}
-  K -- no --> L[Refused: open again]
-  K -- yes --> M[Record written]
+  A["Document ready"] --> B{"Languages and place saved?"}
+  B -- "no" --> C["Ask both questions in the chat"]
+  B -- "yes" --> D["Translate and compare"]
+  C --> D
+  D --> E{"Owner present?"}
+  E -- "no" --> W["No page opened: document waits"]
+  E -- "yes" --> F{"Saved place"}
+  F -- "chat" --> H["Chat: document as it was opened"]
+  F -- "browser, tool or link" --> G{"Page opens?"}
+  G -- "no: reason and link" --> L{"Link reached?"}
+  L -- "no" --> H
+  L -- "yes" --> P["Reading page"]
+  G -- "yes" --> P
+  P -- "no answer in 12 hours" --> X["Page closed: nothing approved"]
+  P -- "Approve, name, confirm" --> M{"File unchanged?"}
+  H -- "explicit yes" --> M
+  H -- "unclear answer" --> H
+  M -- "no" --> R["Refused: open again"]
+  M -- "yes" --> O["Row written: page or chat"]
 ```
+
+**Components.** Stories are written with the code (T14 and T18), not in this design. Interface text stays in English; only the body of a document is translated.
 
 | component | level | states | stories | used by |
 |---|---|---|---|---|
-| pending `gabo-frontend` (question 12) | — | — | — | Reading page |
+| Button: Approve, Cancel, Open again, Close page | atom | default, hover, focus, disabled (Approve while the name is empty), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
+| Status badge: Waiting for approval, Accepted, Read only, Changed: open again, Closed | atom | default | to add with the code (T14) | Reading page |
+| Translation banner | atom | default | to add with the code (T14) | Document view |
+| Language list: the original and the offered translations, each named in its own language | molecule | default, hover, focus, disabled (while a translation loads), empty (only the original is offered; a notice gives the reason) | to add with the code (T14) | Reading page |
+| Document tabs: intent, spec, plan, proof document | molecule | default, hover, focus, selected | to add with the code (T14) | Reading page |
+| Notice: a language not offered, HTML shown as text, a failed place, a refused request | molecule | default (information), error (refused, failed) | to add with the code (T14, T18) | Reading page, Chat |
+| Approval dialog: name field, Approve, Cancel | organism | default, focus (on the name field), disabled (Approve), loading, error (name missing) | to add with the code (T18) | Reading page |
+| Approval panel: status and Approve button; absent for intents and accepted specs | organism | default, hover, focus, disabled, loading, error (file changed) | to add with the code (T18) | Reading page |
+| Document view: the text of one document in the chosen language, with its banner and notices | organism | default, loading ("Preparing the translation"), error (language not offered) | to add with the code (T14) | Reading page |
+| Reading page: one page per open, with its footer note | page | default, loading (page opens), error (place failed, page closed), empty (no document waits: read only) | to add with the code (T14) | Reading page |
+
+The chat surface has no components: it uses the wording of the messages table.
+
+**Keyboard order.**
+1. Document tabs: the arrow keys move between the four documents; Tab leaves the group.
+2. Language list: the arrow keys move between the languages and apply the choice at once; Tab leaves the group.
+3. Notices and the translation banner: read by a screen reader when they appear; they are not focus stops.
+4. Document view: one focus stop; the arrow keys and Page Down scroll it.
+5. Approval panel: Approve, which is absent when no document waits. Enter opens the dialog.
+6. Approval dialog: focus starts on the name field. Tab goes to Approve, then Cancel, and focus stays inside the dialog until it closes. Enter in the name field does not approve. Escape closes the dialog and returns focus to Approve.
+7. Close page: the last stop.
+
+**Confirmation of the approval.** The dialog title is "Approve this document?". Its text: "You approve the English original of {document} as it is now. Your name, today's date and the channel `page` are written in its section 7. Nothing is committed, pushed or merged." On the plan it adds: "The approval covers the plan and its proof document." The buttons are "Approve" and "Cancel"; nothing is approved by default.
+
+**Marks of a translation.**
+- A banner at the top of the document view, as text and not only colour: "Translation into {language}, made by gabo from the English original. The English original decides."
+- The original has no banner and is labelled "English (original)" in the language list.
+- Ids, code, numbers and quotes are shown as in the original, not translated.
+- A translation shows the footer note "Temporary translation: deleted when you close this page."
+
+**Accessibility.**
+- Contrast: body text at least 4.5:1 against its background; control borders, the focus ring and status badges at least 3:1.
+- Labels: every control has a visible text label. A status is written in words, never only as a colour or an icon.
+- Keyboard: every control is reached with Tab and shows a visible focus ring. The dialog is the only place where focus stays held until it closes.
+- The page works with the keyboard alone and with a screen reader.
+
+**States of S17 to S19 on the page.**
+
+| requirement | state | where it shows |
+|---|---|---|
+| S17 | languages offered: the original and each accepted translation | Language list |
+| S17 | a translation marked as one | Translation banner, and the selected language in the list |
+| S17 | a language not offered | Notice next to the language list |
+| S17 | HTML inside the document | Notice above the text: it is shown as text |
+| S17 | four documents, one at a time | Document tabs |
+| S17 | page closed, translated copies deleted | Footer note; the closed state of the reading page |
+| S18 | button only for a document that waits | Approval panel; absent for intents and accepted specs, whose status reads Read only |
+| S18 | approval recorded | Status badge Accepted; focus moves to it |
+| S18 | file changed after opening | Notice in the approval panel, with Open again |
+| S18 | request from another site or without the random address | Refused response, with no document content |
+| S18 | explicit yes or unclear answer in the chat | Chat surface (no page element) |
+| S19 | place failed: reason and link | Chat, because no page exists yet (see question 2) |
+| S19 | link not reached, remote session | Chat surface |
+| S19 | page listens on no other address | No page element; only the local random address is used |
+| S19 | twelve hours without an answer | Reading page, closed state, with its notice |
+| S19 | owner absent | No page opens; the document waits in the chat and the close summary (see question 2) |
+
+**Messages.**
 
 | case | what happened | why | what to do next |
 |---|---|---|---|
-| the file changed | The approval was not saved | The document is not the one you opened | Open it again |
-| a translation does not match | This language is not shown | It lacks a part of the original | Read the original, or ask for the translation again |
-| the place failed | The page did not open there | The reason that the tool gave | Open the link |
-| the page closed | The page is no longer active | 12 hours passed, or it was already answered | Ask gabo to open it again |
+| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Press Open again: gabo opens the current text. |
+| an answer that is not a yes | "Not approved yet. Your answer is not a clear yes." | An approval needs an explicit yes, and nothing was written. | Answer yes or no. gabo asks again. |
+| the name is missing | "Enter your name to approve." | The record needs a name. | Type your name, then press Approve. |
+| a language not offered | "French is not offered for this document." | Its translation lacks a row or an id of the original, so it may not match. | Read the English original, or ask gabo to translate it again. |
+| HTML inside a document | "This document contains HTML. It is shown as text." | A document never runs HTML. | Nothing to do; read it as text. |
+| the place failed | "The page did not open in {place}." | The tool gave this reason: {reason}. | Open the link, or answer in the chat. |
+| no page can be reached | "No page can be reached from this session." | A remote or cloud session, or no browser. | The document is shown in the chat. |
+| request refused | "Request refused. This page works only on this machine, from the link gabo opened." | The request came from another site, or without the random address. | Ask gabo to open the document again. |
+| page closed | "This page is closed. Nothing was approved." | No answer came in twelve hours, or the page was already answered. | Ask gabo to open the document again. |
+| owner absent | "No page was opened. The document waits for you." | The owner is away, so no page opens and nothing is approved. | Ask gabo to open it when you are back. |
+| no approval here | "This document does not wait for approval." | Intents and accepted specs are read only. | Read it; nothing to do. |
 
 ## 4. DB migration steps (optional)
 
