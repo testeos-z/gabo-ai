@@ -30,17 +30,22 @@ shopt -s nullglob
 usage() {
   echo "usage: eval-set.sh check <evals-dir> [--config <gabo.yaml>]" >&2
   echo "       eval-set.sh propose <evals-dir> <candidate.json> [--config <gabo.yaml>]" >&2
+  echo "       eval-set.sh secret <file>" >&2
   echo "       eval-set.sh config <min_tasks|max_tasks|runs_per_task|pass_threshold|turns_per_task_run|task_runs_per_eval_run> [--config <gabo.yaml>]" >&2
   exit 2
 }
 
 mode="${1:-}"
-case "$mode" in check | propose | config) shift ;; *) usage ;; esac
+case "$mode" in check | propose | config | secret) shift ;; *) usage ;; esac
 dir=""
 key=""
 if [[ "$mode" == config ]]; then
   key="${1:-}"
   case "$key" in min_tasks | max_tasks | runs_per_task | pass_threshold | turns_per_task_run | task_runs_per_eval_run) ;; *) usage ;; esac
+  shift
+elif [[ "$mode" == secret ]]; then
+  file="${1:-}"
+  [[ -n "$file" ]] || usage
   shift
 else
   dir="${1:-}"
@@ -233,6 +238,16 @@ readable() {
     echo "not a JSON object"
   fi
 }
+
+# secret <file> (intent 0049 S9, plan T4): the same token and key refusal for a case file of
+# evals/skills/, which eval-case.sh runs before any engine starts. The match is never printed.
+if [[ "$mode" == secret ]]; then
+  if secret_in "$file"; then
+    echo "refused $file: token or key pattern" >&2
+    exit 1
+  fi
+  exit 0
+fi
 
 # problem <file>: prints the first problem with the required fields and their
 # formats, or nothing when the task is well formed.

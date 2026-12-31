@@ -177,11 +177,17 @@ case "$engine" in
   *) echo "refused config: runtimes.coder must be claude, codex, pi or opencode" >&2; exit 1 ;;
 esac
 
+if [[ -n "${GABO_EVAL_GABO:-}" ]] && ! command -v -- "$GABO_EVAL_GABO" >/dev/null 2>&1; then
+  echo "refused GABO_EVAL_GABO: '$GABO_EVAL_GABO' is not one executable gabo" >&2
+  exit 1
+fi
 [[ -f "$case_file" ]] || refused "no case file"
+bash "$set_script" secret "$case_file" || exit 1
 jq -e 'type == "object"' "$case_file" >/dev/null 2>&1 || refused "not a JSON object"
 jq -e '
   (.acceptance | type) == "object"
   and (.acceptance.accepted_by | type) == "string"
+  and (.acceptance.accepted_by | gsub("\\s"; "")) != ""
   and (.acceptance.accepted_on | type) == "string"
   and (.acceptance.accepted_on | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))' "$case_file" >/dev/null 2>&1 \
   || refused "no acceptance record"

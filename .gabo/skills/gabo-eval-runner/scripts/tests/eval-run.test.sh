@@ -1860,7 +1860,9 @@ for spec in \
   "t4-nochk|.outcome_checks=[]|missing outcome_checks" \
   "t4-blankchk|.outcome_checks=[\" \"]|missing outcome_checks" \
   "t4-link|.fixture=\"evals/fixtures/t4/linked\"|fixture holds a symbolic link" \
-  "t4-noans|.answer=\"evals/answers/none.txt\"|answer file missing"; do
+  "t4-noans|.answer=\"evals/answers/none.txt\"|answer file missing" \
+  "t4-blankacc|.acceptance.accepted_by=\"\"|no acceptance record" \
+  "t4-secret|.task_input=\"token sk-abcdefghijklmnopqrstuvwx\"|token or key pattern"; do
   IFS='|' read -r name filter reason <<<"$spec"
   f="$(t4_case "$name" "$filter")"
   out="$(t4_run "$name" "$f")"
@@ -1872,6 +1874,15 @@ for spec in \
     sed 's/^/      | /' <<<"$out"
   fi
 done
+
+out="$(export GABO_EVAL_GABO="gabo --version"; t4_run t4-gabo "$ok_case")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "refused GABO_EVAL_GABO: 'gabo --version'" <<<"$out" && [[ ! -e "$work/t4-gabo.count" ]]; then
+  ok "T4 case: a GABO_EVAL_GABO that is not one executable refuses the case before any engine starts"
+else
+  bad "T4 case: a GABO_EVAL_GABO that is not one executable refuses the case before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
 
 out="$(bash "$script" case "$ok_case" --repo "$cr" --config "$cfg_coder" --bogus 2>&1)"
 code=$?
