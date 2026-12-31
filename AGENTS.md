@@ -60,6 +60,16 @@ ok  	github.com/testeos-z/gabo-ai/apps/cli/internal/slices/version	(cached)
 exit: 0
 ```
 
+## CodeGraph
+
+Applies when CodeGraph is installed; without it, use the normal search tools. For structural questions (repository map, architecture, call flow, dependencies, references, impact), use CodeGraph before a broad file search:
+
+- Prefer the `codegraph_explore` MCP tool (on Pi, `mcp__codegraph__codegraph_explore` via `codemode`). Without it, run `codegraph sync -q <root>` and then the read-only commands: `codegraph status`, `query`, `explore`, `node`, `files`, `callers`, `callees`, `impact` and `affected`.
+- Each worktree needs its own `.codegraph/` index: never copy, link or reuse another checkout's. When it is missing, run `gentle-ai codegraph init --cwd <root>` once, only at a Git root that is a real project, never in `$HOME` or a temporary folder. `<root>` is your own working checkout, never an enclosing repository.
+- Put a worktree that needs CodeGraph at `<repo-parent>/<repo-name>-worktrees/<worktree-name>`, never under `/tmp` or `/var/tmp`.
+- Never run `codegraph install`, `uninstall`, `uninit` or `upgrade`. Use `codegraph index` only to recover a corrupt index.
+- When initialization, sync or a query fails, say so in one line and use the normal search tools.
+
 ## Repeated mistakes
 
 **Two-times rule:** a mistake seen once is recorded, not added here, so that a second occurrence can be recognized. When an agent makes the same mistake a second time, its correction is proposed for this section, naming both occurrences (the PR or task of each). No correction is added on the first occurrence.
