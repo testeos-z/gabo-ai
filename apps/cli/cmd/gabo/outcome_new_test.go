@@ -350,6 +350,7 @@ func planRepo(t *testing.T, policy string) string {
 	planWrite(t, dir, ".gabo/review/checks/slow-check", "#!/bin/sh\nexec sleep 5\n", 0o755)
 	planWrite(t, dir, ".gabo/review/checks/slow-child", "#!/bin/sh\nsleep 5\n", 0o755)
 	planWrite(t, dir, ".gabo/review/checks/background", "#!/bin/sh\n(sleep 5) &\necho background ok\n", 0o755)
+	planWrite(t, dir, ".gabo/review/checks/background-timed", "#!/bin/sh\n(sleep 5) &\necho background ok\n", 0o755)
 	planGit(t, dir, "init", "-q", "-b", "dev")
 	planGit(t, dir, "add", "-A")
 	planGit(t, dir, "commit", "-q", "-m", "chore: base")
@@ -535,6 +536,8 @@ review:
         - script: slow-child
           timeout: 1
         - script: background
+        - script: background-timed
+          timeout: 1
         - script: no-such
 `
 
@@ -560,11 +563,25 @@ func TestOutcomeNewPlanScriptFailuresAreNamed(t *testing.T) {
 	if bg := checkByCommand(t, m, "script background"); bg["exit"] != float64(0) || bg["output"] != "background ok\n" {
 		t.Errorf("script that exits 0 with a child = %v, want exit 0 and its output", bg)
 	}
+	if bt := checkByCommand(t, m, "script background-timed"); bt["exit"] != float64(0) || bt["output"] != "background ok\n" {
+		t.Errorf("script with a timeout that exits 0 with a child = %v, want exit 0 and its output", bt)
+	}
 	if elapsed := time.Since(start); elapsed > 7*time.Second {
 		t.Errorf("outcome new took %v: a child that keeps the output open held it past the timeout", elapsed)
 	}
 	missing := checkByCommand(t, m, "script no-such")
 	if missing["exit"] != float64(-1) || !strings.HasPrefix(missing["output"].(string), "not run: script no-such is not an executable file") {
 		t.Errorf("missing script = %v, want exit -1 and the reason", missing)
+	}
+}
+
+// S14 (intent 0046 S9 default): a script check with no timeout still has a limit, the reviewer's
+// CHECK_TIMEOUT default of 1800 seconds, so gabo never waits on it forever.
+func TestScriptLimitDefaultsToTheReviewerLimit(t *testing.T) {
+	if got := scriptLimit(outcome.Entry{Command: "script x", Script: true}); got != 1800 {
+		t.Errorf("scriptLimit without a timeout = %d, want 1800", got)
+	}
+	if got := scriptLimit(outcome.Entry{Command: "script x", Script: true, Timeout: 5}); got != 5 {
+		t.Errorf("scriptLimit with timeout 5 = %d, want 5", got)
 	}
 }

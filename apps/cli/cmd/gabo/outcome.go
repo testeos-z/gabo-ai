@@ -413,15 +413,12 @@ func (g checkRun) script(e outcome.Entry) (outcome.Check, error) {
 	if err := g.copyBase(f[0], bin); err != nil {
 		return outcome.Check{}, err
 	}
-	ctx := g.ctx
-	if e.Timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(e.Timeout)*time.Second)
-		defer cancel()
-	}
-	r, err := runScript(ctx, bin, f[1:], g.dir)
-	if ctx.Err() == context.DeadlineExceeded {
-		return outcome.Check{Command: e.Command, Exit: -1, Output: fmt.Sprintf("timed out after %ds", e.Timeout)}, nil
+	limit := scriptLimit(e)
+	ctx, cancel := context.WithTimeout(g.ctx, time.Duration(limit)*time.Second)
+	defer cancel()
+	r, exited, err := runScript(ctx, bin, f[1:], g.dir)
+	if !exited && ctx.Err() == context.DeadlineExceeded {
+		return outcome.Check{Command: e.Command, Exit: -1, Output: fmt.Sprintf("timed out after %ds", limit)}, nil
 	}
 	if err != nil {
 		return outcome.Check{}, err
@@ -450,28 +447,33 @@ func (g checkRun) copyBase(name, dest string) error {
 }
 
 // runScript runs a script check with os/exec, as piProbe does: WaitDelay bounds the wait for its
-// output, so a child that keeps stdout or stderr open cannot hold gabo after the timeout.
-func runScript(ctx context.Context, bin string, args []string, dir string) (kernel.Result, error) {
+// output, so a child that keeps stdout or stderr open cannot hold gabo after the script ends. The
+// bool reports that the script ended by itself (its exit code is its own), not killed by a limit.
+func runScript(ctx context.Context, bin string, args []string, dir string) (kernel.Result, bool, error) {
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	res := kernel.Result{}
 	err := cmd.Run()
-	res.Stdout, res.Stderr = stdout.Bytes(), stderr.Bytes()
-	var exitErr *exec.ExitError
-	switch {
-	case err == nil:
-	case errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil:
-		// The script ended; only a child still held its output. Its own exit code stands.
-		res.ExitCode = cmd.ProcessState.ExitCode()
-	case errors.As(err, &exitErr):
-		res.ExitCode = exitErr.ExitCode()
-	default:
-		return res, err
+	res := kernel.Result{Stdout: stdout.Bytes(), Stderr: stderr.Bytes()}
+	if st := cmd.ProcessState; st != nil {
+		res.ExitCode = st.ExitCode()
+		return res, st.Exited(), nil
 	}
-	return res, nil
+	return res, false, err
+}
+
+// defaultScriptLimit is the reviewer's CHECK_TIMEOUT default in seconds: a script check with no
+// timeout still has a limit, so gabo never waits on it forever (intent 0046 S9).
+const defaultScriptLimit = 1800
+
+// scriptLimit is the limit of a script check in seconds: its timeout, else the default.
+func scriptLimit(e outcome.Entry) int {
+	if e.Timeout > 0 {
+		return e.Timeout
+	}
+	return defaultScriptLimit
 }
 
 // combined is the stdout of a command with its stderr after it.
