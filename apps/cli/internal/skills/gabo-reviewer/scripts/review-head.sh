@@ -423,6 +423,19 @@ load_plan() {
 load_plan
 printf '%s\n' "$plan_reason" >"$logs/plan.log"
 
+# record_check <kind> <entry> <exit> <seconds> <output> [script]: keeps the record of one check
+# that ran on the merge result (intent 0049 S14, D6). gabo reviewer record writes it in the state
+# folder of the user and removes the values of the passed review.check_env names from the output.
+# Nothing here reads a record: an older gabo, a refused or failed write, or a missing record changes
+# neither the verdict, the comment nor the check list.
+record_check() {
+  local args=(reviewer record --commit "$merge_sha" --kind "$1" --entry "$2" --exit "$3" --seconds "$4" --output "$5")
+  local n
+  [[ -z "${6:-}" ]] || args+=(--script "$6")
+  for n in "${passed_env[@]+"${passed_env[@]}"}"; do args+=(--env "$n"); done
+  (cd "$mirror" && env "${record_env[@]+"${record_env[@]}"}" "$GABO_BIN" "${args[@]}" </dev/null >/dev/null 2>&1) || true
+}
+
 # --- checks ---------------------------------------------------------------------
 # PR code runs here: no GitHub or Claude credential, a HOME of the reviewer's
 # own, and Go caches under the state dir. Each check is argv, never a shell.
@@ -439,9 +452,11 @@ failed=()
 # prints is redacted from the failure output before it is posted.
 missing_env=()
 passed_env=()
+record_env=()
 for name in $CHECK_ENV; do
   if [[ -n "${!name:-}" ]]; then
     check_env+=("$name=${!name}")
+    record_env+=("$name=${!name}")
     passed_env+=("$name")
   else
     missing_env+=("$name")
@@ -464,10 +479,13 @@ i=0
   started=$SECONDS
   code=0
   read -ra argv <<<"$value"
+  record_script=""
+  ran=false
   if [[ "$kind" == script ]]; then
     check="script $value"
     if copy_base_script "${argv[0]:-}" "$logs/checks/$name"; then
       argv[0]="$logs/checks/$name"
+      record_script="$logs/checks/$name"
     else
       echo "script ${argv[0]:-} not found or not executable on $BASE_BRANCH at $base_sha" >"$logs/$name.log"
       code=127
@@ -478,9 +496,13 @@ i=0
     ! is_gabo_check "${argv[0]}" "${argv[1]:-}" || argv[0]="$GABO_BIN"
   fi
   if ((code == 0)); then
+    ran=true
     (cd "$merge_wt" && run_bounded "$limit" "$logs/$name.log" "${check_env[@]}" "${argv[@]}") || code=$?
   fi
   took=$((SECONDS - started))
+  if [[ "$ran" == true ]]; then
+    record_check "$kind" "$value" "$code" "$took" "$logs/$name.log" "$record_script"
+  fi
   if ((code == 0)); then
     results+=("$check|passed|$took|")
   else

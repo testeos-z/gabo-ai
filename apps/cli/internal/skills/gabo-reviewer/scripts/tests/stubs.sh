@@ -268,7 +268,13 @@ case "${1:-}" in
     fi
     [[ "${GABO_UPGRADE_PR:-}" != 1 ]] || echo "upgrade PR: only config validated, human merge required"
     echo "ok: $args" ;;
-  reviewer) [[ "${2:-}" == plan && -f "$FIXTURE/plan.json" ]] || { echo "unexpected gabo call: $args" >&2; exit 3; }; cat "$FIXTURE/plan.json" ;;
+  reviewer)
+    case "${2:-}" in
+      plan) [[ -f "$FIXTURE/plan.json" ]] || { echo "unexpected gabo call: $args" >&2; exit 3; }; cat "$FIXTURE/plan.json" ;;
+      # FAIL_RECORD: a gabo that refuses the record of a check (an older gabo, or a failed write).
+      record) [[ -z "${FAIL_RECORD:-}" ]] || { echo "record refused: $args" >&2; exit 1; } ;;
+      *) echo "unexpected gabo call: $args" >&2; exit 3 ;;
+    esac ;;
   *) echo "unexpected gabo call: $args" >&2; exit 3 ;;
 esac
 GABO

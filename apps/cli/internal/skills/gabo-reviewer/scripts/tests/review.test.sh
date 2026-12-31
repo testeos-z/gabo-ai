@@ -1079,4 +1079,34 @@ SCENARIO_PR_BODY='worker profile: design' scenario f3plain REVIEWER_GABO_BIN="$r
 check "S14: a worker profile adds no plan section without review.profiles" no_plan_section f3plain
 expect_eq "- gabo-review-rubric" "$(prompt_rubrics f3plain)" "S14: a project without review.profiles keeps its rubrics"
 
+
+echo "## T8 (intent 0049 S14): the reviewer keeps a record of each check that ran"
+record_calls() { grep '^gabo-call reviewer record ' "$work/$1/calls.log"; }
+origin f8rec O_PR=docsproduct
+mkdir -p "$work/f8rec"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8rec/plan.json"
+v8="$(scenario f8rec)"
+expect_match 'verdict=clean merge=' "$v8" "S14: the review gets its verdict with the records"
+expect_eq 3 "$(record_calls f8rec | wc -l)" "S14: one record for each check that ran"
+expect_eq 3 "$(record_calls f8rec | grep -c -- "--commit $MERGE_SHA ")" "S14: each record names the merge commit"
+expect_eq 3 "$(record_calls f8rec | grep -c -- '--kind command --entry go -C apps/cli ')" "S14: each record names its kind and entry"
+check "S14: the record of vet names its entry" bash -c "grep '^gabo-call reviewer record ' '$work/f8rec/calls.log' | grep -qF -- '--entry go -C apps/cli vet ./...'"
+expect_eq 3 "$(record_calls f8rec | grep -cE -- '--exit 0 --seconds [0-9]+ --output ')" "S14: each record names its exit, seconds and output"
+
+# A gabo that refuses the record (an older gabo, or a failed write) changes neither the verdict nor the comment.
+v8r="$(scenario f8refuse FAIL_RECORD=1)"
+expect_eq "$v8" "$v8r" "S14: a refused record leaves the verdict line as it is"
+# The time column of a check (whole seconds) differs from run to run; the rest of the comment must not.
+comment_without_times() { sed -E 's/ [0-9]+s \|/ Ns |/g' "$work/$1/posted_7.md"; }
+same_comment_without_times() { diff -q <(comment_without_times "$1") <(comment_without_times "$2") >/dev/null; }
+check "S14: a refused record leaves the posted comment as it is" same_comment_without_times f8rec f8refuse
+expect_eq 3 "$(record_calls f8refuse | wc -l)" "S14: the refused record is still attempted once per check"
+
+# The real gabo writes the record in the state folder of the reviewer, as reviewer.
+origin f8real O_PR=docsproduct
+v8real="$(scenario f8real REVIEWER_GABO_BIN="$real_gabo")"
+expect_match 'verdict=clean merge=' "$v8real" "S14: the real gabo keeps the review verdict"
+check "S14: the real gabo writes the record with the merge commit" grep -qF "\"commit\": \"$MERGE_SHA\"" "$fake_home/.local/state/gabo/checks.json"
+check "S14: the record of the real gabo names the reviewer as its author" grep -qF '"by": "reviewer"' "$fake_home/.local/state/gabo/checks.json"
+
 finish
