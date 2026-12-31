@@ -137,15 +137,15 @@ func TestBuildCLIRejectsBadVersion(t *testing.T) {
 	}
 }
 
-// generateKeyPair makes a password-less minisign key pair. minisign 0.12 and
-// later take -W alone and reject -E; some builds also want -E, so the plain
-// form runs first and the -E form only when it fails.
+// generateKeyPair makes a password-less minisign Ed25519 key pair. minisign 2
+// makes another kind of key unless -E asks for Ed25519, and older versions
+// reject -E, so the -E form runs first and the plain form only when it fails.
 func generateKeyPair(pub, sec string) ([]byte, error) {
-	b, err := exec.Command("minisign", "-G", "-W", "-p", pub, "-s", sec).CombinedOutput()
+	b, err := exec.Command("minisign", "-G", "-E", "-W", "-p", pub, "-s", sec).CombinedOutput()
 	if err == nil {
 		return b, nil
 	}
 	_ = os.Remove(pub)
 	_ = os.Remove(sec)
-	return exec.Command("minisign", "-G", "-E", "-W", "-p", pub, "-s", sec).CombinedOutput()
+	return exec.Command("minisign", "-G", "-W", "-p", pub, "-s", sec).CombinedOutput()
 }
