@@ -166,7 +166,9 @@ func newOutcomeNewCommand(runner kernel.Runner, version string) *cobra.Command {
 			"gabo reviewer plan), each with its output and exit code; each other review.checks\n" +
 			"command reads \"not run: <reason>\" with exit -1. An uncommitted change, a base that\n" +
 			"cannot be read or no matched profile runs every review.checks command; a script check\n" +
-			"runs from its copy at the base commit. When the task issue cannot be\n" +
+			"runs from its copy at the base commit. A check that a passed run proved on this commit within\n" +
+			"24 hours, with the same identity, is reused: its entry reads reused with who ran it, the commit\n" +
+			"and the time. The record is in the user's state folder, never in the repository. When the task issue cannot be\n" +
 			"read, contract reads \"not run: no task issue\". Every other slot is empty:\n" +
 			"the worker fills it, then runs `gabo outcome validate <file>`; an unfilled\n" +
 			"skeleton fails validation.",
@@ -221,8 +223,10 @@ func newOutcomeNewCommand(runner kernel.Runner, version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			reuse := outcome.Reuser{Proofs: proofsOf(), Source: reuseSource(ctx, runner, root, cfg, version)}
-			ports.Checks = checkRun{runner: runner, ctx: ctx, dir: root, base: baseCommit, reuse: reuse}
+			ports.Checks = checkRun{
+				runner: runner, ctx: ctx, dir: root, base: baseCommit, proofs: proofsOf(),
+				source: func() outcome.Source { return reuseSource(ctx, runner, root, cfg, version) },
+			}
 			b, err := outcome.GatherPlanned(task, ports, base, entries, run)
 			if err != nil {
 				return err
@@ -379,8 +383,9 @@ type checkRun struct {
 	runner kernel.Runner
 	ctx    context.Context
 	dir    string
-	base   string // the base commit the script checks are copied from; "" when unreadable
-	reuse  outcome.Reuser
+	base   string                // the base commit the script checks are copied from; "" when unreadable
+	proofs outcome.Proofs        // the record of passed checks; nil keeps and reuses nothing
+	source func() outcome.Source // reads the state a result is keyed by, fresh for each check
 }
 
 func (g checkRun) Run(e outcome.Entry) (outcome.Check, error) {
@@ -392,23 +397,37 @@ func (g checkRun) Run(e outcome.Entry) (outcome.Check, error) {
 		}
 		script = b
 	}
-	if ch, ok := g.reuse.Lookup(e, script); ok {
+	before := g.state()
+	reuse := outcome.Reuser{Proofs: g.proofs, Source: before}
+	if ch, ok := reuse.Lookup(e, script); ok {
 		return ch, nil
 	}
 	start := time.Now()
-	ch, err := g.execute(e, script)
+	ch, err := g.execute(e, script, reuse)
 	if err != nil {
 		return outcome.Check{}, err
 	}
-	// A record that cannot be written changes nothing in the report: the check still ran.
-	_ = g.reuse.Record(e, script, ch, int(time.Since(start).Seconds()))
-	return g.reuse.Redacted(ch), nil
+	// Kept only when the commit and tree stayed the same and clean while the check ran (a check that
+	// edits a tracked file changes what the next checks see). A record that cannot be written changes
+	// nothing in the report: the check still ran.
+	if g.state().Same(before) {
+		_ = reuse.Record(e, script, ch, int(time.Since(start).Seconds()))
+	}
+	return ch, nil
+}
+
+// state reads the state a result is keyed by; a checkRun without a source keys no result.
+func (g checkRun) state() outcome.Source {
+	if g.source == nil {
+		return outcome.Source{}
+	}
+	return g.source()
 }
 
 // execute runs one check entry: a command, or a script from the bytes of its base copy.
-func (g checkRun) execute(e outcome.Entry, script []byte) (outcome.Check, error) {
+func (g checkRun) execute(e outcome.Entry, script []byte, reuse outcome.Reuser) (outcome.Check, error) {
 	if e.Script {
-		return g.runScript(e, script)
+		return g.runScript(e, script, reuse)
 	}
 	f := strings.Fields(e.Command)
 	if len(f) == 0 {
@@ -418,7 +437,12 @@ func (g checkRun) execute(e outcome.Entry, script []byte) (outcome.Check, error)
 	if err != nil {
 		return outcome.Check{}, err
 	}
-	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: boundCheckOutput(combined(r))}, nil
+	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: keptOutput(r, reuse)}, nil
+}
+
+// keptOutput is the output of a check as the outcome keeps it: redacted first, then bounded.
+func keptOutput(r kernel.Result, reuse outcome.Reuser) string {
+	return boundCheckOutput([]byte(reuse.Redact(string(combined(r)))))
 }
 
 // scriptSource reads a script check's file from the base commit: the head copy never runs, and
@@ -435,7 +459,7 @@ func (g checkRun) scriptSource(e outcome.Entry) ([]byte, error) {
 }
 
 // runScript runs a script check from its base copy, written to a scratch file for the run.
-func (g checkRun) runScript(e outcome.Entry, script []byte) (outcome.Check, error) {
+func (g checkRun) runScript(e outcome.Entry, script []byte, reuse outcome.Reuser) (outcome.Check, error) {
 	f := strings.Fields(strings.TrimPrefix(e.Command, "script "))
 	dir, err := os.MkdirTemp("", "gabo-check-")
 	if err != nil {
@@ -456,7 +480,7 @@ func (g checkRun) runScript(e outcome.Entry, script []byte) (outcome.Check, erro
 	if err != nil {
 		return outcome.Check{}, err
 	}
-	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: boundCheckOutput(combined(r))}, nil
+	return outcome.Check{Command: e.Command, Exit: r.ExitCode, Output: keptOutput(r, reuse)}, nil
 }
 
 // baseBlob returns the bytes of .gabo/review/checks/<name> at the base commit, which must be an

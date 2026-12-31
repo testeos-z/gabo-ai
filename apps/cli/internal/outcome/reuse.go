@@ -44,6 +44,12 @@ type Reuser struct {
 	Now    func() time.Time // nil means time.Now
 }
 
+// Same reports whether two readings name the same commit and tree, and whether both are clean:
+// nothing a check could key a result on changed between them.
+func (s Source) Same(o Source) bool {
+	return s.Commit == o.Commit && s.Tree == o.Tree && s.Clean == o.Clean
+}
+
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // Identity is what must be the same for a result to be reused. ok is false when this source
@@ -108,16 +114,16 @@ func (r Reuser) Record(e Entry, script []byte, ch Check, seconds int) error {
 		Commit:   r.Source.Commit,
 		By:       "coder",
 		Exit:     ch.Exit,
-		Output:   checkrecord.Redact(ch.Output, r.Source.Secrets),
+		Output:   r.Redact(ch.Output),
 		Seconds:  seconds,
 		At:       r.now().UTC().Truncate(time.Second),
 	})
 }
 
-// Redacted is ch with the values of the check_env names removed from its output.
-func (r Reuser) Redacted(ch Check) Check {
-	ch.Output = checkrecord.Redact(ch.Output, r.Source.Secrets)
-	return ch
+// Redact is text with the values of the review.check_env names removed (S14). A check's output is
+// redacted before it is bounded, so a value that the bound cuts is never kept half.
+func (r Reuser) Redact(text string) string {
+	return checkrecord.Redact(text, r.Source.Secrets)
 }
 
 func (r Reuser) now() time.Time {

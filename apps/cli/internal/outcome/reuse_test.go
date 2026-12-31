@@ -159,8 +159,8 @@ func TestRecordIsByTheCoderAndRedactsSecrets(t *testing.T) {
 	if r.Output != "token [redacted]\n" {
 		t.Errorf("kept output = %q, want the secret removed", r.Output)
 	}
-	if got := reuserOn(p, s).Redacted(ch); got.Output != "token [redacted]\n" {
-		t.Errorf("Redacted output = %q", got.Output)
+	if got := reuserOn(p, s).Redact(ch.Output); got != "token [redacted]\n" {
+		t.Errorf("Redact = %q", got)
 	}
 }
 
