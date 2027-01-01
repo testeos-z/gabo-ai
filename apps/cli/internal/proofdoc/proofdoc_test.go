@@ -109,11 +109,21 @@ func TestI0048V3EscapedPipeStaysInItsCell(t *testing.T) {
 	wantProblems(t, problems(t, specDoc, doc))
 }
 
-// A context row may carry a link with commas; the comma does not split it.
-func TestI0048V3ContextRowKeepsItsLink(t *testing.T) {
+// A context row may carry a link with commas; the comma does not split it, but
+// a comma outside the link separates one reference from the next.
+func TestI0048V3ContextRowsSplitOutsideTheLink(t *testing.T) {
 	t.Parallel()
 	doc := strings.Replace(complete, "| V4 | S2.3 |", "| V4 | context: [guide, part 2](a.md) |", 1)
 	wantProblems(t, problems(t, specDoc, doc))
+	doc = strings.Replace(complete, "| V4 | S2.3 |", "| V4 | context: 0041/S1, S9.9 |", 1)
+	wantProblems(t, problems(t, specDoc, doc), "V4 names S9.9, which the spec does not have")
+}
+
+// The lines under the table may be written as list items with code marks.
+func TestI0048V3ReadsTheLinesAsListItems(t *testing.T) {
+	t.Parallel()
+	script := proofHeader + v1 + "| V2 | S2.1 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
+	wantProblems(t, problems(t, specDoc, script+"\n- `internal: S2, the count is private`\n"))
 }
 
 // Mistake 5: the only row of S2 becomes a script row, and S2 has no agent close row.
@@ -145,11 +155,23 @@ func TestI0048V3InternalLineSkipsTheCloseRow(t *testing.T) {
 	wantProblems(t, problems(t, specDoc, script), "S2 has no agent close row")
 }
 
-// An exempt document needs no agent close row (spec S2, question 13).
+// An exempt document needs no agent close row when its rows are document,
+// script and pr (spec S2, question 13). A command row does not get the exemption.
 func TestI0048V3ExemptLineSkipsTheCloseRow(t *testing.T) {
 	t.Parallel()
+	docs := proofHeader +
+		"| V1 | S1.1 | document | terminal | — | Read it. | hello | script | pr | script: markdown-links (reused) |\n" +
+		"| V2 | S2.1 | document | terminal | — | Read it. | 1 | script | pr | script: markdown-links (reused) |\n"
+	wantProblems(t, problems(t, specDoc, docs+"\nexempt: documentation only\n"))
 	script := proofHeader + v1 + "| V2 | S2.1 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
-	wantProblems(t, problems(t, specDoc, script+"\nexempt: documentation only\n"))
+	wantProblems(t, problems(t, specDoc, script+"\nexempt: documentation only\n"), "S2 has no agent close row")
+}
+
+// Every agent and owner row is close (spec S2, section 2).
+func TestI0048V3AgentAndOwnerRowsAreClose(t *testing.T) {
+	t.Parallel()
+	doc := strings.Replace(complete, "| V1 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |", "| V1 | S1.1 | document | terminal | — | Read it. | hello | owner | pr | — |", 1)
+	wantProblems(t, problems(t, specDoc, doc), "V1 has who \"owner\" with when \"pr\", but every agent and owner row is close")
 }
 
 // The spec's Given/Then count is the number of behaviors of a requirement.

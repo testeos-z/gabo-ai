@@ -18,6 +18,8 @@ func TestI0048V3ProofTemplateHasTheColumnsQuestionsAndExamples(t *testing.T) {
 		"| Q1 | Who uses this, and how? |",
 		"| Q2 | What would be serious if it failed? |",
 		"| Q3 | Which script can be reused? |",
+		"`tool`: `terminal`, `browser`, or a name declared in `review.tools`",
+		"`services`: names declared in `review.services`",
 	})
 	row := regexp.MustCompile(`(?m)^\| [A-Z][0-9]+ \|.*\| (command|screen|api|document|code) \|`)
 	var kinds []string

@@ -49,6 +49,7 @@ func Check(spec, proof []byte) []string {
 		return []string{"proof.md has no table with the ten columns (" + columnsLine + ")"}
 	}
 	internal, exempt := markLines(proof)
+	exemptHolds := exempt && documentOnly(rows)
 
 	var out []string
 	covered := map[string]bool{}
@@ -96,6 +97,9 @@ func Check(spec, proof []byte) []string {
 		if !slices.Contains(whens, row["when"]) {
 			out = append(out, fmt.Sprintf("%s has when %q, which is not allowed (%s)", name, row["when"], strings.Join(whens, ", ")))
 		}
+		if (row["who"] == "agent" || row["who"] == "owner") && row["when"] == "pr" {
+			out = append(out, fmt.Sprintf("%s has who %q with when \"pr\", but every agent and owner row is close", name, row["who"]))
+		}
 		if row["who"] == "script" && slices.Contains(noChecks, row["check"]) {
 			out = append(out, name+" is a script row with no check")
 		}
@@ -105,7 +109,7 @@ func Check(spec, proof []byte) []string {
 			out = append(out, id+" has no test")
 			continue
 		}
-		if demands[id] && !closed[id] && !exempt && !internal[id] {
+		if demands[id] && !closed[id] && !exemptHolds && !internal[id] {
 			out = append(out, id+" has no agent close row")
 		}
 	}
@@ -141,7 +145,8 @@ func specRequirements(spec []byte) ([]string, map[string]int) {
 func markLines(proof []byte) (internal map[string]bool, exempt bool) {
 	internal = map[string]bool{}
 	for _, l := range strings.Split(string(proof), "\n") {
-		l = strings.TrimSpace(l)
+		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "- "))
+		l = strings.Trim(l, "`")
 		switch {
 		case strings.HasPrefix(l, "internal:"):
 			id, _, _ := strings.Cut(strings.TrimPrefix(l, "internal:"), ",")
@@ -153,14 +158,40 @@ func markLines(proof []byte) (internal map[string]bool, exempt bool) {
 	return internal, exempt
 }
 
-// splitRefs splits a requirement cell on commas; an empty cell has none, and
-// a context row is one reference, since its link may hold commas.
-func splitRefs(cell string) []string {
-	if c := strings.TrimSpace(cell); strings.HasPrefix(c, "context:") {
-		return []string{c}
+// documentOnly reports whether every row is a document row of a script that
+// runs on the pull request: the rows an exempt document may have (spec S2).
+func documentOnly(rows []map[string]string) bool {
+	for _, r := range rows {
+		if r["kind"] != "document" || r["who"] != "script" || r["when"] != "pr" {
+			return false
+		}
 	}
+	return true
+}
+
+// splitRefs splits a requirement cell on the commas outside brackets and
+// parentheses, so that a context link may hold commas; an empty cell has none.
+func splitRefs(cell string) []string {
+	var parts []string
+	depth, start := 0, 0
+	for i, r := range cell {
+		switch r {
+		case '[', '(':
+			depth++
+		case ']', ')':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 {
+				parts = append(parts, cell[start:i])
+				start = i + 1
+			}
+		}
+	}
+	parts = append(parts, cell[start:])
 	var out []string
-	for _, r := range strings.Split(cell, ",") {
+	for _, r := range parts {
 		if r = strings.TrimSpace(r); r != "" {
 			out = append(out, r)
 		}

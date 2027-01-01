@@ -25,6 +25,8 @@ This document says how a person can see each requirement of the spec working. Ea
 - `who`: `script`, `agent` or `owner`. `owner` is only for what a script cannot judge.
 - `when`: `pr` for the scripts that can run on every pull request, `close` for the rows that need the finished product. Every `agent` and `owner` row is `close`.
 - `check`: `script: <name> [args] (reused)` or `(new)`, or a configured command. `—` for `agent` and `owner`.
+- `tool`: `terminal`, `browser`, or a name declared in `review.tools` of `gabo.yaml`; `—` only for a row that is not a product test.
+- `services`: names declared in `review.services` of `gabo.yaml`; `—` when the row needs none.
 - Lines under the table, each written once: `internal: S<n>, <reason>` for a requirement that no user can see; `exempt: documentation only` for an intent that changes only documentation; `proven: S<n>.<n>, <NNNN>/<id>` for a behavior that a later intent proves.
 
 ## Rows
