@@ -64,7 +64,7 @@ case $cmd in
       fi
     fi
     case $event:$# in
-      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1 | check-time:[7-9] | check-time:[1-9][0-9]* | final-run-started:2 | final-run-row:4 | final-run-finished:0 | final-run-cost:1 | code-read:3) ;;
+      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1 | check-time:[7-9] | check-time:[1-9][0-9]* | final-run-started:2 | final-run-row:[45] | final-run-finished:0 | final-run-cost:1 | code-read:3) ;;
       *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name> | check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check> | final-run-started <intent> <build sha> | final-run-row <row id> <S#> <pass|fail|not-run> <commit sha> | final-run-finished | final-run-cost <amount|unknown> | code-read <pr> <sha> <pass|fail|not-run>" >&2; exit 2 ;;
     esac
     if [ "$event" = check-time ]; then
@@ -105,8 +105,12 @@ case $cmd in
     fi
     if [ "$event" = final-run-row ]; then
       case $1 in '' | *[!A-Za-z0-9._-]*) echo "wave-record: stamp final-run-row: the row id is one word" >&2; exit 2 ;; esac
-      case $2 in '' | *[!A-Za-z0-9._-]*) echo "wave-record: stamp final-run-row: the requirement is one word" >&2; exit 2 ;; esac
-      case $3 in pass | fail | not-run) ;; *) echo "wave-record: stamp final-run-row: the result is pass, fail or not-run" >&2; exit 2 ;; esac
+      case $2 in '' | *[!A-Za-z0-9._,-]*) echo "wave-record: stamp final-run-row: the requirements are one word, comma-separated" >&2; exit 2 ;; esac
+      case $3 in
+        pass | fail) ;;
+        not-run) [ -n "${5:-}" ] || { echo "wave-record: stamp final-run-row: not-run needs a reason" >&2; exit 2; } ;;
+        *) echo "wave-record: stamp final-run-row: the result is pass, fail or not-run" >&2; exit 2 ;;
+      esac
       is_sha "$4" || { echo "wave-record: stamp final-run-row: the commit is a 40-character lowercase sha" >&2; exit 2; }
     fi
     if [ "$event" = final-run-cost ]; then
@@ -412,18 +416,21 @@ case $cmd in
         d = d + int((153 * m + 2) / 5) + 365 * y + int(y / 4) - int(y / 100) + int(y / 400)
         return d * 86400 + substr(t, 12, 2) * 3600 + substr(t, 15, 2) * 60 + substr(t, 18, 2)
       }
-      # The final run is the lines after its last final-run-started stamp; rows are keyed by run.
-      $1 == "final-run-started" {
-        started = 1; runno++; rown = 0; intent = $2; build = $3; st = epoch($NF)
-        fin = ""; cost = ""
-      }
+      # The final run is shown by its latest start: the build, the time from that start to its finish,
+      # and the cost after it. Rows keep their latest result and commit, because a new commit runs again
+      # only the rows it affects (intent 0048 S10).
+      $1 == "final-run-started" { started = 1; intent = $2; build = $3; st = epoch($NF); fin = ""; cost = "" }
       $1 == "final-run-row" && started {
-        if (!((runno, $2) in rowS)) rorder[++rown] = $2
-        rowS[runno, $2] = $3; rowres[runno, $2] = $4; rowsha[runno, $2] = $5
+        if (!($2 in rowS)) rorder[++rown] = $2
+        rowS[$2] = $3; rowres[$2] = $4; rowsha[$2] = $5; why[$2] = ""
+        for (j = 6; j < NF; j++) why[$2] = why[$2] (j > 6 ? " " : "") $j
       }
       $1 == "final-run-finished" && started { fin = epoch($NF) }
       $1 == "final-run-cost" && started { cost = $2 }
+      # A code read that did not run (not-run) is not a read (intent 0048 S13, S16).
       $1 == "code-read" {
+        stamped++
+        if ($4 == "not-run") next
         reads++
         if ($2 in seen) reread++
         seen[$2] = 1
@@ -439,7 +446,9 @@ case $cmd in
           if (rown == 0) print "final run rows: unknown (no row recorded)"
           for (i = 1; i <= rown; i++) {
             k = rorder[i]
-            print "final run row " k " " rowS[runno, k] ": " rowres[runno, k] ", commit " rowsha[runno, k]
+            res = rowres[k]
+            if (res == "not-run") res = "not run: " why[k]
+            print "final run row " k " " rowS[k] ": " res ", commit " rowsha[k]
           }
           if (fin == "") print "final run time: unknown (no final-run-finished stamp)"
           else if (fin < st) print "final run time: unknown (the finish stamp is before the start)"
@@ -447,8 +456,8 @@ case $cmd in
           if (cost == "" || cost == "unknown") print "final run cost: unknown (no cost recorded)"
           else print "final run cost: " cost
         }
-        if (reads == 0) print "code reads: unknown (no code read recorded)"
-        else print "code reads: " reads ", re-reads: " (reread + 0)
+        if (stamped == 0) print "code reads: unknown (no code read recorded)"
+        else print "code reads: " (reads + 0) ", re-reads: " (reread + 0)
       }' "$stamps"
     ;;
   *)

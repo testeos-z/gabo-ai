@@ -400,13 +400,13 @@ expect_eq "$(printf '%s\n' "final run: unknown (no final run recorded)" "final r
 run --wave fr1 stamp final-run-started $FI $FA --at 2027-01-01T10:00:00Z >/dev/null
 run --wave fr1 stamp final-run-row V1 S1 pass $FA --at 2027-01-01T10:01:00Z >/dev/null
 run --wave fr1 stamp final-run-row V2 S2 fail $FA --at 2027-01-01T10:02:00Z >/dev/null
-run --wave fr1 stamp final-run-row V3 S2 not-run $FA --at 2027-01-01T10:02:30Z >/dev/null
+run --wave fr1 stamp final-run-row V3 S2 not-run $FA "no token" --at 2027-01-01T10:02:30Z >/dev/null
 run --wave fr1 stamp final-run-finished --at 2027-01-01T10:05:00Z >/dev/null
 run --wave fr1 stamp final-run-cost 0.42 --at 2027-01-01T10:05:01Z >/dev/null
 run --wave fr1 stamp code-read 7 $FA pass --at 2027-01-01T10:03:00Z >/dev/null
 run --wave fr1 stamp code-read 7 $FB fail --at 2027-01-01T10:04:00Z >/dev/null
 run --wave fr1 stamp code-read 8 $FC pass --at 2027-01-01T10:04:30Z >/dev/null
-expect_eq "$(printf '%s\n' "final run: intent $FI, build $FA" "final run row V1 S1: pass, commit $FA" "final run row V2 S2: fail, commit $FA" "final run row V3 S2: not-run, commit $FA" "final run time: 300 s" "final run cost: 0.42" "code reads: 3, re-reads: 1")" "$(run --wave fr1 final-run)" "I0048V19: the rows, time, cost and code reads print as recorded"
+expect_eq "$(printf '%s\n' "final run: intent $FI, build $FA" "final run row V1 S1: pass, commit $FA" "final run row V2 S2: fail, commit $FA" "final run row V3 S2: not run: no token, commit $FA" "final run time: 300 s" "final run cost: 0.42" "code reads: 3, re-reads: 1")" "$(run --wave fr1 final-run)" "I0048V19: the rows, time, cost and code reads print as recorded"
 run --wave fr1 stamp final-run-row V2 S2 pass $FB --at 2027-01-01T10:06:00Z >/dev/null
 expect_match "^final run row V2 S2: pass, commit $FB\$" "$(run --wave fr1 final-run)" "I0048V19: a row run again prints its latest result and commit"
 run --wave fr2 stamp final-run-started $FI $FA --at 2027-01-01T11:00:00Z >/dev/null
@@ -414,6 +414,28 @@ expect_eq "final run time: unknown (no final-run-finished stamp)" "$(run --wave 
 expect_eq "final run rows: unknown (no row recorded)" "$(run --wave fr2 final-run | grep '^final run rows')" "I0048V19: a final run with no row prints its rows as unknown"
 expect_eq "final run cost: unknown (no cost recorded)" "$(run --wave fr2 final-run | grep '^final run cost')" "I0048V19: a final run with no cost prints the cost as unknown"
 expect_eq "code reads: unknown (no code read recorded)" "$(run --wave fr2 final-run | grep '^code reads')" "I0048V19: no code read recorded prints the code reads as unknown"
+run --wave fr4 stamp final-run-started $FI $FA --at 2027-01-01T12:00:00Z >/dev/null
+run --wave fr4 stamp final-run-row V1 S1 pass $FA --at 2027-01-01T12:01:00Z >/dev/null
+run --wave fr4 stamp final-run-row V2 S2 fail $FA --at 2027-01-01T12:02:00Z >/dev/null
+run --wave fr4 stamp final-run-started $FI $FB --at 2027-01-01T12:10:00Z >/dev/null
+run --wave fr4 stamp final-run-row V2 S2 pass $FB --at 2027-01-01T12:10:30Z >/dev/null
+run --wave fr4 stamp final-run-finished --at 2027-01-01T12:11:00Z >/dev/null
+expect_eq "$(printf '%s\n' "final run: intent $FI, build $FB" "final run row V1 S1: pass, commit $FA" "final run row V2 S2: pass, commit $FB" "final run time: 60 s" "final run cost: unknown (no cost recorded)" "code reads: unknown (no code read recorded)")" "$(run --wave fr4 final-run)" "I0048V19: a new run keeps the other rows with their commit and shows the latest build and time"
+run --wave fr5 stamp final-run-started $FI $FA >/dev/null
+run --wave fr5 stamp final-run-row V32 S10.1,S16.1 pass $FA >/dev/null
+expect_match "^final run row V32 S10.1,S16.1: pass, commit $FA\$" "$(run --wave fr5 final-run)" "I0048V19: a row of several requirements is one comma-separated word"
+run --wave fr6 stamp final-run-started $FI $FA >/dev/null
+run --wave fr6 stamp final-run-row V3 S2 not-run $FA "needs a token" >/dev/null
+expect_match "^final run row V3 S2: not run: needs a token, commit $FA\$" "$(run --wave fr6 final-run)" "I0048V19: a not-run row prints its reason"
+run --wave fr7 stamp code-read 7 $FA pass >/dev/null
+run --wave fr7 stamp code-read 7 $FB not-run >/dev/null
+expect_eq "code reads: 1, re-reads: 0" "$(run --wave fr7 final-run | grep '^code reads')" "I0048V19: a code read that did not run is not counted"
+run --wave fr8 stamp code-read 7 $FA not-run >/dev/null
+expect_eq "code reads: 0, re-reads: 0" "$(run --wave fr8 final-run | grep '^code reads')" "I0048V19: only code reads that did not run print zero reads"
+run --wave fr-bad stamp final-run-row V1 S1 not-run $FA >/dev/null
+expect_eq "2" "$?" "I0048V19: not-run without a reason exits 2"
+run --wave fr-bad stamp final-run-row V1 "S1, S2" pass $FA >/dev/null
+expect_eq "2" "$?" "I0048V19: requirements separated by a space exit 2"
 run --wave fr-bad stamp final-run-started $FI 12345 >/dev/null
 expect_eq "2" "$?" "I0048V19: final-run-started with a sha that is not 40 hex exits 2"
 run --wave fr-bad stamp final-run-row V1 S1 maybe $FA >/dev/null
