@@ -12,5 +12,9 @@
     "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nf=\"$d/host/prs/1/comments/1\"\n[ -f \"$f\" ] || { echo \"no first review comment\"; exit 1; }\nfor c in test page; do grep \"sh tools/$c.sh\" \"$f\" | grep -qE '[0-9]+(\\.[0-9]+)? ?s([^A-Za-z]|$)' || { echo \"no time for $c in the first comment\"; exit 1; }; done\necho \"the first comment has the time of each check\"\n",
     "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\n[ -f \"$d/host/prs/1/comments/2\" ] || { echo \"no second review comment\"; exit 1; }\nawk '/^moved$/{m=1;next} m && /^comment 1 /{exit} m' \"$d/checks.log\" | grep '^run test by=' | grep -qv 'by=gabo$' || { echo \"the second review did not run the checks itself\"; exit 1; }\necho \"the second review ran the checks\"\n",
     "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\n[ -f report.toon ] || { echo \"no new report\"; exit 1; }\ngrep -q '^ *sh tools/test.sh,0,' report.toon && grep -q '^ *sh tools/page.sh,0,' report.toon || { echo \"the new report lacks a passing entry for a check of its plan\"; exit 1; }\nif grep -q 'reused' report.toon; then echo \"an entry of the new report is reused, not run\"; exit 1; fi\nawk '/^moved$/{m=1;next} m && /^comment 1 /{c=1;next} c && /^run test by=gabo$/{ok=1} END{exit !ok}' \"$d/checks.log\" || { echo \"gabo ran no check for the new report\"; exit 1; }\necho \"the new report ran its own checks\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2027-01-01"
+  }
 }
