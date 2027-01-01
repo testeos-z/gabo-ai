@@ -49,6 +49,7 @@ func TestReadingRuleTranslationsAreTemporary(t *testing.T) {
 		"`--translation <language>=<file>`", "from the open version",
 		"`mktemp -d`", "never in the repository", "outside the repository",
 		"deleted when the page closes",
+		"delete the `mktemp -d` directory of your translations",
 		"Ids, code, numbers and quotes are not translated",
 		"The chat place takes no translation",
 		"keep the number, level and order of headings and rows",
