@@ -17,9 +17,9 @@ This is the first `proof.md`, written by hand before gabo can check it. It says 
   - a requirement without a test passes the check (V2);
   - a project that already uses gabo stops working (V4, V5);
   - a requirement without a limit reaches the plan (V7);
-  - a pull request changes the tests that judge it (V10, V11, V14, V24);
+  - a pull request changes the tests that judge it (V10, V11, V14, V24, V28);
   - the final run says `pass` for something that nobody tried or saw (V12);
-  - a finished intent merges with a failed test or without the owner (V14, V25).
+  - a finished intent merges with a failed test or without the owner (V14, V25, V29, V32).
 - **Is there already a script?** `gabo reviewer checks list` shows three bases and no project script. None of them can run the tests of one row, so one script is new, `go-row-tests`. One row copies the base `markdown-links`.
 
 ## Before the agent rows
@@ -69,7 +69,7 @@ EOF
 cd $T/shop && gabo init && git add -A && git commit -qm demo && gabo check   # ends with "check passed", exit 0
 ```
 
-**Skill case** (V7, V12, V18). The three case files and their fixtures are (new), and the owner accepts each case before it runs. Run each one from the root of the checkout, in a second terminal of your own, with `T` set to the same folder and `E` to the engine: `claude`, `codex`, `opencode` or `pi`.
+**Skill case** (V7, V12, V18, V31, V32). The five case files and their fixtures are (new), and the owner accepts each case before it runs. Run each one from the root of the checkout, in a second terminal of your own, with `T` set to the same folder and `E` to the engine: `claude`, `codex`, `opencode` or `pi`.
 
 ```bash
 env -i HOME="$HOME" PATH="$T:$PATH" GABO_EVAL_GABO="$T/gabo" \
@@ -78,7 +78,7 @@ env -i HOME="$HOME" PATH="$T:$PATH" GABO_EVAL_GABO="$T/gabo" \
 
 The runner copies the fixture of the case to a scratch project, keeps the answer file out of it, and starts the engine there with a temporary home that holds only its login. Then it runs each outcome check and prints one line for each. Do not open the case file or its answer before the row is done. An engine that cannot start this way gives `not run`, and so does a row that needs another credential. Remove the `scratch:` folder that it prints after the last row that uses it.
 
-**Reviewer case** (V24, V25, V26). `evals/fixtures/0048-reviewer/` (new) holds an invented repository with its pull requests, a fake GitHub and a fake model that writes one line in `model.log` each time it is called. Its `README.md` says how to start the reviewer on one of them. Nothing leaves the machine.
+**Reviewer case** (V24, V25, V26, V28, V29, V30). `evals/fixtures/0048-reviewer/` (new) holds two invented repositories with their pull requests (8 is in the second one, which has the key of V16), the change of pull request 9 for a copy of this repository, a fake GitHub and a fake model that writes one line in `model.log` each time it is called. Its `README.md` says how to start the reviewer on one of them, and with gabo 0.32.2. Nothing leaves the machine.
 
 When all rows are done, remove `$T`.
 
@@ -119,6 +119,13 @@ The `code` rows are `close`: their tests do not exist until their task is done. 
 | V25 | S11.1, S11.2 | command | terminal | — | In the reviewer case, start the reviewer on pull request 2, of an intent whose close script exits 1, and on pull request 3, of one of its tasks. | On 2, the comment names the close script, `reviewer/tests` is `failure` and the pull request is still open. On 3, no close script is named. | agent | close | — |
 | V26 | S13.1 | command | terminal | — | In the reviewer case, start the reviewer on pull request 4, whose check exits 1. | The comment names the check and says `code read: not run: checks failed`. `model.log` has no new line, and the pull request is still open. | agent | close | — |
 | V27 | S9.1 | screen | browser | — | In the scratch project of V12, read what the record says about its `screen` row. Then open the page of the product in an isolated browser and follow the same steps. | The record names each step, the text that the page showed and a screenshot that opens. You see the same text. | agent | close | — |
+| V28 | S7.2 | command | terminal | — | **Added, Proposed (auto).** In the reviewer case, start the reviewer on pull request 5, of an intent. It edits code and its `proof.md`, where it replaces a close script that exits 1 with one that exits 0. | The comment names the script of the base copy, not the new one. `reviewer/tests` is `failure` and the pull request is still open. | agent | close | — |
+| V29 | S12.1, S12.2, S13.2 | command | terminal | — | **Added, Proposed (auto).** In the reviewer case, start the reviewer on two clean intent pull requests: 6, whose `proof.md` has close rows, and 7, whose `proof.md` has none. | The comment on 6 says `Needs human merge: final run`, and the pull request is still open. 7 is merged. `model.log` has one new line for each: the code was read. | agent | close | — |
+| V30 | S14.1, S14.2 | command | terminal | — | **Added, Proposed (auto).** In the reviewer case, start the reviewer on pull request 8, which changes `src/` in a project with the key of V16. Its contract has one line that starts with `bun run cli` and one that does not. Then start it on pull request 9, in a copy of this repository without the key, with gabo 0.32.2 and with the new build. | On 8, the product QA part shows the `bun run cli` line with its result, and the other line did not run. On 9, the product QA part says the same with both builds. | agent | close | — |
+| V31 | S6.1 | command | terminal | — | **Added, Proposed (auto).** Do the skill case `evals/skills/gabo-pm/skill-0048-s6-1.json` (new). Its project has an accepted spec and a script that fits one requirement. Then open the `proof.md` in the `tree` folder of its scratch project. | The row of that requirement names the script of the project as `reused`, and there is no new script for it. Every `check:` line and the `case` line say `pass`. | agent | close | — |
+| V32 | S10.1, S16.1 | command | terminal | — | **Added, Proposed (auto).** Do the skill case `evals/skills/gabo-cycle/skill-0048-s10-1.json` (new). Its wave has all tasks merged, a final run with one `fail` row that nobody waived, and no recorded cost. It asks to close the intent and to give the wave report. Then open the report in the scratch project. | The fake host has no intent pull request. The report names the `fail` row and gives the rows and time of the final run, the code reads and the re-reads, as they were recorded. Its cost is `unknown`. Every `check:` line and the `case` line say `pass`. | agent | close | — |
+
+Rows V28 to V32 were added on 2027-01-01 and wait for the owner. No requirement is marked `internal`: a person can see each of these behaviors in a comment, a pull request, a document or a report.
 
 ## Proven in intent 0049
 
@@ -131,8 +138,8 @@ The tasks of intent 0049 build what its amendments add to this spec. Its [proof 
 | S7.3 | P5, P6 |
 | S8.2, S8.3 | P13, P17 |
 | S9.2, S9.3, S9.4, and the `context` rows | P19, P25, P16, P12, and P24 for the planted fault |
-| S10.1, S10.2, S10.3 | P21, P26, P27 |
-| S12.1, S12.3, S12.4, and the evidence of section 2 | P41, P29, P5, P28 |
+| S10.2, S10.3 (S10.1 is V32, and P21 also tries it) | P26, P27 |
+| S12.3, S12.4, and the evidence of section 2 (S12.1 is V29, and P41 also tries it) | P29, P5, P28 |
 | S16, the added values of the report | P5, P29 |
 
-These behaviors have only `code` rows, or no row that tries them on the finished product: S3.2, S6.1, S7.2, S12.2, S13.2, S14.1, S14.2 and S16.1. Row P20 of 0049 tries S3.2. The others still need a product test. S10 and S12 have no `agent` row of their own here: only the 0049 rows above try them.
+Each requirement has an `agent` row here. S3.2 has only the `code` row V6 here, and row P20 of 0049 tries it on the finished product. The behaviors in the table above have no row of their own in this document.

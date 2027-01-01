@@ -114,11 +114,11 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T23 | independent author | `.gabo/review/checks/read-page` (new) | P55 | a person merges it, to `dev`; open question 7 | 2: it runs inside the reviewer |
 | T24 | gabo-pm, with gabo-dev-lead for the TRD | the spec of 0048 once it is on `dev`, `docs/product/TRD.md` | — | 0048 on `dev` with its draft corrected; question 8 of the spec; the owner merges | 3 |
 | T25 | coder | `apps/cli/internal/slices/check/intents.go`, a new file for the proof document in `apps/cli/internal/slices/check/`, their tests | P2, P10, P11 | 0048 S1 and S2 | 3: projects run this check |
-| T26 | coder | the file of T25 in `apps/cli/internal/slices/check/`, its tests | P10, P23 | 0048 S1 and S2 | 3 |
+| T26 | coder | the file of T25 in `apps/cli/internal/slices/check/`, its tests, `apps/cli/internal/config/config.go`, `schemas/gabo.project.schema.json` (`review.tools`, `review.services`) | P10, P23 | 0048 S1 and S2 | 3 |
 | T27 | coder | the two bases that 0048 adds in `apps/cli/internal/slices/reviewerchecks/bases/`, `apps/cli/internal/slices/reviewerchecks/bases_test.go` | P22, P23 | 0048 S6 | none |
-| T28 | coder | `apps/cli/internal/slices/reviewplan/`, `apps/cli/internal/slices/reviewermodel/plan_command.go`, `apps/cli/internal/config/config.go`, `schemas/gabo.project.schema.json` | P12, P13, P40 | 0048 S8 | 3: plan output and config |
+| T28 | coder | `apps/cli/internal/slices/reviewplan/`, `apps/cli/internal/slices/reviewermodel/plan_command.go`, `apps/cli/internal/config/config.go`, `schemas/gabo.project.schema.json` (`review.impact`) | P12, P13, P40 | 0048 S8 | 3: plan output and config |
 | T29 | coder | `apps/cli/internal/slices/reviewplan/` | P26, P27 | 0048 S10 | 4: a wrong rule reuses a stale result |
-| T30 | coder | `apps/cli/internal/skills/gabo-reviewer/scripts/review-head.sh` and its tests, `apps/cli/internal/slices/reviewplan/` | P8, P15, P16, P17, P19 | 0048 S8 and S11; a person merges it | 2 (guard) |
+| T30 | coder | `apps/cli/internal/skills/gabo-reviewer/scripts/review-head.sh` and its tests, `apps/cli/internal/slices/reviewplan/`, `apps/cli/internal/config/config.go`, `schemas/gabo.project.schema.json` (`review.test_count`) | P8, P15, P16, P17, P19 | 0048 S8 and S11; a person merges it | 2 (guard) |
 | T31 | coder | a new script in `apps/cli/internal/skills/gabo-cycle/scripts/` (new folder) and its test | P24, P25 | 0048 S9; open question 10 | 2 |
 | T32 | coder | a new script in `apps/cli/internal/skills/gabo-wave-report/scripts/` and its test, `apps/cli/internal/skills/gabo-contract-repository-host/SKILL.md` | P28, P29 | 0048 S10 and S12 | 2 |
 | T33 | coder | a new script in `apps/cli/internal/skills/gabo-wave-report/scripts/` and its test, `apps/cli/internal/skills/gabo-wave-report/SKILL.md`, `apps/cli/internal/skills/gabo-assistant/references/wave-close.md` | P4, P5, P19, P29, P42 | 0048 S12 and S16 | 3: report format |
@@ -149,6 +149,7 @@ T1, T2, T3 and T24 are changes of planning documents: each has its own issue and
 - After T1 and T4: T20. After T2 and T20: T21. Both can run next to any code task.
 - In order, one by one: T14, T16, T18, T19.
 - After T24 and what each one waits for in 0048: T25, T27, T31, T32, T34, and the cases T37 to T40.
+- `config.go` and the schema are touched in this order: T26, T28, T30. Both T28 and T30 depend on T26, but not on each other, so T30 starts only when T28 is merged.
 - After T26: T28 and T30, one after the other (both edit the review plan). After T28: T29. T33, T35 and T41 can run next to them, each after its own dependencies. T36 comes after T28 to T31.
 
 ## End run and close
