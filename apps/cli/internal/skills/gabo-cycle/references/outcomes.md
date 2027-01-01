@@ -4,8 +4,8 @@
 Reviewer check times (intent 0049 S15, D7): when a task's PR gets a review comment from `gabo-reviewer`, for each row of its `### Checks` table (`| \`<check>\` | <passed or failed> | <n>s | <note> |`) run this command with the values of the row:
 
 ```sh
-sh .gabo/skills/gabo-wave-report/scripts/wave-record.sh --wave <run id> stamp check-time <task id> <pr> <head sha> <n or unknown> <passed or failed> '<check>'
+sh .gabo/skills/gabo-wave-report/scripts/wave-record.sh --wave <run id> stamp check-time <project> <task id> <pr> <head sha> <n or unknown> <passed or failed> '<check>'
 ```
 
-with `<head sha>` the full SHA of the comment's `Independent review of head` line, `<n>` the whole seconds of the row (`unknown` when the row has no readable time) and `<check>` the row's name without its backticks, in single quotes (a single quote inside the name is written as `'\''`). Stamp each review once, in the order the reviews were read. The stamps give the times of the last review whose checks all passed, which the Measures section of the wave report compares (slow or grown checks, warnings only).
+with `<project>` the repository name of `gabo.yaml` (`repo.name`), `<head sha>` the full SHA of the comment's `Independent review of head` line, `<n>` the whole seconds of the row (`unknown` when the row has no readable time) and `<check>` the row's name without its backticks, in single quotes (a single quote inside the name is written as `'\''`). Stamp each review once, in the order the reviews were read. The stamps give the times of the last review whose checks all passed, which the Measures section of the wave report compares (slow or grown checks, warnings only).
 

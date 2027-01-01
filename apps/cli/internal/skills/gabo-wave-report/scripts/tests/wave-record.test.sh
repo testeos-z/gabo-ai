@@ -168,15 +168,18 @@ echo "# slow checks (intent 0049 S15, D7)"
 SA=1111111111111111111111111111111111111111
 SB=2222222222222222222222222222222222222222
 CHECK='go -C apps/cli test ./...'
-ct() { run --wave "$1" stamp check-time "$2" "$3" "$4" "$5" "$6" "$CHECK" >/dev/null; }
+ct() { run --wave "$1" stamp check-time "${PROJ:-p/one}" "$2" "$3" "$4" "$5" "$6" "$CHECK" >/dev/null; }
 slow_lines() { run --wave "$1" measures | grep '^slow check' || true; }
-run --wave sc-bad stamp check-time T1 7 notasha 10 passed "$CHECK" >/dev/null
+run --wave sc-bad stamp check-time p/one T1 7 notasha 10 passed "$CHECK" >/dev/null
 expect_eq "2" "$?" "check-time with a sha that is not 40 hex exits 2"
-run --wave sc-bad stamp check-time T1 7 $SA 10 maybe "$CHECK" >/dev/null
+run --wave sc-bad stamp check-time p/one T1 7 $SA 10 maybe "$CHECK" >/dev/null
 expect_eq "2" "$?" "check-time with a result other than passed or failed exits 2"
-run --wave sc-bad stamp check-time T1 7 $SA 1.5 passed "$CHECK" >/dev/null
+run --wave sc-bad stamp check-time p/one T1 7 $SA 1.5 passed "$CHECK" >/dev/null
 expect_eq "2" "$?" "check-time with seconds that are not a whole number or unknown exits 2"
+run --wave sc-bad stamp check-time "p q" T1 7 $SA 10 passed "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with a project that is not one word exits 2"
 expect_eq "no" "$([ -e "$waves/sc-bad" ] && echo yes || echo no)" "a refused check-time creates no stamps"
+expect_eq "2" "$(run --wave sc-bad stamp check-time p/one T1 7 $SA 10 passed >/dev/null; echo $?)" "check-time with no check name exits 2"
 ct sl121 T1 7 $SA 121 passed
 expect_eq "slow check: $CHECK (T1): 121 s" "$(slow_lines sl121)" "121 seconds gives one line with its check, task and time"
 ct sl120 T1 7 $SA 120 passed
@@ -201,6 +204,22 @@ ct last T1 7 $SB 90 passed
 expect_eq "" "$(slow_lines last)" "a task reviewed twice uses its last review whose checks all passed"
 ct unk T1 7 $SA unknown passed
 expect_eq "slow check: unknown (reviewer comment of T1: $CHECK has no readable time)" "$(slow_lines unk)" "a check time that cannot be read gives an unknown line"
+PROJ=p/one ct I0003-20261231T100000Z T1 7 $SA 30 passed
+PROJ=p/two ct I0003-20261231T110000Z T1 7 $SA 60 passed
+PROJ=p/two ct I0003-20261231T120000Z T2 8 $SB 80 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines I0003-20261231T120000Z)" "waves of another project with the same intent number do not set the baseline"
+ct I0009-20261231T100000Z T1 7 $SA unknown passed
+ct I0009-20261231T110000Z T2 8 $SB 80 passed
+expect_eq "slow check: unknown (reviewer comment of T1: $CHECK has no readable time)" "$(slow_lines I0009-20261231T110000Z)" "a baseline with no readable time gives an unknown line, not a silent skip"
+mkdir -p "$waves/I0011-20261231T100000Z"
+printf 'check-time T1 7 %s 121 passed %s\n' "$SA" "$CHECK" >>"$waves/I0011-20261231T100000Z/stamps"
+PROJ=p/one ct I0011-20261231T100000Z T2 8 $SB 121 passed
+expect_eq "slow check: unknown (a check-time stamp has no readable format)
+slow check: $CHECK (T2): 121 s" "$(slow_lines I0011-20261231T100000Z)" "a stamp in the old format is unknown and does not set the project or a time"
+mkdir -p "$waves/I0012-20261231T100000Z"
+printf 'check-time T1 7 %s 60 passed %s\n' "$SA" "$CHECK" >>"$waves/I0012-20261231T100000Z/stamps"
+PROJ=p/one ct I0012-20261231T110000Z T2 8 $SB 80 passed
+expect_eq "slow check: unknown (a check-time stamp has no readable format)" "$(slow_lines I0012-20261231T110000Z)" "an old-format stamp in an earlier wave of the intent is unknown too"
 
 ct rerun T1 7 $SA 130 passed
 ct rerun T1 7 $SA 40 failed
