@@ -1,9 +1,10 @@
 #!/bin/sh
 # gabo base check api-smoke: starts the server command, waits until it answers on
 # 127.0.0.1:<port>, gets <path> from it, compares the body with the expected file and
-# stops the server. It passes when the body is equal; otherwise it prints the difference
-# and exits 1. A server that exits before it answers fails the check. The server is
-# stopped and the temporary files are removed when the check ends. A usage error exits 2.
+# stops the server and the processes it started. It passes when the body is equal;
+# otherwise it prints the difference and exits 1. A server that exits before it answers
+# fails the check. The temporary files are removed when the check ends, also on a signal.
+# A usage error exits 2.
 # Usage: api-smoke <port> <path> <expected-body-file> <server-command> [args...]
 # Example: api-smoke 8080 / expected.txt node server.js
 # A starting point: copy it with `gabo reviewer checks new <name> --from api-smoke`.
@@ -16,14 +17,23 @@ shift 3
 [ -r "$want_file" ] || { echo "api-smoke: cannot read $want_file" >&2; exit 2; }
 root=$(mktemp -d)
 pid=
+# kill_tree sends the signal to the children of a process before the process itself,
+# so a wrapper shell that does not pass the signal on does not leave its server running.
+kill_tree() {
+	for child in $(pgrep -P "$1" 2>/dev/null || true); do
+		kill_tree "$child"
+	done
+	kill "$1" 2>/dev/null || true
+}
 cleanup() {
 	if [ -n "$pid" ]; then
-		kill "$pid" 2>/dev/null || true
+		kill_tree "$pid"
 		wait "$pid" 2>/dev/null || true
 	fi
 	rm -rf "$root"
 }
 trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 "$@" >"$root/server.log" 2>&1 &
 pid=$!
 tries=0

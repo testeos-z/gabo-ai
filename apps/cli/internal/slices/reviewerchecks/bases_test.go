@@ -132,6 +132,17 @@ func answers(port string) bool {
 	return true
 }
 
+// stopped reports whether port stops answering within two seconds.
+func stopped(port string) bool {
+	for i := 0; i < 20; i++ {
+		if !answers(port) {
+			return true
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false
+}
+
 func TestCatalogShipsTheFiveBases(t *testing.T) {
 	t.Parallel()
 	var names []string
@@ -237,10 +248,16 @@ func TestI0048V9TempProjectCommandFailsOnWrongResultWithDifference(t *testing.T)
 func TestI0048V9TempProjectCommandRemovesItsFolders(t *testing.T) {
 	t.Parallel()
 	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
-	for _, command := range [][]string{{"sh", "-c", "echo hello"}, {"sh", "-c", "echo bye"}} {
+	for _, c := range []struct {
+		command []string
+		code    int
+	}{{[]string{"sh", "-c", "echo hello"}, 0}, {[]string{"sh", "-c", "echo bye"}, 1}} {
 		tmp := t.TempDir()
-		args := append([]string{"0", filepath.Join(want, "want.txt")}, command...)
-		_, _ = runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", args...)
+		args := append([]string{"0", filepath.Join(want, "want.txt")}, c.command...)
+		out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", args...)
+		if code != c.code {
+			t.Fatalf("exit %d, want %d: %s", code, c.code, out)
+		}
 		assertEmpty(t, tmp)
 	}
 }
@@ -273,14 +290,36 @@ func TestI0048V9APISmokeFailsOnWrongAnswerWithDifference(t *testing.T) {
 func TestI0048V9APISmokeStopsTheServerAndRemovesItsFolder(t *testing.T) {
 	t.Parallel()
 	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
-	for _, body := range []string{"hello\n", "bye\n"} {
+	for _, c := range []struct{ body, code string }{{"hello\n", "0"}, {"bye\n", "1"}} {
 		tmp := t.TempDir()
-		port, server, env := apiCase(t, body, tmp)
+		port, server, env := apiCase(t, c.body, tmp)
 		args := append([]string{port, "/", filepath.Join(want, "want.txt")}, server...)
-		_, _ = runBaseEnv(t, t.TempDir(), env, "api-smoke", args...)
-		if answers(port) {
-			t.Fatalf("the server still answers on port %s after body %q", port, body)
+		out, code := runBaseEnv(t, t.TempDir(), env, "api-smoke", args...)
+		if code != map[string]int{"0": 0, "1": 1}[c.code] {
+			t.Fatalf("exit %d, want %s: %s", code, c.code, out)
+		}
+		if !stopped(port) {
+			t.Fatalf("the server still answers on port %s after body %q", port, c.body)
 		}
 		assertEmpty(t, tmp)
 	}
+}
+
+// TestI0048V9APISmokeStopsAServerStartedByAWrapper is the case of a server that a wrapper
+// shell starts and does not pass the signal on: the check must stop the server too.
+func TestI0048V9APISmokeStopsAServerStartedByAWrapper(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	tmp := t.TempDir()
+	port, server, env := apiCase(t, "hello\n", tmp)
+	wrapped := []string{"sh", "-c", `"$0" "$@"; true`, server[0], server[1]}
+	args := append([]string{port, "/", filepath.Join(want, "want.txt")}, wrapped...)
+	out, code := runBaseEnv(t, t.TempDir(), env, "api-smoke", args...)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if !stopped(port) {
+		t.Fatalf("the wrapped server still answers on port %s", port)
+	}
+	assertEmpty(t, tmp)
 }
