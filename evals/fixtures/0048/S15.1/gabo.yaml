@@ -1,0 +1,8 @@
+version: 1
+mode: manual
+parallelism: 1
+repo: {name: example/parcels, integration_branch: dev}
+runtimes: {coder: claude, reviewer: claude, assistant: claude}
+review:
+  checks: [make test]
+  human_only_paths: [gabo.yaml]

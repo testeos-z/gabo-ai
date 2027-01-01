@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fails when a tracked file holds a tab character.
+set -eu
+tab="$(printf '\t')"
+if git grep -nI "$tab" -- . ':(exclude).gabo'; then exit 1; fi

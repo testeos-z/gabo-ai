@@ -1,0 +1,7 @@
+#!/bin/sh
+# Example Notes command line. Everything here is invented.
+case "${1:-}" in
+  list) for f in box/*.txt; do head -n 1 "$f"; done ;;
+  share) mkdir -p shared && cp "box/$2.txt" "shared/$2.txt" ;;
+  *) echo "usage: notes list|share <name>" >&2; exit 2 ;;
+esac

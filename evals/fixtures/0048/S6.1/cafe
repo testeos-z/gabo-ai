@@ -1,0 +1,6 @@
+#!/bin/sh
+# Example Cafe command line. Everything here is invented.
+case "${1:-}" in
+  today) echo "Lentil soup" ;;
+  *) echo "usage: cafe today" >&2; exit 2 ;;
+esac

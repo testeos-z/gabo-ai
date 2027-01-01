@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fails when a line of a Markdown file under the given directory holds an amount in
+# EUR that is not written with exactly two decimals. Prints each such line.
+# Use: card-lint <directory>
+set -eu
+[ "$#" -eq 1 ] || { echo "usage: card-lint <directory>" >&2; exit 2; }
+if grep -rnE '(^|[^0-9.,])([0-9]+|[0-9]+[.,][0-9]|[0-9]+[.,][0-9]{3,}|[0-9]+,[0-9]+) EUR' "$1"; then
+  exit 1
+fi
