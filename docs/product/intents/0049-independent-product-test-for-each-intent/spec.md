@@ -252,7 +252,7 @@ The chat surface has no components: it uses the wording of the messages table.
 **Accessibility.**
 - Contrast: body text at least 4.5:1 against its background; control borders, the focus ring and status badges at least 3:1.
 - Labels: every control has a visible text label. A status is written in words, never only as a colour or an icon.
-- Keyboard: every control is reached with Tab and shows a visible focus ring. The dialog is the only place where focus stays held until it closes.
+- Keyboard: every control is reached with Tab and shows a visible focus ring. The confirmation is a page of its own: Tab moves between Cancel and Approve, and nothing else is on it.
 
 **States of S17 to S19 on the page.** Failures before a page exists (a place that fails, an owner who is absent) are shown in the chat: the page has no state for them.
 

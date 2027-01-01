@@ -23,7 +23,7 @@ const (
 var statusLabels = map[Status]string{
 	StatusReadOnly: "Read only",
 	StatusWaiting:  "Waiting for approval",
-	StatusAccepted: "Accepted",
+	StatusAccepted: "Read only",
 	StatusPartial:  "Partly accepted",
 }
 
