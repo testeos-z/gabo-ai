@@ -305,26 +305,46 @@ unreadable_case c_after_pipe "a cell after the last pipe of a proof row holds th
 unreadable_case c_noouter_pr "a proof table with no outer pipes holds the merge, as before"
 { echo '<!-- | V9 | S9 | command | terminal | - | c | d | agent | close | - |'; echo '-->'; th_base; } | base_text c_hidden_close
 unreadable_case c_hidden_close "a close row hidden in an HTML comment still holds the merge"
-# The real proof documents and their pr-only versions read as before (intent 0048 S1, S12).
-repo_root="$(cd "$src/../../../../../.." && pwd -P)"
-real48="$repo_root/docs/product/intents/0048-test-document-for-each-intent/proof.md"
-real49="$repo_root/docs/product/intents/0049-independent-product-test-for-each-intent/proof.md"
-cat "$real48" | base_text r48_close
+# The real proof documents (fixed copies in tests/fixtures) and their pr-only versions read as before (intent 0048 S1, S12).
+fixtures="$(cd "$(dirname "$0")/fixtures" && pwd -P)"
+cat "$fixtures/proof-0048.md" | base_text r48_close
 expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r48_close)" "I0048V14 the real 0048 proof.md still has close rows"
-cat "$real49" | base_text r49_close
+cat "$fixtures/proof-0049.md" | base_text r49_close
 expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r49_close)" "I0048V14 the real 0049 proof.md still has close rows"
-sed 's/| close |/| pr |/g' "$real48" | base_text r48_pr
+sed 's/| close |/| pr |/g' "$fixtures/proof-0048.md" | base_text r48_pr
 expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r48_pr)" "I0048V14 the real 0048 proof.md with only pr rows still merges"
-sed 's/| close |/| pr |/g' "$real49" | base_text r49_pr
+sed 's/| close |/| pr |/g' "$fixtures/proof-0049.md" | base_text r49_pr
 expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r49_pr)" "I0048V14 the real 0049 proof.md with only pr rows still merges"
-sed 's/$/\r/' "$real48" | base_text r48_crlf
+sed 's/$/\r/' "$fixtures/proof-0048.md" | base_text r48_crlf
 expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r48_crlf)" "I0048V14 a CRLF proof.md is read with its close rows"
-sed 's/| close |/| pr |/g; s/$/\r/' "$real49" | base_text r49_crlf_pr
+sed 's/| close |/| pr |/g; s/$/\r/' "$fixtures/proof-0049.md" | base_text r49_crlf_pr
 expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r49_crlf_pr)" "I0048V14 a CRLF proof.md with only pr rows still merges"
-if [[ -f "$repo_root/apps/cli/internal/skills/gabo-pm/templates/proof.md" ]]; then
-  cat "$repo_root/apps/cli/internal/skills/gabo-pm/templates/proof.md" | base_text tmpl
-  expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate tmpl)" "I0048V14 the proof template reads as before"
-fi
+cat "$fixtures/proof-template.md" | base_text tmpl
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate tmpl)" "I0048V14 the proof template reads as before"
+sed 's/| close |/| pr |/g' "$fixtures/proof-template.md" | base_text tmpl_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate tmpl_pr)" "I0048V14 the proof template with only pr rows still merges"
+# Structure, not ids (intent 0048 S12, fail closed): a row outside its table holds, whatever its id.
+{ th_base; echo; echo '| P2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_p2_typo
+unreadable_case c_p2_typo "a P2 row with a misspelled when after a blank line holds the merge"
+{ th_base; echo; echo '| P2 | S2 | command | oops |'; } | base_text c_p2_broken
+unreadable_case c_p2_broken "a P2 row with broken cells after a blank line holds the merge"
+{ echo "$th_hdr"; echo "$th_sep"; echo; echo '| P2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_empty_then_p2
+unreadable_case c_empty_then_p2 "a proof table with no rows, then a P2 typo row, holds the merge"
+{ echo "$th_hdr"; echo "$th_sep"; } | base_text c_no_rows
+unreadable_case c_no_rows "a proof table with no rows holds the merge"
+{ th_base; echo; echo '| id | requirement | kind | tool | services | steps | should see | who | when? | check |'; echo "$th_sep"; echo '| P2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_when_q
+unreadable_case c_when_q "a second table with a when? column holds the merge"
+{ th_base; echo; echo 'V2a | S2 | command | terminal | - | c | d | agent | clsoe | -'; } | base_text c_id_v2a
+unreadable_case c_id_v2a "a row with the id V2a outside the table holds the merge"
+{ th_base; echo; echo '| V 2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_id_space
+unreadable_case c_id_space "a row with the id V 2 outside the table holds the merge"
+{ th_base; echo; echo '| [V2](x) | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_id_link
+unreadable_case c_id_link "a row with a linked id outside the table holds the merge"
+{ th_base; echo; echo 'stray note | with a pipe'; } | base_text c_stray_pipe
+unreadable_case c_stray_pipe "a pipe line that belongs to no table holds the merge"
+{ th_base; echo '| P2 | S2 | command | terminal | - | c | d | agent | pr | - |'; } | base_text c_p_rows_ok
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate c_p_rows_ok)" "I0048V14 a P row inside the proof table is read as a row"
+
 # Without a changed-file count from the host, the documented limit still holds, with its own text.
 big2999="$(jq -cn '[range(2999) | {filename: ("docs/generated/f" + (. | tostring) + ".md")}]')"
 expect_eq "MERGED #7 $sha" "$(G_FILES="$big2999" G_CHANGED=null gate nocount_2999)" "I0048V14 without a changed file count, a list below 3000 files merges"

@@ -341,12 +341,14 @@ is_proof_doc() {
 # proof_close_state <proof.md text>: prints "close" when the proof table (the ten
 # columns of the template, intent 0048 S1) has a row whose when is close, "none"
 # when every row is pr, and "unreadable" for anything else. The rule is fail
-# closed (intent 0048 S12): HTML comments are removed first, CRLF is read as LF,
-# and the table must be the only proof table, with outer pipes, the exact header
-# and a when of exactly pr or close in every row. Outside that table, any pipe
-# line that says close (in any case, with any emphasis or suffix), any row whose
-# first cell is a row id (V and digits), and any other table with a when column
-# makes the document unreadable. A pipe written \| splits no cell.
+# closed and structural (intent 0048 S12): HTML comments are removed first (a
+# close cell inside one still holds), CRLF is read as LF, and a pipe line must
+# belong to a table, a header followed by a separator and the rows after it, up
+# to a blank line. The one proof table needs outer pipes, the exact header, at
+# least one row, and a when of exactly pr or close in every row. Any other table
+# with a cell that starts with when, any other table that says close, and any
+# pipe line outside a table make the document unreadable, whatever its id. A pipe
+# written \| splits no cell.
 proof_close_state() {
   printf '%s\n' "$1" | awk '
     function norm(v) { gsub(/[*_`]/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v); return tolower(v) }
@@ -370,6 +372,10 @@ proof_close_state() {
       q = line; sub(/^[ \t>]+/, "", q); sub(/[ \t]+$/, "", q)
       return substr(q, 1, 1) == "|" && substr(q, length(q), 1) == "|"
     }
+    function close_block() {
+      if (mode == "block" && inproof && rows == 0) bad = 1
+      mode = ""; inproof = 0; rows = 0
+    }
     { all = all $0 "\n" }
     END {
       gsub(/\r/, "", all)
@@ -385,35 +391,43 @@ proof_close_state() {
       out = out s
       n = split(out, L, "\n")
       want = "id|requirement|kind|tool|services|steps|should see|who|when|check"
-      mode = ""; found = 0; ncols = 0; closerows = 0
+      mode = ""; inproof = 0; rows = 0; found = 0; ncols = 0; closerows = 0
       for (i = 1; i <= n; i++) {
         line = L[i]
-        if (line ~ /^[ \t>]*$/ || index(line, "|") == 0) { mode = ""; continue }
+        if (line ~ /^[ \t>]*$/ || index(line, "|") == 0) { close_block(); continue }
         k = cells(line, c)
-        if (mode == "proof") {
+        if (mode == "block") {
           if (issep(c, k)) continue
-          if (!outer(line) || k != ncols) { bad = 1; mode = ""; continue }
-          w = c[9]; gsub(/`/, "", w)
-          if (w == "close") closerows++
-          else if (w != "pr") bad = 1
+          if (inproof) {
+            if (!outer(line) || k != ncols) { bad = 1; close_block(); continue }
+            rows++
+            w = c[9]; gsub(/`/, "", w)
+            if (w == "close") closerows++
+            else if (w != "pr") bad = 1
+            continue
+          }
+          if (tolower(line) ~ /close/) bad = 1
           continue
         }
         nk = 0
         if (i < n && index(L[i + 1], "|") > 0) nk = cells(L[i + 1], d)
         if (nk > 0 && issep(d, nk)) {
+          close_block()
           hdr = ""
           for (h = 1; h <= k; h++) hdr = hdr (h > 1 ? "|" : "") c[h]
           if (outer(line) && hdr == want) {
             if (found) bad = 1
-            found = 1; mode = "proof"; ncols = k
-            continue
+            found = 1; inproof = 1; ncols = k
+          } else {
+            for (h = 1; h <= k; h++) if (norm(c[h]) ~ /^when/) bad = 1
+            if (tolower(line) ~ /close/) bad = 1
           }
-          for (h = 1; h <= k; h++) if (norm(c[h]) == "when") bad = 1
+          mode = "block"
+          continue
         }
-        if (issep(c, k)) continue
-        if (tolower(line) ~ /close/) bad = 1
-        if (c[1] ~ /^[*_`]*[Vv][0-9]+[*_`]*$/) bad = 1
+        bad = 1
       }
+      close_block()
       if (!found || bad) print "unreadable"
       else if (closerows > 0) print "close"
       else print "none"
