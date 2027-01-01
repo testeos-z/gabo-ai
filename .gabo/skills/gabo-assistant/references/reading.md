@@ -21,7 +21,7 @@ The documents are `intent.md`, `spec.md`, `plan.md` and `proof.md` of an intent 
    - an adapter name: run that skill's `open page` operation with the address that `gabo read` printed, and the title from the document's first heading, then print the link too.
    - `link`: print the link only.
    - `chat`: run `gabo read <document> --chat` instead of step 3, and show the document in the chat, with the version it keeps.
-5. When the person is done, or the page has closed, run `gabo read <document> --close`.
+5. When the person is done, or the page has closed, run `gabo read <document> --close`. Then delete the `mktemp -d` directory of your translations: the program deletes its own copies, not your drafts.
 
 A page holds one document. To read another, open it with its own call.
 
