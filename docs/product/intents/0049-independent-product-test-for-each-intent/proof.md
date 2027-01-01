@@ -8,7 +8,7 @@
 | owner | gabo-pm |
 | date | 2026-12-31 |
 
-This document says how a person can see each requirement of the spec working. It uses the form of [#1605](https://github.com/testeos-z/gabo-ai/issues/1605). Accepted 0048 calls this document `tests.md`; the name is question 8 of the spec.
+This document says how a person can see each requirement of the spec working. It uses the form of [#1605](https://github.com/testeos-z/gabo-ai/issues/1605). Intent 0048 first called this document `tests.md`; since task T24 both use `proof.md` (question 8 of the spec).
 
 ## The three questions
 
