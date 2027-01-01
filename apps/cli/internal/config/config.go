@@ -250,7 +250,7 @@ func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
 		key, val := n.Content[i].Value, n.Content[i+1]
 		switch key {
 		case "paths", "exclude":
-			if val.Kind != yaml.SequenceNode && val.Tag != "!!null" {
+			if val.Kind != yaml.SequenceNode {
 				return fmt.Errorf("review.product_qa.%s: must be a list of globs", key)
 			}
 		case "build":

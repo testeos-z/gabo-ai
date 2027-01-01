@@ -73,6 +73,7 @@ func TestProductQABuildFieldTypes(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ block, want string }{
 		"timeout not a number": {"    paths: [\"src/**\"]\n    build: {script: check-links, timeout: abc}\n    program: bun run cli\n", "review.product_qa.build.timeout: must be a whole number of seconds"},
+		"exclude null":         {"    paths: [\"src/**\"]\n    exclude: null\n    build: git --version\n    program: bun run cli\n", "review.product_qa.exclude: must be a list of globs"},
 		"script not a string":  {"    paths: [\"src/**\"]\n    build: {script: 5}\n    program: bun run cli\n", "review.product_qa.build.script: must be a string"},
 	} {
 		_, err := Parse([]byte(productQAYAML(tc.block)))
