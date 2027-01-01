@@ -338,6 +338,63 @@ is_proof_doc() {
   [[ "$1" == docs/product/intents/* && "$rest" == */proof.md && -n "${rest%/proof.md}" && "${rest%/proof.md}" != */* ]]
 }
 
+# proof_close_state <proof.md text>: prints "close" when the proof table (the ten
+# columns of the template, intent 0048 S1) has a row whose when is close, "none"
+# when every row is pr, and "unreadable" when there is no such table or a row
+# cannot be read: a cell count that differs, or a when other than pr or close. A
+# pipe written \| splits no cell. The caller holds the merge on unreadable
+# (intent 0048 S12): a document the gate cannot read never merges by itself.
+proof_close_state() {
+  printf '%s\n' "$1" | awk '
+    function split_cells(line, cells,   n, i, v, parts) {
+      gsub(/\\\|/, "@PIPE@", line)
+      n = split(line, parts, "|")
+      count = 0
+      for (i = 2; i < n; i++) {
+        v = parts[i]
+        gsub(/@PIPE@/, "|", v)
+        gsub(/^[ \t]+|[ \t]+$/, "", v)
+        cells[++count] = v
+      }
+      return count
+    }
+    BEGIN { mode = ""; state = "none"; bad = 0; found = 0; anyclose = 0; closerows = 0 }
+    # A close cell anywhere counts, even outside the table (a blank line, no leading
+    # pipe): a row the table parse cannot place holds the merge instead of passing.
+    /\|[ \t`]*close[ \t`]*\|/ { anyclose++ }
+    /^[ \t]*\|/ {
+      k = split_cells($0, c)
+      sep = 1
+      for (i = 1; i <= k; i++) if (c[i] !~ /^:?-+:?$/) sep = 0
+      if (sep) next
+      if (mode == "") {
+        header = ""
+        for (i = 1; i <= k; i++) header = header (i > 1 ? "|" : "") c[i]
+        if (header == "id|requirement|kind|tool|services|steps|should see|who|when|check") {
+          mode = "proof"; ncols = k; found = 1
+        } else {
+          mode = "other"
+        }
+        next
+      }
+      if (mode == "proof") {
+        if (k != ncols) { bad = 1; next }
+        w = c[9]
+        gsub(/\x60/, "", w)
+        if (w == "close") { state = "close"; closerows++ }
+        else if (w != "pr") bad = 1
+      }
+      next
+    }
+    { mode = "" }
+    END {
+      if (!found || bad) print "unreadable"
+      else if (anyclose > closerows) print "close"
+      else print state
+    }
+  '
+}
+
 is_human_only() {
   local p="$1" entry
   is_builtin_human_only "$p" && return 0
