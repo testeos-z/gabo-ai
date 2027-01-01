@@ -144,3 +144,17 @@ func TestProductQAShapeNamesItsKey(t *testing.T) {
 		}
 	}
 }
+
+// TestProductQAGlobSyntax refuses a glob path.Match cannot read, with its key, and
+// accepts a class that starts with ! (path.Match has no negation with !) (I0048V17).
+func TestProductQAGlobSyntax(t *testing.T) {
+	t.Parallel()
+	doc := productQAYAML("    paths: [\"src/[ab\"]\n    build: git --version\n    program: git\n")
+	if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), "review.product_qa.paths") {
+		t.Errorf("unclosed class: Parse() error = %v, want review.product_qa.paths named", err)
+	}
+	ok := productQAYAML("    paths: [\"src/[!x]pp.txt\"]\n    build: git --version\n    program: git\n")
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Errorf("class with !: Parse() error = %v, want none", err)
+	}
+}

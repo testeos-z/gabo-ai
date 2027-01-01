@@ -444,11 +444,15 @@ func (c Config) productQAErrors() []fieldError {
 	for _, p := range pq.Paths {
 		if !productQAPathOK(p) {
 			fail("review.product_qa.paths", fmt.Sprintf("entry %q must be a relative repository path", p))
+		} else if _, err := path.Match(p, ""); err != nil {
+			fail("review.product_qa.paths", fmt.Sprintf("entry %q is not a valid glob", p))
 		}
 	}
 	for _, p := range pq.Exclude {
 		if !productQAPathOK(p) {
 			fail("review.product_qa.exclude", fmt.Sprintf("entry %q must be a relative repository path", p))
+		} else if _, err := path.Match(p, ""); err != nil {
+			fail("review.product_qa.exclude", fmt.Sprintf("entry %q is not a valid glob", p))
 		}
 	}
 	b := pq.Build
