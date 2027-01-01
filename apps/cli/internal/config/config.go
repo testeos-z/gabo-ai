@@ -224,6 +224,46 @@ type Review struct {
 	// Profiles are the review profiles of intent 0046 (S1): each matches
 	// changed paths and names its checks, or every check (full).
 	Profiles []Profile `yaml:"profiles,omitempty"`
+	// ProductQA is the optional review.product_qa (intent 0048 S14).
+	ProductQA *ProductQA `yaml:"product_qa,omitempty"`
+}
+
+// ProductQA is review.product_qa (intent 0048 S14): the paths whose change is
+// product behavior, the build of the merge, and the program the contract
+// commands start with. Nil when the key is absent.
+type ProductQA struct {
+	Paths   []string `yaml:"paths"`
+	Exclude []string `yaml:"exclude,omitempty"`
+	Build   string   `yaml:"build"`
+	Program string   `yaml:"program"`
+}
+
+// UnmarshalYAML reads review.product_qa and refuses a value of the wrong type
+// with its key name, before yaml.v3 can report only a line number (intent 0048 S14).
+func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("review.product_qa: must be a mapping of paths, exclude, build and program")
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key, val := n.Content[i].Value, n.Content[i+1]
+		switch key {
+		case "paths", "exclude":
+			if val.Kind != yaml.SequenceNode && val.Tag != "!!null" {
+				return fmt.Errorf("review.product_qa.%s: must be a list of globs", key)
+			}
+		case "build", "program":
+			if val.Kind != yaml.ScalarNode || (val.Tag != "!!str" && val.Tag != "!!null") {
+				return fmt.Errorf("review.product_qa.%s: must be a string", key)
+			}
+		}
+	}
+	type plain ProductQA
+	var v plain
+	if err := n.Decode(&v); err != nil {
+		return err
+	}
+	*p = ProductQA(v)
+	return nil
 }
 
 var (
@@ -364,6 +404,47 @@ func (c Config) runtimeNameErrors() []fieldError {
 	return errs
 }
 
+// productQAProgram is the program rule of review.product_qa: the words a
+// contract command starts with, the same characters the schema accepts.
+var productQAProgram = regexp.MustCompile(`^[A-Za-z0-9._/-]+( [A-Za-z0-9._/-]+)*$`)
+
+// productQAPathOK is the relativePath rule of the schema: a non-empty path with
+// no leading slash and no .. segment.
+func productQAPathOK(p string) bool {
+	return p != "" && !strings.HasPrefix(p, "/") && !slices.Contains(strings.Split(p, "/"), "..")
+}
+
+// productQAErrors validates review.product_qa (intent 0048 S14) with the rules
+// of its schema node; each error names its key.
+func (c Config) productQAErrors() []fieldError {
+	pq := c.Review.ProductQA
+	if pq == nil {
+		return nil
+	}
+	var errs []fieldError
+	fail := func(field, msg string) { errs = append(errs, fieldError{field, msg}) }
+	if len(pq.Paths) == 0 {
+		fail("review.product_qa.paths", "must list at least one glob")
+	}
+	for _, p := range pq.Paths {
+		if !productQAPathOK(p) {
+			fail("review.product_qa.paths", fmt.Sprintf("entry %q must be a relative repository path", p))
+		}
+	}
+	for _, p := range pq.Exclude {
+		if !productQAPathOK(p) {
+			fail("review.product_qa.exclude", fmt.Sprintf("entry %q must be a relative repository path", p))
+		}
+	}
+	if strings.TrimSpace(pq.Build) == "" || strings.ContainsAny(pq.Build, "\r\n") {
+		fail("review.product_qa.build", "must be one check command on one line")
+	}
+	if !productQAProgram.MatchString(pq.Program) {
+		fail("review.product_qa.program", "must be the words a contract command starts with, such as bun run cli")
+	}
+	return errs
+}
+
 // validate reports every missing required key first, then every invalid
 // value of a key that is set, and ends with NextSetup when a key was missing.
 func (c Config) validate(parallelismSet bool) error {
@@ -408,6 +489,9 @@ func (c Config) validate(parallelismSet bool) error {
 		check(ok, "worktree.keep", fmt.Sprintf("entry %q must be a worktree name or an absolute path", k))
 	}
 	for _, e := range c.profileErrors() {
+		errs = append(errs, fmt.Errorf("%s: %s", e.field, e.msg))
+	}
+	for _, e := range c.productQAErrors() {
 		errs = append(errs, fmt.Errorf("%s: %s", e.field, e.msg))
 	}
 	errs = append(errs, c.validateKeyClasses()...)

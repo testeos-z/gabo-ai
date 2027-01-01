@@ -11,7 +11,7 @@ import (
 // or is advised to set, so gabo init announces nothing for them.
 // The reading keys (intent 0049 S16) are personal: they live in the user file,
 // the assistant asks for them, and gabo init never announces them for gabo.yaml.
-var optionalKeys = []string{"reading.languages", "reading.place"}
+var optionalKeys = []string{"reading.languages", "reading.place", "review.product_qa.paths", "review.product_qa.exclude", "review.product_qa.build", "review.product_qa.program"}
 
 // Intent 0047 S29: a new required or recommended key ships with an announcement.
 // testdata/project-keys-0.30.0.txt holds the keys of the release before the

@@ -1,0 +1,100 @@
+package config
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// productQAYAML appends a review.product_qa block to minimal: its review block
+// is the last key, so the block nests under it (intent 0048 S14, I0048V17).
+func productQAYAML(block string) string {
+	return minimal + "  product_qa:\n" + block
+}
+
+// validProductQA is the accept fixture of S14: the paths, one excluded glob,
+// the build of the merge and the program the contract commands start with.
+const validProductQA = `    paths: ["src/**"]
+    exclude: ["src/gen/**"]
+    build: go -C apps/cli build ./cmd/gabo
+    program: bun run cli
+`
+
+// TestProductQAValidFixturePasses reads review.product_qa as S14 names it (I0048V17).
+func TestProductQAValidFixturePasses(t *testing.T) {
+	t.Parallel()
+	cfg, err := Parse([]byte(productQAYAML(validProductQA)))
+	if err != nil {
+		t.Fatalf("Parse() error = %v, want none", err)
+	}
+	pq := cfg.Review.ProductQA
+	if pq == nil {
+		t.Fatal("Review.ProductQA = nil, want the key read")
+	}
+	if !slices.Equal(pq.Paths, []string{"src/**"}) || !slices.Equal(pq.Exclude, []string{"src/gen/**"}) ||
+		pq.Build != "go -C apps/cli build ./cmd/gabo" || pq.Program != "bun run cli" {
+		t.Errorf("Review.ProductQA = %+v", *pq)
+	}
+}
+
+// TestProductQAAbsentIsNil keeps a config without the key as it was (S14, I0048V17).
+func TestProductQAAbsentIsNil(t *testing.T) {
+	t.Parallel()
+	cfg, err := Parse([]byte(minimal))
+	if err != nil {
+		t.Fatalf("Parse() error = %v, want none", err)
+	}
+	if cfg.Review.ProductQA != nil {
+		t.Errorf("Review.ProductQA = %+v, want nil without the key", *cfg.Review.ProductQA)
+	}
+}
+
+// TestProductQAValueRulesAgreeWithSchema: each value the Go validation refuses
+// is refused by the schema too, and the Go line names its key (I0048V17).
+func TestProductQAValueRulesAgreeWithSchema(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct{ block, want string }{
+		"empty paths":       {"    paths: []\n    build: git --version\n    program: git\n", "review.product_qa.paths: must list at least one glob"},
+		"absolute path":     {"    paths: [\"/src/**\"]\n    build: git --version\n    program: git\n", "review.product_qa.paths: entry \"/src/**\" must be a relative repository path"},
+		"escaping path":     {"    paths: [\"../x/**\"]\n    build: git --version\n    program: git\n", "review.product_qa.paths: entry \"../x/**\" must be a relative repository path"},
+		"escaping exclude":  {"    paths: [\"src/**\"]\n    exclude: [\"../x\"]\n    build: git --version\n    program: git\n", "review.product_qa.exclude: entry \"../x\" must be a relative repository path"},
+		"blank build":       {"    paths: [\"src/**\"]\n    build: \"  \"\n    program: git\n", "review.product_qa.build: must be one check command on one line"},
+		"missing program":   {"    paths: [\"src/**\"]\n    build: git --version\n", "review.product_qa.program: must be the words a contract command starts with"},
+		"program with shell": {"    paths: [\"src/**\"]\n    build: git --version\n    program: \"bun run cli; rm\"\n", "review.product_qa.program: must be the words a contract command starts with"},
+	}
+	for name, tc := range cases {
+		doc := productQAYAML(tc.block)
+		if err := ValidateSchema(SchemaProject, []byte(doc)); err == nil {
+			t.Errorf("%s: ValidateSchema() error = nil, want a refusal", name)
+		}
+		_, err := Parse([]byte(doc))
+		if err == nil {
+			t.Errorf("%s: Parse() error = nil, want a refusal", name)
+			continue
+		}
+		if !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: Parse() error = %v, want it to contain %q", name, err, tc.want)
+		}
+	}
+}
+
+// TestProductQAShapeNamesItsKey: a value of the wrong type fails the schema
+// line that names review.product_qa, before any Go rule runs (I0048V17).
+func TestProductQAShapeNamesItsKey(t *testing.T) {
+	t.Parallel()
+	shapes := map[string]string{
+		"paths is a number": "    paths: 5\n    build: git --version\n    program: git\n",
+		"paths is a string": "    paths: src/**\n    build: git --version\n    program: git\n",
+	}
+	for name, block := range shapes {
+		err := ValidateSchema(SchemaProject, []byte(productQAYAML(block)))
+		if err == nil || !strings.Contains(err.Error(), "review.product_qa") {
+			t.Errorf("%s: ValidateSchema() error = %v, want a line naming review.product_qa", name, err)
+		}
+		// gabo check decodes before it validates: the decoder names the key too.
+		_, err = Parse([]byte(productQAYAML(block)))
+		if err == nil || !strings.Contains(err.Error(), "review.product_qa.paths: must be a list of globs") {
+			t.Errorf("%s: Parse() error = %v, want the decoder to name review.product_qa.paths", name, err)
+		}
+	}
+}

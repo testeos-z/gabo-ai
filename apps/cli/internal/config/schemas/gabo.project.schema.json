@@ -165,6 +165,7 @@
                 }
               }
             },
+            "product_qa":{"description":"Product QA in other projects (intent 0048 S14): the paths whose change is product behavior, the build of the merge and the program the contract commands start with. Without it, gabo's own CLI source is used.","type":["object","null"],"additionalProperties":false,"required":["paths","build","program"],"properties":{"paths":{"description":"Globs of changed paths that are product behavior.","type":"array","minItems":1,"items":{"$ref":"#/$defs/relativePath"}},"exclude":{"description":"Globs of changed paths that are not product behavior.","type":"array","items":{"$ref":"#/$defs/relativePath"}},"build":{"description":"One check command that builds the merge result, split on whitespace, no shell.","type":"string","pattern":"^[^\\r\\n]*\\S[^\\r\\n]*$"},"program":{"description":"The words a contract command must start with, for example bun run cli.","type":"string","pattern":"^[A-Za-z0-9._/-]+( [A-Za-z0-9._/-]+)*$"}}},
             "state_dir": {
               "description": "Absolute path of the reviewer's clone and workspaces.",
               "type": ["string", "null"],
