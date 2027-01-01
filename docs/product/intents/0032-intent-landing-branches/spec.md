@@ -121,6 +121,8 @@ at task-PR level). Resolution, faithful to the owner's acceptance of D6:
 - The built-in paths are exactly `.gabo/VERSION`, the `.gabo/skills/`
   subtree, and the reviewer's own source under `skills/gabo-reviewer/`
   (the `is_builtin_human_only` set); the flow doc names them verbatim.
+  Amended (owner 2027-01-01, [plan of intent 0048](../0048-test-document-for-each-intent/plan.md)
+  T9; not built yet): each intent's `proof.md` joins the built-in paths.
 - Transitivity: a merged PR based on the intent branch that contains
   human-only paths can only have been merged by a human, because the
   gate holds such PRs for a human merge. Proof by merged PR therefore
