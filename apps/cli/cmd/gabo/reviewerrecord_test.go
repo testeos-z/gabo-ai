@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -133,5 +134,29 @@ func TestReviewerRecordNeverReplacesAnUnreadableRecordOrKeepsABadCommit(t *testi
 	}
 	if err := runRecord(recRunner(), map[string]string{"XDG_STATE_HOME": t.TempDir()}, append([]string{"--commit", strings.Repeat("3", 40)}, args...)...); err == nil {
 		t.Fatal("want an error for a commit without a tree")
+	}
+}
+
+// Intent 0049 S14: the output kept is bounded as a coder's check output is (gabo outcome), so a
+// result the coder reuses from a record reads the same as one the coder kept itself.
+func TestReviewerRecordBoundsItsOutputLikeACoderCheck(t *testing.T) {
+	t.Parallel()
+	state := t.TempDir()
+	env := map[string]string{"XDG_STATE_HOME": state}
+	var b strings.Builder
+	for i := range 100 {
+		fmt.Fprintf(&b, "line %d\n", i)
+	}
+	out := filepath.Join(t.TempDir(), "check.log")
+	if err := os.WriteFile(out, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runRecord(recRunner(), env, "--commit", recCommit, "--kind", "command", "--entry", "go vet ./...", "--output", out); err != nil {
+		t.Fatalf("record error = %v", err)
+	}
+	recs := loadRecords(t, state)
+	want := boundCheckOutput([]byte(b.String()))
+	if len(recs) != 1 || recs[0].Output != want || !strings.HasSuffix(want, "line 99\n") || strings.Contains(want, "line 0\n") {
+		t.Fatalf("output = %q, want the bound of a coder check %q", recs[0].Output, want)
 	}
 }

@@ -500,7 +500,9 @@ i=0
     (cd "$merge_wt" && run_bounded "$limit" "$logs/$name.log" "${check_env[@]}" "${argv[@]}") || code=$?
   fi
   took=$((SECONDS - started))
-  if [[ "$ran" == true ]]; then
+  # An upgrade PR runs its checks with GABO_UPGRADE_PR=1, where gabo check only validates the config:
+  # no result of it is kept for reuse.
+  if [[ "$ran" == true && "$upgrade" != true ]]; then
     record_check "$kind" "$value" "$code" "$took" "$logs/$name.log" "$record_script"
   fi
   if ((code == 0)); then

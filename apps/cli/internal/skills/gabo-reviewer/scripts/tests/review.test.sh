@@ -1109,4 +1109,37 @@ expect_match 'verdict=clean merge=' "$v8real" "S14: the real gabo keeps the revi
 check "S14: the real gabo writes the record with the merge commit" grep -qF "\"commit\": \"$MERGE_SHA\"" "$fake_home/.local/state/gabo/checks.json"
 check "S14: the record of the real gabo names the reviewer as its author" grep -qF '"by": "reviewer"' "$fake_home/.local/state/gabo/checks.json"
 
+
+# An upgrade PR runs its checks with GABO_UPGRADE_PR=1 (gabo check only validates there): none is recorded.
+origin f8upgrade O_STAMP=0.4.0 O_PR=upgrade O_HEAD_STAMP=9.9.9 O_AUTO_MERGE=true O_CHECKS='go -C apps/cli test ./...
+gabo check'
+scenario f8upgrade GABO_VERSION=0.4.1 >/dev/null
+check "S14: an upgrade PR keeps no record of its checks" bash -c "! grep -q '^gabo-call reviewer record ' '$work/f8upgrade/calls.log'"
+
+# review.check_env: a listed name reaches the record by name, never with its value.
+origin f8env O_PR=docsproduct O_CHECK_ENV='TEST_DB_URL'
+mkdir -p "$work/f8env"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}], skipped: []}' >"$work/f8env/plan.json"
+scenario f8env TEST_DB_URL=listed-value >/dev/null
+check "S14: a listed check_env name is passed to the record by name" bash -c "grep '^gabo-call reviewer record ' '$work/f8env/calls.log' | grep -qF -- '--env TEST_DB_URL'"
+check "S14: the value of a listed name is not in any record call" bash -c "! grep '^gabo-call reviewer record ' '$work/f8env/calls.log' | grep -q listed-value"
+
+# A passing result of the coder is a record the reviewer never reads: the whole plan still runs.
+origin f8coder O_PR=docsproduct
+mkdir -p "$work/f8coder" "$work/f8coder-state/gabo"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8coder/plan.json"
+jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{schema: 1, records: [{tree: "1111111111111111111111111111111111111111", command: "go -C apps/cli build ./...", machine: "m", gabo_version: "0.4.0", commit: "2222222222222222222222222222222222222222", by: "coder", exit: 0, output: "ok", seconds: 1, at: $at}]}' >"$work/f8coder-state/gabo/checks.json"
+v8coder="$(scenario f8coder XDG_STATE_HOME="$work/f8coder-state")"
+expect_match 'verdict=clean merge=' "$v8coder" "S14: a passing result of the coder gets its verdict"
+expect_eq 3 "$(grep -c '^go-argc=' "$work/f8coder/calls.log")" "S14: a passing result of the coder still runs the whole plan"
+
+
+# A script check records its kind, entry and the content of the base copy that ran.
+origin f8script O_PR=docsproduct O_CHECK_SCRIPT=1
+mkdir -p "$work/f8script"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{script: "check-links --strict"}], skipped: []}' >"$work/f8script/plan.json"
+scenario f8script >/dev/null
+check "S14: a script check record names its kind and entry" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qF -- '--kind script --entry check-links --strict '"
+check "S14: a script check record names the base copy that ran" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qE -- ' --script [^ ]+'"
+
 finish

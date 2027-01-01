@@ -135,9 +135,6 @@ func configHome(getenv func(string) string) (string, error) {
 	return filepath.Join(home, ".config"), nil
 }
 
-// maxRecordOutput is the output a record keeps: its last MiB, as the review keeps its logs.
-const maxRecordOutput = 1 << 20
-
 // fullSHA is a full commit SHA; a record takes no other reference, so no option reaches git.
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
@@ -229,10 +226,8 @@ func recordCheck(ctx context.Context, runner kernel.Runner, version string, gete
 	for _, name := range id.Env {
 		secrets = append(secrets, getenv(name))
 	}
-	kept := checkrecord.Redact(string(output), secrets)
-	if len(kept) > maxRecordOutput {
-		kept = kept[len(kept)-maxRecordOutput:]
-	}
+	// Redacted, then bounded as a coder's check output is, so a reused result reads the same.
+	kept := boundCheckOutput([]byte(checkrecord.Redact(string(output), secrets)))
 	return store.Put(checkrecord.Record{
 		Identity: id,
 		Commit:   in.Commit,
