@@ -384,9 +384,11 @@ echo "# a review is stamped once (intent 0049 S15)"
 ct once T1 7 $SA 30 passed
 before_once="$(run --wave once measures)"
 ct once T1 7 $SA 30 passed
-ct once T1 7 $SA 90 failed
-expect_eq "$before_once" "$(run --wave once measures)" "a repeated stamp of the same PR, SHA and check changes no line"
+expect_eq "$before_once" "$(run --wave once measures)" "a repeated stamp of the same review changes no line"
 expect_eq "1" "$(grep -c '^check-time ' "$waves/once/stamps")" "a repeated stamp is not written again"
+ct redo T1 7 $SA 60 failed
+ct redo T1 7 $SA 130 passed
+expect_eq "slow check: $CHECK (T1): 130 s" "$(slow_lines redo)" "a passing review of the same head after a failed one is recorded"
 
 echo
 echo "$passes passed, $failures failed"

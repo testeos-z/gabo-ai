@@ -94,16 +94,16 @@ case $cmd in
         '' | *[!0-9]*) echo "wave-record: stamp incident: the PR is a number" >&2; exit 2 ;;
       esac
     fi
-    # A review is stamped once (intent 0049 S15): a repeated stamp of the same PR, SHA and check is not written again.
+    # A review is stamped once (intent 0049 S15): an identical check-time line of this wave (same PR,
+    # head, check, time and result, without the stamp time) is not written again. A later review of the
+    # same head with other values is a new review.
     if [ "$event" = check-time ] && [ -f "$stamps" ]; then
-      dup_check=$(shift 6; echo "$*")
-      if PR=$3 SHA=$4 CHK=$dup_check awk '
-        $1 == "check-time" && $4 == ENVIRON["PR"] && $5 == ENVIRON["SHA"] {
-          c = $8; for (i = 9; i < NF; i++) c = c " " $i
-          if (c == ENVIRON["CHK"]) found = 1
-        }
+      cand="check-time $*"
+      if CAND=$cand awk '
+        { l = $0; sub(/ [^ ]+$/, "", l) }
+        l == ENVIRON["CAND"] { found = 1 }
         END { exit !found }' "$stamps"; then
-        echo "check-time already recorded: $3 $4 $dup_check"
+        echo "check-time already recorded: $cand"
         exit 0
       fi
     fi
