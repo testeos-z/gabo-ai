@@ -272,7 +272,7 @@ func TestCycleRunsInTheMainSession(t *testing.T) {
 		}
 	}
 	step5 := lineWith(t, doc, "5. Per task:")
-	if !strings.Contains(step5, "launch `gabo-coder` as a first-level in-process subagent of this session") {
+	if !strings.Contains(step5, "launch `gabo-worker-coder` as a first-level in-process subagent of this session") {
 		t.Error("gabo-cycle step 5: the coder launch does not name a first-level in-process subagent")
 	}
 }
@@ -309,7 +309,7 @@ func TestCycleResumeLaunchesANewCoderForAnUnresumableOne(t *testing.T) {
 	step3 := lineWith(t, doc, "3. Resume (D17)")
 	requireIn(t, "gabo-cycle step 3", step3, []string{
 		"a coder handle that cannot be resumed (no transcript after a session close or restart)",
-		"launch a new `gabo-coder` on the ledger worktree and branch with the same input as a first launch (task, worktree path, branch, mode)",
+		"launch a new `gabo-worker-coder` on the ledger worktree and branch with the same input as a first launch (task, worktree path, branch, mode)",
 		"`PR #<n> merged` when `repository_host` shows the PR merged",
 		"when the PR is `CONFLICTING`, with the instruction to run the coder's `CONFLICTING` fix round (merge `origin/<intent-branch>` into the task branch, never a rebase, never a force-push, resolve the conflict, run the task's checks, push, request a new review)",
 		"read the PR status and the latest reviewer comment and continue from them",
@@ -322,7 +322,7 @@ func TestCycleResumeLaunchesANewCoderForAnUnresumableOne(t *testing.T) {
 	if strings.Contains(coder, "its merged task stays open") || strings.Contains(coder, "leaves its entry to the fallback sweep") {
 		t.Errorf("gabo-cycle coder rule still leaves a merged task open: %q", coder)
 	}
-	requireIn(t, "gabo-cycle coder rule", coder, []string{"the holder launches a new `gabo-coder` for it (step 3)"})
+	requireIn(t, "gabo-cycle coder rule", coder, []string{"the holder launches a new `gabo-worker-coder` for it (step 3)"})
 }
 
 // The sweep keeps its 0.2.10 rule (only entries no coder could close, only

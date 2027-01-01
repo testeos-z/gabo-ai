@@ -17,10 +17,10 @@ func TestCycleRegistersPiWorktreesBeforeTheCoder(t *testing.T) {
 		"your session engine is `pi`",
 		"`session_worktree_register`",
 		"when it returns success, add `registered` to that worktree's ledger line",
-		"launch `gabo-coder` as a first-level in-process subagent of this session",
+		"launch `gabo-worker-coder` as a first-level in-process subagent of this session",
 	})
 	reg := strings.Index(step5, "`session_worktree_register`")
-	launch := strings.Index(step5, "launch `gabo-coder`")
+	launch := strings.Index(step5, "launch `gabo-worker-coder`")
 	gitAdd := strings.Index(step5, "`git worktree add")
 	if reg < 0 || launch < 0 || gitAdd < 0 {
 		t.Fatalf("gabo-cycle step 5: missing worktree add, registration or launch (%d, %d, %d)", gitAdd, reg, launch)

@@ -142,7 +142,7 @@ func TestCycleStep3KeepsARefusedDoneOpen(t *testing.T) {
 func TestCycleStep6RefusedDoneSaysHowToReachTheCoder(t *testing.T) {
 	t.Parallel()
 	s := step6(t, readCycleSkill(t))
-	for _, want := range []string{"resumed by its handle", "a new `gabo-coder` launched from the main checkout", "never as live code work and never as DONE", "read the completed outcome through both gates again", "the coder closes the issue again with DONE via PR", "on a second refusal, mark the task BLOCKED with the refusal string"} {
+	for _, want := range []string{"resumed by its handle", "a new `gabo-worker-coder` launched from the main checkout", "never as live code work and never as DONE", "read the completed outcome through both gates again", "the coder closes the issue again with DONE via PR", "on a second refusal, mark the task BLOCKED with the refusal string"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("gabo-cycle step 6: refused DONE lacks %q", want)
 		}
