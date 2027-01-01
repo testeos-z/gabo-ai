@@ -227,8 +227,11 @@ open_translated() {
 french_refused() { # <reason the page must give>
 	has "the complete Spanish translation is offered" 'href="?lang=es"' "$BODY" &&
 		lacks "French in the language list" 'href="?lang=fr"' "$BODY" &&
-		has "notice" 'French is not offered for this document. Reason:' "$BODY" &&
-		has "reason" "$1" "${BODY#*French is not offered for this document.}" || return 1
+		has "notice" 'French is not offered for this document. Reason:' "$BODY" || return 1
+	# Only the notice itself: the article below holds every id of the document.
+	local notice=${BODY#*French is not offered for this document.}
+	has "end of the notice" '</p>' "$notice" &&
+		has "reason in the notice" "$1" "${notice%%'</p>'*}" || return 1
 	request "$URL?lang=fr"
 	lacks "the refused text asked for by address" 'Le magasin' "$BODY"
 }
