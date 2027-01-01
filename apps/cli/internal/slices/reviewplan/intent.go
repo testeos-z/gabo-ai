@@ -129,7 +129,7 @@ func intentRowOf(row map[string]string, checks []string, profiles []config.Profi
 		entry = config.CheckEntry{Script: &check}
 	}
 	runs := runsBy(entry, checks, profiles)
-	exists := script && scriptPresent(entry.ScriptName())
+	exists := script && config.ValidScriptName(entry.ScriptName()) && scriptPresent(entry.ScriptName())
 	switch {
 	case runs != "" && (!script || exists):
 		out.Status, out.Runs = StatusRuns, runs
@@ -147,9 +147,9 @@ func intentRowOf(row map[string]string, checks []string, profiles []config.Profi
 // it names a script (the "script:" prefix) and whether it is marked new. A
 // reused marker is not new.
 func checkCell(cell string) (check string, script, isNew bool) {
-	s := strings.TrimSpace(strings.Trim(strings.TrimSpace(cell), "`"))
+	s := strings.Trim(strings.TrimSpace(cell), "` ")
 	if m := markerRE.FindStringSubmatch(s); m != nil {
-		s, isNew = strings.TrimSpace(m[1]), m[2] == "new"
+		s, isNew = strings.Trim(strings.TrimSpace(m[1]), "` "), m[2] == "new"
 	}
 	if rest, ok := strings.CutPrefix(s, "script:"); ok {
 		return strings.TrimSpace(rest), true, isNew

@@ -30,8 +30,8 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 			"--json prints the same content as one object with a version field.\n" +
 			"--intent <NNNN-slug> prints instead the scripted rows of the intent's proof.md at the\n" +
 			"base commit, each with the review.checks entry or profile check that runs it, or\n" +
-			"\"not configured\", and exits 1 on a row with no check or a missing script (a close row\n" +
-			"marked new is not failing).",
+			"\"not configured\", and exits 1 on a pr row that no entry runs and on a row whose script is\n" +
+			"missing (a close script marked new is not failing).",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(c *cobra.Command, _ []string) error {

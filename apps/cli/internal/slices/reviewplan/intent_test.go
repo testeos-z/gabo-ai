@@ -100,6 +100,8 @@ func TestI0048V11IntentRowStatus(t *testing.T) {
 		{"pr row marked new still fails", "| V9 | S1.1 | code | — | — | x | ok | script | pr | script: markdown-links README.md (new) |", nil, StatusMissingScript, 1},
 		{"close command row not configured", "| V9 | S1.2 | code | — | — | x | ok | script | close | nothing-here |", nil, StatusNotConfigured, 0},
 		{"close command row marked new, not configured", "| V9 | S1.2 | code | — | — | x | ok | script | close | nothing-here (new) |", nil, StatusNotConfigured, 0},
+		{"pr script row in backticks with the reused marker", "| V9 | S1.1 | code | — | — | x | ok | script | pr | `script: markdown-links README.md` (reused) |", []string{"markdown-links"}, StatusRuns, 0},
+		{"close script row with no name", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: |", nil, StatusMissingScript, 1},
 		{"close script row not configured, script present", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: orphan-check |", []string{"orphan-check"}, StatusNotConfigured, 0},
 	}
 	for _, tc := range cases {
