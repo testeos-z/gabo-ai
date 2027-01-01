@@ -9,3 +9,10 @@ runtimes:
   coder: claude
   reviewer: claude
   assistant: [claude]
+
+review:
+  checks:
+    - go version
+  human_only_paths: [.github/]
+
+parallelism: 1

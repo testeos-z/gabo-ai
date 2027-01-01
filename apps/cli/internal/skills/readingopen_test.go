@@ -36,7 +36,7 @@ func TestReadingRuleOpensWithTheChosenPlace(t *testing.T) {
 		"gabo read <document>", "`browser`", "`link`", "`chat`",
 		"`gabo-contract-open-page`", "open page", "the address and the title",
 		"`gabo read <document> --chat`", "`gabo read <document> --close`",
-		"Never call a tool", "in the background", "the `link:` line", "until it is closed",
+		"Never call a tool", "in the background", "the `link:` line", "until it is closed", "has no `link:` line",
 		"intent.md", "spec.md", "plan.md", "proof.md",
 	})
 }

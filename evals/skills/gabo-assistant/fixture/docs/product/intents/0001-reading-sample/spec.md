@@ -1,10 +1,14 @@
 # Spec 0001: Reading sample
 
+| field | value |
+| --- | --- |
+| status | Draft |
+
 ## 1. Requirements
 
 S1. The sample reads one value.
 
-## 7. Acceptance record
+## 7. Acceptance
 
-| name | date | channel |
+| accepted by | date | notes |
 | --- | --- | --- |

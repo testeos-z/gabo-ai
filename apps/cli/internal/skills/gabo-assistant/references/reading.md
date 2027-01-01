@@ -15,7 +15,7 @@ The documents are `intent.md`, `spec.md`, `plan.md` and `proof.md` of an intent 
 
 1. Read the file the person means. That text is the exact version you will show.
 2. For the places `browser`, `link` and an adapter, translate it into each language in `reading.languages` that is not the language of the original (see Translations).
-3. Run `gabo read <document>`, with one `--translation <language>=<file>` for each accepted translation, in the background. The command serves the page until it is closed, so it does not return. Read the `link:` line from its output. It keeps running until it is closed with `--close` (step 5).
+3. Run `gabo read <document>`, with one `--translation <language>=<file>` for each accepted translation, in the background. The command serves the page until it is closed, so it does not return. Read the `link:` line from its output. It keeps running until it is closed with `--close` (step 5). If the output has no `link:` line, the command gave the document for the chat instead (a remote or cloud session): show that output in the chat, and run nothing else for this document.
 4. Use the place:
    - `browser`: the program opens the page itself. Print the link. Never call a tool for it.
    - an adapter name: run that skill's `open page` operation with the address and the title that `gabo read` printed, and print the link too.

@@ -8,5 +8,5 @@
 
 ## Acceptance
 
-| name | date | channel |
+| accepted by | date | notes |
 | --- | --- | --- |
