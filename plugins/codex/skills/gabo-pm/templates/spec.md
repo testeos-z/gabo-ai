@@ -91,7 +91,7 @@ Messages: one row per concrete case of this change; wording follows `DESIGN.md` 
 
 ## 7. Acceptance
 
-Filled by a human only.
+Filled by a human only: the owner approves on the reading page (`page`) or with an explicit answer in the chat (`chat`), intent 0049 S18. An agent never fills this record.
 
 | accepted by | date | notes |
 |---|---|---|

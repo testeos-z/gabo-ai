@@ -139,3 +139,17 @@ func TestIntentCheckRunsBesideOtherFailuresButNotInUpgradePR(t *testing.T) {
 		t.Fatalf("upgrade PR: Failed = %v, lines = %q", r.Failed, r.Lines)
 	}
 }
+
+// An approval row written by the reading slice (T17) is the row gabo check
+// reads as an accepted spec; the template's example row is not.
+func TestSpecAcceptedByAnApprovalRow(t *testing.T) {
+	t.Parallel()
+	approved := "| accepted by | date | notes |\n|---|---|---|\n| Ana | 2026-12-31 | channel: page |\n"
+	if !specAccepted([]byte(approved)) {
+		t.Error("a spec with the approval row is not accepted")
+	}
+	template := "| accepted by | date | notes |\n|---|---|---|\n| <name> | <YYYY-MM-DD> | <conditions or \"—\"> |\n"
+	if specAccepted([]byte(template)) {
+		t.Error("the template's example row counts as an acceptance")
+	}
+}
