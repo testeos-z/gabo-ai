@@ -220,3 +220,17 @@ func head0() string {
 	head, _, _ := strings.Cut(minimal, "review:\n")
 	return head
 }
+
+// TestProductQASegmentGlobs refuses a glob whose class spans a slash, as the plan does
+// segment by segment, so gabo check names the key and the plan never fails later (I0048V17).
+func TestProductQASegmentGlobs(t *testing.T) {
+	t.Parallel()
+	doc := productQAYAML("    paths: [\"src/[a/b]\"]\n    build: git --version\n    program: git\n")
+	if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), "review.product_qa.paths") {
+		t.Errorf("class across a slash: Parse() error = %v, want review.product_qa.paths named", err)
+	}
+	doc = productQAYAML("    paths: [\"src/**\"]\n    exclude: [\"src/[a/b]\"]\n    build: git --version\n    program: git\n")
+	if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), "review.product_qa.exclude") {
+		t.Errorf("exclude class across a slash: Parse() error = %v, want review.product_qa.exclude named", err)
+	}
+}

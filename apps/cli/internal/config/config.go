@@ -438,6 +438,20 @@ func productQAPathOK(p string) bool {
 	return p != "" && !strings.HasPrefix(p, "/") && !slices.Contains(strings.Split(p, "/"), "..")
 }
 
+// productQAGlobErr reports a glob the plan cannot match. The plan checks each segment
+// with path.Match, and ** is a whole segment, so the loader checks the same way.
+func productQAGlobErr(g string) error {
+	for _, seg := range strings.Split(g, "/") {
+		if seg == "**" {
+			continue
+		}
+		if _, err := path.Match(seg, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // productQAErrors validates review.product_qa (intent 0048 S14) with the rules
 // of its schema node; each error names its key.
 func (c Config) productQAErrors() []fieldError {
@@ -453,14 +467,14 @@ func (c Config) productQAErrors() []fieldError {
 	for _, p := range pq.Paths {
 		if !productQAPathOK(p) {
 			fail("review.product_qa.paths", fmt.Sprintf("entry %q must be a relative repository path", p))
-		} else if _, err := path.Match(p, ""); err != nil {
+		} else if productQAGlobErr(p) != nil {
 			fail("review.product_qa.paths", fmt.Sprintf("entry %q is not a valid glob", p))
 		}
 	}
 	for _, p := range pq.Exclude {
 		if !productQAPathOK(p) {
 			fail("review.product_qa.exclude", fmt.Sprintf("entry %q must be a relative repository path", p))
-		} else if _, err := path.Match(p, ""); err != nil {
+		} else if productQAGlobErr(p) != nil {
 			fail("review.product_qa.exclude", fmt.Sprintf("entry %q is not a valid glob", p))
 		}
 	}
