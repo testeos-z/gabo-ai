@@ -346,6 +346,8 @@ go -C apps/cli test ./...}"
     echo "  human_only_paths: [.github/, AGENTS.md, CLAUDE.md, gabo.yaml, .claude/]"
     [[ -z "${O_PROFILES:-}" ]] || printf '  profiles:\n    - name: docs\n      paths: ["docs/**"]\n      checks: []\n'
     [[ -z "${O_PI_ENV:-}" ]] || echo "  pi_credential_env: $O_PI_ENV"
+    # I0048V17: O_PRODUCT_QA holds the indented keys of review.product_qa.
+    [[ -z "${O_PRODUCT_QA:-}" ]] || { echo "  product_qa:"; printf '%s\n' "$O_PRODUCT_QA"; }
     if [[ -n "${O_CHECK_ENV:-}" ]]; then
       echo "  check_env:"
       for c in $O_CHECK_ENV; do echo "    - $c # name only"; done
@@ -421,6 +423,8 @@ echo "script-check base args=$*"
     >"$src/.gabo/skills/gabo-runtime-claude/SKILL.md"
   printf -- '---\nname: gabo-coder\n---\ngabo-version: 0.4.0\n' >"$src/.claude/agents/gabo-coder.md"
   [[ -z "${O_STAMP:-}" ]] || echo "$O_STAMP" >"$src/.gabo/VERSION"
+  # I0048V17: O_NO_CLI drops the gabo CLI source, a project that is not gabo.
+  [[ -z "${O_NO_CLI:-}" ]] || rm -rf "$src/apps"
   "${g[@]}" -C "$src" add -A
   "${g[@]}" -C "$src" commit -qm base
   BASE_SHA="$(git -C "$src" rev-parse HEAD)"
@@ -436,6 +440,7 @@ echo "script-check pr args=$*"
 ' >"$src/.gabo/review/checks/check-links"
       ;;
     skills) echo "Edited coder rules." >>"$src/.gabo/skills/gabo-coder/SKILL.md" ;;
+    productqa) mkdir -p "$src/src" && echo "product" >"$src/src/app.txt" ;;
     upgrade)
       echo "${O_HEAD_STAMP:-9.9.9}" >"$src/.gabo/VERSION"
       echo "New coder rules." >>"$src/.gabo/skills/gabo-coder/SKILL.md"

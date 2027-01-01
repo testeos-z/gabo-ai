@@ -1177,4 +1177,41 @@ scenario f8script >/dev/null
 check "S14: a script check record names its kind and entry" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qF -- '--kind script --entry check-links --strict '"
 check "S14: a script check record names the base copy that ran" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qE -- ' --script [^ ]+'"
 
+# I0048V17: review.product_qa (intent 0048 S14) names the paths, the build and the program of another project.
+pq_keys='    paths: ["src/**"]
+    exclude: ["src/gen/**"]
+    build: git --version
+    program: git'
+pq_contract=$'S1: `git --version` prints the version\nS2: `gabo version` prints the version'
+origin pqkey O_PR=productqa O_PRODUCT_QA="$pq_keys"
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqkey CLAUDE_MODE=qa_pass)"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=clean merge=skipped" "$v" "I0048V17: a product key reviews its own change"
+check "I0048V17: S1 runs the program of the key and passes" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqkey/posted_7.md"
+check "I0048V17: S2 does not start with the program and is not run" grep -qxF -- '- S2 (`gabo version` prints the version): not run: the command does not start with review.product_qa.program' "$work/pqkey/posted_7.md"
+check "I0048V17: the Product QA section reads not run while a line is not run" grep -qxF '### Product QA (not run)' "$work/pqkey/posted_7.md"
+check "I0048V17: no gabo CLI is built for a product key" bash -c "! grep -q 'build -o' '$work/pqkey/calls.log'"
+check "I0048V17: no gabo command runs in the product QA project for a product key" bash -c "! grep -qE '^gabo-call (version|check) .*gabo-reviewer-qa' '$work/pqkey/calls.log'"
+
+origin pqexcl O_PR=productqa O_PRODUCT_QA='    paths: ["src/**"]
+    exclude: ["src/app.txt"]
+    build: git --version
+    program: git'
+v="$(qa_scenario pqexcl CLAUDE_MODE=qa_pass)"
+check "I0048V17: a changed file that the exclude names is not product behavior" grep -qxF '### Product QA (not applicable)' "$work/pqexcl/posted_7.md"
+
+origin pqbuild O_PR=productqa O_PRODUCT_QA='    paths: ["src/**"]
+    build: git --no-such-option
+    program: git'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqbuild CLAUDE_MODE=qa_pass)"
+check "I0048V17: a failed build of the product key reads build under test: failed" grep -qxF 'build under test: failed' "$work/pqbuild/posted_7.md"
+
+origin pqfail O_PR=productqa O_PRODUCT_QA="$pq_keys"
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqfail FAIL_CHECK=vet CLAUDE_MODE=qa_pass)"
+check "I0048V17: a failed check skips the product key run as before (S13)" grep -qxF 'not run: checks failed' "$work/pqfail/posted_7.md"
+
+origin pqnocli O_NO_CLI=1 O_PR=skills
+v="$(qa_scenario pqnocli)"
+check "I0048V17: a project without gabo CLI source and without the key reads not configured" grep -qxF '### Product QA (not configured)' "$work/pqnocli/posted_7.md"
+check "I0048V17: the reason names the missing key and the missing source" grep -qF 'not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source' "$work/pqnocli/posted_7.md"
+
 finish
