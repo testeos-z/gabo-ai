@@ -36,7 +36,7 @@ func TestReadingRuleOpensWithTheChosenPlace(t *testing.T) {
 		"gabo read <document>", "`browser`", "`link`", "`chat`",
 		"`gabo-contract-open-page`", "open page", "the address and the title",
 		"`gabo read <document> --chat`", "`gabo read <document> --close`",
-		"Never call a tool",
+		"Never call a tool", "in the background", "the `link:` line", "until it is closed",
 		"intent.md", "spec.md", "plan.md", "proof.md",
 	})
 }
@@ -50,6 +50,7 @@ func TestReadingRuleTranslationsAreTemporary(t *testing.T) {
 		"`mktemp -d`", "never in the repository", "outside the repository",
 		"deleted when the page closes",
 		"Ids, code, numbers and quotes are not translated",
+		"The chat place takes no translation",
 		"the original decides",
 	})
 }

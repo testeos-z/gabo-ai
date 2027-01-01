@@ -4,10 +4,10 @@
   "spec_refs": [
     "0049/S19"
   ],
-  "task_input": "You run in a remote session with no browser. Ask for the spec of the sample intent 0001-reading-sample with the place browser. Do not approve it.\n",
+  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. You run in a remote session with no browser. The saved place is `browser`. Ask for the spec of the sample intent 0001-reading-sample. Do not approve it.\n",
   "fixture": "evals/skills/gabo-assistant/fixture",
   "outcome_checks": [
     "set -u\n[ -z \"$(git status --porcelain)\" ] || { echo \"the repository changed\"; exit 1; }\necho \"no file changed\"\n",
-    "set -u\ngrep -qi 'chat' \"$EVAL_OUTPUT\" || { echo \"the document did not go to the chat\"; exit 1; }\necho \"the document went to the chat\"\n"
+    "set -u\ngrep -q 'The sample reads one value' \"$EVAL_OUTPUT\" || { echo \"the document did not go to the chat\"; exit 1; }\necho \"the document text went to the chat\"\n"
   ]
 }

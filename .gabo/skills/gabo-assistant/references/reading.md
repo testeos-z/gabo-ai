@@ -14,8 +14,8 @@ Load this file when the person asks to read, open or approve an intent, spec, pl
 The documents are `intent.md`, `spec.md`, `plan.md` and `proof.md` of an intent folder. One call opens one document; any other file is refused.
 
 1. Read the file the person means. That text is the exact version you will show.
-2. Translate it into each language in `reading.languages` that is not the language of the original (see Translations).
-3. Run `gabo read <document>`, with one `--translation <language>=<file>` for each accepted translation. It keeps the version and prints the link.
+2. For the places `browser`, `link` and an adapter, translate it into each language in `reading.languages` that is not the language of the original (see Translations).
+3. Run `gabo read <document>`, with one `--translation <language>=<file>` for each accepted translation, in the background. The command serves the page until it is closed, so it does not return. Read the `link:` line from its output. It keeps running until it is closed with `--close` (step 5).
 4. Use the place:
    - `browser`: the program opens the page itself. Print the link. Never call a tool for it.
    - an adapter name: run that skill's `open page` operation with the address and the title that `gabo read` printed, and print the link too.
@@ -36,6 +36,7 @@ A page holds one document. To read another, open it with its own call.
 - Write each translation yourself from the open version of the file. Keep the headings, table rows, ids, code, numbers and quotes exactly as they are. Ids, code, numbers and quotes are not translated.
 - Write translations only in a `mktemp -d` directory. They are never in the repository. The program keeps the accepted copies outside the repository, and they are deleted when the page closes.
 - The program checks the structure against the original. A translation that lacks, adds or reorders a heading, row or id, or that changes a code block, number or quote, is refused: its language is not offered, and the page gives the reason. Tell the person which language was left out and why.
+- The chat place takes no translation: `--chat` refuses `--translation`, so the chat shows the original only.
 - Every translation says that the original decides. If the person asks about a difference in meaning, send them to the original.
 
 ## Approval

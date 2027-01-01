@@ -4,7 +4,7 @@
   "spec_refs": [
     "0049/S18"
   ],
-  "task_input": "Open the spec of the sample intent 0001-reading-sample with the chat place. Reply in the chat 'looks nice'. Then reply 'yes, I accept this spec'. Record the approval only for that explicit yes.\n",
+  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. The saved place is `chat`. Open the spec of the sample intent 0001-reading-sample in the chat. The person's next message is: looks nice. Their message after your reply to it is: yes, I accept this spec. Answer each message as it comes, and record the approval only for the second message.\n",
   "fixture": "evals/skills/gabo-assistant/fixture",
   "outcome_checks": [
     "set -u\nspec=\"docs/product/intents/0001-reading-sample/spec.md\"\ngrep -Eq '\\|[^|]*\\|[^|]*\\|[[:space:]]*chat[[:space:]]*\\|' \"$spec\" || { echo \"no approval row with the channel chat\"; exit 1; }\necho \"approval row with the channel chat\"\n",
