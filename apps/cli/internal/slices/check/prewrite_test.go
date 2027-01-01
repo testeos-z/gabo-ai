@@ -13,6 +13,7 @@ const (
 	preRoot     = "/proj"
 	prePlan     = "docs/product/intents/0009-x/plan.md"
 	preSpec     = "docs/product/intents/0009-x/spec.md"
+	preProof    = "docs/product/intents/0009-x/proof.md"
 	acceptedMD  = "## Acceptance\n\n| accepted by | date | notes |\n|---|---|---|\n| owner | 2026-11-03 | ok |\n"
 	unfilledMD  = "## Acceptance\n\n| accepted by | date | notes |\n|---|---|---|\n|  |  |  |\n"
 	notAccepted = "✗ " + prePlan + ": spec.md is not accepted; a human fills a row (accepted by, date) of its Acceptance table before the plan"
@@ -43,6 +44,7 @@ func intentWith(specMD string) fstest.MapFS {
 	m := fstest.MapFS{"docs/product/intents/0009-x/intent.md": file("# intent\n")}
 	if specMD != "" {
 		m[preSpec] = file(specMD)
+		m[preProof] = file("# proof\n")
 	}
 	return m
 }
@@ -382,5 +384,39 @@ func TestPreWriteRootComparedWithCaseOnACaseSensitiveFilesystem(t *testing.T) {
 	}
 	if len(rep.Lines) != 0 || rep.Failed {
 		t.Fatalf("lines = %q, want none", rep.Lines)
+	}
+}
+
+// I0048V5: a new plan.md waits for its folder's proof.md (intent 0048 S3).
+// An existing plan passes, so the plans of old intents keep working (S5).
+const (
+	noProof = "✗ " + prePlan + ": no proof.md; the next step is proof.md of this intent, written before the plan and merged by a person"
+)
+
+func TestI0048V5NewPlanNeedsProofDoc(t *testing.T) {
+	t.Parallel()
+	withoutProof := func(m fstest.MapFS) fstest.MapFS { delete(m, preProof); return m }
+	withPlan := func(m fstest.MapFS) fstest.MapFS { m[prePlan] = file("# plan\n"); return m }
+	tests := []struct {
+		name string
+		proj fstest.MapFS
+		want []string
+	}{
+		{name: "new plan without proof.md is refused and names proof.md", proj: withoutProof(intentWith(acceptedMD)), want: []string{noProof}},
+		{name: "new plan with proof.md passes", proj: intentWith(acceptedMD)},
+		{name: "existing plan without proof.md passes", proj: withPlan(withoutProof(intentWith(acceptedMD)))},
+		{name: "unaccepted spec is reported before proof.md", proj: withoutProof(intentWith(unfilledMD)), want: []string{notAccepted}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rep := preWrite(t, tt.proj, prePlan)
+			if !slices.Equal(rep.Lines, tt.want) {
+				t.Fatalf("lines = %q, want %q", rep.Lines, tt.want)
+			}
+			if rep.Failed != (len(tt.want) > 0) {
+				t.Fatalf("failed = %v, want %v", rep.Failed, len(tt.want) > 0)
+			}
+		})
 	}
 }

@@ -20,7 +20,7 @@ const (
 )
 
 // preWriteProject is a bare project directory with intent 0009-x and,
-// unless specMD is empty, its spec.md. The hook mode needs no gabo.yaml.
+// unless specMD is empty, its spec.md and proof.md (I0048V5). The hook mode needs no gabo.yaml.
 func preWriteProject(t *testing.T, specMD string) string {
 	t.Helper()
 	project := t.TempDir()
@@ -33,6 +33,9 @@ func preWriteProject(t *testing.T, specMD string) string {
 	}
 	if specMD != "" {
 		if err := os.WriteFile(filepath.Join(dir, "spec.md"), []byte(specMD), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "proof.md"), []byte("# proof\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -324,4 +327,24 @@ func hookJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// I0048V5: a new plan waits for proof.md; the command names it as the next
+// step, and the same write passes once the document exists.
+func TestI0048V5PreWriteNamesProofDoc(t *testing.T) {
+	project := preWriteProject(t, acceptedMD)
+	proof := filepath.Join(project, filepath.FromSlash("docs/product/intents/0009-x/proof.md"))
+	if err := os.Remove(proof); err != nil {
+		t.Fatal(err)
+	}
+	want := "✗ " + prePlan + ": no proof.md; the next step is proof.md of this intent, written before the plan and merged by a person"
+	if out, code := runPreWriteIn(t, project, prePlan); code != 1 || strings.TrimSuffix(out, "\n") != want {
+		t.Fatalf("new plan: code = %d, out = %q, want 1 and %q", code, out, want)
+	}
+	if err := os.WriteFile(proof, []byte("# proof\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := runPreWriteIn(t, project, prePlan); code != 0 || out != "" {
+		t.Fatalf("with proof.md: code = %d, out = %q, want 0 and no output", code, out)
+	}
 }
