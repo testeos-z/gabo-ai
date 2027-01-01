@@ -12,7 +12,16 @@ import (
 func TestI0048V18SetupReadsProjectCommands(t *testing.T) {
 	t.Parallel()
 	doc := readCatalog(t, "gabo-setup/references/review-profiles.md")
-	requireAll(t, doc, []string{"type check", "lint", "build", "test", "| command | kind | status |", "not in `review.checks`"})
+	requireAll(t, doc, []string{
+		"type check", "lint", "build", "test",
+		"| command | kind | status |",
+		"not in `review.checks`",
+		"Read only, and run none.",
+		"Never guess a command",
+		"An accepted `new` command is written in the Write step",
+		"lists its checks; it is never `full: true`",
+		"the project's install check, first",
+	})
 	propose := strings.Index(doc, "## Propose")
 	accept := strings.Index(doc, "## Accept")
 	table := strings.Index(doc, "| command | kind | status |")

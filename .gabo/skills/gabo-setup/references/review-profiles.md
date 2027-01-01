@@ -21,6 +21,7 @@ Show the tables and write nothing:
 - A profile that runs every check of `review.checks` is `full: true`; its row reads `full` and its status is `configured`.
 - Each profile names a rubric from `code`, `design`, `e2e` or `docs`.
 - Ask about any path you are unsure of, one question at a time.
+
 Show the project's own commands in a second table, one row per command, and write nothing either:
 
 | command | kind | status |
@@ -38,3 +39,5 @@ Ask the owner once: accept all, drop some profiles or checks, or decline. Wait f
 ## Write
 
 Only after the owner accepts, write each accepted profile in turn with `gabo reviewer profiles add <name> --paths <glob> --rubric <rubric> --check <command>` (one `--check` per command), or with `--full` for a full profile. This is the one gabo command this step may run. Read the config back: a profile that does not show up is reported as unverified. Then rerun `gabo check` once for all the writes.
+
+A profile that gets a new command lists its checks; it is never `full: true`, because `gabo reviewer profiles add` refuses both. Such a profile also carries the project's install check, first.
