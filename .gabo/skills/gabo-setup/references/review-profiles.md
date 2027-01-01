@@ -6,10 +6,11 @@ Load this when the project config has no `review.profiles`: `gabo check` then pr
 
 1. Read the project config: `review.checks` and whether `review.profiles` is set. An empty list counts as not set.
 2. Read the project's paths with `git ls-files` (read-only). Group them by top-level folder into areas, and keep each profile's paths as the glob patterns the project already uses.
+3. Read the project's own commands: its type check, lint, build and test commands. Take each one from the file that states it (a `scripts` entry of `package.json`, a `Makefile` target, or a command the project's docs give). Read only, and run none. Never guess a command; ask about one you are unsure of.
 
 ## Propose
 
-Show one table and write nothing:
+Show the tables and write nothing:
 
 | profile | paths | check | status |
 |---|---|---|---|
@@ -20,10 +21,19 @@ Show one table and write nothing:
 - A profile that runs every check of `review.checks` is `full: true`; its row reads `full` and its status is `configured`.
 - Each profile names a rubric from `code`, `design`, `e2e` or `docs`.
 - Ask about any path you are unsure of, one question at a time.
+Show the project's own commands in a second table, one row per command, and write nothing either:
+
+| command | kind | status |
+|---|---|---|
+| `bun run lint` | lint | new |
+| `go -C apps/cli test ./...` | test | configured |
+
+- `kind`: `type check`, `lint`, `build` or `test`.
+- `configured` or `new` follows the profile table: a command that is not in `review.checks` is `new`, and the owner sees it before accepting.
 
 ## Accept
 
-Ask the owner once: accept all, drop some profiles or checks, or decline. Wait for the answer. A dropped profile or check is not written. A declined proposal writes nothing: `gabo.yaml` stays byte-identical, and the warning stays until a later run. Report `review profiles: declined`.
+Ask the owner once: accept all, drop some profiles or checks, or decline. Wait for the answer. A dropped profile or check is not written. An accepted `new` command is written in the Write step, as a `--check` of the profile whose paths it runs on. A declined proposal writes nothing: `gabo.yaml` stays byte-identical, and the warning stays until a later run. Report `review profiles: declined`.
 
 ## Write
 
