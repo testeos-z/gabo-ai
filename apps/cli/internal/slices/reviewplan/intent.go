@@ -119,7 +119,7 @@ func (r Reader) ReadIntent(base, head, intent string) (IntentResult, error) {
 
 // intentRowOf judges one scripted row: it runs when a configured entry with its
 // words exists (and, for a script, its file is at the base). A script with no
-// file at the base is missing, unless it is a close script marked new. Any
+// file at the base is missing, unless it is a named close script marked new. Any
 // other row that no entry runs is not configured.
 func intentRowOf(row map[string]string, checks []string, profiles []config.Profile, scriptPresent func(string) bool) IntentRow {
 	check, script, isNew := checkCell(row["check"])
@@ -129,11 +129,12 @@ func intentRowOf(row map[string]string, checks []string, profiles []config.Profi
 		entry = config.CheckEntry{Script: &check}
 	}
 	runs := runsBy(entry, checks, profiles)
-	exists := script && config.ValidScriptName(entry.ScriptName()) && scriptPresent(entry.ScriptName())
+	named := script && config.ValidScriptName(entry.ScriptName())
+	exists := named && scriptPresent(entry.ScriptName())
 	switch {
 	case runs != "" && (!script || exists):
 		out.Status, out.Runs = StatusRuns, runs
-	case script && isNew && out.When == "close":
+	case named && isNew && out.When == "close":
 		out.Status, out.Runs = StatusNew, runs
 	case script && !exists:
 		out.Status, out.Runs = StatusMissingScript, runs
