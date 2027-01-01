@@ -42,6 +42,8 @@ type Files interface {
 // Settings gives the use case the reading place and whether this session is remote.
 type Settings interface {
 	Reading(ctx context.Context) (Reading, error)
+	// Name is the name an approval carries: the alias of the user file, else the git user name.
+	Name(ctx context.Context) (string, error)
 	// Remote reports a session on another machine, where no page can be reached.
 	Remote() bool
 }
@@ -50,8 +52,12 @@ type Settings interface {
 type Pages interface {
 	// Serve starts a page of document; lifetime zero is the default of 12 hours.
 	Serve(page Page, document string, lifetime time.Duration) (Server, error)
-	// CloseDocument ends the live pages of document and returns how many it ended.
+	// CloseDocument ends the live pages and the chat records of document and returns how many pages it ended.
 	CloseDocument(document string) (int, error)
+	// OpenVersions lists the versions of document that are open now: a live page or a chat record.
+	OpenVersions(document string) ([]Version, error)
+	// RecordChat keeps a document given to the chat open at this version, for 12 hours or until closed.
+	RecordChat(document string, version Version) error
 }
 
 // Server is one page that is being served.

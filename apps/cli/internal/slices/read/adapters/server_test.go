@@ -154,8 +154,8 @@ func checkHeaders(t *testing.T, label string, h http.Header) {
 	if h.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("%s: X-Content-Type-Options is %q; want nosniff", label, h.Get("X-Content-Type-Options"))
 	}
-	if h.Get("Referrer-Policy") != "no-referrer" {
-		t.Errorf("%s: Referrer-Policy is %q; want no-referrer", label, h.Get("Referrer-Policy"))
+	if h.Get("Referrer-Policy") != "same-origin" {
+		t.Errorf("%s: Referrer-Policy is %q; want same-origin (a no-referrer POST would carry Origin: null)", label, h.Get("Referrer-Policy"))
 	}
 }
 

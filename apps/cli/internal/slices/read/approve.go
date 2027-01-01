@@ -7,8 +7,12 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"sync"
 	"time"
 )
+
+// approveMu serializes the approvals of this process: two answers at once write one row.
+var approveMu sync.Mutex
 
 // Channel is how the person gave the approval.
 type Channel string
@@ -75,6 +79,16 @@ func WaitsForApproval(status string) bool {
 	return ok && (rest == "" || rest[0] == ':' || rest[0] == ' ' || rest[0] == '(')
 }
 
+// PartlyAccepted reports a Draft status that names a partial acceptance, whatever its wording (intent 0049 S18).
+// The page refuses it; only the chat accepts what is left.
+func PartlyAccepted(status string) bool {
+	if !WaitsForApproval(status) {
+		return false
+	}
+	lower := strings.ToLower(status)
+	return strings.Contains(lower, "partly") || strings.Contains(lower, "partial") || strings.Contains(lower, "in part")
+}
+
 // isPartial reports a spec accepted only in part, written "Draft (partly accepted: <what is left>)".
 // The page has no button for it; the chat accepts what is left.
 func isPartial(status string) bool {
@@ -86,6 +100,8 @@ func isPartial(status string) bool {
 // only checked, so it must still be the version that was read. Every document is
 // checked before any is written. Nothing is committed, pushed or merged.
 func Approve(store DocumentStore, req ApproveRequest) ([]ApprovedFile, error) {
+	approveMu.Lock()
+	defer approveMu.Unlock()
 	if err := checkRequest(req); err != nil {
 		return nil, err
 	}
@@ -116,10 +132,30 @@ func Approve(store DocumentStore, req ApproveRequest) ([]ApprovedFile, error) {
 		}
 		items[i].text = text
 	}
+	// proofsStill re-reads each document that is only checked: a proof document changed since it was
+	// read refuses the plan right before the plan is saved.
+	proofsStill := func() error {
+		for _, o := range req.Documents {
+			if path.Base(o.Path) != "proof.md" {
+				continue
+			}
+			doc, err := store.Load(o.Path)
+			if err != nil {
+				return fmt.Errorf("%s: %w", o.Path, err)
+			}
+			if VersionOf(doc.Text) != o.Version {
+				return fmt.Errorf("%s: %w", o.Path, ErrChanged)
+			}
+		}
+		return nil
+	}
 	var written []ApprovedFile
 	for _, it := range items {
 		if !it.write {
 			continue
+		}
+		if err := proofsStill(); err != nil {
+			return written, err
 		}
 		if err := store.Save(it.doc.Path, VersionOf(it.doc.Text), it.text); err != nil {
 			return written, fmt.Errorf("%s: %w", it.doc.Path, err)
@@ -192,7 +228,7 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 	if strings.HasPrefix(value, partialPrefix) && !isPartial(value) {
 		return "", fmt.Errorf("status %q is not a partly accepted form: %w", value, ErrNotWaiting)
 	}
-	if isPartial(value) && req.Channel == ChannelPage {
+	if req.Channel == ChannelPage && PartlyAccepted(value) {
 		return "", fmt.Errorf("accepted only in part: the rest is accepted in the chat: %w", ErrNotWaiting)
 	}
 	sepAt, end, err := acceptanceTable(lines, fenced)

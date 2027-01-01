@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -11,6 +12,9 @@ import (
 
 // ErrRefused is returned for a file that gabo read does not open.
 var ErrRefused = errors.New("gabo read refuses this file")
+
+// ErrNotOpen is an approval of a document that the person has not opened at this version.
+var ErrNotOpen = errors.New("document is not open at this version")
 
 var documentNames = map[string]bool{"intent.md": true, "spec.md": true, "plan.md": true, "proof.md": true}
 
@@ -39,27 +43,36 @@ func refuse(path, reason string) error {
 	return fmt.Errorf("%w: %s: %s", ErrRefused, path, reason)
 }
 
-// StatusOf is the approval state the page shows. A spec or a plan waits until its status
-// row says Accepted; an intent and a proof document have no approval of their own.
+// StatusOf is the approval state the page shows (intent 0049 S18). Only a spec or a plan can be
+// approved, and the button is the one criterion of WaitsForApproval: a status that waits and names
+// no partial acceptance. A document without a status row has no button.
 func StatusOf(name, text string) Status {
 	if name != "spec.md" && name != "plan.md" {
 		return StatusReadOnly
 	}
-	if statusRowAccepted(text) {
+	value, ok := statusValue(text)
+	switch {
+	case !ok:
+		return StatusReadOnly
+	case strings.HasPrefix(value, acceptedWord):
 		return StatusAccepted
+	case PartlyAccepted(value):
+		return StatusPartial
+	case WaitsForApproval(value):
+		return StatusWaiting
 	}
-	return StatusWaiting
+	return StatusReadOnly
 }
 
-// statusRowAccepted reports whether the first table row whose cell is "status" says Accepted.
-func statusRowAccepted(text string) bool {
+// statusValue is the value of the first row whose first cell is "status".
+func statusValue(text string) (string, bool) {
 	for _, line := range strings.Split(text, "\n") {
 		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
 		if len(cells) >= 2 && strings.EqualFold(strings.TrimSpace(cells[0]), "status") {
-			return strings.HasPrefix(strings.TrimSpace(cells[1]), "Accepted")
+			return strings.TrimSpace(cells[1]), true
 		}
 	}
-	return false
+	return "", false
 }
 
 // TranslationFile is one --translation of a request: a language tag and the file of its text.
@@ -87,12 +100,23 @@ type Opened struct {
 	Server Server
 }
 
-// UseCase is gabo read: it opens one document or ends its pages (TRD 9.4, intent 0049 S16 to S19).
+// Approved is one approval that was written: the files, the name and date it carries, and its channel.
+type Approved struct {
+	Files   []ApprovedFile
+	Name    string
+	Date    string
+	Channel Channel
+}
+
+// UseCase is gabo read: it opens one document, approves it or ends its pages (TRD 9.4, intent 0049 S16 to S19).
 type UseCase struct {
 	Files    Files
 	Settings Settings
 	Pages    Pages
 	Opener   Opener
+	// Store writes the approvals; Now gives the date of an approval (nil is the system clock).
+	Store DocumentStore
+	Now   func() time.Time
 }
 
 // Open serves one document and opens it in the chosen place, or gives it to the chat.
@@ -112,9 +136,9 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 	}
 	switch {
 	case req.Chat || reading.Place == "chat":
-		return chatOpened(reading.Place, text, req, ""), nil
+		return u.chatOpened(doc, text, reading.Place, req, ""), nil
 	case u.Settings.Remote():
-		return chatOpened(reading.Place, text, req, "this session is remote: no page is opened, the document goes to the chat"), nil
+		return u.chatOpened(doc, text, reading.Place, req, "this session is remote: no page is opened, the document goes to the chat"), nil
 	}
 
 	translations, err := u.translations(req.Translations)
@@ -122,6 +146,7 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 		return Opened{}, err
 	}
 	page := NewPage(doc.Relative, text, translations, StatusOf(doc.Name, text))
+	page.Approval, page.ApprovalNote = u.approvalOf(ctx, doc, text, page.Status)
 	out := Opened{Place: reading.Place}
 	for _, r := range page.Refused {
 		out.Notes = append(out.Notes, fmt.Sprintf("translation %s is not offered: %s", r.Tag, r.Reason))
@@ -146,10 +171,14 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 	return out, nil
 }
 
-// chatOpened gives the document to the chat. The page options have no page to act on here, so
+// chatOpened gives the document to the chat and keeps its version open there, so that
+// gabo read --approve can answer for it. The page options have no page to act on here, so
 // each one is named in a note rather than dropped without a word.
-func chatOpened(place, text string, req Request, reason string) Opened {
+func (u UseCase) chatOpened(doc IntentDocument, text, place string, req Request, reason string) Opened {
 	out := Opened{Place: place, Chat: text}
+	if err := u.Pages.RecordChat(doc.Path, VersionOf(text)); err != nil {
+		out.Notes = append(out.Notes, "the chat could not keep the document open for an approval: "+err.Error())
+	}
 	if reason != "" {
 		out.Notes = append(out.Notes, reason)
 	}
@@ -162,21 +191,150 @@ func chatOpened(place, text string, req Request, reason string) Opened {
 	return out
 }
 
+// approvalOf gives a page its approval button when the document waits for the person's approval
+// (intent 0049 S18): a spec, or a plan whose proof document is open at its version. Otherwise it
+// gives the reason, for the person.
+func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, text string, status Status) (*PageApproval, string) {
+	switch status {
+	case StatusReadOnly, StatusAccepted:
+		return nil, ""
+	case StatusPartial:
+		return nil, "Accepted in part: the rest is accepted in the chat."
+	}
+	if doc.Name == "plan.md" && u.proofOpen(doc) != nil {
+		return nil, "Open the proof document too, then approve: ask gabo to open it."
+	}
+	name, err := u.Settings.Name(ctx)
+	if err != nil || strings.TrimSpace(name) == "" {
+		return nil, "No name to approve with: set alias in your user file, or git config user.name."
+	}
+	return &PageApproval{Name: name, Approve: func(v Version) (Approved, error) {
+		return u.approve(context.Background(), doc, v, ChannelPage)
+	}}, ""
+}
+
+// ApproveChat is the chat answer of gabo read --approve (intent 0049 S18): it writes the approval of
+// a document that is open in the chat at the version on disk, with the channel chat.
+func (u UseCase) ApproveChat(ctx context.Context, file string) (Approved, error) {
+	doc, err := u.document(ctx, file)
+	if err != nil {
+		return Approved{}, err
+	}
+	raw, err := u.Files.ReadFile(doc.Path)
+	if err != nil {
+		return Approved{}, err
+	}
+	approved, err := u.approve(ctx, doc, VersionOf(string(raw)), ChannelChat)
+	if err != nil {
+		return Approved{}, err
+	}
+	// An approval ends the document's open copies, as it ends a page. A record that cannot be removed
+	// expires after 12 hours, so the error does not undo the approval that was written.
+	_, _ = u.Pages.CloseDocument(doc.Path)
+	return approved, nil
+}
+
+// approve writes the approval of a document as the person read it: the version is the one shown.
+func (u UseCase) approve(ctx context.Context, doc IntentDocument, version Version, channel Channel) (Approved, error) {
+	if u.Store == nil {
+		return Approved{}, errors.New("gabo read has no document store for approvals")
+	}
+	name, err := u.Settings.Name(ctx)
+	if err != nil {
+		return Approved{}, err
+	}
+	if strings.TrimSpace(name) == "" {
+		return Approved{}, fmt.Errorf("%w: no name to approve with", ErrRequest)
+	}
+	docs, err := u.approvalDocuments(doc, version)
+	if err != nil {
+		return Approved{}, err
+	}
+	date := u.now().UTC().Format("2006-01-02")
+	files, err := Approve(u.Store, ApproveRequest{Documents: docs, Name: name, Date: date, Channel: channel})
+	if err != nil {
+		return Approved{}, err
+	}
+	return Approved{Files: files, Name: name, Date: date, Channel: channel}, nil
+}
+
+// approvalDocuments lists what one approval writes: a spec alone, or a plan with its proof document,
+// which must be open too at the version on disk. Each document must be open at the version read.
+func (u UseCase) approvalDocuments(doc IntentDocument, version Version) ([]OpenedVersion, error) {
+	if err := u.openAt(doc.Path, version); err != nil {
+		return nil, err
+	}
+	switch doc.Name {
+	case "spec.md":
+		return []OpenedVersion{{Path: doc.Relative, Version: version}}, nil
+	case "plan.md":
+		proof := filepath.Join(filepath.Dir(doc.Path), "proof.md")
+		raw, err := u.Files.ReadFile(proof)
+		if err != nil {
+			return nil, fmt.Errorf("proof document: %w", err)
+		}
+		proofVersion := VersionOf(string(raw))
+		if err := u.openAt(proof, proofVersion); err != nil {
+			return nil, fmt.Errorf("proof document: %w", err)
+		}
+		return []OpenedVersion{
+			{Path: doc.Relative, Version: version},
+			{Path: path.Join(path.Dir(doc.Relative), "proof.md"), Version: proofVersion},
+		}, nil
+	}
+	return nil, ErrNotWaiting
+}
+
+// proofOpen reports whether the proof document of a plan is open at the version on disk.
+func (u UseCase) proofOpen(doc IntentDocument) error {
+	proof := filepath.Join(filepath.Dir(doc.Path), "proof.md")
+	raw, err := u.Files.ReadFile(proof)
+	if err != nil {
+		return err
+	}
+	return u.openAt(proof, VersionOf(string(raw)))
+}
+
+// openAt checks that a document is open at this version, as a live page or a chat record. A
+// document that is open only at another version has changed since the person opened it.
+func (u UseCase) openAt(document string, version Version) error {
+	open, err := u.Pages.OpenVersions(document)
+	if err != nil {
+		return err
+	}
+	if len(open) == 0 {
+		return ErrNotOpen
+	}
+	for _, v := range open {
+		if v == version {
+			return nil
+		}
+	}
+	return ErrChanged
+}
+
+func (u UseCase) now() time.Time {
+	if u.Now != nil {
+		return u.Now()
+	}
+	return time.Now()
+}
+
 // Close ends the live pages of one document and returns how many it ended.
-func (u UseCase) Close(ctx context.Context, path string) (int, error) {
-	doc, err := u.document(ctx, path)
+func (u UseCase) Close(ctx context.Context, file string) (int, error) {
+	doc, err := u.document(ctx, file)
 	if err != nil {
 		return 0, err
 	}
 	return u.Pages.CloseDocument(doc.Path)
 }
 
-func (u UseCase) document(ctx context.Context, path string) (IntentDocument, error) {
+func (u UseCase) document(ctx context.Context, file string) (IntentDocument, error) {
 	root, err := u.Files.Root(ctx)
 	if err != nil {
 		return IntentDocument{}, err
 	}
-	real, err := u.Files.Resolve(path)
+	real, err := u.Files.Resolve(file)
 	if err != nil {
 		return IntentDocument{}, err
 	}

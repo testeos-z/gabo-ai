@@ -20,6 +20,8 @@ type Pages struct {
 	ScratchRoot string
 	// Clock gives the lifetime timers; nil is the system clock.
 	Clock Clock
+	// Now gives the time of the chat records; nil is the system clock.
+	Now func() time.Time
 }
 
 // Serve starts a page of document. A zero lifetime is the default of 12 hours.
@@ -34,6 +36,9 @@ func (p Pages) Serve(page read.Page, document string, lifetime time.Duration) (r
 // CloseDocument asks every live page of document to close and waits until each has removed
 // its run folder. A run whose page no longer answers is left to CleanStaleRuns.
 func (p Pages) CloseDocument(document string) (int, error) {
+	if err := p.forgetChat(document); err != nil {
+		return 0, err
+	}
 	entries, err := os.ReadDir(p.ScratchRoot)
 	if os.IsNotExist(err) {
 		return 0, nil
@@ -69,8 +74,9 @@ func (s *Server) requestClose() {
 }
 
 type runInfo struct {
-	Document string `json:"document"`
-	URL      string `json:"url"`
+	Document string       `json:"document"`
+	URL      string       `json:"url"`
+	Version  read.Version `json:"version"`
 }
 
 func writeRunInfo(dir string, info runInfo) error {
