@@ -1140,8 +1140,8 @@ mkdir -p "$work/f8dirty"
 jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8dirty/plan.json"
 scenario f8dirty DIRTY_CHECK='go -C apps/cli vet' >/dev/null
 expect_eq 1 "$(record_calls f8dirty | wc -l)" "S14: only the check that left the merge worktree as it found it is recorded"
-check "S14: the check that changed the worktree is not recorded" bash -c "! record_calls f8dirty | grep -qF -- '--entry go -C apps/cli vet'"
-check "S14: the check after a changed worktree is not recorded" bash -c "! record_calls f8dirty | grep -qF -- '--entry go -C apps/cli test'"
+check "S14: the check that changed the worktree is not recorded" bash -c "! grep '^gabo-call reviewer record ' '$work/f8dirty/calls.log' | grep -qF -- '--entry go -C apps/cli vet'"
+check "S14: the check after a changed worktree is not recorded" bash -c "! grep '^gabo-call reviewer record ' '$work/f8dirty/calls.log' | grep -qF -- '--entry go -C apps/cli test'"
 
 
 # A script check records its kind, entry and the content of the base copy that ran.
