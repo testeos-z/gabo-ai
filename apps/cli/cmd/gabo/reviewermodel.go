@@ -1,13 +1,19 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/checkrecord"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/reviewerchecks"
@@ -22,7 +28,7 @@ import (
 // reviewerModelCommand wires `gabo reviewer model` (issue #1443). The reviewer's
 // model is REVIEWER_OPENCODE_MODEL in its private reviewer.env; when that is unset
 // the owner's OpenCode default model is used (its "model" setting only).
-func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getwd func() (string, error)) *cobra.Command {
+func reviewerModelCommand(runner kernel.Runner, version string, getenv func(string) string, getwd func() (string, error)) *cobra.Command {
 	env := adapters.EnvFile{Locate: func() (string, error) { return reviewerEnvPath(getenv) }}
 	owner := adapters.OwnerDefault{Dir: func() (string, error) { return configHome(getenv) }}
 	binary := getenv("REVIEWER_OPENCODE")
@@ -57,6 +63,7 @@ func reviewerModelCommand(runner kernel.Runner, getenv func(string) string, getw
 			return adapters.ReviewerScriptPath(getenv, adapters.FileExists)
 		},
 	})))
+	group.AddCommand(reviewerRecordCommand(runner, version, getenv, getwd))
 	return group
 }
 
@@ -126,4 +133,122 @@ func configHome(getenv func(string) string) (string, error) {
 		return "", errors.New("config dir: set XDG_CONFIG_HOME or HOME to an absolute path")
 	}
 	return filepath.Join(home, ".config"), nil
+}
+
+// fullSHA is a full commit SHA; a record takes no other reference, so no option reaches git.
+var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// reviewerRecordCommand wires `gabo reviewer record` (intent 0049 S14, D6, TRD 9.2). The review
+// script calls it once for each check that ran on the merge result. The record goes to the state
+// folder of the user, as reviewer; the review never reads it, so a missing or failed record changes
+// no verdict, comment or exit code.
+func reviewerRecordCommand(runner kernel.Runner, version string, getenv func(string) string, getwd func() (string, error)) *cobra.Command {
+	var in recordInput
+	cmd := &cobra.Command{
+		Use:   "record",
+		Short: "keep the record of one review check that ran on a merge result",
+		Long: "Keep the record of one review check that ran on a merge result, in the state folder of the user. " +
+			"Its identity is the commit tree, the command, the content of its script, this machine, this gabo " +
+			"version and the review.check_env names that are set. The values of those names are removed from " +
+			"the output kept. Only the review script calls it.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			wd, err := getwd()
+			if err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			return recordCheck(ctx, runner, version, getenv, wd, in)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&in.Commit, "commit", "", "full SHA of the merge commit the check ran on")
+	f.StringVar(&in.Kind, "kind", "", "command or script")
+	f.StringVar(&in.Entry, "entry", "", "the review.checks command, or the script of the review plan with its arguments")
+	f.StringVar(&in.Script, "script", "", "the base copy of the script that ran, required with --kind script")
+	f.IntVar(&in.Exit, "exit", 0, "the exit code of the check")
+	f.IntVar(&in.Seconds, "seconds", 0, "the seconds the check ran")
+	f.StringVar(&in.Output, "output", "", "file that holds the output of the check")
+	f.StringArrayVar(&in.Env, "env", nil, "a review.check_env name passed to the check; its value is never stored")
+	for _, name := range []string{"commit", "kind", "entry", "output"} {
+		_ = cmd.MarkFlagRequired(name)
+	}
+	return cmd
+}
+
+// recordInput is what the flags of `gabo reviewer record` carry.
+type recordInput struct {
+	Commit, Kind, Entry, Script, Output string
+	Exit, Seconds                       int
+	Env                                 []string
+}
+
+// recordCheck writes the record of one check. A commit that is not a full SHA, a kind other than
+// command or script, a commit without a tree and an unreadable record are errors, and then nothing
+// is written.
+func recordCheck(ctx context.Context, runner kernel.Runner, version string, getenv func(string) string, wd string, in recordInput) error {
+	if !fullSHA.MatchString(in.Commit) {
+		return fmt.Errorf("--commit %q is not a full SHA", in.Commit)
+	}
+	store, err := checkrecord.Default(getenv)
+	if err != nil {
+		return err
+	}
+	id := checkrecord.Identity{Machine: checkrecord.Machine(), GaboVersion: version, Env: checkrecord.SetNames(in.Env, getenv)}
+	switch in.Kind {
+	case "command":
+		id.Command = in.Entry
+	case "script":
+		if in.Script == "" {
+			return errors.New("--kind script needs --script")
+		}
+		body, err := os.ReadFile(in.Script)
+		if err != nil {
+			return err
+		}
+		id.Command = "script " + in.Entry
+		id.ScriptHash = checkrecord.ContentHash(body)
+	default:
+		return fmt.Errorf("--kind %q is neither command nor script", in.Kind)
+	}
+	id.Command = strings.Join(strings.Fields(id.Command), " ")
+	if id.Tree, err = commitTree(ctx, runner, wd, in.Commit); err != nil {
+		return err
+	}
+	output, err := os.ReadFile(in.Output)
+	if err != nil {
+		return err
+	}
+	var secrets []string
+	for _, name := range id.Env {
+		secrets = append(secrets, getenv(name))
+	}
+	// Redacted, then bounded as a coder's check output is, so a reused result reads the same.
+	kept := boundCheckOutput([]byte(checkrecord.Redact(string(output), secrets)))
+	return store.Put(checkrecord.Record{
+		Identity: id,
+		Commit:   in.Commit,
+		By:       "reviewer",
+		Exit:     in.Exit,
+		Output:   kept,
+		Seconds:  in.Seconds,
+		At:       time.Now().UTC().Truncate(time.Second),
+	})
+}
+
+// commitTree is the full SHA of the tree of a commit: a record keys its result by the content the
+// check saw, not by the commit that holds it.
+func commitTree(ctx context.Context, runner kernel.Runner, wd, commit string) (string, error) {
+	res, err := runner.Run(ctx, kernel.Command{Name: "git", Args: []string{"rev-parse", "--verify", "--quiet", commit + "^{tree}"}, Dir: wd})
+	if err != nil {
+		return "", err
+	}
+	tree := strings.TrimSpace(string(res.Stdout))
+	if res.ExitCode != 0 || !fullSHA.MatchString(tree) {
+		return "", fmt.Errorf("commit %s has no tree in %s", commit, wd)
+	}
+	return tree, nil
 }

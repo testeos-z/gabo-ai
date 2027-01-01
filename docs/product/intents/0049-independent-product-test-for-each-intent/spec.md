@@ -221,7 +221,7 @@ flowchart TD
 
 | component | level | states | stories | used by |
 |---|---|---|---|---|
-| Button: Approve, Cancel, Open again, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
+| Button: Approve, Cancel, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
 | Status badge: Waiting for approval, Accepted, Read only, Changed: open again, Closed | atom | default | to add with the code (T14) | Reading page |
 | Translation banner | atom | default | to add with the code (T14) | Document view |
 | Language list: the original and the offered translations, each named in its own language | molecule | default, hover, focus, disabled (while a translation loads), empty (only the original is offered; a notice gives the reason) | to add with the code (T14) | Reading page |
@@ -234,11 +234,11 @@ flowchart TD
 The chat surface has no components: it uses the wording of the messages table.
 
 **Keyboard order.** The page can be used only with the keyboard: every action is possible with the keyboard alone.
-1. Language list: the arrow keys move between the languages and apply the choice at once; Tab leaves the group.
+1. Language list: a list of links, each language a Tab stop; choosing one opens it. The page runs no script, so the keys are those of links.
 2. Notices and the translation banner: read by a screen reader when they appear; they are not focus stops.
 3. Document view: one focus stop; the arrow keys and Page Down scroll it.
 4. Approval panel: Approve, which is absent when no document waits and disabled for a plan until its proof document is opened too. Enter opens the dialog.
-5. Approval dialog: focus starts on Cancel. Tab goes to Approve, and focus stays inside the dialog until it closes. Escape closes it without approving and returns focus to Approve.
+5. Approval dialog: a page of its own, with no script. Focus starts on Cancel, and Tab moves to Approve. Cancel goes back to the document and writes nothing.
 6. Close page: the last stop.
 
 **Confirmation of the approval.** The dialog title is "Approve this document?". Its first line is "You approve as {name}". {name} is the `alias` in the person's user file, or else their git name; the dialog does not ask for it and does not change it. Then: "You approve the English original of {document} as it is now. Today's date and the channel `page` are written in its approval table: section 7 for a spec, the plan's own table for a plan. Nothing is committed, pushed or merged." On the plan it adds: "The approval covers the plan and its proof document, and both must be opened first." The buttons are "Approve" and "Cancel". Focus starts on Cancel, and nothing is approved by default.
@@ -252,7 +252,7 @@ The chat surface has no components: it uses the wording of the messages table.
 **Accessibility.**
 - Contrast: body text at least 4.5:1 against its background; control borders, the focus ring and status badges at least 3:1.
 - Labels: every control has a visible text label. A status is written in words, never only as a colour or an icon.
-- Keyboard: every control is reached with Tab and shows a visible focus ring. The dialog is the only place where focus stays held until it closes.
+- Keyboard: every control is reached with Tab and shows a visible focus ring. The confirmation is a page of its own: Tab moves between Cancel and Approve, and nothing else is on it.
 
 **States of S17 to S19 on the page.** Failures before a page exists (a place that fails, an owner who is absent) are shown in the chat: the page has no state for them.
 
@@ -267,7 +267,7 @@ The chat surface has no components: it uses the wording of the messages table.
 | S18 | button only for a document that waits | Approval panel; absent for intents and accepted specs, whose status reads Read only |
 | S18 | plan whose proof document is not opened too | Approval panel, disabled, with "Open the proof document too, then approve: ask gabo to open it" |
 | S18 | approval recorded | Status badge Accepted; focus moves to it; the page then shows the ended state |
-| S18 | file changed after opening | Notice in the approval panel, with Open again |
+| S18 | file changed after opening | Notice in the approval panel, with the request to ask gabo to open it again |
 | S18 | request from another site or without the random address | Refused response, with no document content |
 | S18 | explicit yes or unclear answer in the chat | Chat surface (no page element) |
 | S19 | place failed: reason and link | Chat |
@@ -280,7 +280,7 @@ The chat surface has no components: it uses the wording of the messages table.
 
 | case | what happened | why | what to do next |
 |---|---|---|---|
-| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Press Open again: gabo opens the current text. |
+| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Ask gabo to open it again: gabo opens the current text. |
 | an answer that is not a yes | "Not approved yet. Your answer is not a clear yes." | An approval needs an explicit yes, and nothing was written. | Answer yes or no. gabo asks again. |
 | a plan before its proof document | "Approval is not open yet for this plan." | The plan is approved together with its proof document, and that one was not opened. | "Open the proof document too, then approve: ask gabo to open it." |
 | a language not offered | "French is not offered for this document." | Its translation lacks a row or an id of the original, so it may not match. | Read the English original, or ask gabo to translate it again. |
@@ -335,7 +335,7 @@ The proposals of questions 1, 2, 3, 5 and 6 were accepted by the owner on 2026-1
 | 4 | Do the coder's tests count as the independent test? | answered by the owner 2026-12-31 (L5): "el coder se ocupa de que los tests tengan sentido dentro del contexto de ese solo cambio. Luego Gabo se asegura de que ese intent completo tenga lógica en todo el contexto del proyecto". They are valid at level 1 and neither count nor compete at level 2 (S1). |
 | 5 | How far does the approval of the third agent reach? | accepted by the owner 2026-12-31. **Proposed (auto)**: it covers rows added after the plan was approved, done by an agent or with a script already merged. A new script, and the first `tests.md`, still wait for a person. Reason: scripts run inside the reviewer, and L2 does not mention that guard; an `agent` row can prove the behavior meanwhile. Tradeoff: narrower than L2 could be read. |
 | 6 | Where are screenshots kept so that they open from the summary? | accepted by the owner 2026-12-31; the plan applies it. **Proposed (auto)**: the text seen always goes in the summary; a screenshot is attached only when the repository host's adapter can do it. Reason: it adds no storage service. Tradeoff: some projects will not see the image. |
-| 7 | Which product card holds this change? | carried to the owner: not opened yet. |
+| 7 | Which product card holds this change? | Answered: #1454 Test reviewer, as intent 0048. |
 | 8 | One name for the document: `tests.md` or `proof.md`? | accepted by the owner 2026-12-31 (second row of section 7). Accepted 0048 says `tests.md`, and so does this spec; L7 and [#1605](https://github.com/testeos-z/gabo-ai/issues/1605) say `proof.md`. **Proposed (auto)**: one document, named `proof.md`, with the columns and checks of 0048 as amended here. Change the name in 0048 in its own plan change, before any of it is built. Reason: it is the owner's latest name, and no code uses the other. Tradeoff: one more amendment to 0048, and #1605 has not decided yet if the document belongs in gabo. |
 | 9 | Does the owner accept the details of S14 and S15 that he was not told? | accepted by the owner 2026-12-31 (second row of section 7). **Proposed (auto)**: accept them as written in S14, S15, D6 and D7. Reason: without them the two rules cannot be checked. Tradeoff: the 24 hours, the 25 % and the 20 seconds may need a change after the first wave. |
 | 10 | How do the skill evals named in section 1 run? | accepted by the owner 2026-12-31 (second row of section 7); plan task T4. Today `gabo-eval-runner` validates the cases in `evals/skills/` but does not run them; it runs only the tasks in `evals/`. **Proposed (auto)**: a first task gives it a way to run one skill case. Reason: S2 to S4, S6, S8, S9, S11 and S12 are verified with them. Tradeoff: one more task before those. |

@@ -165,6 +165,8 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # auth.json, which OpenCode v2 never writes), and for the owner's OpenCode default model and login database (#1442: resolve_opencode_model).
 # Intent 0046 T8 (S6, S7, S18): the review plan section, the rubric names and the
 # no-execution paragraph are the deliberate change of review-head.sh; the digest moves with it.
+# It moved for #1618 (intent 0049 T8, S14): each check that ran leaves a record through
+# gabo reviewer record, which never changes the verdict, the comment or the exit code.
 # It moved for #1515: a full list keeps the matched profiles' checks (S4), and a
 # project without review.profiles gets no review plan section (S14); the plan also
 # gets the PR body for its worker profile line, shown in the plan section (S7).
@@ -173,7 +175,7 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # final comment shows the unrecognized output as untrusted text, and each
 # attempt's engine log is kept beside review.log.
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '56557437f1076d4fa5a6814a427850f3c95af0cdf64151b7c19d20d979f2e09c  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo 'f69c325d58e803bfa009490ed5482cf3bd35ec22782a4c227c08c33e187a8b99  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

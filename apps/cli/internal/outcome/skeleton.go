@@ -23,6 +23,8 @@ type Check struct {
 	Command string `json:"command"`
 	Exit    int    `json:"exit"`
 	Output  string `json:"output"`
+	// Reused is set when the result was proven on this commit and not run again (S14).
+	Reused *Reuse `json:"reused,omitempty"`
 }
 
 // IssueReader reads the task issue: its title and body.

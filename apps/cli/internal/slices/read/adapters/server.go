@@ -1,6 +1,7 @@
-package read
+package adapters
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -16,6 +17,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read"
 )
 
 // Lifetime is how long a page answers when nothing closes it first.
@@ -36,13 +39,15 @@ type Options struct {
 	ScratchRoot string
 	// Clock gives the lifetime timer; nil is the system clock.
 	Clock Clock
-	// Lifetime is how long the page answers; zero is 12 hours.
+	// Lifetime is how long the page answers; zero is 12 hours, and a longer one is capped.
 	Lifetime time.Duration
+	// Document is the real path of the document the page shows; CloseDocument finds the page by it.
+	Document string
 }
 
 // Server serves one reading page on this machine only.
 type Server struct {
-	page      Page
+	page      read.Page
 	listener  net.Listener
 	httpSrv   *http.Server
 	dir       string
@@ -51,6 +56,7 @@ type Server struct {
 	path      string            // "/<token>/", the only address that serves the page
 	copies    map[string]string // translation tag -> copy file name in dir
 	done      chan struct{}
+	closeReq  chan struct{} // a POST to the close address asks for a close
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -58,16 +64,17 @@ type Server struct {
 // Serve starts the page on 127.0.0.1 at a random port, under a random address.
 // It writes the translations as temporary copies in its own run directory and
 // closes after the lifetime, or when Close is called.
-func Serve(page Page, opts Options) (*Server, error) {
-	if opts.ScratchRoot == "" {
-		return nil, errors.New("read: no scratch directory for the page")
+func Serve(page read.Page, opts Options) (*Server, error) {
+	if !filepath.IsAbs(opts.ScratchRoot) {
+		return nil, errors.New("read: the scratch folder of the page must be an absolute path")
 	}
 	clock := opts.Clock
 	if clock == nil {
 		clock = systemClock{}
 	}
 	lifetime := opts.Lifetime
-	if lifetime <= 0 {
+	if lifetime <= 0 || lifetime > Lifetime {
+		// A longer lifetime is capped: --close-after never lengthens the 12 hours.
 		lifetime = Lifetime
 	}
 	if err := os.MkdirAll(opts.ScratchRoot, 0o700); err != nil {
@@ -80,7 +87,7 @@ func Serve(page Page, opts Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{page: page, dir: dir, copies: map[string]string{}, done: make(chan struct{})}
+	s := &Server{page: page, dir: dir, copies: map[string]string{}, done: make(chan struct{}), closeReq: make(chan struct{}, 1)}
 	if err := s.writeCopies(); err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, err
@@ -101,6 +108,11 @@ func Serve(page Page, opts Options) (*Server, error) {
 	s.host = net.JoinHostPort("127.0.0.1", port)
 	s.origin = "http://" + s.host
 	s.path = "/" + token + "/"
+	if err := writeRunInfo(dir, runInfo{Document: opts.Document, URL: s.URL(), Version: page.Version}); err != nil {
+		_ = ln.Close()
+		_ = os.RemoveAll(dir)
+		return nil, err
+	}
 	s.httpSrv = &http.Server{Handler: http.HandlerFunc(s.handle), ReadHeaderTimeout: 10 * time.Second}
 
 	// The timer is taken before the server runs, so a fake clock sees it at once.
@@ -109,9 +121,11 @@ func Serve(page Page, opts Options) (*Server, error) {
 	go func() {
 		select {
 		case <-timeout:
-			_ = s.Close()
+		case <-s.closeReq:
 		case <-s.done:
+			return
 		}
+		_ = s.Close()
 	}()
 	return s, nil
 }
@@ -128,7 +142,12 @@ func (s *Server) Done() <-chan struct{} { return s.done }
 // Close stops the page and removes its run directory, with its translation copies.
 func (s *Server) Close() error {
 	s.closeOnce.Do(func() {
-		s.closeErr = s.httpSrv.Close()
+		// Shutdown lets the answer to a close request leave before the connections end.
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if err := s.httpSrv.Shutdown(ctx); err != nil {
+			s.closeErr = s.httpSrv.Close()
+		}
+		cancel()
 		if err := os.RemoveAll(s.dir); err != nil && s.closeErr == nil {
 			s.closeErr = err
 		}
@@ -149,15 +168,15 @@ func (s *Server) writeCopies() error {
 }
 
 // pageWithCopies renders from the copies on disk, so the copies are what the page shows.
-func (s *Server) pageWithCopies() (Page, error) {
+func (s *Server) pageWithCopies() (read.Page, error) {
 	page := s.page
-	page.Offered = make([]Translation, len(s.page.Offered))
+	page.Offered = make([]read.Translation, len(s.page.Offered))
 	for i, t := range s.page.Offered {
 		text, err := os.ReadFile(filepath.Join(s.dir, s.copies[t.Tag]))
 		if err != nil {
-			return Page{}, err
+			return read.Page{}, err
 		}
-		page.Offered[i] = Translation{Tag: t.Tag, Text: string(text)}
+		page.Offered[i] = read.Translation{Tag: t.Tag, Text: string(text)}
 	}
 	return page, nil
 }
@@ -166,9 +185,12 @@ func (s *Server) pageWithCopies() (Page, error) {
 // and writes nothing.
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
-	h.Set("Content-Security-Policy", contentSecurityPolicy)
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", read.ContentSecurityPolicy)
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Referrer-Policy", "no-referrer")
+	// same-origin, not no-referrer: a form POST from a no-referrer page carries "Origin: null" in a browser,
+	// which the approval refuses. The page loads nothing from another site, so no referrer leaves it.
+	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
 	if r.Host != s.host {
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -180,6 +202,30 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
 		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if tokenMatches(r.URL.Path, s.path+"close") {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		// The page's own Close button submits a form: it gets the closed page, which says that nothing was
+		// approved. A close request without a form (gabo read --close) keeps its 204.
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(read.RenderNotice("Closed", "This page is closed. Nothing was approved.")))
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		s.requestClose()
+		return
+	}
+	if tokenMatches(r.URL.Path, s.path+"approve") {
+		s.handleApprove(w, r)
 		return
 	}
 	if !tokenMatches(r.URL.Path, s.path) {

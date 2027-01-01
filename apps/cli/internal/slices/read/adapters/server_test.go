@@ -1,4 +1,4 @@
-package read
+package adapters
 
 import (
 	"io"
@@ -12,7 +12,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read"
 )
+
+const original = "# Spec 0049\n\nSee S17.1 and \"quoted\" text.\n\n| id | requirement |\n|---|---|\n| S17.1 | the page |\n\n```text\nS17.1 code\n```\n"
+const spanish = "# Especificación 0049\n\nVer S17.1 y \"quoted\" texto.\n\n| id | requirement |\n|---|---|\n| S17.1 | la página |\n\n```text\nS17.1 code\n```\n"
 
 // fakeClock is an invented clock: its time moves only when Advance is called.
 type fakeClock struct {
@@ -53,9 +58,9 @@ func (c *fakeClock) Advance(d time.Duration) {
 	c.waiters = kept
 }
 
-var pageWithTranslation = NewPage("spec.md", original, []Translation{{Tag: "es", Text: spanish}}, StatusWaiting)
+var pageWithTranslation = read.NewPage("spec.md", original, []read.Translation{{Tag: "es", Text: spanish}}, read.StatusWaiting)
 
-func serveForTest(t *testing.T, page Page, root string, clock Clock) *Server {
+func serveForTest(t *testing.T, page read.Page, root string, clock Clock) *Server {
 	t.Helper()
 	srv, err := Serve(page, Options{ScratchRoot: root, Clock: clock})
 	if err != nil {
@@ -149,8 +154,8 @@ func checkHeaders(t *testing.T, label string, h http.Header) {
 	if h.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("%s: X-Content-Type-Options is %q; want nosniff", label, h.Get("X-Content-Type-Options"))
 	}
-	if h.Get("Referrer-Policy") != "no-referrer" {
-		t.Errorf("%s: Referrer-Policy is %q; want no-referrer", label, h.Get("Referrer-Policy"))
+	if h.Get("Referrer-Policy") != "same-origin" {
+		t.Errorf("%s: Referrer-Policy is %q; want same-origin (a no-referrer POST would carry Origin: null)", label, h.Get("Referrer-Policy"))
 	}
 }
 
@@ -175,7 +180,7 @@ func TestServeShowsOriginalAndTranslation(t *testing.T) {
 }
 
 func TestServeHTMLIsText(t *testing.T) {
-	page := NewPage("plan.md", "# Plan\n\n<script>alert(1)</script>\n", nil, StatusReadOnly)
+	page := read.NewPage("plan.md", "# Plan\n\n<script>alert(1)</script>\n", nil, read.StatusReadOnly)
 	srv := serveForTest(t, page, t.TempDir(), newFakeClock())
 	code, _, body := fetch(t, srv.URL(), "", nil)
 	if code != http.StatusOK {
@@ -199,9 +204,15 @@ func TestServeRemovesTranslatedCopiesOnClose(t *testing.T) {
 	if len(runs) != 1 {
 		t.Fatalf("runs %v; want one run directory", runs)
 	}
-	copies, err := os.ReadDir(filepath.Join(root, runs[0]))
+	all, err := os.ReadDir(filepath.Join(root, runs[0]))
 	if err != nil {
 		t.Fatal(err)
+	}
+	var copies []os.DirEntry
+	for _, e := range all {
+		if strings.HasPrefix(e.Name(), "translation-") {
+			copies = append(copies, e)
+		}
 	}
 	if len(copies) != 1 {
 		t.Fatalf("%d copies while open; want the one translation", len(copies))
@@ -427,5 +438,54 @@ func TestServeKeepsRunOfLivePid(t *testing.T) {
 	}
 	if code, _, _ := fetch(t, first.URL(), "", nil); code != http.StatusOK {
 		t.Errorf("the first page was closed by the second start: status %d", code)
+	}
+}
+
+// The reviewer of T15 asked that --close-after never lengthens the 12 hours.
+func TestServeNeverLengthensTheLifetime(t *testing.T) {
+	t.Parallel()
+	clock := newFakeClock()
+	srv, err := Serve(pageWithTranslation, Options{ScratchRoot: t.TempDir(), Clock: clock, Lifetime: 24 * time.Hour})
+	if err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	clock.mu.Lock()
+	defer clock.mu.Unlock()
+	if len(clock.waiters) != 1 {
+		t.Fatalf("waiters = %d, want 1", len(clock.waiters))
+	}
+	if got := clock.waiters[0].at.Sub(clock.now); got != Lifetime {
+		t.Fatalf("lifetime = %v, want %v", got, Lifetime)
+	}
+}
+
+// The reviewer of T15 asked for the charset in the page's content type.
+func TestServeSetsHTMLContentTypeWithCharset(t *testing.T) {
+	t.Parallel()
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	status, header, _ := fetch(t, srv.URL(), srv.Addr(), nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if got := header.Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Fatalf("Content-Type = %q, want text/html; charset=utf-8", got)
+	}
+}
+
+func TestServeRefusesToBeFramed(t *testing.T) {
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	_, h, _ := fetch(t, srv.URL(), "", nil)
+	if !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Errorf("no frame-ancestors 'none' in the policy: %q", h.Get("Content-Security-Policy"))
+	}
+}
+
+func TestClosePageFormSaysNothingWasApproved(t *testing.T) {
+	t.Parallel()
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	status, body := post(t, srv.URL()+"close", url.Values{}, map[string]string{"Origin": "http://" + srv.host})
+	if status != http.StatusOK || !strings.Contains(body, "This page is closed. Nothing was approved.") {
+		t.Fatalf("close form = %d, body:\n%s", status, body)
 	}
 }

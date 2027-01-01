@@ -1951,5 +1951,87 @@ else
   find "$work/tmp" -name .claude.json 2>/dev/null | sed 's/^/      | /'
 fi
 
+# --- T42 (intent 0049 S9, S11; issue #1662) ---------------------------------
+# case takes --engine as run does: a session config names no engine, so --engine is
+# needed; an unknown engine is refused before any engine starts; --engine is not
+# refused by a config that names a real engine.
+cfg_session="$work/session.yaml"
+printf 'runtimes:\n  coder: session\neval:\n  min_tasks: 1\n' >"$cfg_session"
+t42_case() { # t42_case <name> <config> [engine args...]: the case command with the fake engine
+  local name="$1" cfg="$2"
+  shift 2
+  FAKE_COUNT="$work/$name.count" FAKE_RUNS="$work/$name.runs" FAKE_FAIL_RUN=0 FAKE_CAP_RUN=0 FAKE_OUTCOME=none \
+    GH_TOKEN=gh-secret GITHUB_TOKEN=gh-secret SSH_AUTH_SOCK=/tmp/agent.sock \
+    GABO_EVAL_ENGINE_CMD="$fake" PATH="$work/shim:$PATH" \
+    bash "$script" case "$ok_case" --repo "$cr" --config "$cfg" "$@" 2>&1
+}
+out="$(t42_case t42-sess-claude "$cfg_session" --engine claude)"
+code=$?
+has "T42 case: a session config runs the case with --engine claude" "$code" 0 "case skill-t4-001 on claude: pass" "$out"
+out="$(t42_case t42-sess-none "$cfg_session")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq -- "--engine" <<<"$out" && [[ ! -e "$work/t42-sess-none.count" ]]; then
+  ok "T42 case: a session config without --engine is refused before any engine starts, naming --engine"
+else
+  bad "T42 case: a session config without --engine is refused before any engine starts, naming --engine (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+out="$(t42_case t42-sess-bad "$cfg_session" --engine gemini)"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "refused --engine: gemini" <<<"$out" && [[ ! -e "$work/t42-sess-bad.count" ]]; then
+  ok "T42 case: an unknown --engine is refused before any engine starts"
+else
+  bad "T42 case: an unknown --engine is refused before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+out="$(t42_case t42-cod "$cfg_coder" --engine codex)"
+code=$?
+has "T42 case: --engine codex runs the case on codex whatever runtimes.coder says" "$code" 0 "case skill-t4-001 on codex: pass" "$out"
+
+# run: an outcome check sees no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder.
+e="$work/t42-env/evals"
+mkdir -p "$e"
+task "$start" | jq --arg c "env | grep -E '^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|SSH_AUTH_SOCK|GH_CONFIG_DIR)=' >envcheck.txt; true" \
+  '.outcome_checks = [$c]' >"$e/eval-001.json"
+out="$(run_eval t42-env "$e" "$cfg_coder")"
+code=$?
+t42_scr="$(sed -n 's/.*(scratch \([^;)]*\).*/\1/p' <<<"$out" | head -1)"
+t42_env="$t42_scr/tree/envcheck.txt"
+if [[ "$code" == 0 ]] && [[ -f "$t42_env" ]] && ! grep -Eq '^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|SSH_AUTH_SOCK)=' "$t42_env" && grep -Eq '^GH_CONFIG_DIR=.*/gh-config$' "$t42_env"; then
+  ok "T42 run: an outcome check sees no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder"
+else
+  bad "T42 run: an outcome check sees no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder (exit $code)"
+  sed 's/^/      | /' "$t42_env" 2>/dev/null
+  sed 's/^/      | /' <<<"$out"
+fi
+
+# run: an invalid TMPDIR refuses the run before any engine starts.
+out="$(export TMPDIR=/nonexistent-t42-dir/x; run_eval t42-tmp "$e" "$cfg_coder")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "scratch directory could not be made" <<<"$out" && [[ ! -e "$work/t42-tmp.count" ]]; then
+  ok "T42 run: an invalid TMPDIR refuses the run before any engine starts"
+else
+  bad "T42 run: an invalid TMPDIR refuses the run before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
+# run: an interrupt removes the engine's login copies from scratch.
+t42_int_home="$work/t42-int-home"
+mkdir -p "$t42_int_home"
+printf '{}\n' >"$t42_int_home/.claude.json"
+rm -f "$work/t42-int.started"
+env HOME="$t42_int_home" GABO_EVAL_ENGINE_CMD="touch $work/t42-int.started; sleep 3" PATH="$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" >"$work/t42-int.out" 2>&1 &
+t42_int_pid=$!
+for _ in $(seq 100); do [[ -e "$work/t42-int.started" ]] && break; sleep 0.1; done
+kill -TERM "$t42_int_pid" 2>/dev/null
+wait "$t42_int_pid" 2>/dev/null
+if [[ -e "$work/t42-int.started" && -z "$(find "$work/tmp" -path '*gabo-eval-run.*' -name .claude.json 2>/dev/null)" ]]; then
+  ok "T42 run: an interrupt removes the engine's login copies from scratch"
+else
+  bad "T42 run: an interrupt removes the engine's login copies from scratch"
+  find "$work/tmp" -path '*gabo-eval-run.*' -name .claude.json 2>/dev/null | sed 's/^/      | /'
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]

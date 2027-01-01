@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read"
+	readadapters "github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read/adapters"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -315,4 +317,31 @@ func workerFactory(runner kernel.Runner, getwd func() (string, error)) workers.F
 		cat := workeradapters.Catalog{Root: filepath.Join(project, initcmd.CatalogDir)}
 		return workers.NewUseCase(cat, workeradapters.Unconnected{}), nil
 	}
+}
+
+// readUseCase wires gabo read (TRD 9.4, intent 0049 S16 to S19): the files, the reading
+// settings, the browser opener and the page server, each a driven adapter of the slice.
+func readUseCase(runner kernel.Runner, getenv func(string) string, getwd func() (string, error)) read.UseCase {
+	files := readadapters.Files{Runner: runner, Getwd: getwd}
+	return read.UseCase{
+		Files:    files,
+		Settings: readadapters.Settings{Runner: runner, Getenv: getenv, Getwd: getwd},
+		Pages:    readadapters.Pages{ScratchRoot: readScratchRoot(getenv)},
+		Opener:   readadapters.Browser{GOOS: runtime.GOOS},
+		Store:    readadapters.Documents{Files: files},
+	}
+}
+
+// readScratchRoot is the folder of the reading pages' run folders and temporary copies:
+// the user state folder, never a repository.
+func readScratchRoot(getenv func(string) string) string {
+	if state := getenv("XDG_STATE_HOME"); filepath.IsAbs(state) {
+		return filepath.Join(state, "gabo", "read")
+	}
+	home := getenv("HOME")
+	if !filepath.IsAbs(home) {
+		// No absolute home: no scratch folder at all, so no page address or copy lands in a relative path.
+		return ""
+	}
+	return filepath.Join(home, ".local", "state", "gabo", "read")
 }

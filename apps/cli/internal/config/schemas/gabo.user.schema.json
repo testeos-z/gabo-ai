@@ -34,6 +34,25 @@
           "description": "Conversation language as a BCP 47 tag; generated artifacts stay English.",
           "type": ["string", "null"],
           "pattern": "^([A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)?$"
+        },
+        "reading": {
+          "description": "Reading preferences (intent 0049 S16): the languages and the place of a planning document. Both keys are class C, have no default and are asked when missing; the answers are saved in this file.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "languages": {
+              "x-gabo-class": "C",
+              "description": "Languages a planning document is read in, as BCP 47 tags; the original is always one of the choices.",
+              "type": ["array", "null"],
+              "items": {"type": "string", "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$"}
+            },
+            "place": {
+              "x-gabo-class": "C",
+              "description": "Where a planning document opens: browser, link, chat, or the skill name of an open page adapter.",
+              "type": ["string", "null"],
+              "pattern": "^([a-z0-9]+(-[a-z0-9]+)*)?$"
+            }
+          }
         }
       }
     }

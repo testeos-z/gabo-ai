@@ -153,7 +153,7 @@ Approved (owner 2026-10-27, D24): layered config, `initcmd`, `check` and `versio
 Owner ─ Assistant (main session; runs the gabo-cycle skill itself)
           ├─ pm / dev-lead                          (subagents)
           ├─ db-master / frontend                   (subagents, on demand)
-          ├─ plan-change reviewer                   (fresh session, only on a plan change)
+          ├─ plan-change reviewer                   (fresh session, on a plan change, or on a new product test while the owner is absent)
           └─ coder × N                              (subagents, one per task, each in its worktree)
                └─ shell ── reviewer script (separate process, clean clone) ── PR comment + VERDICT ──> coder
 ```
@@ -712,7 +712,7 @@ Proposed (auto). Reason: risks extended for D15–D17 and operating rules; techn
 | Nesting-depth limit (assistant → cycle → coder → test runner) | Keep the topology flat beyond depth 3; the reviewer runs as a separate process. Amended (owner 2026-11-11, intent 0015 D30): the topology is one layer, so no engine depth limit applies |
 | The main session holds the wave's context once it runs the cycle itself (intent 0015 D1) | The wave's state lives in the tracker, the ledger and the trace; the cycle writes the trace after every state change, so the session can compact or a new session can resume as the holder (D17); exploring, writing and code stay in subagents |
 | Runtime differences between the Claude Code and Pi agent formats | Per-runtime runtime skills tested with a probe agent and `gabo check` (D24; earlier per-runtime generator output with golden tests); Pi agents need a subagent package; the gentle-pi discovery paths are verified (9.6, question 11 resolved) and the `gabo-runtime-pi` skill refuses to build Pi agents without a subagent package (D24; earlier `gbai generate` refused Pi targets) |
-| Reviewer and plan-change reviewer cost | Plan-change reviewer only for plan changes (R27); one verdict per head SHA (R26); at most 4 fix rounds |
+| Reviewer and plan-change reviewer cost | Plan-change reviewer only for plan changes and for new product tests while the owner is absent (R27); one verdict per head SHA (R26); at most 4 fix rounds |
 | Built agent files drift from config or templates | The runtime skill rebuilds the affected agents on every config change; after a gabo upgrade `gabo check` fails on the catalog version stamp until the user runs `gabo init` and asks the agent to rebuild (9.4); `gabo check` flags missing agents in the reviewer's checks and CI; an agent whose `gabo-version` line differs from the catalog stamp fails `gabo check` (owner 2026-10-27) |
 | Agent building is no longer deterministic Go (D24): a model may fill a template wrongly or invent content | Fixed templates with named slots, `gabo check` in the merge gate and a probe agent per runtime skill; `gabo check` does not verify the filled body, so the reviewer's agent review reads agent-file diffs |
 | A runtime skill written by `gabo-runtime-builder` encodes wrong engine facts | It cites source and version for each fact, checks them against the installed version and its CLI help, asks when unclear, and must pass a probe agent and `gabo check` before it is written (PRD R35) |

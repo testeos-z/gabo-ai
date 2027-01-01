@@ -24,7 +24,7 @@ func TestCoderSkillInvokesOnlyTheOutcomeCommandAndFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	subs := map[string]*cobra.Command{}
-	for _, c := range newOutcomeCommand(nil).Commands() {
+	for _, c := range newOutcomeCommand(nil, "").Commands() {
 		subs[c.Name()] = c
 	}
 	matches := skillInvocation.FindAllStringSubmatch(string(raw), -1)

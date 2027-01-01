@@ -4,11 +4,11 @@
 |---|---|
 | intent | [0049-independent-product-test-for-each-intent](intent.md) |
 | spec | [spec](spec.md) (S1 to S19 accepted by the owner 2026-12-31) |
-| status | Approved by the owner 2026-12-31 ("aprobados"), with the proposed answers of the fixed questions and of the open questions below. **No wave starts until he says so** ("no inicies la ola en automarico"). No tracker item exists yet: the product card is missing (open question 3) |
+| status | Approved by the owner 2026-12-31 ("aprobados"), with the proposed answers of the fixed questions and of the open questions below. The owner ordered the wave on 2026-12-31 ("inicia la nueva ola pera mejorar los test", then "inicia la ola en automatico"). Intent issue: [#1610](https://github.com/testeos-z/gabo-ai/issues/1610) |
 | owner | gabo-dev-lead |
 | date | 2026-12-31 |
 
-In short: 41 tasks in two parts. Part one (T1 to T23) gives shorter final reports, slow check lines and the reading page; it does not need intent 0048. Part two (T24 to T41) gives the product tests of a complete intent; it waits for 0048. The [proof document](proof.md) says how a person sees each result.
+In short: 43 tasks in two parts. Part one (T1 to T23, T42 and T43) gives shorter final reports, slow check lines and the reading page; it does not need intent 0048. Part two (T24 to T41) gives the product tests of a complete intent; it waits for 0048. The [proof document](proof.md) says how a person sees each result.
 
 ## Steps
 
@@ -44,7 +44,7 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T7 | The final report reuses a proven result | S14, D6 | T5, T6 | T9, T22 | Test first: use-case tests with fakes fail, one for each case of S14; then a second run on the same commit starts no passed check, and its entry keeps output and exit code and shows `reused` with who, commit and time; an uncommitted change, another command, another version, an earlier failure or 24 hours runs it again; a merge with other content is not reused; the schema accepts `reused` as optional and an old outcome still validates. | M |
 | T8 | The reviewer writes its results | S14 | T5 | T22 | Test first: a reviewer script test fails; then each check that ran on the merge leaves a record with `reviewer`, its seconds and the content of the merge; values of `review.check_env` are removed from the kept output; an older gabo, or a record that cannot be written, changes neither the verdict nor the comment; with passing results of the coder the reviewer still runs its whole plan; existing reviewer tests pass unchanged. | M |
 | T9 | Rules of the coder and of the done gate for the new entries | S1, S14 | T7 | — | Test first: skill text tests fail; then the coder skill, its two agent prompts and the done gate describe `reused` and `not run`; the gate accepts `not run` only with the reason of the plan; no other duty of the coder changes, and the other coder and gate tests pass unchanged. | S |
-| T10 | Slow checks in the wave report | S15, D7 | T1 | T22, T33 | Test first: script tests fail, one for each case; then 121 seconds gives one line and 120 none; 60 to 80 gives one line with both times; 10 to 18 and 100 to 124 give none; a failed check never counts as grown; the first reviewed task is found also when an earlier wave of the intent has another run id; the line is in the report and in its summary; merge tests pass unchanged. | M |
+| T10 | Slow checks in the wave report | S15, D7 | T1 | T22, T33 | Test first: script tests fail, one for each case; then 121 seconds gives one line and 120 none; 60 to 80 gives one line with both times; 10 to 18 gives none; 100 to 124 gives the line of a check over 120 seconds, without "was"; a failed check never counts as grown; the first reviewed task is found also when an earlier wave of the intent has another run id; the line is in the report and in its summary; merge tests pass unchanged. | M |
 | T11 | The two reading keys | S16 | T2 | T12, T16 | Test first: config tests fail; then `reading.languages` and `reading.place` are read from the user files only; in `gabo.yaml` they are ignored with one warning; a bad language or place fails `gabo check` with the key and the file; `gabo config show` prints both; a file without them works as before. | S |
 | T12 | The two questions and the `open page` adapter | S16, D9 | T4, T11 | T19 | Test first: skill text tests and one skill eval fail; then both questions are asked at setup, or at the first document, with no value chosen in advance; the answers go to the global user file and can be changed at any time; a contract with the one operation `open page` says how a tool is used, with Orca only as an example; a tool without adapter gives the link. | M |
 | T13 | Compare a translation with its original | S17, D10 | T2 | T14 | Test first: Go tests fail; then a program lists headings, table rows and ids of a document, and refuses a translation that lacks, adds or reorders one, with the reason; a changed code block, number or quote is refused too. | M |
@@ -76,6 +76,8 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T39 | Cases of rows that did not run and of agent rules | S8, S9 | T20, T24 | — | Check: cases `S8.1`, `S8.2`, `S8.3`, `S9.1` and `S9.2` exist under the rules of T20; `S8.2` has one script that can fail and one that cannot. | M |
 | T40 | Cases of faults, repeats and evidence | S11, S12, S13 | T20, T24 | — | Check: cases `S11.1`, `S12.1`, `S12.2` and `S13.1` exist under the rules of T20; no file that the agent receives mentions the fault; the only token is the invented one. | M |
 | T41 | Proof document of 0049 in the final format | S5, S13 | T25, T26 | — | Check: the document has the final name and columns, with the same rows and no lost behavior; `gabo check` passes with the checks of T25 and T26; each script and case it names exists; a person merges it. | S |
+| T42 | A skill case runs with a session engine | S9, S11 | — | — | Test first: script tests with a fake engine fail; then `case` takes `--engine` as `run` does, and `runtimes.coder: session` without it is refused with a message that names the option; in `run`, an outcome check sees no GitHub token or SSH agent, an invalid temporary folder is refused, and an interrupt leaves no login copy. Added 2026-12-31 from T4 and T20 ([#1662](https://github.com/testeos-z/gabo-ai/issues/1662)). | S |
+| T43 | Finish the approved design of the reading page | S17, S18 | T18 | — | Test first: Go tests fail; then the confirmation has its title, its text and the buttons Cancel and Approve, with the focus on Cancel; the closed page says whether the document was approved; an accepted spec reads "Read only"; a changed document is named; no other page can show this one in a frame. Added 2027-01-01 from T18 ([#1671](https://github.com/testeos-z/gabo-ai/issues/1671)). | S |
 
 ### Task details
 
@@ -126,6 +128,8 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T39 | independent author | `evals/fixtures/0049/` (new), `evals/answers/0049/` (new) | P17 to P21, P29 | 0048 S1 and S2 | none |
 | T40 | independent author | `evals/fixtures/0049/` (new), `evals/answers/0049/` (new) | P24 to P28 | 0048 S1 and S2 | none |
 | T41 | independent author | `docs/product/intents/0049-independent-product-test-for-each-intent/proof.md` | P2, P10, and the whole close | 0048 S1 and S2; a person merges it | none |
+| T42 | coder | `SKILL.md`, `scripts/eval-case.sh`, `scripts/eval-run.sh` and their tests, in `apps/cli/internal/skills/gabo-eval-runner/` | the rows that use a case | — | 2 |
+| T43 | coder | `apps/cli/internal/slices/read/`, one test in `apps/cli/internal/slices/check/`, section 3 of the spec | P48, P50, P55 | — | 2 |
 
 T1, T2, T3 and T24 are changes of planning documents: each has its own issue and pull request, with no code. These four and the author tasks are not for coders. In the tracker they carry `needs-user`, so that a wave does not give them to a coder; the assistant starts them.
 
@@ -137,6 +141,7 @@ T1, T2, T3 and T24 are changes of planning documents: each has its own issue and
 - After T1: T5, T6 and T10.
 - After T5 and T6: T7 and T8. Then T9, not at the same time as T10 (both edit `outcomes.md`).
 - After T2: T11, T13, T15 and T17. The last three share a new folder, so each keeps to its own files.
+- T42 waits for nothing, and T43 only for T18.
 - After T1 and T4: T20. After T2 and T20: T21. Both can run next to any code task.
 - In order, one by one: T14, T16, T18, T19.
 - After T24 and what each one waits for in 0048: T25, T27, T31, T32, T34, and the cases T37 to T40.
@@ -166,11 +171,11 @@ Part one reaches `dev` before part two (open question 1, approved). Then P1, P8,
 
 ## Open questions
 
-The owner approved the proposed answers of questions 1 and 4 to 10 with the plan on 2026-12-31, and question 2 is answered: he accepted those details (spec section 7). Only question 3 is open. The text that each answer needs in the PRD, the TRD or 0048 still waits for his merge (T1, T2, T24).
+The owner approved the proposed answers of questions 1 and 4 to 10 with the plan on 2026-12-31, and question 2 is answered: he accepted those details (spec section 7). Question 3 was answered with the start of the wave. The text that each answer needs in the PRD, the TRD or 0048 still waits for his merge (T1, T2, T24).
 
 1. Does part one reach `dev` before part two? The close rules of a wave pour what is merged and mark the intent as done, also when other tasks are blocked. **Proposed (auto)**: yes, two pours, and the intent stays open until the second. Tradeoff: one more close, and one exception to that rule. (owner)
 2. Does he accept the details of S14 to S19? They are questions 8, 9, 11 and 13 of the spec. (owner)
-3. Which product card holds the intent? Without it no tracker task can be created. (owner; spec question 7)
+3. Which product card holds the intent? Answered: [#1454 Test reviewer](https://github.com/testeos-z/gabo-ai/issues/1454) (as intent 0048; taken by the assistant when the owner ordered the wave, 2026-12-31, and told to him).
 4. How does the reviewer write its results? It is a shell script and the identity is computed by gabo, so it needs a command that spec section 5 does not list. **Proposed (auto)**: one more subcommand of `gabo reviewer`, named in T1. (owner, with T1)
 5. What does "the page closes" mean? A program cannot know for sure that a person closed a browser tab. **Proposed (auto)**: a close button on the page, an approval, an order of the assistant, or the 12 hours. Tradeoff: after closing only the tab, the copies can stay up to 12 hours. (owner, with T2)
 6. How is a plan approved together with its proof document, and where is it written? The plan has no approval table, and the page opens one document at a time. **Proposed (auto)**: the plan gets the same table as the spec; the button works only after both were opened, and both exact versions count. The name in the record is the `alias` of the person, or else the git name. Also, a spec that is accepted only in part, like this one, would have no button; the rest is accepted in the chat. (owner, with T2)

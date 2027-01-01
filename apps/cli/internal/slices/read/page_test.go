@@ -105,7 +105,7 @@ func TestPageShowsStatusInWords(t *testing.T) {
 	cases := map[Status]string{
 		StatusReadOnly: "Read only",
 		StatusWaiting:  "Waiting for approval",
-		StatusAccepted: "Accepted",
+		StatusAccepted: "Read only",
 	}
 	for status, want := range cases {
 		if html := NewPage("spec.md", original, nil, status).Render(""); !strings.Contains(html, want) {
@@ -139,5 +139,23 @@ func TestPageHTMLLangStaysEnglish(t *testing.T) {
 	orig := page.Render("")
 	if !strings.Contains(orig, "<html lang=\"en\">") || !strings.Contains(orig, "<article lang=\"en\">") {
 		t.Errorf("the original view is not lang en")
+	}
+}
+
+// The reviewer of T15 asked that two variants of one language show distinct names in the list.
+func TestPageVariantsOfOneLanguageHaveDistinctNames(t *testing.T) {
+	t.Parallel()
+	page := NewPage("spec.md", original, []Translation{
+		{Tag: "es-MX", Text: spanish},
+		{Tag: "es-ES", Text: spanish},
+	}, StatusReadOnly)
+	html := page.Render("")
+	for _, want := range []string{">Español (es-MX)</a>", ">Español (es-ES)</a>"} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("the language list lacks %q", want)
+		}
+	}
+	if own, _ := languageName("es"); own != "Español" {
+		t.Fatalf("es name = %q, want Español", own)
 	}
 }

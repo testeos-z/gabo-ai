@@ -2,8 +2,8 @@
 // file of the user outside every repository (intent 0049 S14, D6). A check is
 // reused only when it passed, is less than 24 hours old and has the same
 // Identity. A record that cannot be read reads as no result, and a write never
-// replaces a file that cannot be read. Two writers at once may lose one entry,
-// but the file stays whole.
+// replaces a file that cannot be read. Writers take a lock file, one at a time, so
+// a write never loses another writer's entry.
 package checkrecord
 
 import (
@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -24,6 +25,15 @@ import (
 const MaxAge = 24 * time.Hour
 
 const schema = 1
+
+// lockWait is how long a write waits for another writer's lock. staleLock is the age after which
+// a lock left by a writer that stopped is taken over; lockPoll is the pause between tries.
+var lockWait = 10 * time.Second
+
+const (
+	lockPoll  = 5 * time.Millisecond
+	staleLock = time.Minute
+)
 
 var commitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
@@ -193,12 +203,59 @@ func (s Store) Lookup(id Identity) (Record, bool) {
 	return Record{}, false
 }
 
+// lock takes the lock file of the record, so one writer at a time reads, changes and
+// renames it. It returns the function that releases the lock.
+func (s Store) lock() (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
+		return nil, err
+	}
+	name := s.Path + ".lock"
+	deadline := time.Now().Add(lockWait)
+	for {
+		f, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			f.Close()
+			return func() { os.Remove(name) }, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return nil, err
+		}
+		if st, serr := os.Stat(name); serr == nil && time.Since(st.ModTime()) > staleLock {
+			if os.Remove(name) == nil {
+				continue
+			}
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("the record %s is locked by another writer", s.Path)
+		}
+		time.Sleep(lockPoll)
+	}
+}
+
+// Redact replaces each value in output with [redacted]. Longer values go first, so a value
+// inside a longer one is not left half shown; empty values are ignored.
+func Redact(output string, values []string) string {
+	vals := slices.Clone(values)
+	slices.SortFunc(vals, func(a, b string) int { return len(b) - len(a) })
+	for _, v := range vals {
+		if v != "" {
+			output = strings.ReplaceAll(output, v, "[redacted]")
+		}
+	}
+	return output
+}
+
 // Put writes r in place of the record with the same identity, and drops the
 // records older than MaxAge. A file that cannot be read is never replaced.
 func (s Store) Put(r Record) error {
 	if err := r.validate(); err != nil {
 		return err
 	}
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	recs, err := s.Load()
 	if err != nil {
 		return err
