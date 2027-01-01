@@ -81,7 +81,11 @@ func describe(name, item string) string {
 	case "headings":
 		return "a section title of level " + strings.TrimPrefix(item, "h")
 	case "table rows":
-		return "a table row of " + strings.TrimPrefix(item, "cells=") + " cells"
+		cells := strings.TrimPrefix(item, "cells=")
+		if cells == "1" {
+			return "a table row of 1 cell"
+		}
+		return "a table row of " + cells + " cells"
 	case "ids":
 		return fmt.Sprintf("the id %q", item)
 	case "inline code":
@@ -102,13 +106,15 @@ func under(text, item string) string {
 	return ""
 }
 
-// headingOf returns the text of the last heading before the first line outside
-// code blocks that holds item as a whole word, or "" when there is none.
+// headingOf returns the text of the heading that holds every line outside code
+// blocks where item occurs as a whole word. It returns "" when there is none, or
+// when the occurrences sit under different headings: then the place is not known.
 func headingOf(text, item string) string {
 	if text == "" || item == "" {
 		return ""
 	}
 	word := regexp.MustCompile(`(^|[^0-9A-Za-z])` + regexp.QuoteMeta(item) + `($|[^0-9A-Za-z])`)
+	headings := map[string]bool{}
 	heading, marker := "", ""
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		if marker != "" {
@@ -126,8 +132,14 @@ func headingOf(text, item string) string {
 			continue
 		}
 		if word.MatchString(line) {
-			return heading
+			headings[heading] = true
 		}
+	}
+	if len(headings) != 1 {
+		return ""
+	}
+	for h := range headings {
+		return h
 	}
 	return ""
 }
@@ -152,7 +164,11 @@ func capped(differences []string) []string {
 		return differences
 	}
 	kept := slices.Clone(differences[:maxReasons])
-	return append(kept, fmt.Sprintf("and %d more differences", len(differences)-maxReasons))
+	rest := len(differences) - maxReasons
+	if rest == 1 {
+		return append(kept, "and 1 more difference")
+	}
+	return append(kept, fmt.Sprintf("and %d more differences", rest))
 }
 
 // unmatched returns the items of a that b does not hold, counting repeats, in order.

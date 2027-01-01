@@ -116,6 +116,30 @@ func TestCompareDoesNotUseTechnicalKeysInReasons(t *testing.T) {
 	}
 }
 
+func TestCompareNamesNoHeadingWhenAnItemSitsUnderTwo(t *testing.T) {
+	t.Parallel()
+	original := "## A\n\nS1 here\n\n## B\n\nS1 again\n"
+	verdict := read.Compare(original, "## A\n\nS1 here\n\n## B\n\nXX again\n")
+	requireVerdict(t, verdict, "ids: the translation lacks the id \"S1\"")
+	if strings.Contains(strings.Join(verdict.Reasons, "\n"), "near") {
+		t.Errorf("Reasons = %q, want no heading named for an id under two headings", verdict.Reasons)
+	}
+}
+
+func TestCompareSaysOneCellAndOneMoreDifferenceInSingular(t *testing.T) {
+	t.Parallel()
+	one := read.Compare("| a |\n", "")
+	requireVerdict(t, one, "a table row of 1 cell")
+	if strings.Contains(strings.Join(one.Reasons, "\n"), "1 cells") {
+		t.Errorf("Reasons = %q, want \"1 cell\"", one.Reasons)
+	}
+	four := read.Compare("S1 S2 S3 S4\n", "nothing here\n")
+	requireVerdict(t, four, "and 1 more difference")
+	if strings.Contains(strings.Join(four.Reasons, "\n"), "differences") {
+		t.Errorf("Reasons = %q, want \"difference\" in the singular", four.Reasons)
+	}
+}
+
 func TestExtractListsIDsWithAHyphenOrALetterSuffix(t *testing.T) {
 	t.Parallel()
 	doc := read.Extract("D-4 and P2a, but not COVID-19 or S17.2.\n")
