@@ -75,3 +75,22 @@ func TestChangedDocumentShowsTheNoticeInThePanel(t *testing.T) {
 		t.Errorf("changed document has no notice in the approval panel:\n%s", out)
 	}
 }
+
+func TestChangedProofSaysItChangedAndNamesIt(t *testing.T) {
+	t.Parallel()
+	planAbs, proofAbs := "/repo/"+approvePlan, "/repo/"+approveProof
+	files, _ := fixture(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	pages := &fakePages{open: map[string][]Version{planAbs: {VersionOf(planDraft)}, proofAbs: {VersionOf(proofDraft)}}}
+	u := UseCase{Files: files, Settings: fakeSettings{name: "Ana", reading: Reading{Place: "link"}}, Pages: pages}
+	if _, err := u.Open(context.Background(), Request{Document: planAbs}); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	files.files[proofAbs] = proofDraft + "\nchanged after the reading\n"
+	note := pages.served[0].page.Approval.Ready()
+	if !strings.Contains(note, "proof.md changed after you opened it") || !strings.Contains(note, "Press Open again") {
+		t.Errorf("a changed proof gives the wrong note: %q", note)
+	}
+	if strings.Contains(note, "Open the proof document too") {
+		t.Errorf("a proof that was opened is told to be opened: %q", note)
+	}
+}

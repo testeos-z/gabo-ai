@@ -223,8 +223,13 @@ func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Stat
 			if u.changedSince(doc, shown) {
 				return "Not approved. The document changed after you opened it. Press Open again: gabo opens the current text."
 			}
-			if doc.Name == "plan.md" && u.proofOpen(doc) != nil {
-				return "Open the proof document too, then approve: ask gabo to open it."
+			if doc.Name == "plan.md" {
+				switch err := u.proofOpen(doc); {
+				case errors.Is(err, ErrChanged):
+					return "Not approved. The document proof.md changed after you opened it. Press Open again: gabo opens the current text."
+				case err != nil:
+					return "Open the proof document too, then approve: ask gabo to open it."
+				}
 			}
 			return ""
 		},

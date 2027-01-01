@@ -480,3 +480,12 @@ func TestServeRefusesToBeFramed(t *testing.T) {
 		t.Errorf("no frame-ancestors 'none' in the policy: %q", h.Get("Content-Security-Policy"))
 	}
 }
+
+func TestClosePageFormSaysNothingWasApproved(t *testing.T) {
+	t.Parallel()
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	status, body := post(t, srv.URL()+"close", url.Values{}, map[string]string{"Origin": "http://" + srv.host})
+	if status != http.StatusOK || !strings.Contains(body, "This page is closed. Nothing was approved.") {
+		t.Fatalf("close form = %d, body:\n%s", status, body)
+	}
+}
