@@ -1,27 +1,24 @@
 package skills
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 )
 
-// TestI0048V19_FinalRunAndReadsInWaveReport runs the I0048V19 cases of the wave
+// TestI0048V19_FinalRunAndReadsInWaveReport reads the I0048V19 cases of the wave
 // record shell suite (intent 0048 S16, proof row V19): the wave report prints the
 // rows, time and cost of the final run and the code reads, and unknown for what
-// nobody recorded. The test fails when one of those cases fails or when none ran.
+// nobody recorded. It reads the output of the one suite run of this test binary
+// (runWaveRecordSuite), so the suite does not run twice. It fails when one of those
+// cases fails or when none ran.
 func TestI0048V19_FinalRunAndReadsInWaveReport(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
 		t.Skip("shell tests skipped in -short mode")
 	}
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skipf("bash not found: %v", err)
-	}
-	suite := "gabo-wave-report/scripts/tests/wave-record.test.sh"
-	out, err := exec.Command("bash", suite).CombinedOutput()
+	out, err := runWaveRecordSuite()
 	if err != nil {
-		t.Fatalf("bash %s: %v\n%s", suite, err, out)
+		t.Fatalf("wave-record shell suite: %v\n%s", err, out)
 	}
 	ran := 0
 	for _, line := range strings.Split(string(out), "\n") {
@@ -33,6 +30,6 @@ func TestI0048V19_FinalRunAndReadsInWaveReport(t *testing.T) {
 		}
 	}
 	if ran == 0 {
-		t.Fatalf("no I0048V19 case ran in %s:\n%s", suite, out)
+		t.Fatalf("no I0048V19 case ran in the wave-record shell suite:\n%s", out)
 	}
 }

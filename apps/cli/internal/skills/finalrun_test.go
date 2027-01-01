@@ -1,6 +1,9 @@
 package skills
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Intent 0048 plan T13 (S9, S10, S12, D6, D7): the final run skill and the
 // landing rules that start it. Each test carries the proof row of its case.
@@ -79,5 +82,53 @@ func TestI0048V13CloseAndE2EPointAtTheFinalRun(t *testing.T) {
 	requireIn(t, "gabo-review-e2e/SKILL.md", readCatalog(t, "gabo-review-e2e/SKILL.md"), []string{
 		"`gabo-final-run`",
 		"D6",
+	})
+}
+
+
+// Intent 0048 T15 (S16), I0048V19: the final run writes the stamps the wave report
+// prints, so a finished wave does not print unknown by default.
+func TestI0048V19LandingRulesStampTheFinalRun(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-cycle/references/landing-branches.md", readCatalog(t, "gabo-cycle/references/landing-branches.md"), []string{
+		"`final-run-started`",
+		"one `final-run-row` for each record line",
+		"`final-run-finished` when the record is complete",
+		"`final-run-cost`",
+		"scripted close row",
+		"from the reviewer's comment on the intent pull request",
+	})
+}
+
+// Intent 0048 T15 (S16), I0048V19: each review of a head stamps its code read.
+func TestI0048V19OutcomesStampTheCodeReads(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-cycle/references/outcomes.md", readCatalog(t, "gabo-cycle/references/outcomes.md"), []string{
+		"stamp code-read",
+		"last `code read:` line",
+		"once per pull request and head",
+		"the intent pull request's review",
+	})
+}
+
+// Intent 0048 T15 (S16), I0048V19: the wave report no longer says the cycle writes nothing.
+func TestI0048V19WaveReportStampsCodeReadsBeforeTheFinalRun(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-wave-report/SKILL.md")
+	requireIn(t, "gabo-wave-report", doc, []string{
+		"Before running `final-run`, stamp each missing code read as `gabo-cycle/references/outcomes.md` describes",
+		"`gabo-cycle/references/landing-branches.md`",
+	})
+	if strings.Contains(doc, "the cycle does not write them yet") {
+		t.Error("gabo-wave-report SKILL.md still says the cycle does not write the final run and code read stamps")
+	}
+}
+
+// Intent 0048 T15 (S16), I0048V19, follow-up of T13: a secret or personal value is never copied in Seen.
+func TestI0048V19FinalRunNeverCopiesASecretInSeen(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-final-run/SKILL.md", readCatalog(t, "gabo-final-run/SKILL.md"), []string{
+		"A secret or personal value is never copied in `Seen:`",
+		"the text describes it",
 	})
 }

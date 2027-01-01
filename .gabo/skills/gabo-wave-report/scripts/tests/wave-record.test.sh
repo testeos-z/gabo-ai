@@ -446,6 +446,24 @@ run --wave fr-bad stamp code-read x $FA pass >/dev/null
 expect_eq "2" "$?" "I0048V19: code-read with a pull request that is not a number exits 2"
 expect_eq "no" "$([ -e "$waves/fr-bad" ] && echo yes || echo no)" "I0048V19: a refused final run stamp creates no stamps"
 
+run --wave fr9 stamp final-run-started $FI $FA >/dev/null
+fr9n=$(wc -l < "$waves/fr9/stamps" | tr -d ' ')
+run --wave fr9 stamp final-run-row V1 S1 not-run $FA "$(printf 'a\nb')" >/dev/null
+expect_eq "2" "$?" "I0048V19: a reason with a line break exits 2"
+run --wave fr9 stamp final-run-row V1 S1 not-run $FA "   " >/dev/null
+expect_eq "2" "$?" "I0048V19: a reason of spaces only exits 2"
+run --wave fr9 stamp final-run-row V1 S1 pass $FA "   " >/dev/null
+expect_eq "2" "$?" "I0048V19: a reason of spaces only exits 2 on a pass row"
+expect_eq "$fr9n" "$(wc -l < "$waves/fr9/stamps" | tr -d ' ')" "I0048V19: a refused reason writes no stamp"
+run --wave fr10 stamp final-run-row V1 S1 pass $FA >/dev/null
+expect_eq "2" "$?" "I0048V19: a row with no final run started exits 2"
+run --wave fr10 stamp final-run-finished >/dev/null
+expect_eq "2" "$?" "I0048V19: a finish with no final run started exits 2"
+run --wave fr10 stamp final-run-cost 1 >/dev/null
+expect_eq "2" "$?" "I0048V19: a cost with no final run started exits 2"
+expect_eq "no" "$([ -e "$waves/fr10" ] && echo yes || echo no)" "I0048V19: a refused row, finish or cost creates no stamps"
+expect_eq "1" "$(run --wave fr10 stamp bogus | grep -cF 'final-run-row <row id> <S#,...> <pass|fail|not-run> <commit sha> [<reason>]')" "I0048V19: the help text shows <S#,...> and [<reason>]"
+
 echo
 echo "$passes passed, $failures failed"
 if ((failures)); then

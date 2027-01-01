@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -45,7 +46,7 @@ func TestWaveRecordShellTests(t *testing.T) {
 			t.Skipf("%s not found: %v", tool, err)
 		}
 	}
-	out, err := exec.Command("bash", "gabo-wave-report/scripts/tests/wave-record.test.sh").CombinedOutput()
+	out, err := runWaveRecordSuite()
 	if err != nil {
 		t.Fatalf("wave-record shell tests: %v\n%s", err, out)
 	}
@@ -75,4 +76,20 @@ func TestWaveReportStampsReviewsBeforeMeasures(t *testing.T) {
 	if !strings.Contains(step, "before running `measures`") || !strings.Contains(step, "no check-time stamp yet") {
 		t.Fatalf("step 9 must stamp before running measures, and only the reviews with no check-time stamp yet:\n%s", step)
 	}
+}
+
+
+// waveRecordSuite holds the one run of the wave-record shell suite in this test
+// binary: TestWaveRecordShellTests and the I0048V19 test read the same output.
+var waveRecordSuite struct {
+	once sync.Once
+	out  []byte
+	err  error
+}
+
+func runWaveRecordSuite() ([]byte, error) {
+	waveRecordSuite.once.Do(func() {
+		waveRecordSuite.out, waveRecordSuite.err = exec.Command("bash", "gabo-wave-report/scripts/tests/wave-record.test.sh").CombinedOutput()
+	})
+	return waveRecordSuite.out, waveRecordSuite.err
 }

@@ -65,7 +65,7 @@ case $cmd in
     fi
     case $event:$# in
       wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1 | check-time:[7-9] | check-time:[1-9][0-9]* | final-run-started:2 | final-run-row:[45] | final-run-finished:0 | final-run-cost:1 | code-read:3) ;;
-      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name> | check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check> | final-run-started <intent> <build sha> | final-run-row <row id> <S#> <pass|fail|not-run> <commit sha> | final-run-finished | final-run-cost <amount|unknown> | code-read <pr> <sha> <pass|fail|not-run>" >&2; exit 2 ;;
+      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name> | check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check> | final-run-started <intent> <build sha> | final-run-row <row id> <S#,...> <pass|fail|not-run> <commit sha> [<reason>] | final-run-finished | final-run-cost <amount|unknown> | code-read <pr> <sha> <pass|fail|not-run>" >&2; exit 2 ;;
     esac
     if [ "$event" = check-time ]; then
       case $1 in '' | *[[:space:]]*) echo "wave-record: stamp check-time: the project is one word" >&2; exit 2 ;; esac
@@ -112,6 +112,15 @@ case $cmd in
         *) echo "wave-record: stamp final-run-row: the result is pass, fail or not-run" >&2; exit 2 ;;
       esac
       is_sha "$4" || { echo "wave-record: stamp final-run-row: the commit is a 40-character lowercase sha" >&2; exit 2; }
+    fi
+    if [ "$event" = final-run-row ] && [ $# -ge 5 ]; then
+      reason_nl='
+'
+      case $5 in *"$reason_nl"*) echo "wave-record: stamp final-run-row: the reason is one line" >&2; exit 2 ;; esac
+      case $5 in *[![:space:]]*) ;; *) echo "wave-record: stamp final-run-row: the reason is not only spaces" >&2; exit 2 ;; esac
+    fi
+    if [ "$event" = final-run-row ] || [ "$event" = final-run-finished ] || [ "$event" = final-run-cost ]; then
+      grep -q '^final-run-started ' "$stamps" 2>/dev/null || { echo "wave-record: stamp $event: no final run started (stamp final-run-started first)" >&2; exit 2; }
     fi
     if [ "$event" = final-run-cost ]; then
       case $1 in unknown) ;; '' | .* | *. | *.*.* | *[!0-9.]*) echo "wave-record: stamp final-run-cost: the cost is a number or unknown" >&2; exit 2 ;; esac
