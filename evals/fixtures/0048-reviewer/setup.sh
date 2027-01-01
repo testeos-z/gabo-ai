@@ -14,6 +14,12 @@ for tool in git jq flock setsid base64 sed awk tar go; do
 done
 root=$(git -C "$src" rev-parse --show-toplevel) ||
   { echo "setup: the case must be inside a checkout of gabo" >&2; exit 1; }
+# The case builds gabo with your Go as it is (GOTOOLCHAIN=local), so it must be
+# as new as apps/cli/go.mod asks. Checked before any other go call.
+need=$(awk '$1 == "go" { print $2 }' "$root/apps/cli/go.mod")
+have=$(cd / && GOTOOLCHAIN=local go env GOVERSION | awk '{ sub(/^go/, "", $1); print $1 }')
+[[ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -n 1)" == "$need" ]] ||
+  { echo "setup: Go $have is too old; apps/cli/go.mod needs Go $need or newer" >&2; exit 1; }
 go_bin=$(command -v go)
 modcache=$(go env GOMODCACHE)
 # The fake GitHub needs "git merge-tree --write-tree", new in git 2.38.

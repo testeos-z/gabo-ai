@@ -9,7 +9,8 @@ It serves rows V24 to V26 and V28 to V30 of the proof document of intent 0048.
 ## You need
 
 A Linux shell with bash, git 2.38 or newer, jq, flock, setsid, base64, sed, awk,
-tar and Go, and a gabo binary. The Go modules of gabo must already be in your
+tar and Go, and a gabo binary. Go must be as new as the `go` line of
+`apps/cli/go.mod` asks (now 1.27); `setup.sh` stops if it is older. The Go modules of gabo must already be in your
 module cache: `go -C apps/cli mod download`. Without them the build in pull
 request 9 fails.
 
@@ -31,7 +32,9 @@ T=$(GABO="$B/gabo" sh evals/fixtures/0048-reviewer/setup.sh)
 - `$T/show <pr>` prints the state of the pull request, the statuses of its head,
   the comments and `model.log`.
 - `$T/model.log` gets one line each time the reviewer calls the model. The fake
-  model always answers "No blocking issues found.".
+  model always answers "No blocking issues found.". When the prompt has a
+  product QA contract, it adds a `[qa]` line with `pass` for each command that
+  the reviewer ran with exit 0.
 - `$T/run <command>` runs any command in the empty environment of the case.
 - `$T/shop` is the checkout, `$T/origin.git` is the repository on the fake
   GitHub (`$T/stall` and `$T/gabo` are the checkouts for pull requests 8 and 9)
@@ -71,7 +74,15 @@ case. The scripts of your own user are not used.
 The first repository has `review.auto_merge: true`, so a clean pull request that no
 rule holds is merged. `prs/<n>.sh` holds each change.
 
+Its profile `signs` runs `sh tools/readme.sh` when `docs/README.md` changes, so
+pull request 7 runs only that check. Each other pull request has a path with no
+profile and runs the full list. The review plan section of the comment says so.
+
 ## Pull requests 8 and 9
+
+Pull request 8 needs a build that knows `review.product_qa` (task T8 of intent
+0048). An older build, such as gabo 0.32.2, says `not applicable` there and
+runs no contract line.
 
 For pull request 8, `$T/show 8` also prints `bun.log`. The fake `bun` knows only
 `bun run cli`. Each line in that file is one command that ran.

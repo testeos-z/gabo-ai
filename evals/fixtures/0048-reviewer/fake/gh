@@ -31,7 +31,7 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 g() { git --git-dir="$R" "$@"; }
 
 all="$*"
-words=() jq_filter="" method="" input="" base="" match="" repo_flag=""
+words=() jq_filter="" method="" input="" base="" match="" repo_flag="" asked=""
 while (($#)); do
   case "$1" in
     -q | --jq) jq_filter=$2; shift 2 ;;
@@ -55,6 +55,8 @@ list() { if [[ -f "$1" ]]; then cat "$1"; else echo '[]'; fi; }
 view() {
   local f=$S/prs/$1.json b h state head base_tip tree merge mergeable=MERGEABLE
   [[ -f "$f" ]] || not_found
+  # A pull request exists only in its own repository.
+  [[ -z "$asked" || "$asked" == "$(jq -r .repo "$f")" ]] || not_found
   use_repo "$(jq -r .repo "$f")"
   b=$(jq -r .baseRefName "$f")
   h=$(jq -r .headRefName "$f")
@@ -82,7 +84,8 @@ view() {
   jq --arg head "$head" --arg m "$mergeable" '. + {headRefOid: $head, mergeable: $m}' "$f"
 }
 
-[[ -z "$repo_flag" ]] || use_repo "$repo_flag"
+# asked is the repository the call names, with --repo or in an api path.
+[[ -z "$repo_flag" ]] || { use_repo "$repo_flag"; asked=$repo_flag; }
 
 case "${words[0]:-} ${words[1]:-}" in
   "issue view")
@@ -122,6 +125,7 @@ case "${words[0]:-} ${words[1]:-}" in
     if [[ "$path" == repos/example/* ]]; then
       name=${path#repos/example/}
       use_repo "example/${name%%/*}"
+      asked=$repo
       path=repos/example/shop/${path#repos/example/*/}
     fi
     case "$path" in

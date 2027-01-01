@@ -1,3 +1,3 @@
 # Intent 0004 Note in the README
 
-The README does not say when to use the name command.
+No note says when to use the name command.

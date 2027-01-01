@@ -9,7 +9,7 @@
 
 | id | requirement | acceptance criteria | verification |
 |---|---|---|---|
-| S1 | The README shall say when to use the name command. | Then `README.md` says to use `./shop name` to check the name. | run it |
+| S1 | The note `docs/README.md` shall say when to use the name command. | Then `docs/README.md` says to use `./shop name` to check the name. | run it |
 
 ## 7. Acceptance
 

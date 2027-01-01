@@ -10,6 +10,6 @@
 
 | id | requirement | kind | tool | services | steps | should see | who | when | check |
 |---|---|---|---|---|---|---|---|---|---|
-| V1 | S1.1 | document | terminal | — | Read `README.md`. | It says when to use `./shop name`. | script | pr | `sh tools/test.sh` |
+| V1 | S1.1 | document | terminal | — | Read `docs/README.md`. | It says when to use `./shop name`. | script | pr | `sh tools/readme.sh` |
 
 exempt: documentation only

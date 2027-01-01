@@ -5,5 +5,5 @@ pr_head=0004-readme-note
 pr_title="docs: intent 0004, when to use the name command"
 pr_task_commits=yes
 change() {
-  echo 'Use `./shop name` to check the name before you print a sign.' >>README.md
+  echo 'Use `./shop name` to check the name before you print a sign.' >docs/README.md
 }
