@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# go-row-tests <row>: runs only the Go tests of one row of a proof document
+# (intent 0048, task T18). A test belongs to the row when its top-level name has
+# the row id, such as TestI0048V3_UnknownRequirement; I0048V3 never matches
+# I0048V30. Tests run without -short and without the test cache. It prints how
+# many ran and fails when one fails, when one (or a subtest) is skipped, when
+# there is none, or when go test itself fails.
+#
+# Run it from the root of a gabo checkout. It needs bash, coreutils, grep, sed
+# and go.
+set -u
+
+fail() {
+	echo "go-row-tests: $1" >&2
+	exit 1
+}
+
+[ $# -eq 1 ] || fail "usage: go-row-tests <row>, such as I0048V3"
+row=$1
+[[ $row =~ ^I[0-9]{4}V[0-9]+$ ]] || fail "not a row id: $row"
+[ -f apps/cli/go.mod ] || fail "run it from the root of a gabo checkout"
+
+T=
+cleanup() {
+	trap "" HUP INT TERM
+	[ -z "$T" ] || rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+T=$(mktemp -d) || exit 1
+
+# GOFLAGS of the caller is replaced: -short or -run there would change the tests.
+GOFLAGS=-buildvcs=false go -C apps/cli test -json -count=1 -short=false \
+	-run "${row}($|[^0-9])" ./... >"$T/events" 2>&1
+status=$?
+
+# One result event of go test -json. A test prints its text inside "Output",
+# where every quote is escaped, so a test cannot fake one by printing it.
+event='^\{("Time":"[^"]*",)?"Action":"(pass|fail|skip)","Package":"([^"]*)","Test":"(([^"\\]|\\.)*)"'
+passed=0
+failed=0
+skipped=0
+skipped_subtests=0
+while IFS= read -r line; do
+	[[ $line =~ $event ]] || continue
+	action=${BASH_REMATCH[2]}
+	package=${BASH_REMATCH[3]}
+	name=${BASH_REMATCH[4]}
+	if [[ $name == */* ]]; then
+		[ "$action" = skip ] || continue
+		skipped_subtests=$((skipped_subtests + 1))
+	else
+		case $action in
+		pass) passed=$((passed + 1)) ;;
+		fail) failed=$((failed + 1)) ;;
+		skip) skipped=$((skipped + 1)) ;;
+		esac
+	fi
+	echo "$action $package $name"
+done <"$T/events"
+
+ran=$((passed + failed))
+result=0
+if [ "$status" -ne 0 ] || [ "$failed" -gt 0 ]; then
+	# The text of go test: the lines that are not events, and the "Output" of each event.
+	sed -nE -e '/^\{/!p' -e 's/^\{.*"Output":"(([^"\\]|\\.)*)".*\}$/\1/p' "$T/events" |
+		while IFS= read -r line; do
+			line=${line//'\"'/'"'}
+			line=${line%'\n'}
+			printf '%b\n' "$line"
+		done | grep -v 'no tests to run\|no test files' | tail -n 100
+	echo "go-row-tests: $row failed (go test exit $status)"
+	result=1
+fi
+if [ $((skipped + skipped_subtests)) -gt 0 ]; then
+	echo "go-row-tests: $row has a skipped test"
+	result=1
+fi
+if [ "$status" -eq 0 ] && [ $((ran + skipped)) -eq 0 ]; then
+	echo "go-row-tests: $row has no test"
+	result=1
+fi
+echo "$row: tests ran: $ran, passed: $passed, failed: $failed, skipped: $skipped, skipped subtests: $skipped_subtests"
+exit "$result"
