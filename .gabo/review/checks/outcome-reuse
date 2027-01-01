@@ -1,0 +1,421 @@
+#!/usr/bin/env bash
+# outcome-reuse: product test of the reused results of gabo outcome new
+# (intent 0049, row P35). It proves S14.1, S14.2, S14.3, S14.5 and S14.6 by
+# behavior only: the commands, the outcome they print and which checks really
+# ran (each check of the invented project writes a line in a file).
+#
+# Run it from the root of a gabo checkout; it builds gabo from that checkout.
+# It needs bash, coreutils, git, grep, sed and go, and no network: Go modules
+# must already be in the module cache. The 24 hours are not waited for: gabo is
+# built with an invented clock, a Go build overlay that adds
+# INVENTED_CLOCK_SECONDS to time.Now of the standard library. No file of gabo
+# and no record of gabo is edited.
+set -u
+
+EXPECTED_CASES=12
+
+root=$PWD
+[ -f "$root/apps/cli/go.mod" ] || {
+	echo "outcome-reuse: run it from the root of a gabo checkout" >&2
+	exit 1
+}
+
+T=
+cleanup() {
+	trap "" HUP INT TERM
+	[ -z "$T" ] || rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+T=$(mktemp -d) || exit 1
+mkdir "$T/tmp" "$T/shim" "$T/overlay" || exit 1
+
+die() {
+	echo "outcome-reuse: $1" >&2
+	exit 1
+}
+
+# ---- gabo with an invented clock ---------------------------------------------
+
+goroot=$(go env GOROOT) || die "go env GOROOT failed"
+time_go="$goroot/src/time/time.go"
+[ "$(grep -c '^func Now() Time {$' "$time_go")" = 1 ] ||
+	die "func Now() is not where the invented clock expects it in $time_go"
+sed 's/^func Now() Time {$/func realNow() Time {/' "$time_go" >"$T/overlay/time.go" || exit 1
+cat >"$T/overlay/invented_clock.go" <<'EOF'
+package time
+
+import "syscall"
+
+// Now is the real time plus INVENTED_CLOCK_SECONDS.
+func Now() Time {
+	text, _ := syscall.Getenv("INVENTED_CLOCK_SECONDS")
+	seconds := 0
+	for _, digit := range []byte(text) {
+		seconds = seconds*10 + int(digit-'0')
+	}
+	return realNow().Add(Duration(seconds) * Second)
+}
+EOF
+printf '{"Replace":{"%s":"%s","%s":"%s"}}\n' \
+	"$time_go" "$T/overlay/time.go" \
+	"$goroot/src/time/invented_clock.go" "$T/overlay/invented_clock.go" >"$T/overlay.json"
+
+# build <version> <file>
+build() {
+	GOTMPDIR="$T/tmp" GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-buildvcs=false \
+		go -C "$root/apps/cli" build -overlay "$T/overlay.json" \
+		-ldflags "-X main.buildVersion=$1" -o "$2" ./cmd/gabo || die "go build failed"
+}
+build 99.0.0 "$T/gabo"
+build 99.0.1 "$T/gabo-next"
+
+# No case may reach the tracker.
+printf '#!/bin/sh\nexit 1\n' >"$T/shim/gh"
+chmod +x "$T/shim/gh"
+
+# ---- the invented project ----------------------------------------------------
+
+H= P= N=0 CLOCK=0
+# Nothing of the caller's environment reaches gabo or git.
+clean() {
+	env -i PATH="$T/shim:$PATH" HOME="$H" TMPDIR="$T/tmp" CI=1 GIT_CONFIG_NOSYSTEM=1 \
+		GIT_AUTHOR_NAME=demo GIT_AUTHOR_EMAIL=demo@example.com \
+		GIT_COMMITTER_NAME=demo GIT_COMMITTER_EMAIL=demo@example.com \
+		INVENTED_CLOCK_SECONDS="$CLOCK" "$@"
+}
+git_() { clean git -C "$P" "$@"; }
+
+# new_user: an empty state folder, so nothing is proven yet.
+new_user() {
+	N=$((N + 1))
+	H="$T/home$N"
+	mkdir "$H"
+}
+
+# check_script <name> <exit>
+check_script() {
+	printf 'echo %s >>../runs.log\necho "%s says run $(wc -l <../runs.log)"\nexit %s\n' "$1" "$1" "$2" >"$P/tools/$1.sh"
+}
+
+# new_project [without-profiles]: a repository on dev, and a branch task.
+new_project() {
+	new_user
+	CLOCK=0
+	P="$T/project$N/shop"
+	mkdir -p "$P/tools" "$P/docs" || return 1
+	{
+		printf '%s\n' 'version: 1' 'mode: manual' 'parallelism: 1' \
+			'repo: {name: example/shop, integration_branch: dev}' \
+			'runtimes: {coder: claude, reviewer: claude, assistant: claude}' \
+			'review:' '  checks: [sh tools/code.sh, sh tools/docs.sh]' '  human_only_paths: [gabo.yaml]'
+		[ "${1-}" = without-profiles ] || printf '%s\n' '  profiles:' \
+			'    - {name: code, paths: ["tools/**"], checks: [sh tools/code.sh]}' \
+			'    - {name: docs, paths: ["docs/**"], checks: [sh tools/docs.sh]}'
+	} >"$P/gabo.yaml"
+	check_script code 0
+	check_script docs 0
+	echo base >"$P/docs/note.md"
+	git_ init -q -b dev && git_ add -A && git_ commit -qm base && git_ switch -qc task
+}
+
+commit() { git_ add -A && git_ commit -qm "$1"; }
+change_docs() { echo "$1" >>"$P/docs/note.md" && commit "docs $1"; }
+change_both() {
+	echo "# $1" >>"$P/tools/code.sh"
+	echo "$1" >>"$P/docs/note.md"
+	commit "both $1"
+}
+
+# ---- one report --------------------------------------------------------------
+
+declare -A EXIT OUTPUT BY COMMIT AT
+RAN= SEEN=()
+
+# report <label> [gabo binary]: runs outcome new; sets the entries and RAN, the
+# checks that really ran.
+report() {
+	local label=$1 gabo=${2-$T/gabo} line cmd= in_checks=
+	rm -f "$P/../runs.log"
+	clean env -C "$P" "$gabo" outcome new --task eval-002 --base dev --engine claude >"$T/report" 2>"$T/report.err" || {
+		why "$label: gabo outcome new failed: $(<"$T/report.err")"
+		return 1
+	}
+	RAN=
+	[ ! -f "$P/../runs.log" ] || while IFS= read -r line; do RAN+="${RAN:+ }$line"; done <"$P/../runs.log"
+	SEEN+=("$label=${RAN:-nothing}")
+	EXIT=() OUTPUT=() BY=() COMMIT=() AT=()
+	# A table row, with the reused columns (at, by, commit) when every entry has them.
+	local row='^  ([^ -][^,]*),(-?[0-9]+),("([^"\\]|\\.)*"|[^,]*)(,"?([^",]*)"?,([^,]*),([^,]*))?$'
+	while IFS= read -r line; do
+		case $line in
+		'checks['*)
+			in_checks=1
+			continue
+			;;
+		' '*) ;;
+		*) in_checks= ;;
+		esac
+		[ -n "$in_checks" ] || continue
+		if [[ $line =~ $row ]]; then
+			cmd=${BASH_REMATCH[1]}
+			EXIT[$cmd]=${BASH_REMATCH[2]}
+			OUTPUT[$cmd]=${BASH_REMATCH[3]}
+			if [ -n "${BASH_REMATCH[5]}" ]; then
+				AT[$cmd]=${BASH_REMATCH[6]}
+				BY[$cmd]=${BASH_REMATCH[7]}
+				COMMIT[$cmd]=${BASH_REMATCH[8]}
+			fi
+			continue
+		fi
+		case $line in
+		'  - command: '*) cmd=${line#*command: } ;;
+		'    exit: '*) EXIT[$cmd]=${line#*exit: } ;;
+		'    output: '*) OUTPUT[$cmd]=${line#*output: } ;;
+		'      by: '*) BY[$cmd]=${line#*by: } ;;
+		'      commit: '*) COMMIT[$cmd]=${line#*commit: } ;;
+		'      at: '*)
+			AT[$cmd]=${line#*at: }
+			AT[$cmd]=${AT[$cmd]//\"/}
+			;;
+		esac
+	done <"$T/report"
+}
+
+CODE_CHECK='sh tools/code.sh'
+DOCS_CHECK='sh tools/docs.sh'
+NOT_NEEDED='"not run: no matched profile needs it"'
+
+# ---- assertions --------------------------------------------------------------
+
+WHY=()
+why() { WHY+=("$1"); }
+is() { # <what> <expected> <actual>
+	[ "$2" = "$3" ] || {
+		why "$1: expected '$2', got '$3'"
+		return 1
+	}
+}
+ran() { is "$1, checks that ran" "$2" "$RAN"; }
+# entry <what> <check> <exit> <who it was reused from, or -> [output]
+entry() {
+	is "$1, exit of $2" "$3" "${EXIT[$2]-no entry}" &&
+		is "$1, reused by of $2" "$4" "${BY[$2]--}" &&
+		{ [ $# -lt 5 ] || is "$1, output of $2" "$5" "${OUTPUT[$2]-no entry}"; }
+}
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+# origin <check> <commit> <earliest> <latest>: the run a reused entry names.
+origin() {
+	is "commit of the reused $1" "$2" "${COMMIT[$1]--}" || return 1
+	local at=${AT[$1]--}
+	[[ $at =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ && ! $at < $3 && ! $at > $4 ]] || {
+		why "time of the reused $1: expected one between $3 and $4, got '$at'"
+		return 1
+	}
+}
+
+# first_run: both checks run and pass. Sets HEAD, FIRST_CODE, FIRST_DOCS and the
+# time window of the run.
+HEAD= FIRST_CODE= FIRST_DOCS= FROM= TO=
+first_run() {
+	HEAD=$(git_ rev-parse HEAD) || return 1
+	FROM=$(now)
+	report first || return 1
+	TO=$(now)
+	ran "first run" "code docs" &&
+		entry "first run" "$CODE_CHECK" 0 - && entry "first run" "$DOCS_CHECK" 0 - || return 1
+	FIRST_CODE=${OUTPUT[$CODE_CHECK]}
+	FIRST_DOCS=${OUTPUT[$DOCS_CHECK]}
+}
+
+both_reused() { # <what>
+	ran "$1" "" &&
+		entry "$1" "$CODE_CHECK" 0 coder "$FIRST_CODE" &&
+		entry "$1" "$DOCS_CHECK" 0 coder "$FIRST_DOCS" &&
+		origin "$CODE_CHECK" "$HEAD" "$FROM" "$TO" &&
+		origin "$DOCS_CHECK" "$HEAD" "$FROM" "$TO"
+}
+
+# ---- S14.1: a passed run is not started again --------------------------------
+
+case_same_commit() {
+	new_project && change_both one && first_run && report second && both_reused "second run"
+}
+
+case_still_fresh() {
+	new_project && change_both one && first_run || return 1
+	CLOCK=$((23 * 3600 + 59 * 60))
+	report at-23:59 && both_reused "at 23:59"
+}
+
+# reviewer_passed <commit> <check>: what the review script records for a check
+# that passed on a merge result.
+reviewer_passed() {
+	echo "the reviewer ran $2" >"$T/reviewer.out"
+	clean env -C "$P" "$T/gabo" reviewer record --commit "$1" --kind command --entry "$2" \
+		--exit 0 --seconds 5 --output "$T/reviewer.out" >"$T/record" 2>&1 || {
+		why "gabo reviewer record failed: $(<"$T/record")"
+		return 1
+	}
+}
+
+# merge_of_task: sets MERGE to the merge of task into dev, and stays on task.
+MERGE=
+merge_of_task() {
+	git_ switch -qc review dev && git_ merge -q --no-ff -m merge task &&
+		MERGE=$(git_ rev-parse HEAD) && git_ switch -q task && git_ branch -qD review
+}
+
+case_reviewer_same_content() {
+	new_project && change_docs one && merge_of_task || return 1
+	is "content of the merge and of the head" "$(git_ rev-parse 'task^{tree}')" "$(git_ rev-parse "$MERGE^{tree}")" || return 1
+	FROM=$(now)
+	reviewer_passed "$MERGE" "$DOCS_CHECK" || return 1
+	TO=$(now)
+	report after-review && ran "after the review" "" &&
+		entry "after the review" "$DOCS_CHECK" 0 reviewer "\"the reviewer ran $DOCS_CHECK\\n\"" &&
+		origin "$DOCS_CHECK" "$MERGE" "$FROM" "$TO"
+}
+
+# ---- S14.2: only the checks of the matched profile ---------------------------
+
+case_docs_only() {
+	new_project && change_docs one && report docs-change || return 1
+	ran "documentation change" "docs" &&
+		entry "documentation change" "$DOCS_CHECK" 0 - &&
+		entry "documentation change" "$CODE_CHECK" -1 - "$NOT_NEEDED" || return 1
+	local first=${OUTPUT[$DOCS_CHECK]}
+	report again && ran "again" "" &&
+		entry "again" "$DOCS_CHECK" 0 coder "$first" &&
+		entry "again" "$CODE_CHECK" -1 - "$NOT_NEEDED"
+}
+
+# ---- S14.3: anything else runs the check -------------------------------------
+
+case_uncommitted() {
+	new_project && change_docs one && report first && ran "first run" "docs" || return 1
+	echo "not committed" >>"$P/docs/note.md"
+	report uncommitted && ran "uncommitted change" "code docs" &&
+		entry "uncommitted change" "$CODE_CHECK" 0 - &&
+		entry "uncommitted change" "$DOCS_CHECK" 0 -
+}
+
+case_another_command() {
+	new_project && change_docs one && reviewer_passed "$(git_ rev-parse HEAD)" "$DOCS_CHECK --fast" &&
+		report other-command && ran "a record of another command" "docs" &&
+		entry "a record of another command" "$DOCS_CHECK" 0 - || return 1
+	# The control: the same record with this command is reused.
+	new_user
+	reviewer_passed "$(git_ rev-parse HEAD)" "$DOCS_CHECK" && report same-command &&
+		ran "a record of this command" "" && entry "a record of this command" "$DOCS_CHECK" 0 reviewer
+}
+
+case_another_version() {
+	new_project && change_both one && first_run && report same-version && both_reused "same version" || return 1
+	report next-version "$T/gabo-next" && ran "gabo 99.0.1" "code docs" &&
+		entry "gabo 99.0.1" "$CODE_CHECK" 0 - && entry "gabo 99.0.1" "$DOCS_CHECK" 0 -
+}
+
+case_earlier_failure() {
+	new_project && check_script docs 1 && change_docs one && report failing &&
+		ran "failing run" "code docs" && entry "failing run" "$DOCS_CHECK" 1 - || return 1
+	report after-failure && ran "after a failure" "docs" &&
+		entry "after a failure" "$DOCS_CHECK" 1 - &&
+		entry "after a failure" "$CODE_CHECK" 0 coder
+}
+
+case_too_old() {
+	new_project && change_both one && first_run || return 1
+	CLOCK=$((23 * 3600 + 59 * 60))
+	report at-23:59 && both_reused "at 23:59" || return 1
+	CLOCK=$((24 * 3600))
+	report at-24:00 && ran "at 24:00" "code docs" &&
+		entry "at 24:00" "$CODE_CHECK" 0 - && entry "at 24:00" "$DOCS_CHECK" 0 -
+}
+
+# ---- S14.5: a reviewer's result on other content -----------------------------
+
+case_reviewer_other_content() {
+	new_project && change_docs one &&
+		git_ switch -q dev && echo more >"$P/docs/other.md" && commit "dev moved" &&
+		git_ switch -q task && merge_of_task || return 1
+	[ "$(git_ rev-parse 'task^{tree}')" != "$(git_ rev-parse "$MERGE^{tree}")" ] || {
+		why "the merge has the content of the head: the case proves nothing"
+		return 1
+	}
+	reviewer_passed "$MERGE" "$DOCS_CHECK" && report other-content &&
+		ran "a result on a merge with other content" "docs" &&
+		entry "a result on a merge with other content" "$DOCS_CHECK" 0 - || return 1
+	# The control: in the same project, a result on the content of the head.
+	new_user
+	reviewer_passed "$(git_ rev-parse HEAD)" "$DOCS_CHECK" && report head-content &&
+		ran "a result on the content of the head" "" &&
+		entry "a result on the content of the head" "$DOCS_CHECK" 0 reviewer
+}
+
+# ---- S14.6: no profiles, the full list runs ----------------------------------
+
+case_no_profiles_code() {
+	new_project without-profiles || return 1
+	echo '# changed' >>"$P/tools/code.sh"
+	commit "code" && report code-change && ran "code change, no profiles" "code docs" &&
+		entry "code change, no profiles" "$CODE_CHECK" 0 - &&
+		entry "code change, no profiles" "$DOCS_CHECK" 0 -
+}
+
+case_no_profiles_docs() {
+	new_project without-profiles && change_docs one && report docs-change &&
+		ran "documentation change, no profiles" "code docs" &&
+		entry "documentation change, no profiles" "$CODE_CHECK" 0 - &&
+		entry "documentation change, no profiles" "$DOCS_CHECK" 0 -
+}
+
+# ---- run ---------------------------------------------------------------------
+
+cases=0
+passed=0
+behavior() { # <id> <text> <case function...>
+	local id=$1 text=$2 name n=0 ok=0 notes= observed=
+	shift 2
+	for name in "$@"; do
+		WHY=() SEEN=()
+		n=$((n + 1))
+		cases=$((cases + 1))
+		if "case_$name"; then
+			ok=$((ok + 1))
+			passed=$((passed + 1))
+		else
+			notes+="  $id case $name: ${WHY[*]:-a step of the case failed}"$'\n'
+		fi
+		local IFS=';'
+		observed+="${observed:+ | }$name: ${SEEN[*]-nothing}"
+		unset IFS
+	done
+	local result=pass
+	[ "$ok" -eq "$n" ] || result=FAIL
+	echo "$id $result ($ok of $n cases): $text; ran: $observed"
+	printf '%s' "$notes"
+}
+
+behavior S14.1 "a passed run is not started again, and its entry says who ran it, on which commit and when" \
+	same_commit still_fresh reviewer_same_content
+behavior S14.2 "a documentation change runs only the checks of its profile" \
+	docs_only
+behavior S14.3 "an uncommitted change, another command or version, a failure or 24 hours runs the check" \
+	uncommitted another_command another_version earlier_failure too_old
+behavior S14.5 "a reviewer's result on a merge with other content is not reused" \
+	reviewer_other_content
+behavior S14.6 "with no profiles the full list runs" \
+	no_profiles_code no_profiles_docs
+
+status=0
+[ "$passed" -eq "$cases" ] || status=1
+if [ "$cases" -ne "$EXPECTED_CASES" ]; then
+	echo "outcome-reuse: $cases cases ran, $EXPECTED_CASES expected"
+	status=1
+fi
+echo "cases: $cases run, $passed passed, $((cases - passed)) failed"
+exit "$status"

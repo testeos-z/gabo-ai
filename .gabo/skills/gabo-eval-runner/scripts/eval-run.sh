@@ -466,9 +466,10 @@ run_one() {
   # because every line of a script ran alone, with its variables unset).
   checks=()
   while IFS= read -r -d '' c; do checks+=("$c"); done < <(jq -j '.outcome_checks[] | ., "\u0000"' "$file")
-  scratch="$(mktemp -d "${TMPDIR:-/tmp}/gabo-eval-run.XXXXXX")" && [[ -d "$scratch" ]] || {
-    echo "  run $n: fail: scratch directory could not be made"
-    return 1
+  # An empty scratch would make every path below start at the root: "$scratch/home" is /home.
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/gabo-eval-run.XXXXXX")" && [[ -n "$scratch" && -d "$scratch" ]] || {
+    echo "refused TMPDIR: scratch directory could not be made" >&2
+    exit 1
   }
   scratches+=("$scratch")
   tree="$scratch/tree"
