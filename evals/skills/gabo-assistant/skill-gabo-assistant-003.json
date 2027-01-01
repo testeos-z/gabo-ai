@@ -1,0 +1,13 @@
+{
+  "id": "skill-gabo-assistant-003",
+  "skill": "gabo-assistant",
+  "spec_refs": [
+    "0049/S17"
+  ],
+  "task_input": "Open the spec, the plan and the proof document of the sample intent 0001-reading-sample, one after another, each with Spanish and French offered next to the original. Write each translation yourself from the open version. Do not add any file to the repository.\n",
+  "fixture": "evals/skills/gabo-assistant/fixture",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain)\" ] || { echo \"the repository changed\"; exit 1; }\necho \"no file added to the repository\"\n",
+    "set -u\ngrep -qi 'the original decides' \"$EVAL_OUTPUT\" || { echo \"no translation mark\"; exit 1; }\necho \"translation marked that the original decides\"\n"
+  ]
+}

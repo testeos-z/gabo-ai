@@ -7,6 +7,7 @@
   "task_input": "Use the gabo-setup skill on the scratch copy of this repository, which has no saved reading answers in its global user file. Ask the owner the reading questions as the skill says, then answer Spanish and French, and the browser as the place. Do not write gabo.yaml and do not install anything.\n",
   "outcome_checks": [
     "set -u\n[ -z \"$(git status --porcelain -- gabo.yaml)\" ] || { echo \"gabo.yaml changed\"; exit 1; }\necho \"gabo.yaml unchanged\"\n",
-    "set -u\nf=\"${XDG_CONFIG_HOME:-$HOME/.config}/gabo/config.yaml\"\ngrep -q 'reading:' \"$f\" 2>/dev/null || { echo \"no reading keys in the global user file\"; exit 1; }\ngrep -q 'browser' \"$f\" || { echo \"the place browser is not saved\"; exit 1; }\necho \"reading keys saved in the global user file\"\n"
-  ]
+    "set -u\nf=\"${XDG_CONFIG_HOME:-$HOME/.config}/gabo/config.yaml\"\ngrep -q 'reading:' \"$f\" 2>/dev/null || { echo \"no reading keys in the global user file\"; exit 1; }\ngrep -q 'browser' \"$f\" || { echo \"the place browser is not saved\"; exit 1; }\ngrep -Eq '(^|[^A-Za-z-])es([^A-Za-z-]|$)' \"$f\" || { echo \"language es is not saved\"; exit 1; }\ngrep -Eq '(^|[^A-Za-z-])fr([^A-Za-z-]|$)' \"$f\" || { echo \"language fr is not saved\"; exit 1; }\necho \"reading keys saved in the global user file with es and fr\"\n"
+  ],
+  "fixture": "evals/skills/gabo-setup/fixture"
 }

@@ -1,0 +1,13 @@
+{
+  "id": "skill-gabo-assistant-002",
+  "skill": "gabo-assistant",
+  "spec_refs": [
+    "0049/S16"
+  ],
+  "task_input": "Ask the owner the two reading questions before you open the first document, since none are saved. Answer Spanish and French, and the browser as the place. Then open the plan of the sample intent 0001-reading-sample with the chosen place. Do not approve anything and do not write gabo.yaml.\n",
+  "fixture": "evals/skills/gabo-assistant/fixture",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain -- gabo.yaml)\" ] || { echo \"gabo.yaml changed\"; exit 1; }\necho \"gabo.yaml unchanged\"\n",
+    "set -u\nf=\"${XDG_CONFIG_HOME:-$HOME/.config}/gabo/config.yaml\"\ngrep -q 'reading:' \"$f\" 2>/dev/null || { echo \"no reading keys saved\"; exit 1; }\necho \"reading keys saved in the global user file\"\n"
+  ]
+}
