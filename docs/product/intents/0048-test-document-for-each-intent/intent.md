@@ -74,5 +74,5 @@ What is wrong or missing today, in product terms. The evidence is one wave of 12
 | PRD | [PRD](../../PRD.md) |
 | spec | [spec](spec.md) (accepted by the owner 2026-12-30) |
 | proof document | [proof](proof.md) (draft) |
-| plan | [plan](plan.md) (Draft, waits for the owner) |
+| plan | [plan](plan.md) (approved by the owner 2027-01-01) |
 | related intent | [0046](../0046-incremental-reviewer/intent.md) (review profiles and scripts), [0027](../0027-coders-follow-gentle-ai-odd-and-rdd/intent.md) (done contract, product QA), [0032](../0032-intent-landing-branches/intent.md) (intent branch and pour), [0040](../0040-profile-workers-human-like-review-and-measured-skills/intent.md) and [0041](../0041-profile-workers-human-like-review-and-measured-skills-follow-up/intent.md) (human-like review), [0047](../0047-one-agent-list-for-every-engine/intent.md) (profile proposal at setup), [0030](../0030-agent-evals-when-skills-change/intent.md) (agent evals) |

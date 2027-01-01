@@ -31,7 +31,7 @@ In short: 45 tasks in two parts. Part one (T1 to T23, and T42 to T45) gives shor
 
 Task ids are local to the intent. A dependency in another intent is written `<NNNN>/T<n>`. `depends_on` and `unblocks` mirror each other; `—` means none. A removed task keeps its row, marked "(removed <YYYY-MM-DD>)", and the traceability check ignores it.
 
-Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, its ids are added to `depends_on` of T24 to T41, through a plan change.
+Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, its ids are added to `depends_on` of T24 to T41, through a plan change. Note (2027-01-01): that [plan](../0048-test-document-for-each-intent/plan.md) exists now; its section "Ids to add to 0049 later" waits for that change.
 
 | id | title | spec refs | depends_on | unblocks | acceptance | size |
 |---|---|---|---|---|---|---|
