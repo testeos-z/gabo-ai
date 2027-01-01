@@ -10,5 +10,9 @@ runtimes:
   assistant: claude
 review:
   checks: [sh tools/test.sh]
+  profiles:
+    - name: signs
+      paths: [docs/README.md]
+      checks: [sh tools/readme.sh]
   auto_merge: true
   human_only_paths: [gabo.yaml]
