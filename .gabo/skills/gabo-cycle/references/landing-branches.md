@@ -11,6 +11,7 @@
 ## Final run (intent 0048 S9, S10, S12, D7)
 
 - When the `proof.md` of an intent has close rows, the final run starts after the sync of the intent branch (the S9 rule above) and before the intent pull request opens. The assistant launches one fresh `gabo-final-run` agent on a build of the intent branch. An intent with no close row has no final run and opens its intent pull request as before. The reviewer never merges the intent pull request of an intent with close rows (intent 0048 S12, D7).
+- With close rows and a BLOCKED task there is no final run, so the intent pull request does not open; the wave report says so.
 - The record goes to the wave trace (`gabo/trace/<run id>`) through `memory`, with its read-back, and is posted as a comment on the intent pull request when it opens.
 - A `fail` or `not run` row stops the pour: no intent pull request opens until a coder fixes the row through a task on the intent branch and the rows run again, or the owner waives that row in writing. A waiver goes into the trace with its row id.
 - Rows run again after a new commit on the intent branch: the `agent` close rows that it can affect run again, and each other row keeps its result and its commit. When the impact is `unknown`, every `agent` close row runs again. At the repetition limit of the plan nothing more runs, and one question goes to the owner.

@@ -14,7 +14,7 @@ Load in the fresh agent that runs the final run of one intent with close rows (i
 
 - Input: `proof.md` of the intent and the user docs of the product, and no coder report. No task comment, pull request discussion or wave memory is given to it. If one reaches it, it ignores it and says so in its outcome.
 - Nobody tells the agent where a fault is. It reports what it did and what it saw, and nothing else.
-- Run the `agent` close rows and the `context` rows they name, in the order of `proof.md`. A `script` row is run by its script at the landing step, not here. An `owner` row is never run: it becomes a question to the owner.
+- Run the `agent` close rows and the `context` rows they name, in the order of `proof.md`. A `script` row is not run here: the reviewer runs every scripted close row on the intent pull request, with scripts from the integration branch (intent 0048 S11). An `owner` row is never run: it becomes a question to the owner.
 - Each run uses a clean environment (`env -i`) and a temporary home in a `mktemp -d` directory that holds only the login of its engine. No token, key or credential of the parent environment reaches the run. A row that needs another credential is `not run: <reason>`.
 - Use the tool the row declares (terminal, browser, API or another). A missing tool is `not run: <tool> not available`.
 - Use the product as a person would: in a temporary project or an isolated browser, with invented data. An engine that cannot start this way gives `not run: <reason>`.
@@ -42,7 +42,7 @@ A `context` row keeps its own id and names the earlier journey it reuses.
 
 The outcome carries, in this order:
 
-- `trace id: <id>; sources: <proof.md path and commit, user doc paths>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-final-run; review status: pending, the owner reads the record before the intent pull request opens`
+- `trace id: <id>; sources: <proof.md path and commit, user doc paths>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-final-run; review status: pending; the owner reads the record on the intent pull request, and before it opens he is needed only for a waiver`
 - `intent: <NNNN-slug>` and `build commit: <sha>`
 - the record lines above
 - `owner questions`: one question per `owner` row, with what it asks

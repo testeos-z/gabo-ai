@@ -25,6 +25,9 @@ func TestI0048V13FinalRunSkillSaysHowAFreshAgentRuns(t *testing.T) {
 		"A `pass` without evidence counts as `not run`",
 		"Nobody tells the agent where a fault is",
 		"in a temporary project or an isolated browser",
+		"the reviewer runs every scripted close row on the intent pull request",
+		"the owner reads the record on the intent pull request",
+		"before it opens he is needed only for a waiver",
 		"`context` rows",
 		"`owner` rows",
 		"`proven in <NNNN>`",
@@ -50,15 +53,19 @@ func TestI0048V13LandingRulesStartTheFinalRun(t *testing.T) {
 		"each `proven` line as `proven in <NNNN>`",
 		"An intent with no close row has no final run",
 		"The reviewer never merges the intent pull request of an intent with close rows",
+		"With close rows and a BLOCKED task there is no final run, so the intent pull request does not open; the wave report says so.",
 	})
 }
 
 // V13 and D6: the close and the wave close point at the final run, and the
-// end-to-end review skill no longer runs the human-like check itself.
+// end-to-end review skill keeps its steps for the web surface of a code task;
+// the person-like check of a finished intent runs in the final run.
 func TestI0048V13CloseAndE2EPointAtTheFinalRun(t *testing.T) {
 	t.Parallel()
 	requireIn(t, "gabo-cycle/references/close-and-report.md", readCatalog(t, "gabo-cycle/references/close-and-report.md"), []string{
 		"`gabo-final-run`",
+		"through `repository_host` only (one `Refs #<task>` line per merged task), request its review",
+		"once the owner's merge is verified",
 	})
 	requireIn(t, "gabo-assistant/references/wave-close.md", readCatalog(t, "gabo-assistant/references/wave-close.md"), []string{
 		"`gabo-final-run`",
