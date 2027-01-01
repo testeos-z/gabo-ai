@@ -11,7 +11,7 @@ func TestCycleLaunchCapsPauseTheWave(t *testing.T) {
 	requireIn(t, "gabo-cycle/SKILL.md", doc, []string{
 		// coder count cap (S3, PD9).
 		"`wave.max_coders`", "no more than that many coders in the wave in total",
-		"a resume of a coder by its ledger handle does not count", "a replacement `gabo-coder` counts",
+		"a resume of a coder by its ledger handle does not count", "a replacement `gabo-worker-coder` counts",
 		"pauses before a launch that would exceed it",
 		// fix round cap (S3, D6): rule 3 stays.
 		"`wave.max_fix_rounds`", "below 4", "without a clean review", "the task is not BLOCKED",

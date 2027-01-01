@@ -244,7 +244,7 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 	merge := lineWith(t, doc, "After every merge the coder did not see itself")
 	requireIn(t, "gabo-assistant merge rule", merge, []string{
 		"resume the owning coder by its handle (wave report or ledger) with `PR #<n> merged` so it closes its task (D23)",
-		"If it cannot be resumed (no transcript after a session close or restart), launch a new `gabo-coder` on the ledger worktree and branch (`gabo-cycle` step 3) with `PR #<n> merged`, only while this session holds the intent",
+		"If it cannot be resumed (no transcript after a session close or restart), launch a new `gabo-worker-coder` on the ledger worktree and branch (`gabo-cycle` step 3) with `PR #<n> merged`, only while this session holds the intent",
 		"when another session holds it or nobody does, launch nothing and report the task and the holder to the owner. The new coder closes the task, and you never write DONE",
 	})
 	if strings.Contains(merge, "the task stays open") || strings.Contains(merge, "leave its resources to the `gabo-cycle` fallback sweep") {
@@ -252,7 +252,7 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 	}
 	resume := lineWith(t, readCatalog(t, "gabo-assistant/references/intervene-in-a-task.md"), "5. **Resume from the traces.**")
 	requireIn(t, "gabo-assistant Intervene resume", resume, []string{
-		"A coder that cannot be resumed is replaced by a new `gabo-coder` as in Hard Rules, under the same holder condition",
+		"A coder that cannot be resumed is replaced by a new `gabo-worker-coder` as in Hard Rules, under the same holder condition",
 	})
 	if strings.Contains(resume, "is reported to the owner") {
 		t.Errorf("gabo-assistant Intervene resume still only reports it: %q", resume)
@@ -261,7 +261,7 @@ func TestAssistantReplacesACoderThatCannotBeResumed(t *testing.T) {
 	requireIn(t, "gabo-assistant Resume", res, []string{
 		"Never resume another session's wave on your own",
 		"resume only when the owner asks you to resume that wave",
-		"When the holder cannot resume a ledger coder, the cycle's step 3 launches a new `gabo-coder` for it",
+		"When the holder cannot resume a ledger coder, the cycle's step 3 launches a new `gabo-worker-coder` for it",
 	})
 }
 
