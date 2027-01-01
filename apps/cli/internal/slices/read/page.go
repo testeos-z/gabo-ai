@@ -55,9 +55,11 @@ type Page struct {
 }
 
 // PageApproval is the approval of a page: the name it shows, and the approval it writes once the
-// person confirms, for the version the page shows.
+// person confirms, for the version the page shows. Ready is asked at each request: it is "" while
+// the approval can be written now, else the reason for the person (a plan whose proof is not open).
 type PageApproval struct {
 	Name    string
+	Ready   func() string
 	Approve func(Version) (Approved, error)
 }
 

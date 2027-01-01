@@ -2,23 +2,26 @@ package read
 
 import (
 	"html"
+	"strings"
 )
 
 // approvalHTML is the approval part of the page: the button of a document that waits, or the reason it has none.
 func (p Page) approvalHTML() string {
+	var b strings.Builder
 	if p.Approval != nil {
-		return "<section class=\"approval\" aria-labelledby=\"approval-title\"><h2 id=\"approval-title\">Approval</h2>" +
-			"<p><a class=\"button\" href=\"approve\">Approve</a></p></section>\n"
+		b.WriteString("<section class=\"approval\" aria-labelledby=\"approval-title\"><h2 id=\"approval-title\">Approval</h2>")
+		if note := p.Approval.Ready(); note != "" {
+			b.WriteString("<p class=\"notice\" role=\"status\">" + html.EscapeString(note) + "</p>")
+			b.WriteString("<p><button type=\"button\" disabled>Approve</button></p></section>\n")
+		} else {
+			b.WriteString("<p><a class=\"button\" href=\"approve\">Approve</a></p></section>\n")
+		}
+	} else if p.ApprovalNote != "" {
+		b.WriteString("<p class=\"notice\" role=\"status\">" + html.EscapeString(p.ApprovalNote) + "</p>\n")
 	}
-	if p.Status == StatusWaiting && p.ApprovalNote != "" {
-		return "<section class=\"approval\" aria-labelledby=\"approval-title\"><h2 id=\"approval-title\">Approval</h2>" +
-			"<p class=\"notice\" role=\"status\">" + html.EscapeString(p.ApprovalNote) + "</p>" +
-			"<p><button type=\"button\" disabled>Approve</button></p></section>\n"
-	}
-	if p.ApprovalNote != "" {
-		return "<p class=\"notice\" role=\"status\">" + html.EscapeString(p.ApprovalNote) + "</p>\n"
-	}
-	return ""
+	// The close button ends this page, as the close address does (intent 0049 T18, the component table).
+	b.WriteString("<form method=\"post\" action=\"close\" class=\"close\"><button type=\"submit\">Close page</button></form>\n")
+	return b.String()
 }
 
 // RenderConfirm is the confirmation of an approval. It names the approver and posts the version that

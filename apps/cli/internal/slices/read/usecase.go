@@ -16,6 +16,13 @@ var ErrRefused = errors.New("gabo read refuses this file")
 // ErrNotOpen is an approval of a document that the person has not opened at this version.
 var ErrNotOpen = errors.New("document is not open at this version")
 
+// ErrProofNotOpen and ErrProofChanged are a plan whose proof document is not open, or has changed since
+// it was opened; the message names the proof document, so the person opens the right one.
+var (
+	ErrProofNotOpen = errors.New("proof document is not open at this version")
+	ErrProofChanged = errors.New("proof document changed since it was opened")
+)
+
 var documentNames = map[string]bool{"intent.md": true, "spec.md": true, "plan.md": true, "proof.md": true}
 
 // IntentDocument is one of the four documents of an intent folder.
@@ -146,7 +153,10 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 		return Opened{}, err
 	}
 	page := NewPage(doc.Relative, text, translations, StatusOf(doc.Name, text))
-	page.Approval, page.ApprovalNote = u.approvalOf(ctx, doc, text, page.Status)
+	page.Approval = u.approvalOf(ctx, doc, page.Status)
+	if page.Status == StatusPartial {
+		page.ApprovalNote = "Accepted in part: the rest is accepted in the chat."
+	}
 	out := Opened{Place: reading.Place}
 	for _, r := range page.Refused {
 		out.Notes = append(out.Notes, fmt.Sprintf("translation %s is not offered: %s", r.Tag, r.Reason))
@@ -191,26 +201,31 @@ func (u UseCase) chatOpened(doc IntentDocument, text, place string, req Request,
 	return out
 }
 
-// approvalOf gives a page its approval button when the document waits for the person's approval
-// (intent 0049 S18): a spec, or a plan whose proof document is open at its version. Otherwise it
-// gives the reason, for the person.
-func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, text string, status Status) (*PageApproval, string) {
+// approvalOf gives a page its approval when the document waits for the person's approval (intent
+// 0049 S18): a spec, or a plan. Whether it can be written is asked again at each request, so a proof
+// document opened after the plan enables the button. A document that does not wait has none.
+func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Status) *PageApproval {
 	switch status {
-	case StatusReadOnly, StatusAccepted:
-		return nil, ""
-	case StatusPartial:
-		return nil, "Accepted in part: the rest is accepted in the chat."
-	}
-	if doc.Name == "plan.md" && u.proofOpen(doc) != nil {
-		return nil, "Open the proof document too, then approve: ask gabo to open it."
+	case StatusReadOnly, StatusAccepted, StatusPartial:
+		return nil
 	}
 	name, err := u.Settings.Name(ctx)
-	if err != nil || strings.TrimSpace(name) == "" {
-		return nil, "No name to approve with: set alias in your user file, or git config user.name."
+	noName := err != nil || strings.TrimSpace(name) == ""
+	return &PageApproval{
+		Name: name,
+		Ready: func() string {
+			if noName {
+				return "No name to approve with: set alias in your user file, or git config user.name."
+			}
+			if doc.Name == "plan.md" && u.proofOpen(doc) != nil {
+				return "Open the proof document too, then approve: ask gabo to open it."
+			}
+			return ""
+		},
+		Approve: func(v Version) (Approved, error) {
+			return u.approve(context.Background(), doc, v, ChannelPage)
+		},
 	}
-	return &PageApproval{Name: name, Approve: func(v Version) (Approved, error) {
-		return u.approve(context.Background(), doc, v, ChannelPage)
-	}}, ""
 }
 
 // ApproveChat is the chat answer of gabo read --approve (intent 0049 S18): it writes the approval of
@@ -275,7 +290,10 @@ func (u UseCase) approvalDocuments(doc IntentDocument, version Version) ([]Opene
 		}
 		proofVersion := VersionOf(string(raw))
 		if err := u.openAt(proof, proofVersion); err != nil {
-			return nil, fmt.Errorf("proof document: %w", err)
+			if errors.Is(err, ErrChanged) {
+				return nil, fmt.Errorf("%w: %w", ErrProofChanged, err)
+			}
+			return nil, fmt.Errorf("%w: %w", ErrProofNotOpen, err)
 		}
 		return []OpenedVersion{
 			{Path: doc.Relative, Version: version},

@@ -134,3 +134,15 @@ func TestCommandRejectsChatWithPageOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandApproveNamesTheProofDocument(t *testing.T) {
+	t.Parallel()
+	planAbs := "/repo/" + approvePlan
+	files, store := fixture(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	pages := &fakePages{open: map[string][]Version{planAbs: {VersionOf(planDraft)}}}
+	uc := UseCase{Files: files, Settings: fakeSettings{name: "Ana"}, Pages: pages, Store: store, Now: fixedNow}
+	_, err := runCommand(t, uc, "--approve", planAbs)
+	if err == nil || !strings.Contains(err.Error(), "proof.md") || len(store.saves) != 0 {
+		t.Fatalf("err = %v, saves = %v; want a message that names proof.md and no save", err, store.saves)
+	}
+}

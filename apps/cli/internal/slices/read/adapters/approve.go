@@ -21,6 +21,10 @@ func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request) {
 			writeNotice(w, http.StatusConflict, "Nothing to approve", "This document does not wait for approval.")
 			return
 		}
+		if note := s.page.Approval.Ready(); note != "" {
+			writeNotice(w, http.StatusConflict, "Not approved yet", note)
+			return
+		}
 		_, _ = io.WriteString(w, s.page.RenderConfirm())
 	case http.MethodPost:
 		s.approvePost(w, r)
@@ -43,6 +47,10 @@ func (s *Server) approvePost(w http.ResponseWriter, r *http.Request) {
 		writeNotice(w, http.StatusConflict, "Nothing to approve", "This document does not wait for approval.")
 		return
 	}
+	if note := s.page.Approval.Ready(); note != "" {
+		writeNotice(w, http.StatusConflict, "Not approved yet", note)
+		return
+	}
 	if r.PostForm.Get("confirm") != "yes" {
 		writeNotice(w, http.StatusBadRequest, "Not approved yet", "Confirm the approval on the confirmation page.")
 		return
@@ -59,6 +67,12 @@ func (s *Server) approvePost(w http.ResponseWriter, r *http.Request) {
 		writeNotice(w, http.StatusConflict, "Nothing to approve", "This document does not wait for approval.")
 	case errors.Is(err, read.ErrNotOpen):
 		writeNotice(w, http.StatusConflict, "Not approved", "The document is not open at this version. Open it again: ask gabo to open the document again.")
+	case errors.Is(err, read.ErrProofNotOpen), errors.Is(err, read.ErrProofChanged):
+		writeNotice(w, http.StatusConflict, "Not approved", "The proof document is not open at this version. Open it too: ask gabo to open it.")
+	case errors.Is(err, read.ErrUnknownTable):
+		writeNotice(w, http.StatusConflict, "Not approved", "The acceptance table of this document is not in the expected form. Nothing was written.")
+	case errors.Is(err, read.ErrRequest):
+		writeNotice(w, http.StatusConflict, "Not approved", "The name to approve with must be one line without a pipe. Nothing was written.")
 	case err != nil:
 		writeNotice(w, http.StatusConflict, "Not approved", "Nothing was written.")
 	default:

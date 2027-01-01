@@ -218,8 +218,9 @@ func TestOpenPageHasAButtonOnlyWhereTheDocumentWaits(t *testing.T) {
 			t.Fatalf("%s: Open: %v", c.name, err)
 		}
 		got := pages.served[0].page
-		if (got.Approval != nil) != c.button {
-			t.Errorf("%s: button = %v, want %v (note %q)", c.name, got.Approval != nil, c.button, got.ApprovalNote)
+		enabled := got.Approval != nil && got.Approval.Ready() == ""
+		if enabled != c.button {
+			t.Errorf("%s: button enabled = %v, want %v", c.name, enabled, c.button)
 		}
 	}
 }
@@ -232,8 +233,9 @@ func TestPlanWithoutItsProofShowsADisabledButton(t *testing.T) {
 	if _, err := u.Open(context.Background(), Request{Document: "/repo/" + approvePlan}); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if got := pages.served[0].page; got.Approval != nil || got.ApprovalNote != "Open the proof document too, then approve: ask gabo to open it." {
-		t.Errorf("approval = %v, note = %q", got.Approval, got.ApprovalNote)
+	got := pages.served[0].page
+	if got.Approval == nil || got.Approval.Ready() != "Open the proof document too, then approve: ask gabo to open it." {
+		t.Errorf("approval = %v; want a disabled button with the proof message", got.Approval)
 	}
 }
 
@@ -245,8 +247,9 @@ func TestOpenPageWithoutANameHasNoButton(t *testing.T) {
 	if _, err := u.Open(context.Background(), Request{Document: "/repo/" + approveSpec}); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if got := pages.served[0].page; got.Approval != nil || !strings.Contains(got.ApprovalNote, "alias") {
-		t.Errorf("approval = %v, note = %q; want none and a note naming alias", got.Approval, got.ApprovalNote)
+	got := pages.served[0].page
+	if got.Approval == nil || !strings.Contains(got.Approval.Ready(), "alias") {
+		t.Errorf("approval = %v; want a button that is not ready, naming alias", got.Approval)
 	}
 }
 
@@ -266,5 +269,24 @@ func TestPageButtonWritesThePageRowWithTheVersionShown(t *testing.T) {
 	}
 	if !strings.Contains(store.files[approveSpec], "| Ana | 2026-12-31 | channel: page |") {
 		t.Errorf("no page row:\n%s", store.files[approveSpec])
+	}
+}
+
+func TestPlanButtonEnablesWhenItsProofIsOpenedLater(t *testing.T) {
+	t.Parallel()
+	planAbs, proofAbs := "/repo/"+approvePlan, "/repo/"+approveProof
+	files, _ := fixture(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	pages := &fakePages{}
+	u := UseCase{Files: files, Settings: fakeSettings{name: "Ana", reading: Reading{Place: "link"}}, Pages: pages}
+	if _, err := u.Open(context.Background(), Request{Document: planAbs}); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	page := pages.served[0].page
+	if page.Approval == nil || page.Approval.Ready() == "" {
+		t.Fatalf("the plan opened before its proof is not ready")
+	}
+	pages.open = map[string][]Version{planAbs: {VersionOf(planDraft)}, proofAbs: {VersionOf(proofDraft)}}
+	if note := page.Approval.Ready(); note != "" {
+		t.Fatalf("after the proof is opened the approval is still not ready: %q", note)
 	}
 }

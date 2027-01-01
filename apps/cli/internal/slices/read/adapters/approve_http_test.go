@@ -15,7 +15,7 @@ import (
 // approvablePage is a spec that waits, with an approval that counts its calls.
 func approvablePage(calls *int, err error) read.Page {
 	page := read.NewPage("docs/product/intents/0049-x/spec.md", original, nil, read.StatusWaiting)
-	page.Approval = &read.PageApproval{Name: "Ana", Approve: func(v read.Version) (read.Approved, error) {
+	page.Approval = &read.PageApproval{Name: "Ana", Ready: func() string { return "" }, Approve: func(v read.Version) (read.Approved, error) {
 		*calls++
 		if err != nil {
 			return read.Approved{}, err
@@ -152,4 +152,29 @@ func TestServeRefusesARelativeScratchFolder(t *testing.T) {
 		t.Fatal("a relative scratch folder was accepted")
 	}
 	_ = errors.New
+}
+
+func TestApproveRefusesWhileTheProofIsNotOpen(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	page := approvablePage(&calls, nil)
+	page.Approval.Ready = func() string { return "Open the proof document too, then approve: ask gabo to open it." }
+	srv := serveForTest(t, page, t.TempDir(), nil)
+	if status, _, body := fetch(t, srv.URL()+"approve", "", nil); status != http.StatusConflict || !strings.Contains(body, "Open the proof document too") {
+		t.Fatalf("GET approve = %d, body:\n%s", status, body)
+	}
+	status, _ := post(t, srv.URL()+"approve", url.Values{"version": {string(page.Version)}, "confirm": {"yes"}}, map[string]string{"Origin": "http://" + srv.host})
+	if status != http.StatusConflict || calls != 0 {
+		t.Fatalf("POST approve = %d, calls = %d; want 409 and no approval", status, calls)
+	}
+}
+
+func TestPageHasAClosePageButton(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	srv := serveForTest(t, approvablePage(&calls, nil), t.TempDir(), nil)
+	_, _, body := fetch(t, srv.URL(), "", nil)
+	if !strings.Contains(body, "action=\"close\"") || !strings.Contains(body, "Close page") {
+		t.Fatalf("the page has no close button:\n%s", body)
+	}
 }

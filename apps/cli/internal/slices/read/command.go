@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -108,7 +109,12 @@ func NewCommand(uc UseCase) *cobra.Command {
 
 // approveRefusal says why a chat approval was not written and what the person does next (intent 0049 S18).
 func approveRefusal(doc string, err error) error {
+	proof := filepath.Join(filepath.Dir(doc), "proof.md")
 	switch {
+	case errors.Is(err, ErrProofNotOpen):
+		return fmt.Errorf("not approved: the proof document is not open in the chat. Open it too: gabo read %s --chat", proof)
+	case errors.Is(err, ErrProofChanged):
+		return fmt.Errorf("not approved: the proof document changed after you opened it. Open it again: gabo read %s --chat", proof)
 	case errors.Is(err, ErrChanged):
 		return fmt.Errorf("not approved: the document changed after you opened it. Open it again: gabo read %s --chat", doc)
 	case errors.Is(err, ErrNotOpen):
