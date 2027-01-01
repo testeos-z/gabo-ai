@@ -1371,7 +1371,13 @@ code_part="$logs/comment-code-read.md"
   fi
   echo
   [[ "$plan_section_shown" != true ]] || plan_section
-  echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`), then $([[ "$engine_name" == OpenCode ]] && echo an || echo a) $engine_name review${engine_model:+ (\`$engine_model\`)}."
+  if ((${#missing_env[@]})); then
+    echo "Independent review of head \`$sha\` by gabo-reviewer: checks did not run. \`review.check_env\` lists ${missing_env[*]}, unset or empty in the reviewer's environment: export it where the reviewer runs and push again. No $engine_name review ran."
+  elif [[ -n "$checks_failed" ]]; then
+    echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`) failed, so no $engine_name review ran."
+  else
+    echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`), then $([[ "$engine_name" == OpenCode ]] && echo an || echo a) $engine_name review${engine_model:+ (\`$engine_model\`)}."
+  fi
   echo
   if [[ -n "$policy_missing" ]]; then
     echo "review policy: not run: no policy file on $BASE_BRANCH"
@@ -1408,7 +1414,9 @@ code_part="$logs/comment-code-read.md"
 {
   echo "### Code read ($REVIEW_CONTEXT: $review_state)"
   echo
-  if [[ -n "$checks_failed" ]]; then
+  if ((${#missing_env[@]})); then
+    echo "The model did not read this head: a review.check_env variable is unset or empty. Export it where the reviewer runs and push again."
+  elif [[ -n "$checks_failed" ]]; then
     echo "The model did not read this head: a planned check failed. Fix the failing check and push again."
   elif [[ -n "$policy_missing" ]]; then
     :
@@ -1423,14 +1431,16 @@ code_part="$logs/comment-code-read.md"
   else
     printf '%s\n' "${findings:-No findings.}" | grep -vF "$MARKER_PREFIX"
   fi
-  if [[ -n "$diff_truncated" ]]; then
+  if [[ -n "$diff_truncated" && -z "$checks_failed" ]]; then
     echo
     echo "_Note: the review prompt's diff was truncated to $diff_truncated of $diff_bytes bytes._"
   fi
 } >"$code_part"
 # The code read line: pass, the Important finding that blocks, or why the read did not run.
 code_read_line="code read: pass"
-if [[ -n "$checks_failed" ]]; then
+if ((${#missing_env[@]})); then
+  code_read_line="code read: not run: review.check_env unset or empty"
+elif [[ -n "$checks_failed" ]]; then
   code_read_line="code read: not run: checks failed"
 elif [[ -n "$policy_missing" ]]; then
   code_read_line="code read: not run: no policy file on $BASE_BRANCH"
