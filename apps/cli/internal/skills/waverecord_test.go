@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -47,5 +48,31 @@ func TestWaveRecordShellTests(t *testing.T) {
 	out, err := exec.Command("bash", "gabo-wave-report/scripts/tests/wave-record.test.sh").CombinedOutput()
 	if err != nil {
 		t.Fatalf("wave-record shell tests: %v\n%s", err, out)
+	}
+}
+
+// Intent 0049 S15 (TRD 9.2): the wave report stamps the reviewer's check times before it measures them,
+// so a wave closed by another session or resumed has them.
+func TestWaveReportStampsReviewsBeforeMeasures(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "apps/cli/internal/skills/gabo-wave-report/SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	start := strings.Index(text, "9. **Measures**")
+	if start < 0 {
+		t.Fatal("wave report SKILL.md has no step 9 Measures")
+	}
+	step := text[start:]
+	if end := strings.Index(step, "\n10. "); end > 0 {
+		step = step[:end]
+	}
+	stamp := strings.Index(step, "stamp check-time")
+	measures := strings.Index(step, "--wave <run id> measures")
+	if stamp < 0 || measures < 0 || stamp > measures {
+		t.Fatalf("step 9 must stamp the check times of the reviews before it runs measures:\n%s", step)
+	}
+	if !strings.Contains(step, "before running `measures`") || !strings.Contains(step, "no check-time stamp yet") {
+		t.Fatalf("step 9 must stamp before running measures, and only the reviews with no check-time stamp yet:\n%s", step)
 	}
 }

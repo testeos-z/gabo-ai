@@ -185,6 +185,15 @@ case $cmd in
         }
       ' "$@"
     fi
+    # Missing check times (intent 0049 S15): each PR of this wave, from its pr-opened or pr-merged
+    # stamp, that has no check-time stamp yet.
+    awk '
+      ($1 == "pr-opened" || $1 == "pr-merged") && !($2 in seen) { seen[$2] = 1; order[++n] = $2 }
+      $1 == "check-time" { has[$4] = 1 }
+      END {
+        for (i = 1; i <= n; i++)
+          if (!(order[i] in has)) print "slow check: unknown (no reviewer check times recorded for PR #" order[i] ")"
+      }' "$stamps"
     ;;
   saves)
     action=${1:-}
