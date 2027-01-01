@@ -1214,4 +1214,19 @@ v="$(qa_scenario pqnocli)"
 check "I0048V17: a project without gabo CLI source and without the key reads not configured" grep -qxF '### Product QA (not configured)' "$work/pqnocli/posted_7.md"
 check "I0048V17: the reason names the missing key and the missing source" grep -qF 'not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source' "$work/pqnocli/posted_7.md"
 
+# I0048V17 (review 1735): the one-line flow form of the V16 row, a ** glob, a script build, an unreadable key.
+origin pqflow O_PR=productqa O_PRODUCT_QA='{paths: ["src/**"], build: git --version, program: git}'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqflow CLAUDE_MODE=qa_pass)"
+check "I0048V17: a one-line flow key is read, the V16 form" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqflow/posted_7.md"
+origin pqglob O_PR=productqa O_PRODUCT_QA=$'    paths: ["src/**/app.txt"]\n    build: git --version\n    program: git'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqglob CLAUDE_MODE=qa_pass)"
+check "I0048V17: ** matches zero segments, so src/**/app.txt covers src/app.txt" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqglob/posted_7.md"
+origin pqscript O_PR=productqa O_CHECK_SCRIPT=1 O_PRODUCT_QA=$'    paths: ["src/**"]\n    build: {script: check-links, timeout: 60}\n    program: git'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqscript CLAUDE_MODE=qa_pass)"
+check "I0048V17: a build that is a base check script runs and passes" grep -qxF 'build under test: passed' "$work/pqscript/posted_7.md"
+origin pqbad O_PR=productqa O_PRODUCT_QA=$'{paths: ["src/**"],\n    program: git}'
+v="$(qa_scenario pqbad CLAUDE_MODE=qa_pass)"
+check "I0048V17: a key the reviewer cannot read is named, never skipped" grep -qF 'could not be read by the reviewer' "$work/pqbad/posted_7.md"
+check "I0048V17: the unreadable key reads Product QA not run" grep -qxF '### Product QA (not run)' "$work/pqbad/posted_7.md"
+
 finish

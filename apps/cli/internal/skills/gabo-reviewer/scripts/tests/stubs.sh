@@ -347,7 +347,9 @@ go -C apps/cli test ./...}"
     [[ -z "${O_PROFILES:-}" ]] || printf '  profiles:\n    - name: docs\n      paths: ["docs/**"]\n      checks: []\n'
     [[ -z "${O_PI_ENV:-}" ]] || echo "  pi_credential_env: $O_PI_ENV"
     # I0048V17: O_PRODUCT_QA holds the indented keys of review.product_qa.
-    [[ -z "${O_PRODUCT_QA:-}" ]] || { echo "  product_qa:"; printf '%s\n' "$O_PRODUCT_QA"; }
+    if [[ -n "${O_PRODUCT_QA:-}" ]]; then
+      if [[ "$O_PRODUCT_QA" == "{"* ]]; then echo "  product_qa: $O_PRODUCT_QA"; else echo "  product_qa:"; printf '%s\n' "$O_PRODUCT_QA"; fi
+    fi
     if [[ -n "${O_CHECK_ENV:-}" ]]; then
       echo "  check_env:"
       for c in $O_CHECK_ENV; do echo "    - $c # name only"; done

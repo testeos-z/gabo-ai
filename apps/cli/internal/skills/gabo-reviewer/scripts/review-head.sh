@@ -564,29 +564,161 @@ declare -A qa_seen=() qa_rep_st=() qa_rep_flow=() qa_rep_rest=()
 qa_contract_re='^[[:space:]]*([-*][[:space:]]+)?(S[0-9]+):[[:space:]]*(.*)$'
 qa_cmd_re='^gabo [A-Za-z0-9._/:=,@+ -]*$'
 # review.product_qa (intent 0048 S14), read from the base gabo.yaml, never the head: the
-# globs of changed paths that are product behavior, the globs that are not, the one
-# check that builds the merge, and the program the contract commands start with. Without
-# the key, the product is gabo's own CLI as before.
+# globs of changed paths that are product behavior, the globs that are not, the one check
+# that builds the merge (a command, or a script of the base with a timeout), and the program
+# the contract commands start with. Both YAML forms are read: a block mapping and a one-line
+# flow mapping. A key the reviewer cannot read fails closed (not run), never silently.
 qa_keyed=false
+qa_bad=false
 qa_paths=()
 qa_excludes=()
 qa_build_cmd=""
+qa_build_script=""
+qa_build_timeout=""
 qa_program=""
 qa_key_re='^[A-Za-z0-9._/:=,@+ -]*$'
-if [[ -n "$(yaml_get "$base_yaml" review.product_qa.program)" ]]; then
+# qa_strip <text>: the text without the blanks around it and one pair of matching quotes.
+qa_strip() {
+  local s="$1" q
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  q="${s:0:1}"
+  if [[ ${#s} -ge 2 && ( "$q" == '"' || "$q" == "'" ) && "${s: -1}" == "$q" ]]; then
+    s="${s:1:${#s}-2}"
+  fi
+  printf '%s' "$s"
+}
+# qa_split_top <text>: one line per item of a comma list; commas inside [], {} or quotes do not split.
+qa_split_top() {
+  local s="$1" c q="" depth=0 cur="" i
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    if [[ -n "$q" ]]; then
+      [[ "$c" != "$q" ]] || q=""
+      cur+="$c"
+    else
+      case "$c" in
+        '"' | "'") q="$c"; cur+="$c" ;;
+        '[' | '{') depth=$((depth + 1)); cur+="$c" ;;
+        ']' | '}') depth=$((depth - 1)); cur+="$c" ;;
+        ',') if ((depth == 0)); then printf '%s\n' "$cur"; cur=""; else cur+="$c"; fi ;;
+        *) cur+="$c" ;;
+      esac
+    fi
+  done
+  printf '%s\n' "$cur"
+}
+# qa_flow_pairs <text>: one key TAB value line per item of a one-line flow mapping; fails when the text is not one.
+qa_flow_pairs() {
+  local s it
+  s="$(qa_strip "$1")"
+  [[ "$s" == "{"*"}" ]] || return 1
+  s="${s:1:${#s}-2}"
+  while IFS= read -r it; do
+    it="$(qa_strip "$it")"
+    [[ -n "$it" ]] || continue
+    printf '%s\t%s\n' "$(qa_strip "${it%%:*}")" "$(qa_strip "${it#*:}")"
+  done < <(qa_split_top "$s")
+}
+# qa_list_items <text>: one line per item of a [..] list, or the scalar itself.
+qa_list_items() {
+  local s it
+  s="$(qa_strip "$1")"
+  if [[ "$s" == "["*"]" ]]; then
+    s="${s:1:${#s}-2}"
+    while IFS= read -r it; do
+      it="$(qa_strip "$it")"
+      [[ -z "$it" ]] || printf '%s\n' "$it"
+    done < <(qa_split_top "$s")
+  else
+    [[ -z "$s" ]] || printf '%s\n' "$s"
+  fi
+}
+# qa_set_build <value>: a command string, or a flow mapping with script and timeout.
+qa_set_build() {
+  local raw pairs k v
+  raw="$(qa_strip "$1")"
+  if [[ "$raw" == "{"* ]]; then
+    if ! pairs="$(qa_flow_pairs "$raw")"; then
+      qa_bad=true
+      return 0
+    fi
+    while IFS=$'\t' read -r k v; do
+      case "$k" in
+        script) qa_build_script="$v" ;;
+        timeout) qa_build_timeout="$v" ;;
+        *) qa_bad=true ;;
+      esac
+    done <<<"$pairs"
+  else
+    qa_build_cmd="$raw"
+  fi
+}
+if grep -qE '^[[:space:]]*product_qa:' "$base_yaml" 2>/dev/null; then
   qa_keyed=true
-  while IFS= read -r qg; do [[ -z "$qg" ]] || qa_paths+=("$qg"); done < <(yaml_get "$base_yaml" review.product_qa.paths)
-  while IFS= read -r qg; do [[ -z "$qg" ]] || qa_excludes+=("$qg"); done < <(yaml_get "$base_yaml" review.product_qa.exclude)
-  qa_build_cmd="$(yaml_get "$base_yaml" review.product_qa.build | head -n 1)"
-  qa_program="$(yaml_get "$base_yaml" review.product_qa.program | head -n 1)"
+  # The first value line of the key: the rest of its line, or the next line when that is empty.
+  qa_first="$(awk '/^[[:space:]]*product_qa:/ { sub(/^[^:]*:/, ""); if ($0 ~ /[^[:space:]]/) { print; exit } found = 1; next } found && /[^[:space:]]/ { print; exit }' "$base_yaml")"
+  qa_first="$(qa_strip "$qa_first")"
+  if [[ "$qa_first" == "{"* ]]; then
+    if ! qa_pairs="$(qa_flow_pairs "$qa_first")"; then
+      qa_bad=true
+      qa_pairs=""
+    fi
+    while IFS=$'\t' read -r qk qv; do
+      case "$qk" in
+        paths) mapfile -t qa_paths < <(qa_list_items "$qv") ;;
+        exclude) mapfile -t qa_excludes < <(qa_list_items "$qv") ;;
+        build) qa_set_build "$qv" ;;
+        program) qa_program="$qv" ;;
+        *) qa_bad=true ;;
+      esac
+    done <<<"$qa_pairs"
+  else
+    qa_program="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.program | head -n 1)")"
+    qa_set_build "$(yaml_get "$base_yaml" review.product_qa.build | head -n 1)"
+    while IFS= read -r qx; do
+      [[ -z "$qx" ]] || qa_paths+=("$qx")
+    done < <(yaml_get "$base_yaml" review.product_qa.paths | while IFS= read -r qy; do qa_list_items "$qy"; done)
+    while IFS= read -r qx; do
+      [[ -z "$qx" ]] || qa_excludes+=("$qx")
+    done < <(yaml_get "$base_yaml" review.product_qa.exclude | while IFS= read -r qy; do qa_list_items "$qy"; done)
+  fi
+  [[ -n "$qa_program" && ${#qa_paths[@]} -gt 0 && (-n "$qa_build_cmd" || -n "$qa_build_script") ]] || qa_bad=true
 fi
-# qa_path_in <path> <glob>...: true when the path matches one of the globs (a bash pattern).
+# qa_glob_re <glob>: the ERE of a path glob with the rules of review.profiles: * is one
+# segment, ** is any number of segments (**/ may be none), ? is one character.
+qa_glob_re() {
+  local g="$1" out="" i c
+  for ((i = 0; i < ${#g}; i++)); do
+    c="${g:i:1}"
+    case "$c" in
+      '*')
+        if [[ "${g:i:2}" == "**" ]]; then
+          if [[ "${g:i+2:1}" == "/" ]]; then
+            out+="(.*/)?"
+            i=$((i + 2))
+          else
+            out+=".*"
+            i=$((i + 1))
+          fi
+        else
+          out+="[^/]*"
+        fi
+        ;;
+      '?') out+="[^/]" ;;
+      '.' | '+' | '(' | ')' | '|' | '^' | '$' | '[' | ']' | '{' | '}' | '\\') out+="\\$c" ;;
+      *) out+="$c" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+# qa_path_in <path> <glob>...: true when the path matches one of the globs.
 qa_path_in() {
-  local qf="$1" qg
+  local qf="$1" qg re
   shift
   for qg in ${@+"$@"}; do
-    # shellcheck disable=SC2053
-    [[ "$qf" == $qg ]] && return 0
+    re="$(qa_glob_re "$qg")"
+    [[ "$qf" =~ ^$re$ ]] && return 0
   done
   return 1
 }
@@ -620,6 +752,11 @@ qa_archive() {
   flock -u 8
   return $s
 }
+# A key the reviewer cannot read is not run and never skipped silently (intent 0048 S14).
+if [[ "$qa_bad" == true ]]; then
+  qa_applicable=true
+  qa_pre="not run: review.product_qa in the base gabo.yaml could not be read by the reviewer (write its keys as one block or one line of flow keys: paths, exclude, build, program)"
+fi
 # A project without the key and without gabo's CLI source has no product QA to run (intent 0048 S14).
 if [[ "$qa_applicable" == true && "$qa_keyed" != true ]] &&
   [[ -z "$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli 2>>"$logs/qa.log")" ]]; then
@@ -685,13 +822,20 @@ if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
   qa_env=(env -i "PATH=$PATH" "HOME=$check_home" CI=true
     "GOCACHE=$WORKDIR/cache/go-build" "GOMODCACHE=$WORKDIR/cache/go-mod" "GOPATH=$WORKDIR/cache/go")
   qa_build=failed
-  if [[ "$qa_keyed" == true ]]; then
+  if [[ "$qa_keyed" == true && -n "$qa_build_script" ]]; then
+    read -ra qa_bs <<<"$qa_build_script"
+    if copy_base_script "${qa_bs[0]}" "$logs/qa-build-script"; then
+      qa_build_run=("$logs/qa-build-script" "${qa_bs[@]:1}")
+    else
+      qa_build_run=(false)
+    fi
+  elif [[ "$qa_keyed" == true ]]; then
     read -ra qa_build_run <<<"$qa_build_cmd"
   else
     qa_build_run=(go -C "$qa_proj/apps/cli" build -o "$qa_bin" ./cmd/gabo)
   fi
   if [[ -n "$qa_dir" ]] && mkdir -p "$qa_proj" && qa_archive "$qa_proj" &&
-    (cd "$qa_proj" && run_bounded "$CHECK_TIMEOUT" "$logs/qa-build.log" "${qa_env[@]}" "${qa_build_run[@]}"); then
+    (cd "$qa_proj" && run_bounded "${qa_build_timeout:-$CHECK_TIMEOUT}" "$logs/qa-build.log" "${qa_env[@]}" "${qa_build_run[@]}"); then
     qa_build=passed
   fi
   for ((qk = 0; qk < ${#qa_ids[@]}; qk++)); do
