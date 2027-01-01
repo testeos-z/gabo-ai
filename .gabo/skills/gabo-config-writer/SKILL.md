@@ -1,6 +1,6 @@
 ---
 name: gabo-config-writer
-description: "Trigger: write gabo config, edit gabo.yaml, set a config key, set alias, interaction level, tone or language, credential env var. Edits the right YAML file directly, then runs gabo check."
+description: "Trigger: write gabo config, edit gabo.yaml, set a config key, set alias, interaction level, tone or language, reading languages or reading place, credential env var. Edits the right YAML file directly, then runs gabo check."
 license: Apache-2.0
 metadata:
   author: gabo-ai

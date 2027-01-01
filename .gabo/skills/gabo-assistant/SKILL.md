@@ -135,6 +135,10 @@ When the owner wants to steer one task, load `.gabo/skills/gabo-assistant/refere
 
 Load `.gabo/skills/gabo-assistant/references/personalization.md` for the stable and learning layers, the observation flow, thresholds, watched actions, conventions, report-only default, retirement and promotion.
 
+## Reading Planning Documents (intent 0049 S16 to S19)
+
+Load `.gabo/skills/gabo-assistant/references/reading.md` when a planning document is ready (gabo-pm or gabo-dev-lead returned it) or the person asks to read, open or approve an intent, spec, plan or proof document: it holds the two reading answers, the places, the translations, the approval rule and the owner-absent rule.
+
 ## Output Contract
 
 Each answer to the owner: outcome first, open decisions, next step.
