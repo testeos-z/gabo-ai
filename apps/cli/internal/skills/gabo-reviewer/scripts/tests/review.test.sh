@@ -79,6 +79,26 @@ footer() { grep -v '^$' "$work/$1/posted_7.md" | tail -n 2 | paste -sd'|'; }
 no_merge() { bash -c "! grep -q '^gh pr merge' '$work/$1/calls.log'"; }
 
 echo "# review policy read from dev"
+echo "# I0048V15: a failed check stops the model read and product QA (intent 0048 S13)"
+origin i0048v15
+v="$(SCENARIO_PR_BODY='Refs #789' scenario i0048v15fail FAIL_CHECK=vet REVIEWER_AUTO_MERGE=true REVIEWER_DIFF_MAX_BYTES=200)"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$v" "I0048V15: a failed check is blocking"
+check "I0048V15: the model is never called when a check fails" bash -c "! grep -q '^claude -p ' '$work/i0048v15fail/calls.log'"
+check "I0048V15: no product QA build runs when a check fails" bash -c "! grep -q 'build -o' '$work/i0048v15fail/calls.log'"
+check "I0048V15: the comment says the model read did not run" grep -qF 'code read: not run: checks failed' "$work/i0048v15fail/posted_7.md"
+check "I0048V15: the comment names the failed check" grep -qE 'go -C apps/cli vet \./\.\.\.. \| failed' "$work/i0048v15fail/posted_7.md"
+check "I0048V15: the Product QA section says not run: checks failed" grep -qx 'not run: checks failed' "$work/i0048v15fail/posted_7.md"
+check "I0048V15: the header names no engine review when the model was not called" bash -c "! grep -qF 'then a Claude Code review' '$work/i0048v15fail/posted_7.md'"
+check "I0048V15: the truncated-diff note does not appear when the model was not called" bash -c "! grep -qF 'truncated to' '$work/i0048v15fail/posted_7.md'"
+expect_match 'failure' "$(status_line i0048v15fail reviewer/review)" "I0048V15: reviewer/review is failure"
+check "I0048V15: nothing merges when a check fails" no_merge i0048v15fail
+SCENARIO_PR_BODY='Refs #789' scenario i0048v15pass >/dev/null
+expect_eq 1 "$(grep -c '^claude -p ' "$work/i0048v15pass/calls.log")" "I0048V15: with passing checks the model is called once"
+if [[ "${GABO_REVIEWER_TEST_ONLY:-}" == I0048V15 ]]; then
+  finish
+  exit 0
+fi
+
 origin policy O_PR=policy
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=clean merge=skipped" "$(scenario policy)" "a PR that edits the policy files still reviews cleanly"
 check "prompt names the policy file REVIEW.md" grep -qF 'review policy in REVIEW.md' "$work/policy/prompt_seen.txt"
@@ -151,6 +171,7 @@ echo "# failing check"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario failing FAIL_CHECK=vet REVIEWER_AUTO_MERGE=true)" "a failing check is blocking"
 expect_eq "Blocking issues found." "$(first_line failing)" "comment opens with the blocking verdict"
 check "comment shows the failure tail" grep -qF 'go -C apps/cli vet ./... failed' "$work/failing/posted_7.md"
+
 
 echo "# blocking review"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario review_fail CLAUDE_MODE=fail)" "blocking findings are blocking"
@@ -279,6 +300,10 @@ expect_match '^reviewer/tests failure .*TEST_DB_URL' "$(status_line checkenv_uns
   "the reviewer/tests failure names the variable"
 check "no check runs when a listed variable is unset" bash -c "! grep -q '^go-argc' '$work/checkenv_unset/calls.log'"
 check "the comment names the unset variable" grep -qF 'TEST_DB_URL' "$work/checkenv_unset/posted_7.md"
+check "I0048V15: the comment says a review.check_env variable is unset and what to do" grep -qF 'a review.check_env variable is unset or empty' "$work/checkenv_unset/posted_7.md"
+check "I0048V15: the code read line names the unset variable case" grep -qxF 'code read: not run: review.check_env unset or empty' "$work/checkenv_unset/posted_7.md"
+check "I0048V15: the model is not called with an unset variable" bash -c "! grep -q '^claude -p ' '$work/checkenv_unset/calls.log'"
+check "I0048V15: the header names no engine review when the model was not called" bash -c "! grep -qF 'then a Claude Code review' '$work/checkenv_unset/posted_7.md'"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario checkenv_empty TEST_DB_URL=)" \
   "a listed, empty variable fails the checks"
 check "no check runs when a listed variable is empty" bash -c "! grep -q '^go-argc' '$work/checkenv_empty/calls.log'"
@@ -639,7 +664,7 @@ expect_eq "code read: fail: [bugs] Important: apps/cli/main.go:3 nil dereference
 check "a failed review.checks command is named above the code read section" \
   in_order failing '| `go -C apps/cli vet ./...` | failed' '### Code read ('
 check "the failure output of a failed check sits in the checks section" in_order failing 'Failure output:' '### Code read ('
-expect_eq "code read: pass" "$(last_before_marker failing)" "a failed check does not change the code read line"
+expect_eq "code read: not run: checks failed" "$(last_before_marker failing)" "a failed check makes the code read line not run (I0048V15, S13)"
 expect_eq "code read: not run: no policy file on dev" "$(last_before_marker nopolicy)" \
   "a missing policy file reads code read: not run"
 expect_eq "code read: not run: the review agent modified the checkout" "$(last_before_marker modify)" \

@@ -534,6 +534,10 @@ else
   tests_desc="$passed_n passed"
 fi
 post_status "$sha" "$TESTS_CONTEXT" "$tests_state" "$tests_desc" || true
+# Intent 0048 S13: a failed check stops the model read. With any failed check no
+# product QA runs and no engine is called on this head.
+checks_failed=""
+((${#failed[@]} == 0)) || checks_failed=1
 
 # --- product QA (intent 0027 S11, S12, S13) -------------------------------------------
 # A head that changes product behavior is checked as a user would: the done contract
@@ -625,6 +629,7 @@ if [[ "$qa_applicable" == true ]]; then
     ((${#qa_ids[@]})) || qa_pre="not run: no done contract lines (S<n>:) on task issue #$task"
   fi
 fi
+[[ -z "$checks_failed" || "$qa_applicable" != true ]] || qa_pre="not run: checks failed"
 if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
   qa_dir="$(mktemp -d "${TMPDIR:-/tmp}/gabo-reviewer-qa.XXXXXX")" || qa_dir=""
   qa_proj="$qa_dir/project"
@@ -1141,7 +1146,7 @@ else
 fi
 before="$(git -C "$wt" status --porcelain 2>/dev/null)"
 code=0
-if [[ -z "$policy_missing" ]]; then
+if [[ -z "$policy_missing" && -z "$checks_failed" ]]; then
   (cd "$review_cwd" && RUN_STDIN="$review_stdin" run_bounded $((REVIEW_TIMEOUT + 5)) "$review_log" \
     "${review_env[@]}" "${engine_cmd[@]}") || code=$?
   # Keep each attempt's engine log beside review.log (#1527): a rerun of this
@@ -1183,6 +1188,8 @@ else
   # current CLIs wrap the stream in an array envelope, so unwrap both forms.
   result="$(jq -Rc 'fromjson? | if type == "array" then .[] else . end | select(type == "object" and .type == "result")' "$review_log" 2>/dev/null | tail -n 1)"
 fi
+# No engine ran on a failed-check head: nothing of an earlier attempt's log counts.
+[[ -z "$checks_failed" ]] || result=""
 text="$(jq -r '.result // empty' <<<"$result" 2>/dev/null)"
 if [[ -n "$policy_missing" ]]; then
   # Fail closed: no policy file on the integration branch, no review ran.
@@ -1232,7 +1239,10 @@ findings=""
 unrecognized=""
 [[ -z "${at:-}" ]] || findings="$(tail -n +"$((at + 1))" <<<"$text" | sed -e '/./,$!d')"
 qa_resolve
-if ((code != 0)); then
+if [[ -n "$checks_failed" ]]; then
+  review_state=failure
+  code=0
+elif ((code != 0)); then
   review_state=error
 elif [[ -z "$result" ]]; then
   review_state=error; code=2
@@ -1316,6 +1326,8 @@ if [[ "$review_state" == error ]]; then
     exit 1
   fi
   review_desc="Review could not complete ($why) after $attempt attempts"
+elif [[ -n "$checks_failed" ]]; then
+  review_desc="checks failed: the model did not read this head"
 elif [[ "$final_state" == success ]]; then
   review_desc="$ENGINE: no blocking issues found"
 elif [[ "$review_state" == success ]]; then
@@ -1359,7 +1371,13 @@ code_part="$logs/comment-code-read.md"
   fi
   echo
   [[ "$plan_section_shown" != true ]] || plan_section
-  echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`), then $([[ "$engine_name" == OpenCode ]] && echo an || echo a) $engine_name review${engine_model:+ (\`$engine_model\`)}."
+  if ((${#missing_env[@]})); then
+    echo "Independent review of head \`$sha\` by gabo-reviewer: checks did not run. \`review.check_env\` lists ${missing_env[*]}, unset or empty in the reviewer's environment: export it where the reviewer runs and push again. No $engine_name review ran."
+  elif [[ -n "$checks_failed" ]]; then
+    echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`) failed, so no $engine_name review ran."
+  else
+    echo "Independent review of head \`$sha\` by gabo-reviewer: checks on the merge result \`$merge_sha\` (\`$BASE_BRANCH\` at \`$base_sha\`), then $([[ "$engine_name" == OpenCode ]] && echo an || echo a) $engine_name review${engine_model:+ (\`$engine_model\`)}."
+  fi
   echo
   if [[ -n "$policy_missing" ]]; then
     echo "review policy: not run: no policy file on $BASE_BRANCH"
@@ -1396,7 +1414,11 @@ code_part="$logs/comment-code-read.md"
 {
   echo "### Code read ($REVIEW_CONTEXT: $review_state)"
   echo
-  if [[ -n "$policy_missing" ]]; then
+  if ((${#missing_env[@]})); then
+    echo "The model did not read this head: a review.check_env variable is unset or empty. Export it where the reviewer runs and push again."
+  elif [[ -n "$checks_failed" ]]; then
+    echo "The model did not read this head: a planned check failed. Fix the failing check and push again."
+  elif [[ -n "$policy_missing" ]]; then
     :
   elif [[ "$review_state" == error ]]; then
     echo "The review could not complete ($why) after $attempt attempts. Push a new commit to retry."
@@ -1409,14 +1431,18 @@ code_part="$logs/comment-code-read.md"
   else
     printf '%s\n' "${findings:-No findings.}" | grep -vF "$MARKER_PREFIX"
   fi
-  if [[ -n "$diff_truncated" ]]; then
+  if [[ -n "$diff_truncated" && -z "$checks_failed" ]]; then
     echo
     echo "_Note: the review prompt's diff was truncated to $diff_truncated of $diff_bytes bytes._"
   fi
 } >"$code_part"
 # The code read line: pass, the Important finding that blocks, or why the read did not run.
 code_read_line="code read: pass"
-if [[ -n "$policy_missing" ]]; then
+if ((${#missing_env[@]})); then
+  code_read_line="code read: not run: review.check_env unset or empty"
+elif [[ -n "$checks_failed" ]]; then
+  code_read_line="code read: not run: checks failed"
+elif [[ -n "$policy_missing" ]]; then
   code_read_line="code read: not run: no policy file on $BASE_BRANCH"
 elif [[ "$review_state" == error ]]; then
   code_read_line="code read: not run: $why"

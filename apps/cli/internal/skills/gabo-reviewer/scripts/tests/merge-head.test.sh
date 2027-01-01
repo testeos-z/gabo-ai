@@ -174,8 +174,10 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # leading dash and normalized, the code=7 error still fails closed but its
 # final comment shows the unrecognized output as untrusted text, and each
 # attempt's engine log is kept beside review.log.
+# It moved for intent 0048 S13 (#1702): a failed check stops the model read and product QA,
+# and its code read line reads "code read: not run: checks failed".
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo 'f69c325d58e803bfa009490ed5482cf3bd35ec22782a4c227c08c33e187a8b99  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo '44a49d6b07ad0218f812fdca1bf02acd160a8011f8261a73478f082138f72314  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the
