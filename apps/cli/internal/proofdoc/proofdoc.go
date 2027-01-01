@@ -215,11 +215,31 @@ func cells(line string) []string {
 		return nil
 	}
 	line = strings.TrimSuffix(strings.TrimPrefix(line, "|"), "|")
-	out := strings.Split(line, "|")
+	out := splitCells(line)
 	for i := range out {
 		out[i] = strings.TrimSpace(out[i])
 	}
 	return out
+}
+
+// splitCells splits a row's inner text on its pipes; an escaped pipe (\|) is
+// a pipe inside its cell.
+func splitCells(s string) []string {
+	var out []string
+	var cur strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '\\' && i+1 < len(s) && s[i+1] == '|':
+			cur.WriteByte('|')
+			i++
+		case s[i] == '|':
+			out = append(out, cur.String())
+			cur.Reset()
+		default:
+			cur.WriteByte(s[i])
+		}
+	}
+	return append(out, cur.String())
 }
 
 func isSeparator(c []string) bool {

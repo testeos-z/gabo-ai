@@ -102,6 +102,13 @@ func TestI0048V3ScriptRowWithoutCheckIsNamed(t *testing.T) {
 	}
 }
 
+// An escaped pipe (\|) is a pipe inside its cell, not a column break.
+func TestI0048V3EscapedPipeStaysInItsCell(t *testing.T) {
+	t.Parallel()
+	doc := strings.Replace(complete, "| Run it. | 1 |", "| Run `a \\| b`. | 1 |", 1)
+	wantProblems(t, problems(t, specDoc, doc))
+}
+
 // A context row may carry a link with commas; the comma does not split it.
 func TestI0048V3ContextRowKeepsItsLink(t *testing.T) {
 	t.Parallel()
