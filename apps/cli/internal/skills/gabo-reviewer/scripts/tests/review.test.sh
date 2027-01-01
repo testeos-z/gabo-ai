@@ -1243,4 +1243,18 @@ origin pqclass O_PR=productqa O_PRODUCT_QA=$'    paths: ["src/[a]pp.txt"]\n    b
 v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqclass CLAUDE_MODE=qa_pass)"
 check "I0048V17: a class in a glob matches as review.profiles does" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqclass/posted_7.md"
 
+# I0048V17 (review 1735, round 3): not configured for a product change, comments under the key, the span that starts with the program.
+origin pqnocli2 O_NO_CLI=1 O_PR=productqa
+v="$(qa_scenario pqnocli2)"
+check "I0048V17: a product change in a project without the key and without gabo CLI source reads not configured" grep -qxF '### Product QA (not configured)' "$work/pqnocli2/posted_7.md"
+origin pqcomment O_PR=productqa O_PRODUCT_QA=$'    # the product keys\n    paths: ["src/**"]\n    build: git --version\n    program: git'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqcomment CLAUDE_MODE=qa_pass)"
+check "I0048V17: a comment line under the key is skipped, the keys are read" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqcomment/posted_7.md"
+origin pqtrail O_PR=productqa O_PRODUCT_QA='{paths: ["src/**"], build: git --version, program: git} # the product key'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqtrail CLAUDE_MODE=qa_pass)"
+check "I0048V17: a comment after a one-line flow key is read, the key is not unreadable" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqtrail/posted_7.md"
+origin pqspan O_PR=productqa O_PRODUCT_QA=$'    paths: ["src/**"]\n    build: git --version\n    program: git'
+v="$(SCENARIO_CONTRACT=$'S1: `cat src/app.txt` shows it, then `git --version` prints the version' qa_scenario pqspan CLAUDE_MODE=qa_pass)"
+check "I0048V17: the command of a contract line is the span that starts with the program" grep -qE -- '^- S1 .*pass `git --version` exit 0$' "$work/pqspan/posted_7.md"
+
 finish

@@ -658,7 +658,7 @@ qa_set_build() {
 qa_read_block_list() {
   local key="$1" line item
   while IFS= read -r line; do
-    if [[ "$line" == "["* && "$line" != *"]" ]]; then
+    if [[ "$line" == "["* && "$line" != *"]"* ]]; then
       qa_bad=true
       continue
     fi
@@ -671,7 +671,7 @@ qa_read_block_list() {
 qa_first=""
 if grep -qE '^[[:space:]]*product_qa:' "$base_yaml" 2>/dev/null; then
   # The first value line of the key: the rest of its line, or the first child line when that is empty.
-  qa_first="$(awk '/^[[:space:]]*product_qa:/ { ind = match($0, /[^[:space:]]/) - 1; sub(/^[^:]*:/, ""); if ($0 ~ /[^[:space:]]/) { print; exit } found = 1; next } found && /[^[:space:]]/ { if (match($0, /[^[:space:]]/) - 1 > ind) print; exit }' "$base_yaml")"
+  qa_first="$(awk '/^[[:space:]]*product_qa:/ { ind = match($0, /[^[:space:]]/) - 1; sub(/^[^:]*:/, ""); sub(/[[:space:]]+#.*$/, ""); if ($0 ~ /[^[:space:]]/ && $0 !~ /^[[:space:]]*#/) { print; exit } found = 1; next } found && /^[[:space:]]*#/ { next } found && /[^[:space:]]/ { if (match($0, /[^[:space:]]/) - 1 > ind) print; exit }' "$base_yaml")"
   qa_first="$(qa_strip "$qa_first")"
 fi
 case "$qa_first" in
@@ -789,8 +789,9 @@ if [[ "$qa_bad" == true ]]; then
   qa_pre="not run: review.product_qa in the base gabo.yaml could not be read by the reviewer (write its keys as one block or one line of flow keys: paths, exclude, build, program)"
 fi
 # A project without the key and without gabo's CLI source has no product QA to run (intent 0048 S14).
-if [[ "$qa_applicable" == true && "$qa_keyed" != true ]] &&
+if [[ "$qa_keyed" != true ]] &&
   [[ -z "$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli 2>>"$logs/qa.log")" ]]; then
+  qa_applicable=true
   qa_pre="not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source (apps/cli)"
 fi
 if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
@@ -819,7 +820,15 @@ if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
       qtext="$(qa_trim "${BASH_REMATCH[3]}")"
       qstatic=""
       if [[ "$qa_keyed" == true ]]; then
-        qcmd="$(grep -oE '`[^`]*`' <<<"$qtext" | head -n 1 | tr -d '`')"
+        qcmd=""
+        while IFS= read -r qspan; do
+          qspan="$(tr -d '\140' <<<"$qspan")"
+          if [[ "$qspan" == "$qa_program" || "$qspan" == "$qa_program "* ]]; then
+            qcmd="$qspan"
+            break
+          fi
+        done < <(grep -oE '`[^`]*`' <<<"$qtext")
+        [[ -n "$qcmd" ]] || qcmd="$(grep -oE '`[^`]*`' <<<"$qtext" | head -n 1 | tr -d '`')"
       else
         qcmd="$(grep -oE '`gabo [^`]*`' <<<"$qtext" | head -n 1 | tr -d '`')"
       fi
