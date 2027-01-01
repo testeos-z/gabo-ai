@@ -309,6 +309,7 @@ PLAN_TIMEOUT="${REVIEWER_PLAN_TIMEOUT:-120}"
 plan_file="$logs/plan.json"
 plan_checks=()
 plan_reason=""
+plan_json_ok=false
 plan_profiles="none"
 plan_rubrics="gabo-review-rubric"
 plan_rubric_lines="gabo-review-rubric"
@@ -405,6 +406,7 @@ load_plan() {
     plan_full_list
     return
   fi
+  plan_json_ok=true
   plan_meta
   if [[ "$(jq -r .full "$plan_file")" == true ]]; then
     plan_reason="full list: $(jq -r '.full_reason // ""' "$plan_file")"
@@ -563,211 +565,60 @@ qa_rows=()
 declare -A qa_seen=() qa_rep_st=() qa_rep_flow=() qa_rep_rest=()
 qa_contract_re='^[[:space:]]*([-*][[:space:]]+)?(S[0-9]+):[[:space:]]*(.*)$'
 qa_cmd_re='^gabo [A-Za-z0-9._/:=,@+ -]*$'
-# review.product_qa (intent 0048 S14), read from the base gabo.yaml, never the head: the
-# globs of changed paths that are product behavior, the globs that are not, the one check
-# that builds the merge (a command, or a script of the base with a timeout), and the program
-# the contract commands start with. Both YAML forms are read: a block mapping and a one-line
-# flow mapping. A key the reviewer cannot read fails closed (not run), never silently.
+# review.product_qa (intent 0048 S14) is read from the plan of the base commit: gabo reviewer plan
+# --json carries the object product_qa, which the loader reads with the same glob matcher as
+# review.profiles. This script reads no YAML and no glob. A base policy that has the text
+# product_qa, whose plan gives no readable object, is not run, never skipped silently.
 qa_keyed=false
 qa_bad=false
-qa_paths=()
-qa_excludes=()
+qa_bad_why=""
+qa_pq_ok=false
+qa_applies_pq=false
 qa_build_cmd=""
 qa_build_script=""
 qa_build_timeout=""
 qa_program=""
 qa_key_re='^[A-Za-z0-9._/:=,@+ -]*$'
-# qa_strip <text>: the text without the blanks around it and one pair of matching quotes.
-qa_strip() {
-  local s="$1" q
-  s="${s#"${s%%[![:space:]]*}"}"
-  s="${s%"${s##*[![:space:]]}"}"
-  q="${s:0:1}"
-  if [[ ${#s} -ge 2 && ( "$q" == '"' || "$q" == "'" ) && "${s: -1}" == "$q" ]]; then
-    s="${s:1:${#s}-2}"
-  fi
-  printf '%s' "$s"
-}
-# qa_split_top <text>: one line per item of a comma list; commas inside [], {} or quotes do not split.
-qa_split_top() {
-  local s="$1" c q="" depth=0 cur="" i
-  for ((i = 0; i < ${#s}; i++)); do
-    c="${s:i:1}"
-    if [[ -n "$q" ]]; then
-      [[ "$c" != "$q" ]] || q=""
-      cur+="$c"
-    else
-      case "$c" in
-        '"' | "'") q="$c"; cur+="$c" ;;
-        '[' | '{') depth=$((depth + 1)); cur+="$c" ;;
-        ']' | '}') depth=$((depth - 1)); cur+="$c" ;;
-        ',') if ((depth == 0)); then printf '%s\n' "$cur"; cur=""; else cur+="$c"; fi ;;
-        *) cur+="$c" ;;
-      esac
-    fi
-  done
-  printf '%s\n' "$cur"
-}
-# qa_flow_pairs <text>: one key TAB value line per item of a one-line flow mapping; fails when the text is not one.
-qa_flow_pairs() {
-  local s it
-  s="$(qa_strip "$1")"
-  [[ "$s" == "{"*"}" ]] || return 1
-  s="${s:1:${#s}-2}"
-  while IFS= read -r it; do
-    it="$(qa_strip "$it")"
-    [[ -n "$it" ]] || continue
-    printf '%s\t%s\n' "$(qa_strip "${it%%:*}")" "$(qa_strip "${it#*:}")"
-  done < <(qa_split_top "$s")
-}
-# qa_list_items <text>: one line per item of a [..] list, or the scalar itself.
-qa_list_items() {
-  local s it
-  s="$(qa_strip "$1")"
-  if [[ "$s" == "["*"]" ]]; then
-    s="${s:1:${#s}-2}"
-    while IFS= read -r it; do
-      it="$(qa_strip "$it")"
-      [[ -z "$it" ]] || printf '%s\n' "$it"
-    done < <(qa_split_top "$s")
-  else
-    [[ -z "$s" ]] || printf '%s\n' "$s"
-  fi
-}
-# qa_set_build <value>: a command string, or a flow mapping with script and timeout.
-qa_set_build() {
-  local raw pairs k v
-  raw="$(qa_strip "$1")"
-  if [[ "$raw" == "{"* ]]; then
-    if ! pairs="$(qa_flow_pairs "$raw")"; then
-      qa_bad=true
-      return 0
-    fi
-    while IFS=$'\t' read -r k v; do
-      case "$k" in
-        script) qa_build_script="$v" ;;
-        timeout) qa_build_timeout="$v" ;;
-        *) qa_bad=true ;;
-      esac
-    done <<<"$pairs"
-  else
-    qa_build_cmd="$raw"
-  fi
-}
-# qa_read_block_list <paths|exclude>: the items of a block list of the key; a list that is not closed is refused.
-qa_read_block_list() {
-  local key="$1" line item
-  while IFS= read -r line; do
-    if [[ "$line" == "["* && "$line" != *"]"* ]]; then
-      qa_bad=true
-      continue
-    fi
-    while IFS= read -r item; do
-      [[ -z "$item" ]] && continue
-      if [[ "$key" == paths ]]; then qa_paths+=("$item"); else qa_excludes+=("$item"); fi
-    done < <(qa_list_items "$line")
-  done < <(yaml_get "$base_yaml" "review.product_qa.$key")
-}
-qa_first=""
-if grep -qE '^[[:space:]]*product_qa:' "$base_yaml" 2>/dev/null; then
-  # The first value line of the key: the rest of its line, or the first child line when that is empty.
-  qa_first="$(awk '/^[[:space:]]*product_qa:/ { ind = match($0, /[^[:space:]]/) - 1; sub(/^[^:]*:/, ""); sub(/[[:space:]]+#.*$/, ""); if ($0 ~ /[^[:space:]]/ && $0 !~ /^[[:space:]]*#/) { print; exit } found = 1; next } found && /^[[:space:]]*#/ { next } found && /[^[:space:]]/ { if (match($0, /[^[:space:]]/) - 1 > ind) print; exit }' "$base_yaml")"
-  qa_first="$(qa_strip "$qa_first")"
+if [[ "$plan_json_ok" == true ]] && jq -e '(.product_qa | type) == "object" and ((.product_qa.configured | type) == "boolean")' "$plan_file" >/dev/null 2>&1; then
+  qa_pq_ok=true
 fi
-case "$qa_first" in
-  '' | null | Null | NULL | '~') ;;
-  *)
-    qa_keyed=true
-    if [[ "$qa_first" == "{"* ]]; then
-      if ! qa_pairs="$(qa_flow_pairs "$qa_first")"; then
-        qa_bad=true
-        qa_pairs=""
-      fi
-      while IFS=$'\t' read -r qk qv; do
-        case "$qk" in
-          paths) mapfile -t qa_paths < <(qa_list_items "$qv") ;;
-          exclude) mapfile -t qa_excludes < <(qa_list_items "$qv") ;;
-          build) qa_set_build "$qv" ;;
-          program) qa_program="$qv" ;;
-          *) qa_bad=true ;;
-        esac
-      done <<<"$qa_pairs"
-    else
-      qa_program="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.program | head -n 1)")"
-      qa_set_build "$(yaml_get "$base_yaml" review.product_qa.build | head -n 1)"
-      if [[ -z "$qa_build_cmd" && -z "$qa_build_script" ]]; then
-        qa_build_script="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.build.script | head -n 1)")"
-        qa_build_timeout="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.build.timeout | head -n 1)")"
-      fi
-      qa_read_block_list paths
-      qa_read_block_list exclude
-    fi
-    [[ -n "$qa_program" && ${#qa_paths[@]} -gt 0 && (-n "$qa_build_cmd" || -n "$qa_build_script") ]] || qa_bad=true
-    ;;
-esac
-# qa_glob_re <glob>: the ERE of a path glob with the rules of review.profiles: * is one
-# segment, ** is any number of segments (**/ may be none), ? is one character, [..] a class.
-qa_glob_re() {
-  local g="$1" out="" i c cls
-  for ((i = 0; i < ${#g}; i++)); do
-    c="${g:i:1}"
-    case "$c" in
-      '*')
-        if [[ "${g:i:2}" == "**" ]]; then
-          if [[ "${g:i+2:1}" == "/" ]]; then
-            out+="(.*/)?"
-            i=$((i + 2))
-          else
-            out+=".*"
-            i=$((i + 1))
-          fi
-        else
-          out+="[^/]*"
-        fi
-        ;;
-      '?') out+="[^/]" ;;
-      '[')
-        cls="${g:i+1}"
-        cls="${cls%%]*}"
-        if [[ -n "$cls" && "${g:i+1}" == *"]"* ]]; then
-          out+="[$cls]"
-          i=$((i + ${#cls} + 1))
-        else
-          out+="\\["
-        fi
-        ;;
-      '.' | '+' | '(' | ')' | '|' | '^' | '$' | ']' | '{' | '}' | '\\') out+="\\$c" ;;
-      *) out+="$c" ;;
-    esac
-  done
-  printf '%s' "$out"
-}
-# qa_path_in <path> <glob>...: true when the path matches one of the globs.
-qa_path_in() {
-  local qf="$1" qg re
-  shift
-  for qg in ${@+"$@"}; do
-    re="$(qa_glob_re "$qg")"
-    [[ "$qf" =~ ^$re$ ]] && return 0
-  done
-  return 1
-}
+if [[ "$qa_pq_ok" == true && "$(jq -r '.product_qa.configured' "$plan_file")" == true ]]; then
+  qa_keyed=true
+  qa_applies_pq="$(jq -r '.product_qa.applies' "$plan_file")"
+  qa_program="$(jq -r '.product_qa.program // ""' "$plan_file")"
+  qa_build_cmd="$(jq -r '.product_qa.build.command // ""' "$plan_file")"
+  qa_build_script="$(jq -r '.product_qa.build.script // ""' "$plan_file")"
+  qa_build_timeout="$(jq -r '.product_qa.build.timeout // ""' "$plan_file")"
+  if [[ -z "$qa_program" || (-z "$qa_build_cmd" && -z "$qa_build_script") ]]; then
+    qa_bad=true
+    qa_bad_why="the plan's product_qa has no program or no build"
+  fi
+elif [[ "$qa_pq_ok" != true ]] && grep -qF product_qa "$base_yaml" 2>/dev/null; then
+  qa_bad=true
+  qa_bad_why="${plan_reason:-the plan has no readable product_qa object}"
+fi
+qa_applicable=false
+qa_pre=""
+if [[ "$qa_bad" == true ]]; then
+  qa_applicable=true
+  qa_pre="not run: review.product_qa is in the base gabo.yaml and the reviewer plan gives no usable product_qa ($qa_bad_why)"
+elif [[ "$qa_keyed" == true ]]; then
+  [[ "$qa_applies_pq" != true ]] || qa_applicable=true
+fi
 # Each contract command runs with this bound (ten lines at most: ten minutes in all):
 # the QA stage stays bounded however many lines a task issue carries.
 QA_CMD_TIMEOUT=60
 qa_reply_re='^\[qa\] (S[0-9]+(\.[0-9]+)?|neighbor [12])( \(([^)]*)\))?: (.*)$'
-while IFS= read -r f; do
-  if [[ "$qa_keyed" == true ]]; then
-    if [[ -n "$f" ]] && qa_path_in "$f" ${qa_paths[@]+"${qa_paths[@]}"} && ! qa_path_in "$f" ${qa_excludes[@]+"${qa_excludes[@]}"}; then
-      qa_applicable=true
-    fi
-    continue
-  fi
-  case "$f" in
-    "" | apps/cli/*_test.go | apps/cli/e2e/* | */testdata/*) ;;
-    apps/cli/* | .gabo/* | .claude/* | .codex/* | .agents/* | .opencode/* | gabo.yaml | */skills/*) qa_applicable=true ;;
-  esac
-done <<<"$changed"
+qa_changed="$(git -C "$mirror" -c core.quotePath=false diff --no-ext-diff --no-textconv --name-only "$base" "$sha" 2>>"$logs/fetch.log")" || qa_changed="$changed"
+# Without the key, the built-in rule for gabo's own source: changes under the gabo CLI tree and its catalog.
+if [[ "$qa_keyed" != true && "$qa_bad" != true ]]; then
+  while IFS= read -r f; do
+    case "$f" in
+      "" | apps/cli/*_test.go | apps/cli/e2e/* | */testdata/*) ;;
+      apps/cli/* | .gabo/* | .claude/* | .codex/* | .agents/* | .opencode/* | gabo.yaml | */skills/*) qa_applicable=true ;;
+    esac
+  done <<<"$qa_changed"
+fi
 qa_trim() {
   local s="$1"
   s="${s#"${s%%[![:space:]]*}"}"
@@ -782,22 +633,18 @@ qa_archive() {
   flock -u 8
   return $s
 }
-# A key the reviewer cannot read is not run and never skipped silently (intent 0048 S14).
-if [[ "$qa_bad" == true ]]; then
-  qa_applicable=true
-  qa_pre="not run: review.product_qa in the base gabo.yaml could not be read by the reviewer (write its keys as one block or one line of flow keys: paths, exclude, build, program)"
-fi
 # A project without the key and without gabo's CLI source has no product QA to run (intent 0048 S14).
 # Without the key, a merge tree that cannot be read is not run, never taken for "not configured" (intent 0048 S14).
-if [[ "$qa_keyed" != true ]]; then
-  if qa_cli_tree="$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli 2>>"$logs/qa.log")"; then
+# Gabo's CLI source is apps/cli/cmd/gabo: an apps/cli folder of another project does not count.
+if [[ "$qa_keyed" != true && "$qa_bad" != true ]]; then
+  if qa_cli_tree="$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli/cmd/gabo 2>>"$logs/qa.log")"; then
     if [[ -z "$qa_cli_tree" ]]; then
       qa_applicable=true
-      qa_pre="not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source (apps/cli)"
+      qa_pre="not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source (apps/cli/cmd/gabo)"
     fi
   else
     qa_applicable=true
-    qa_pre="not run: could not read the merge tree to look for gabo CLI source (apps/cli)"
+    qa_pre="not run: could not read the merge tree to look for gabo CLI source (apps/cli/cmd/gabo)"
   fi
 fi
 if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then

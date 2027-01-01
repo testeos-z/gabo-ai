@@ -399,6 +399,8 @@ make_origin() {
     echo "# Dev spec" >"$src/docs/product/spec.md"
   fi
   echo "package main" >"$src/apps/cli/main.go"
+  # I0048V17: gabo CLI source is apps/cli/cmd/gabo; a project with another apps/cli folder is not gabo.
+  mkdir -p "$src/apps/cli/cmd/gabo" && echo "package main" >"$src/apps/cli/cmd/gabo/main.go"
   if [[ "${O_PR:-code}" == testedit ]]; then
     # Existing test files at the base: a Go test, a .test.js file and a file under tests/.
     printf 'package main\n\nimport "testing"\n\nfunc TestMain(t *testing.T) {\n\tif 1 != 1 {\n\t\tt.Fatal("bad")\n\t}\n\tif 2 != 2 {\n\t\tt.Fatal("bad")\n\t}\n}\n' >"$src/apps/cli/main_test.go"
@@ -443,6 +445,7 @@ echo "script-check pr args=$*"
       ;;
     skills) echo "Edited coder rules." >>"$src/.gabo/skills/gabo-coder/SKILL.md" ;;
     productqa) mkdir -p "$src/src" && echo "product" >"$src/src/app.txt" ;;
+    utf8) mkdir -p "$src/src" && echo "product" >"$src/src/é.txt" ;;
     upgrade)
       echo "${O_HEAD_STAMP:-9.9.9}" >"$src/.gabo/VERSION"
       echo "New coder rules." >>"$src/.gabo/skills/gabo-coder/SKILL.md"
