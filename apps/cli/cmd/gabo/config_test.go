@@ -92,12 +92,13 @@ func TestConfigShowPrintsOneLinePerKeyWithItsSource(t *testing.T) {
 		}
 		got[f[0]] = f[1] + "\t" + f[2]
 	}
-	if len(lines) != 18 {
-		t.Errorf("%d lines, want 18 (11 class B and 6 class C keys, one engine-keyed row):\n%s", len(lines), stdout)
+	if len(lines) != 20 {
+		t.Errorf("%d lines, want 20 (11 class B and 8 class C keys, one engine-keyed row):\n%s", len(lines), stdout)
 	}
 	for key, want := range map[string]string{
 		"models.coder":       "local-model\tlocal",
 		"alias":              "Leo\tuser",
+		"reading.languages":  "\tdefault",
 		"parallelism":        "2\tuser",
 		"runtimes.coder":     "claude\tproject", // pi is beyond limits.allowed_engines
 		"runtimes.assistant": "claude\tproject",

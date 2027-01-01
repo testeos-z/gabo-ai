@@ -9,7 +9,9 @@ import (
 
 // optionalKeys are the project keys added after 0.30.0 that nobody has to set
 // or is advised to set, so gabo init announces nothing for them.
-var optionalKeys = []string{}
+// The reading keys (intent 0049 S16) are personal: they live in the user file,
+// the assistant asks for them, and gabo init never announces them for gabo.yaml.
+var optionalKeys = []string{"reading.languages", "reading.place"}
 
 // Intent 0047 S29: a new required or recommended key ships with an announcement.
 // testdata/project-keys-0.30.0.txt holds the keys of the release before the

@@ -15,6 +15,7 @@ import (
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/initcmd"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/modelsresolve"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/prompt"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/selfupdate"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/status"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/update"
@@ -54,7 +55,8 @@ func newRootCommand(d deps) *cobra.Command {
 	root.AddCommand(initcmd.NewCommand(initFactory(d.runner, d.version, d.update)))
 	root.AddCommand(check.NewCommand(checkFactory(d.runner, d.version, os.Getenv, os.Getwd)))
 	root.AddCommand(configshow.NewCommand(configLoader(d.runner, os.Getenv, os.Getwd)))
-	root.AddCommand(newOutcomeCommand(d.runner))
+	root.AddCommand(newOutcomeCommand(d.runner, d.version))
+	root.AddCommand(read.NewCommand(readUseCase(d.runner, os.Getenv, os.Getwd)))
 	root.AddCommand(prompt.NewCommand(setupprompt.Text))
 	root.AddCommand(update.NewCommand(updateUseCase(d.runner, version.NewUseCase(d.version).Show().Version, d.update)))
 	root.AddCommand(workers.NewCommand(workerFactory(d.runner, os.Getwd)))

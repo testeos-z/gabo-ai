@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	specPath  = "docs/product/intents/0049-x/spec.md"
-	planPath  = "docs/product/intents/0049-x/plan.md"
-	proofPath = "docs/product/intents/0049-x/proof.md"
+	approveSpec  = "docs/product/intents/0049-x/spec.md"
+	approvePlan  = "docs/product/intents/0049-x/plan.md"
+	approveProof = "docs/product/intents/0049-x/proof.md"
 )
 
 const specDraft = "# Spec 0049 Test\n\n" +
@@ -76,59 +76,59 @@ func seen(store *fakeStore, path string) OpenedVersion {
 }
 
 func TestApproveSpecWritesOneRowAndAccepts(t *testing.T) {
-	store := newFakeStore(map[string]string{specPath: specDraft})
-	got, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	store := newFakeStore(map[string]string{approveSpec: specDraft})
+	got, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	if store.files[specPath] != specApproved {
-		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[specPath], specApproved)
+	if store.files[approveSpec] != specApproved {
+		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[approveSpec], specApproved)
 	}
-	if len(got) != 1 || got[0].Path != specPath || got[0].Version != VersionOf(specApproved) {
+	if len(got) != 1 || got[0].Path != approveSpec || got[0].Version != VersionOf(specApproved) {
 		t.Errorf("written = %+v", got)
 	}
 }
 
 func TestApproveChatChannelRecordsChat(t *testing.T) {
-	store := newFakeStore(map[string]string{specPath: specDraft})
-	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelChat}); err != nil {
+	store := newFakeStore(map[string]string{approveSpec: specDraft})
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelChat}); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
 	want := strings.Replace(specApproved, "channel: page", "channel: chat", 1)
-	if store.files[specPath] != want {
-		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[specPath], want)
+	if store.files[approveSpec] != want {
+		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[approveSpec], want)
 	}
 }
 
 func TestApproveKeepsLineEndingsAndMissingFinalNewline(t *testing.T) {
 	const draft = "| field | value |\r\n|---|---|\r\n| status | Draft |\r\n\r\n## 7. Acceptance\r\n\r\n| accepted by | date | notes |\r\n|---|---|---|\r\n| Dimas | 2026-12-31 | ok |"
 	const want = "| field | value |\r\n|---|---|\r\n| status | Accepted |\r\n\r\n## 7. Acceptance\r\n\r\n| accepted by | date | notes |\r\n|---|---|---|\r\n| Dimas | 2026-12-31 | ok |\r\n| Ana | 2026-12-31 | channel: page |"
-	store := newFakeStore(map[string]string{specPath: draft})
-	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
+	store := newFakeStore(map[string]string{approveSpec: draft})
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	if store.files[specPath] != want {
-		t.Errorf("spec text = %q\nwant %q", store.files[specPath], want)
+	if store.files[approveSpec] != want {
+		t.Errorf("spec text = %q\nwant %q", store.files[approveSpec], want)
 	}
 }
 
 func TestApproveAddsRowToEmptyTable(t *testing.T) {
 	const draft = "| field | value |\n|---|---|\n| status | Draft |\n\n## 7. Acceptance\n\n| accepted by | date | notes |\n|---|---|---|\n\nNotes after the table.\n"
 	const want = "| field | value |\n|---|---|\n| status | Accepted |\n\n## 7. Acceptance\n\n| accepted by | date | notes |\n|---|---|---|\n| Ana | 2026-12-31 | channel: page |\n\nNotes after the table.\n"
-	store := newFakeStore(map[string]string{specPath: draft})
-	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
+	store := newFakeStore(map[string]string{approveSpec: draft})
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	if store.files[specPath] != want {
-		t.Errorf("spec text = %q\nwant %q", store.files[specPath], want)
+	if store.files[approveSpec] != want {
+		t.Errorf("spec text = %q\nwant %q", store.files[approveSpec], want)
 	}
 }
 
 func TestApproveRefusesChangedDocument(t *testing.T) {
-	store := newFakeStore(map[string]string{specPath: specDraft})
-	opened := seen(store, specPath)
+	store := newFakeStore(map[string]string{approveSpec: specDraft})
+	opened := seen(store, approveSpec)
 	changed := specDraft + "\nA line added after the reading.\n"
-	store.files[specPath] = changed
+	store.files[approveSpec] = changed
 	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{opened}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if !errors.Is(err, ErrChanged) {
 		t.Fatalf("err = %v, want ErrChanged", err)
@@ -136,7 +136,7 @@ func TestApproveRefusesChangedDocument(t *testing.T) {
 	if len(store.saves) != 0 {
 		t.Errorf("saves = %v, want none", store.saves)
 	}
-	if store.files[specPath] != changed {
+	if store.files[approveSpec] != changed {
 		t.Errorf("the changed document was touched")
 	}
 }
@@ -149,8 +149,8 @@ func TestApproveRefusesUnknownTable(t *testing.T) {
 		"no status field": "# Spec\n\n## 7. Acceptance\n\n| accepted by | date | notes |\n|---|---|---|\n",
 	}
 	for name, text := range cases {
-		store := newFakeStore(map[string]string{specPath: text})
-		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+		store := newFakeStore(map[string]string{approveSpec: text})
+		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 		if !errors.Is(err, ErrUnknownTable) {
 			t.Errorf("%s: err = %v, want ErrUnknownTable", name, err)
 		}
@@ -167,8 +167,8 @@ func TestApproveRefusesDocumentThatDoesNotWait(t *testing.T) {
 		"unclosed":   "Draft (partly accepted: S14 to S19",
 	} {
 		text := strings.Replace(specDraft, "| status | Draft |", "| status | "+status+" |", 1)
-		store := newFakeStore(map[string]string{specPath: text})
-		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+		store := newFakeStore(map[string]string{approveSpec: text})
+		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 		if !errors.Is(err, ErrNotWaiting) {
 			t.Errorf("%s: err = %v, want ErrNotWaiting", name, err)
 		}
@@ -183,20 +183,20 @@ func TestApproveRefusesBadRequests(t *testing.T) {
 		paths  []string
 		mutate func(*ApproveRequest)
 	}{
-		"name with a pipe":       {[]string{specPath}, func(r *ApproveRequest) { r.Name = "Ana | x" }},
-		"name with a line break": {[]string{specPath}, func(r *ApproveRequest) { r.Name = "Ana\nx" }},
-		"empty name":             {[]string{specPath}, func(r *ApproveRequest) { r.Name = "  " }},
-		"impossible date":        {[]string{specPath}, func(r *ApproveRequest) { r.Date = "2026-02-30" }},
-		"date not ISO":           {[]string{specPath}, func(r *ApproveRequest) { r.Date = "31/12/2026" }},
-		"unknown channel":        {[]string{specPath}, func(r *ApproveRequest) { r.Channel = "email" }},
-		"plan alone":             {[]string{planPath}, func(r *ApproveRequest) {}},
-		"proof alone":            {[]string{proofPath}, func(r *ApproveRequest) {}},
-		"spec with plan":         {[]string{specPath, planPath}, func(r *ApproveRequest) {}},
-		"same document twice":    {[]string{specPath, specPath}, func(r *ApproveRequest) {}},
-		"plan and proof apart":   {[]string{planPath, "docs/product/intents/0050-y/proof.md"}, func(r *ApproveRequest) {}},
+		"name with a pipe":       {[]string{approveSpec}, func(r *ApproveRequest) { r.Name = "Ana | x" }},
+		"name with a line break": {[]string{approveSpec}, func(r *ApproveRequest) { r.Name = "Ana\nx" }},
+		"empty name":             {[]string{approveSpec}, func(r *ApproveRequest) { r.Name = "  " }},
+		"impossible date":        {[]string{approveSpec}, func(r *ApproveRequest) { r.Date = "2026-02-30" }},
+		"date not ISO":           {[]string{approveSpec}, func(r *ApproveRequest) { r.Date = "31/12/2026" }},
+		"unknown channel":        {[]string{approveSpec}, func(r *ApproveRequest) { r.Channel = "email" }},
+		"plan alone":             {[]string{approvePlan}, func(r *ApproveRequest) {}},
+		"proof alone":            {[]string{approveProof}, func(r *ApproveRequest) {}},
+		"spec with plan":         {[]string{approveSpec, approvePlan}, func(r *ApproveRequest) {}},
+		"same document twice":    {[]string{approveSpec, approveSpec}, func(r *ApproveRequest) {}},
+		"plan and proof apart":   {[]string{approvePlan, "docs/product/intents/0050-y/proof.md"}, func(r *ApproveRequest) {}},
 	}
 	for name, c := range cases {
-		store := newFakeStore(map[string]string{specPath: specDraft, planPath: planDraft, proofPath: proofDraft,
+		store := newFakeStore(map[string]string{approveSpec: specDraft, approvePlan: planDraft, approveProof: proofDraft,
 			"docs/product/intents/0050-y/proof.md": proofDraft})
 		var docs []OpenedVersion
 		for _, p := range c.paths {
@@ -215,16 +215,16 @@ func TestApproveRefusesBadRequests(t *testing.T) {
 }
 
 func TestApprovePlanWithProofWritesBoth(t *testing.T) {
-	store := newFakeStore(map[string]string{planPath: planDraft, proofPath: proofDraft})
-	got, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, planPath), seen(store, proofPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	store := newFakeStore(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	got, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approvePlan), seen(store, approveProof)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
-	if store.files[planPath] != approvedRow(planDraft) {
-		t.Errorf("plan text:\n%s", store.files[planPath])
+	if store.files[approvePlan] != approvedRow(planDraft) {
+		t.Errorf("plan text:\n%s", store.files[approvePlan])
 	}
-	if store.files[proofPath] != approvedRow(proofDraft) {
-		t.Errorf("proof text:\n%s", store.files[proofPath])
+	if store.files[approveProof] != approvedRow(proofDraft) {
+		t.Errorf("proof text:\n%s", store.files[approveProof])
 	}
 	if len(got) != 2 {
 		t.Errorf("written = %+v, want two", got)
@@ -232,9 +232,9 @@ func TestApprovePlanWithProofWritesBoth(t *testing.T) {
 }
 
 func TestApprovePlanRefusesWhenProofChanged(t *testing.T) {
-	store := newFakeStore(map[string]string{planPath: planDraft, proofPath: proofDraft})
-	plan, proof := seen(store, planPath), seen(store, proofPath)
-	store.files[proofPath] = proofDraft + "\nchanged after the reading\n"
+	store := newFakeStore(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	plan, proof := seen(store, approvePlan), seen(store, approveProof)
+	store.files[approveProof] = proofDraft + "\nchanged after the reading\n"
 	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{plan, proof}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if !errors.Is(err, ErrChanged) {
 		t.Fatalf("err = %v, want ErrChanged", err)
@@ -242,22 +242,22 @@ func TestApprovePlanRefusesWhenProofChanged(t *testing.T) {
 	if len(store.saves) != 0 {
 		t.Errorf("saves = %v, want none: the plan must not change either", store.saves)
 	}
-	if store.files[planPath] != planDraft {
+	if store.files[approvePlan] != planDraft {
 		t.Errorf("the plan changed")
 	}
 }
 
 func TestApprovePlanRollsBackWhenSecondWriteFails(t *testing.T) {
-	store := newFakeStore(map[string]string{planPath: planDraft, proofPath: proofDraft})
-	store.failAt[proofPath] = 1
-	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, planPath), seen(store, proofPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	store := newFakeStore(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	store.failAt[approveProof] = 1
+	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approvePlan), seen(store, approveProof)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if err == nil {
 		t.Fatal("Approve succeeded, want the write error")
 	}
-	if store.files[planPath] != planDraft {
-		t.Errorf("plan was not restored:\n%s", store.files[planPath])
+	if store.files[approvePlan] != planDraft {
+		t.Errorf("plan was not restored:\n%s", store.files[approvePlan])
 	}
-	if store.files[proofPath] != proofDraft {
+	if store.files[approveProof] != proofDraft {
 		t.Errorf("proof changed after a failed write")
 	}
 }
@@ -266,20 +266,20 @@ func TestApprovePlanRollsBackWhenSecondWriteFails(t *testing.T) {
 var partlySpec = strings.Replace(specDraft, "| status | Draft |", "| status | Draft (partly accepted: S14 to S19) |", 1)
 
 func TestApprovePartlyAcceptedSpecTakesOnlyTheChat(t *testing.T) {
-	store := newFakeStore(map[string]string{specPath: partlySpec})
-	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelChat}); err != nil {
+	store := newFakeStore(map[string]string{approveSpec: partlySpec})
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelChat}); err != nil {
 		t.Fatalf("chat approval: %v", err)
 	}
 	want := strings.Replace(partlySpec, "| status | Draft (partly accepted: S14 to S19) |", "| status | Accepted |", 1)
 	want = strings.Replace(want, "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n", "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n| Ana | 2026-12-31 | channel: chat |\n", 1)
-	if store.files[specPath] != want {
-		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[specPath], want)
+	if store.files[approveSpec] != want {
+		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[approveSpec], want)
 	}
 }
 
 func TestApprovePartlyAcceptedSpecHasNoButton(t *testing.T) {
-	store := newFakeStore(map[string]string{specPath: partlySpec})
-	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	store := newFakeStore(map[string]string{approveSpec: partlySpec})
+	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
 	if !errors.Is(err, ErrNotWaiting) {
 		t.Fatalf("page approval: err = %v, want ErrNotWaiting", err)
 	}
@@ -293,20 +293,20 @@ const templateRow = "| <name> | <YYYY-MM-DD> | <conditions or \"—\"> |\n"
 
 func TestApproveReplacesTemplateRowInPlace(t *testing.T) {
 	text := strings.Replace(specDraft, "| Dimas (owner) | 2026-12-31 | Accepted earlier. |\n", templateRow, 1)
-	store := newFakeStore(map[string]string{specPath: text})
-	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
+	store := newFakeStore(map[string]string{approveSpec: text})
+	if _, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage}); err != nil {
 		t.Fatalf("Approve: %v", err)
 	}
 	want := strings.Replace(strings.Replace(text, "| status | Draft |", "| status | Accepted |", 1), templateRow, "| Ana | 2026-12-31 | channel: page |\n", 1)
-	if store.files[specPath] != want {
-		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[specPath], want)
+	if store.files[approveSpec] != want {
+		t.Errorf("spec text:\n%s\nwant:\n%s", store.files[approveSpec], want)
 	}
 }
 
 func TestApproveRefusesNameThatIsNotFilled(t *testing.T) {
 	for _, name := range []string{"", "—", "-", "<name>"} {
-		store := newFakeStore(map[string]string{specPath: specDraft})
-		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, specPath)}, Name: name, Date: "2026-12-31", Channel: ChannelPage})
+		store := newFakeStore(map[string]string{approveSpec: specDraft})
+		_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approveSpec)}, Name: name, Date: "2026-12-31", Channel: ChannelPage})
 		if !errors.Is(err, ErrRequest) {
 			t.Errorf("name %q: err = %v, want ErrRequest", name, err)
 		}
@@ -317,11 +317,11 @@ func TestApproveRefusesNameThatIsNotFilled(t *testing.T) {
 }
 
 func TestApprovePlanReportsWhenRestoreFailsToo(t *testing.T) {
-	store := newFakeStore(map[string]string{planPath: planDraft, proofPath: proofDraft})
-	store.failAt[proofPath] = 1
-	store.failAt[planPath] = 2 // the restore of the plan fails
-	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, planPath), seen(store, proofPath)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
-	if err == nil || !strings.Contains(err.Error(), "restoring") || !strings.Contains(err.Error(), planPath) {
+	store := newFakeStore(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	store.failAt[approveProof] = 1
+	store.failAt[approvePlan] = 2 // the restore of the plan fails
+	_, err := Approve(store, ApproveRequest{Documents: []OpenedVersion{seen(store, approvePlan), seen(store, approveProof)}, Name: "Ana", Date: "2026-12-31", Channel: ChannelPage})
+	if err == nil || !strings.Contains(err.Error(), "restoring") || !strings.Contains(err.Error(), approvePlan) {
 		t.Fatalf("err = %v, want the restore failure naming the plan", err)
 	}
 }

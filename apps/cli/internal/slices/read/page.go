@@ -64,6 +64,17 @@ func languageName(tag string) (own, english string) {
 	return tag, tag
 }
 
+// navName is the label of a language in the list: its name, and the tag when the tag
+// is a variant, so es-MX and es-ES are told apart.
+func navName(tag string) string {
+	base := strings.ToLower(strings.SplitN(tag, "-", 2)[0])
+	own, _ := languageName(tag)
+	if _, known := languageNames[base]; !known || strings.EqualFold(tag, base) {
+		return own
+	}
+	return own + " (" + tag + ")"
+}
+
 // NewPage compares each translation with the original and keeps the accepted ones.
 func NewPage(document, original string, translations []Translation, status Status) Page {
 	page := Page{Document: document, Original: original, Status: status}
@@ -78,8 +89,9 @@ func NewPage(document, original string, translations []Translation, status Statu
 	return page
 }
 
-// contentSecurityPolicy lets the page load nothing and run nothing; inline style is its own.
-const contentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+// ContentSecurityPolicy lets the page load nothing and run nothing; inline style is its own.
+// ContentSecurityPolicy is the policy of every page: it loads nothing and runs nothing.
+const ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 
 const pageStyle = "body{font-family:system-ui,sans-serif;margin:0 auto;max-width:48rem;padding:1rem;color:#1a1a1a;background:#fff;line-height:1.5}" +
 	"nav ul{list-style:none;padding:0;display:flex;gap:.5rem;flex-wrap:wrap}" +
@@ -108,7 +120,7 @@ func (p Page) Render(selected string) string {
 
 	var b strings.Builder
 	b.WriteString("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-	b.WriteString("<meta http-equiv=\"Content-Security-Policy\" content=\"" + contentSecurityPolicy + "\">\n")
+	b.WriteString("<meta http-equiv=\"Content-Security-Policy\" content=\"" + ContentSecurityPolicy + "\">\n")
 	b.WriteString("<title>" + html.EscapeString(p.Document) + " · gabo read</title>\n")
 	b.WriteString("<style>" + pageStyle + "</style>\n</head>\n<body>\n")
 	b.WriteString("<header><p>" + html.EscapeString(p.Document) + "</p><p class=\"status\">" + html.EscapeString(statusLabels[p.Status]) + "</p></header>\n")
@@ -116,8 +128,7 @@ func (p Page) Render(selected string) string {
 	b.WriteString("<nav aria-label=\"Languages\"><ul>\n")
 	writeLink(&b, "?", "English (original)", current == nil)
 	for _, t := range p.Offered {
-		own, _ := languageName(t.Tag)
-		writeLink(&b, "?lang="+url.QueryEscape(t.Tag), own, current != nil && current.Tag == t.Tag)
+		writeLink(&b, "?lang="+url.QueryEscape(t.Tag), navName(t.Tag), current != nil && current.Tag == t.Tag)
 	}
 	b.WriteString("</ul></nav>\n")
 
