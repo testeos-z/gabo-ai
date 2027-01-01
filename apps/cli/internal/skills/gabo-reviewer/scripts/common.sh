@@ -340,57 +340,83 @@ is_proof_doc() {
 
 # proof_close_state <proof.md text>: prints "close" when the proof table (the ten
 # columns of the template, intent 0048 S1) has a row whose when is close, "none"
-# when every row is pr, and "unreadable" when there is no such table or a row
-# cannot be read: a cell count that differs, or a when other than pr or close. A
-# pipe written \| splits no cell. The caller holds the merge on unreadable
-# (intent 0048 S12): a document the gate cannot read never merges by itself.
+# when every row is pr, and "unreadable" for anything else. The rule is fail
+# closed (intent 0048 S12): HTML comments are removed first, CRLF is read as LF,
+# and the table must be the only proof table, with outer pipes, the exact header
+# and a when of exactly pr or close in every row. Outside that table, any pipe
+# line that says close (in any case, with any emphasis or suffix), any row whose
+# first cell is a row id (V and digits), and any other table with a when column
+# makes the document unreadable. A pipe written \| splits no cell.
 proof_close_state() {
   printf '%s\n' "$1" | awk '
-    function split_cells(line, cells,   n, i, v, parts) {
-      gsub(/\\\|/, "@PIPE@", line)
-      n = split(line, parts, "|")
-      count = 0
-      for (i = 2; i < n; i++) {
-        v = parts[i]
-        gsub(/@PIPE@/, "|", v)
-        gsub(/^[ \t]+|[ \t]+$/, "", v)
-        cells[++count] = v
+    function norm(v) { gsub(/[*_`]/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v); return tolower(v) }
+    function cells(line, arr,   q, n, i, v, parts, k, lead, trail) {
+      q = line
+      sub(/^[ \t>]+/, "", q); sub(/[ \t]+$/, "", q)
+      gsub(/\\\|/, "@PIPE@", q)
+      lead = (substr(q, 1, 1) == "|"); trail = (substr(q, length(q), 1) == "|")
+      n = split(q, parts, "|"); k = 0
+      for (i = (lead ? 2 : 1); i <= (trail ? n - 1 : n); i++) {
+        v = parts[i]; gsub(/@PIPE@/, "|", v); gsub(/^[ \t]+|[ \t]+$/, "", v); arr[++k] = v
       }
-      return count
+      return k
     }
-    BEGIN { mode = ""; state = "none"; bad = 0; found = 0; anyclose = 0; closerows = 0 }
-    # A close cell anywhere counts, even outside the table (a blank line, no leading
-    # pipe): a row the table parse cannot place holds the merge instead of passing.
-    /\|[ \t`]*close[ \t`]*\|/ { anyclose++ }
-    /^[ \t]*\|/ {
-      k = split_cells($0, c)
-      sep = 1
-      for (i = 1; i <= k; i++) if (c[i] !~ /^:?-+:?$/) sep = 0
-      if (sep) next
-      if (mode == "") {
-        header = ""
-        for (i = 1; i <= k; i++) header = header (i > 1 ? "|" : "") c[i]
-        if (header == "id|requirement|kind|tool|services|steps|should see|who|when|check") {
-          mode = "proof"; ncols = k; found = 1
-        } else {
-          mode = "other"
-        }
-        next
-      }
-      if (mode == "proof") {
-        if (k != ncols) { bad = 1; next }
-        w = c[9]
-        gsub(/\x60/, "", w)
-        if (w == "close") { state = "close"; closerows++ }
-        else if (w != "pr") bad = 1
-      }
-      next
+    function issep(arr, k,   i) {
+      if (k == 0) return 0
+      for (i = 1; i <= k; i++) if (arr[i] !~ /^:?-+:?$/) return 0
+      return 1
     }
-    { mode = "" }
+    function outer(line,   q) {
+      q = line; sub(/^[ \t>]+/, "", q); sub(/[ \t]+$/, "", q)
+      return substr(q, 1, 1) == "|" && substr(q, length(q), 1) == "|"
+    }
+    { all = all $0 "\n" }
     END {
+      gsub(/\r/, "", all)
+      s = all; out = ""
+      while ((i = index(s, "<!--")) > 0) {
+        out = out substr(s, 1, i - 1)
+        rest = substr(s, i + 4)
+        j = index(rest, "-->")
+        if (j == 0) { bad = 1; s = ""; break }
+        if (substr(rest, 1, j - 1) ~ /\|/ && tolower(substr(rest, 1, j - 1)) ~ /close/) bad = 1
+        s = substr(rest, j + 3)
+      }
+      out = out s
+      n = split(out, L, "\n")
+      want = "id|requirement|kind|tool|services|steps|should see|who|when|check"
+      mode = ""; found = 0; ncols = 0; closerows = 0
+      for (i = 1; i <= n; i++) {
+        line = L[i]
+        if (line ~ /^[ \t>]*$/ || index(line, "|") == 0) { mode = ""; continue }
+        k = cells(line, c)
+        if (mode == "proof") {
+          if (issep(c, k)) continue
+          if (!outer(line) || k != ncols) { bad = 1; mode = ""; continue }
+          w = c[9]; gsub(/`/, "", w)
+          if (w == "close") closerows++
+          else if (w != "pr") bad = 1
+          continue
+        }
+        nk = 0
+        if (i < n && index(L[i + 1], "|") > 0) nk = cells(L[i + 1], d)
+        if (nk > 0 && issep(d, nk)) {
+          hdr = ""
+          for (h = 1; h <= k; h++) hdr = hdr (h > 1 ? "|" : "") c[h]
+          if (outer(line) && hdr == want) {
+            if (found) bad = 1
+            found = 1; mode = "proof"; ncols = k
+            continue
+          }
+          for (h = 1; h <= k; h++) if (norm(c[h]) == "when") bad = 1
+        }
+        if (issep(c, k)) continue
+        if (tolower(line) ~ /close/) bad = 1
+        if (c[1] ~ /^[*_`]*[Vv][0-9]+[*_`]*$/) bad = 1
+      }
       if (!found || bad) print "unreadable"
-      else if (anyclose > closerows) print "close"
-      else print state
+      else if (closerows > 0) print "close"
+      else print "none"
     }
   '
 }

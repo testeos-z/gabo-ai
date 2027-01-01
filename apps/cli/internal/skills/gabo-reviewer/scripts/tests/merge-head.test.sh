@@ -237,8 +237,8 @@ mkdir -p "$work/stray/intent_dir_$ihead"
   echo
   echo "V2 | S2 | command | terminal | - | c | pass | agent | close | -"
 } >"$work/stray/intent_dir_$ihead/proof.md.json"
-expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate stray)" \
-  "I0048V14 a close row outside the table (after a blank line, with no leading pipe) still waits for the owner"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate stray)" \
+  "I0048V14 a close row outside the table (after a blank line, with no leading pipe) holds the merge as unreadable"
 base_proof proof_and_final close
 expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md and final run" "$(G_HEAD_BRANCH=$ihead G_FILES='[{"filename":"'"$iproof"'"}]' gate proof_and_final)" \
   "I0048V14 the reason log names proof.md and the final run"
@@ -259,6 +259,78 @@ base_proof task_pr close
 expect_eq "MERGED #7 $sha" "$(G_BASE=$ihead G_HEAD_BRANCH=probe/task-1 gate task_pr REVIEWER_BASE_BRANCH=$ihead REAL_GH=$work/bin/gh REVIEWER_GH=$gh_log_wrap)" \
   "I0048V14 a task pull request runs no close row check"
 check "I0048V14 task pull request reads no proof.md" bash -c "! grep -qF 'proof.md' '$work/task_pr/gh_args.log'"
+
+echo "# I0048V14 a document the gate cannot read holds the merge (intent 0048 S12, fail closed)"
+th_hdr='| id | requirement | kind | tool | services | steps | should see | who | when | check |'
+th_sep='|---|---|---|---|---|---|---|---|---|---|'
+extra_hdr='| id | requirement | kind | tool | services | steps | should see | who | when | check | note |'
+extra_sep='|---|---|---|---|---|---|---|---|---|---|---|'
+th_row() { echo "| $1 | S1 | command | terminal | - | a | b | agent | $2 | - |"; }
+extra_row() { echo "| $1 | S2 | command | terminal | - | c | d | agent | $2 | - | n |"; }
+th_base() { echo "$th_hdr"; echo "$th_sep"; th_row V1 pr; }
+# base_text <fixture>: the base copy of the intent's proof.md, read from stdin.
+base_text() { mkdir -p "$work/$1/intent_dir_$ihead"; cat >"$work/$1/intent_dir_$ihead/proof.md.json"; }
+unreadable_case() {
+  expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate "$1")" "I0048V14 $2"
+}
+{ th_base; echo; th_row V2 close; } | base_text c_blank_close
+unreadable_case c_blank_close "a close row after a blank line holds the merge"
+{ th_base; echo; th_row V2 Close; } | base_text c_blank_Close
+unreadable_case c_blank_Close "a Close row after a blank line holds the merge"
+{ th_base; echo; th_row V2 '**close**'; } | base_text c_blank_bold
+unreadable_case c_blank_bold "a bold close row after a blank line holds the merge"
+{ th_base; echo; th_row V2 'close (owner)'; } | base_text c_blank_suffix
+unreadable_case c_blank_suffix "a close row with a suffix after a blank line holds the merge"
+{ th_base; echo; echo '| V2 | S2 | command | oops |'; } | base_text c_blank_broken
+unreadable_case c_blank_broken "a broken row after a blank line holds the merge"
+{ th_base; echo 'V2 | S2 | command | terminal | - | c | d | agent | close | -'; } | base_text c_nolead
+unreadable_case c_nolead "a close row with no leading pipe holds the merge"
+{ th_base; echo 'V2 | S2 | command | terminal | - | c | d | agent | Close | -'; } | base_text c_nolead_Close
+unreadable_case c_nolead_Close "a Close row with no leading pipe holds the merge"
+{ th_base; echo; echo 'id | requirement | kind | tool | services | steps | should see | who | when | check'; echo '---|---|---|---|---|---|---|---|---|---'; echo 'V2 | S2 | command | terminal | - | c | d | agent | close | -'; } | base_text c_second_noouter
+unreadable_case c_second_noouter "a second table with no outer pipes and a close row holds the merge"
+{ th_base; echo; echo "$extra_hdr"; echo "$extra_sep"; extra_row V2 '**close**'; } | base_text c_second_bold
+unreadable_case c_second_bold "a second table with an extra column and a bold close holds the merge"
+{ th_base; echo; echo "$extra_hdr"; echo "$extra_sep"; extra_row V2 clsoe; } | base_text c_second_typo
+unreadable_case c_second_typo "a second table with an extra column and a misspelled when holds the merge"
+{ th_base; echo; echo '| id | requirement | kind | tool | services | steps | should see | who | When | check |'; echo "$th_sep"; th_row V2 close; } | base_text c_second_caps
+unreadable_case c_second_caps "a second table whose when header is capitalised holds the merge"
+{ echo '<!--'; th_base; echo '-->'; echo; echo "$extra_hdr"; echo "$extra_sep"; extra_row V2 '**close**'; } | base_text c_commented
+unreadable_case c_commented "an example table in an HTML comment does not hide the real table with a bold close"
+{ th_base; echo '> | V2 | S2 | command | terminal | - | c | d | agent | Close | - |'; } | base_text c_quoted
+unreadable_case c_quoted "a blockquoted row with Close holds the merge"
+{ echo "$th_hdr"; echo "$th_sep"; echo '| V1 | S1 | command | terminal | - | a | b | agent | pr | - | close |'; } | base_text c_after_pipe
+unreadable_case c_after_pipe "a cell after the last pipe of a proof row holds the merge"
+{ echo 'id | requirement | kind | tool | services | steps | should see | who | when | check'; echo '---|---|---|---|---|---|---|---|---|---'; echo 'V1 | S1 | command | terminal | - | a | b | agent | pr | -'; } | base_text c_noouter_pr
+unreadable_case c_noouter_pr "a proof table with no outer pipes holds the merge, as before"
+{ echo '<!-- | V9 | S9 | command | terminal | - | c | d | agent | close | - |'; echo '-->'; th_base; } | base_text c_hidden_close
+unreadable_case c_hidden_close "a close row hidden in an HTML comment still holds the merge"
+# The real proof documents and their pr-only versions read as before (intent 0048 S1, S12).
+repo_root="$(cd "$src/../../../../../.." && pwd -P)"
+real48="$repo_root/docs/product/intents/0048-test-document-for-each-intent/proof.md"
+real49="$repo_root/docs/product/intents/0049-independent-product-test-for-each-intent/proof.md"
+cat "$real48" | base_text r48_close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r48_close)" "I0048V14 the real 0048 proof.md still has close rows"
+cat "$real49" | base_text r49_close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r49_close)" "I0048V14 the real 0049 proof.md still has close rows"
+sed 's/| close |/| pr |/g' "$real48" | base_text r48_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r48_pr)" "I0048V14 the real 0048 proof.md with only pr rows still merges"
+sed 's/| close |/| pr |/g' "$real49" | base_text r49_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r49_pr)" "I0048V14 the real 0049 proof.md with only pr rows still merges"
+sed 's/$/\r/' "$real48" | base_text r48_crlf
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r48_crlf)" "I0048V14 a CRLF proof.md is read with its close rows"
+sed 's/| close |/| pr |/g; s/$/\r/' "$real49" | base_text r49_crlf_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r49_crlf_pr)" "I0048V14 a CRLF proof.md with only pr rows still merges"
+if [[ -f "$repo_root/apps/cli/internal/skills/gabo-pm/templates/proof.md" ]]; then
+  cat "$repo_root/apps/cli/internal/skills/gabo-pm/templates/proof.md" | base_text tmpl
+  expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate tmpl)" "I0048V14 the proof template reads as before"
+fi
+# Without a changed-file count from the host, the documented limit still holds, with its own text.
+big2999="$(jq -cn '[range(2999) | {filename: ("docs/generated/f" + (. | tostring) + ".md")}]')"
+expect_eq "MERGED #7 $sha" "$(G_FILES="$big2999" G_CHANGED=null gate nocount_2999)" "I0048V14 without a changed file count, a list below 3000 files merges"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: incomplete file list" "$(G_FILES="$big" G_CHANGED=null gate nocount_3000)" "I0048V14 without a changed file count, a list of 3000 files holds the merge"
+check "I0048V14 no count: the comment gives the limit in its own words" grep -q "no changed file count" "$work/nocount_3000/posted_7.md"
+check "I0048V14 no count: the comment does not print an empty count" bash -c "! grep -q 'of its  changed' '$work/nocount_3000/posted_7.md'"
 
 echo "# the reviewer verdict and review are untouched (S10)"
 # A deliberate pin: changing review-head.sh means updating this digest on purpose.
@@ -301,6 +373,6 @@ echo "# the merge gate is unchanged by the comment order (S13)"
 # proof.md has a close row, or a proof.md that cannot be read, waits for the owner,
 # and a file list shorter than the changed files of the PR waits for a person.
 check "merge-head.sh is byte-identical to the pinned gate" \
-  bash -c "echo '5c87c21829394632e4a1ef60b38f8ee13795057effb330b33e57ecdca3b26620  $src/merge-head.sh' | sha256sum -c --status"
+  bash -c "echo 'de4d7a0456a87f2b7ba091077cbf0c4f396e2af6435fb57feedd8a231c5eef7c  $src/merge-head.sh' | sha256sum -c --status"
 
 finish

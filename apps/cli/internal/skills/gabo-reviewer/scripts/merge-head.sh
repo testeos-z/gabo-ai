@@ -198,8 +198,11 @@ if [[ -n "$hold" || -n "$builtin" || -n "$proof" || -n "$final_hold" || "$trunca
       echo "Needs human merge: the review of \`$sha\` is clean, but an eval notice holds this head (intent 0030 S10), so gabo-reviewer does not merge it. A head is released only by a cleared marker from an eval run on that head at or above the threshold, and never while a notice names it."
       echo
     fi
-    if [[ "$truncated" == true ]]; then
+    if [[ "$truncated" == true ]] && is_number "$changed"; then
       echo "Needs human merge: the review of \`$sha\` is clean, but the PR lists $listed of its $changed changed files. GitHub lists at most 3000 files of a pull request, so the file list is incomplete, and a person merges it."
+      echo
+    elif [[ "$truncated" == true ]]; then
+      echo "Needs human merge: the review of \`$sha\` is clean, but the host gave no changed file count for the PR, and its file list holds $listed files. GitHub lists at most 3000 files of a pull request, so the file list may be incomplete, and a person merges it."
       echo
     fi
     if [[ "$final_hold" == "final run" ]]; then
