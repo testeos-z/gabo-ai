@@ -69,6 +69,10 @@ func TestI0048V6CycleRunsTheProofGate(t *testing.T) {
 		"exit 1 stops the wave",
 		"A `new` close script does not fail the gate",
 		"`review.profiles is not set`",
+		"The wave does not start unless `plan.md` and `proof.md` are both on `repo.integration_branch`",
+		"ask the owner one question",
+		"The wave does not start until the owner answers",
+		"the gate does not run and the wave starts as today (S5)",
 	})
 }
 
