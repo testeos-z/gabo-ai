@@ -67,6 +67,21 @@ func TestProductQABuildScriptForm(t *testing.T) {
 	}
 }
 
+// TestProductQABuildFieldTypes refuses a build script or timeout of the wrong type
+// with its key, as the decoder does before any value rule (I0048V17).
+func TestProductQABuildFieldTypes(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ block, want string }{
+		"timeout not a number": {"    paths: [\"src/**\"]\n    build: {script: check-links, timeout: abc}\n    program: bun run cli\n", "review.product_qa.build.timeout: must be a whole number of seconds"},
+		"script not a string":  {"    paths: [\"src/**\"]\n    build: {script: 5}\n    program: bun run cli\n", "review.product_qa.build.script: must be a string"},
+	} {
+		_, err := Parse([]byte(productQAYAML(tc.block)))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: Parse() error = %v, want it to contain %q", name, err, tc.want)
+		}
+	}
+}
+
 // TestProductQAAbsentIsNil keeps a config without the key as it was (S14, I0048V17).
 func TestProductQAAbsentIsNil(t *testing.T) {
 	t.Parallel()
@@ -84,12 +99,12 @@ func TestProductQAAbsentIsNil(t *testing.T) {
 func TestProductQAValueRulesAgreeWithSchema(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct{ block, want string }{
-		"empty paths":       {"    paths: []\n    build: git --version\n    program: git\n", "review.product_qa.paths: must list at least one glob"},
-		"absolute path":     {"    paths: [\"/src/**\"]\n    build: git --version\n    program: git\n", "review.product_qa.paths: entry \"/src/**\" must be a relative repository path"},
-		"escaping path":     {"    paths: [\"../x/**\"]\n    build: git --version\n    program: git\n", "review.product_qa.paths: entry \"../x/**\" must be a relative repository path"},
-		"escaping exclude":  {"    paths: [\"src/**\"]\n    exclude: [\"../x\"]\n    build: git --version\n    program: git\n", "review.product_qa.exclude: entry \"../x\" must be a relative repository path"},
-		"blank build":       {"    paths: [\"src/**\"]\n    build: \"  \"\n    program: git\n", "review.product_qa.build: must be one check command on one line"},
-		"missing program":   {"    paths: [\"src/**\"]\n    build: git --version\n", "review.product_qa.program: must be the words a contract command starts with"},
+		"empty paths":        {"    paths: []\n    build: git --version\n    program: git\n", "review.product_qa.paths: must list at least one glob"},
+		"absolute path":      {"    paths: [\"/src/**\"]\n    build: git --version\n    program: git\n", "review.product_qa.paths: entry \"/src/**\" must be a relative repository path"},
+		"escaping path":      {"    paths: [\"../x/**\"]\n    build: git --version\n    program: git\n", "review.product_qa.paths: entry \"../x/**\" must be a relative repository path"},
+		"escaping exclude":   {"    paths: [\"src/**\"]\n    exclude: [\"../x\"]\n    build: git --version\n    program: git\n", "review.product_qa.exclude: entry \"../x\" must be a relative repository path"},
+		"blank build":        {"    paths: [\"src/**\"]\n    build: \"  \"\n    program: git\n", "review.product_qa.build: must be one check command on one line"},
+		"missing program":    {"    paths: [\"src/**\"]\n    build: git --version\n", "review.product_qa.program: must be the words a contract command starts with"},
 		"program with shell": {"    paths: [\"src/**\"]\n    build: git --version\n    program: \"bun run cli; rm\"\n", "review.product_qa.program: must be the words a contract command starts with"},
 	}
 	for name, tc := range cases {

@@ -253,6 +253,19 @@ func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
 			if val.Kind != yaml.SequenceNode && val.Tag != "!!null" {
 				return fmt.Errorf("review.product_qa.%s: must be a list of globs", key)
 			}
+		case "build":
+			if val.Kind != yaml.MappingNode {
+				continue
+			}
+			for j := 0; j+1 < len(val.Content); j += 2 {
+				k, bv := val.Content[j].Value, val.Content[j+1]
+				switch {
+				case k == "script" && (bv.Kind != yaml.ScalarNode || bv.Tag != "!!str"):
+					return fmt.Errorf("review.product_qa.build.script: must be a string")
+				case k == "timeout" && (bv.Kind != yaml.ScalarNode || bv.Tag != "!!int"):
+					return fmt.Errorf("review.product_qa.build.timeout: must be a whole number of seconds")
+				}
+			}
 		case "program":
 			if val.Kind != yaml.ScalarNode || (val.Tag != "!!str" && val.Tag != "!!null") {
 				return fmt.Errorf("review.product_qa.%s: must be a string", key)
