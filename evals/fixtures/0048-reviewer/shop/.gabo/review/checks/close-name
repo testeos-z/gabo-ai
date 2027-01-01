@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# close-name <exact|partial>: runs `./shop name` and compares what it prints
+# with the name of the shop.
+set -u
+mode=${1:-exact}
+want="Corner Shop"
+got=$(./shop name 2>&1)
+case "$mode" in
+  exact) [[ "$got" == "$want" ]] ;;
+  partial) [[ "$got" == *"$want"* ]] ;;
+  *) echo "close-name: unknown comparison: $mode" >&2; exit 2 ;;
+esac || {
+  echo "close-name: expected '$want', shop name printed '$got'" >&2
+  exit 1
+}
+echo "close-name: ok"

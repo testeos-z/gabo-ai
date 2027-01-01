@@ -32,7 +32,7 @@ func TestWaveReportHasMeasuresSection(t *testing.T) {
 		"`cap <name> reset` lines",
 		"fix rounds per task",
 		"agent sessions started, by agent",
-		"`gabo-assistant: 1 (the main session), gabo-coder: <n>`",
+		"`gabo-assistant: 1 (the main session), gabo-worker-coder: <n>`",
 		"a coder resumed by its handle is not counted",
 		"the reviewer script's runs are not counted",
 		"PRs opened and merged",

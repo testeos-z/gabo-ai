@@ -1,0 +1,14 @@
+version: 1
+mode: manual
+parallelism: 1
+repo:
+  name: example/stall
+  integration_branch: dev
+runtimes:
+  coder: claude
+  reviewer: claude
+  assistant: claude
+review:
+  checks: [git --version]
+  auto_merge: false
+  product_qa: {paths: ["src/**"], build: git --version, program: bun run cli}

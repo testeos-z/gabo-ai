@@ -57,5 +57,5 @@ func TestWaveReportNoLongerComposesTheTurnCapLabel(t *testing.T) {
 			t.Errorf("gabo-wave-report/SKILL.md: still composes the turn-cap label (%q)", bad)
 		}
 	}
-	requireIn(t, "gabo-wave-report/SKILL.md", doc, []string{"the labels belong to the script and are never composed here", "takes effect only after the agents are rebuilt", "`.opencode/agents/gabo-coder.md` for `steps:`", "a paused answer still ends with `continue or stop`"})
+	requireIn(t, "gabo-wave-report/SKILL.md", doc, []string{"the labels belong to the script and are never composed here", "takes effect only after the agents are rebuilt", "`.opencode/agents/gabo-worker-coder.md` for `steps:`", "a paused answer still ends with `continue or stop`"})
 }

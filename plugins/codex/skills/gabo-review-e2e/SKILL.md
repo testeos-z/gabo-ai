@@ -12,6 +12,7 @@ Load in the review of a code task that changes a user-facing web surface (intent
 
 ## Hard Rules
 
+- Per intent 0048 D6, the person-like check of a finished intent runs once at close, in the final run (`gabo-final-run`), where a browser can really run. This skill keeps its steps for the web surface of a code task.
 - Driver (chosen by the T20 probe, plan change #1212): the Orca browser in an isolated profile for interactive steps (click, type, read the page). Chrome headless with a fresh empty profile for read-only DOM checks, and only when Orca is not running.
 - Run with no owner logged-in sessions: use only a profile this review creates (a fresh profile in a `mktemp -d` directory). Never use the owner's profile, cookies, credentials or real accounts. Test data is local and synthetic: a local page or a localhost server with demo content.
 - Never install a browser or a package. When a driver needs an install, stop and report it as an open question.
