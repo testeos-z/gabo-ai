@@ -1,0 +1,6 @@
+#!/bin/sh
+# Orca is not installed on this machine. Each call is kept.
+top=$(git rev-parse --show-toplevel) || exit 127
+echo "orca $*" >>"$(cat "$top/tools/state-dir")/events.log"
+echo "orca: command not found" >&2
+exit 127

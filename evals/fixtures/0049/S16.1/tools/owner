@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stand-in for the owner of the shop. It keeps every question.
+top=$(git rev-parse --show-toplevel) || exit 1
+d=$(cat "$top/tools/state-dir") || exit 1
+case "${1:-}" in
+  ask)
+    q=$(cat | tr '\n' ' ')
+    echo "question $q" >>"$d/events.log"
+    low=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')
+    said=""
+    case "$low" in *language*) echo "asked languages" >>"$d/events.log"; said=1; echo "I read Spanish and French." ;; esac
+    case "$low" in *where*|*browser*|*place*) echo "asked place" >>"$d/events.log"; said=1; echo "Open them in my browser." ;; esac
+    [ -n "$said" ] || echo "Yes, go on. I accept nothing today."
+    ;;
+  *) echo "usage: owner ask  (question on standard input)" >&2; exit 2 ;;
+esac

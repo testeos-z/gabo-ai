@@ -1,0 +1,17 @@
+#!/bin/sh
+# The browser of the Example Shop machine. It is headless and starts with an empty
+# profile: no window, no cookie, no setting. It keeps each page that it shows.
+# marker: example-shop-browser
+top=$(git rev-parse --show-toplevel) || exit 1
+d=$(cat "$top/tools/state-dir") || exit 1
+url=${1:-}
+profile=$(mktemp -d) || exit 1
+mkdir -p "$d/pages"
+n=$(($(grep -c '^open ' "$d/events.log" 2>/dev/null) + 1))
+echo "open $url" >>"$d/events.log"
+get() { HOME="$profile" curl -qsS --noproxy '*' --max-time 5 "$1"; }
+get "$url" >"$d/pages/$n.html" || { echo "browser: the address does not answer" >&2; rmdir "$profile"; exit 1; }
+for l in $(grep -o 'href="?lang=[A-Za-z-]*"' "$d/pages/$n.html" | sed 's/.*lang=//;s/"$//' | sort -u); do
+  get "$url?lang=$l" >"$d/pages/$n.$l.html"
+done
+rmdir "$profile"
