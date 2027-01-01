@@ -10,12 +10,12 @@
 # success, the newest marker comment by the bot login newer than the head
 # commit opens with the clean verdict and signs that SHA, and no changed path
 # human-only: review.human_only_paths plus the built-in .gabo/VERSION and
-# .gabo/skills/, and an intent's proof.md (intent 0048 S7: a person merges it
-# whatever the paths list, also on a pour), except on an intent pour (intent 0032 S5, D6: the head is an
+# .gabo/skills/, except on an intent pour (intent 0032 S5, D6: the head is an
 # <NNNN-slug> intent branch with a folder on the integration branch, pouring
 # into it): those paths were already approved on the task PRs, so holding
 # again would make every intent merge manual. The eval hold still applies to
-# a pour. No eval notice holds the head (intent 0030 S10): a head
+# a pour. An intent's proof.md is held on every head, pour included (intent 0048
+# S7: a person merges it whatever review.human_only_paths lists). No eval notice holds the head (intent 0030 S10): a head
 # is held while a notice by the bot login names it (the marker opening the
 # comment), and released only when a cleared marker by that login names it and
 # no notice names it. A held or
@@ -108,7 +108,8 @@ verdict="$(latest_bot_verdict "$comments" "$head_date")" || skip "could not read
 [[ "${verdict% *}" == clean ]] || skip "the newest reviewer verdict comment is not clean (${verdict% *})"
 [[ "${verdict#* }" == "$sha" ]] || skip "the newest reviewer verdict comment signs another head (${verdict#* })"
 
-files="$("$GH" api --paginate "repos/$REPO/pulls/$pr/files" 2>/dev/null | jq -r '.[].filename')" ||
+# A renamed file lists its old path too (previous_filename), so a rename cannot move a held path out of the check (intent 0048 S7).
+files="$("$GH" api --paginate "repos/$REPO/pulls/$pr/files" 2>/dev/null | jq -r '.[] | .filename, (.previous_filename // empty)')" ||
   skip "could not read the PR files"
 [[ -n "$files" ]] || skip "could not read the PR files (empty list)"
 # Intent pour (intent 0032 S5, D6, amended by A1): the head is an

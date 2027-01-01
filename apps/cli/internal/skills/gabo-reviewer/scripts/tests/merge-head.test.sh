@@ -165,6 +165,8 @@ mkdir -p "$work/proof_pour"; echo '[{"type":"dir","name":"intent.md"}]' >"$work/
 expect_match "^NEEDS-HUMAN-MERGE #7 $sha( |\$)" "$(G_FILES='[{"filename":"'"$proof"'"}]' G_HEAD_BRANCH=0048-test-document-for-each-intent G_COMMITS='[{"sha":"'"$sha"'"}]' G_APPROVED="$sha" gate proof_pour)" \
   "I0048V10 proof.md still needs a human merge on a proven intent pour"
 check "I0048V10 proven pour: no merge call for proof.md" bash -c "! grep -q '^gh pr merge' '$work/proof_pour/calls.log'"
+expect_match "^NEEDS-HUMAN-MERGE #7 $sha( |\$)" "$(G_FILES='[{"filename":"docs/product/intents/0048-test-document-for-each-intent/proof-old.md","previous_filename":"docs/product/intents/0048-test-document-for-each-intent/proof.md","status":"renamed"}]' gate proof_renamed)" \
+  "I0048V10 renaming proof.md away still needs a human merge"
 expect_eq "MERGED #7 $sha" "$(G_FILES='[{"filename":"docs/product/intents/0048-test-document-for-each-intent/spec.md"},{"filename":"docs/product/intents/0048-test-document-for-each-intent/sub/proof.md"},{"filename":"docs/product/proof.md"}]' gate not_proof)" \
   "I0048V10 a file that is not an intent proof.md does not hold"
 
@@ -204,6 +206,6 @@ echo "# the merge gate is unchanged by the comment order (S13)"
 # (reviewer findings on PRs 913 and 914), and for the intent proof.md hold
 # (intent 0048 S7, T9): a change to an intent's proof.md waits for a person.
 check "merge-head.sh is byte-identical to the pinned gate" \
-  bash -c "echo '2c67de8c487fccabe3416eaa37f1d1ebaf8cfe50965400478b26d6a2f6aca770  $src/merge-head.sh' | sha256sum -c --status"
+  bash -c "echo 'a51716661185833a22d9db7ec1690e90035dfe053290d5111d7c1f49ff5ab6cc  $src/merge-head.sh' | sha256sum -c --status"
 
 finish

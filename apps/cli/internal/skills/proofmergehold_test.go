@@ -11,10 +11,18 @@ import (
 // merge-head.test.sh. This test runs that file and fails when one case fails,
 // or when the number of I0048V10 cases differs from the one the plan names, so
 // a case that goes missing cannot pass silently.
-const i0048V10Cases = 9
+const i0048V10Cases = 10
 
 func TestI0048V10ProofMergeHold(t *testing.T) {
 	t.Parallel()
+	if testing.Short() {
+		t.Skip("shell tests skipped in -short mode")
+	}
+	for _, tool := range []string{"bash", "jq"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not found: %v", tool, err)
+		}
+	}
 	const script = "gabo-reviewer/scripts/tests/merge-head.test.sh"
 	out, err := exec.Command("bash", script).CombinedOutput()
 	if err != nil {
