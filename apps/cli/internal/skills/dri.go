@@ -26,6 +26,7 @@ var DRI = map[string]string{
 	"gabo-direct-sessions-orca":        "Leo",
 	"gabo-doc-guide":                   "Leo",
 	"gabo-eval-runner":                 "Leo",
+	"gabo-final-run":                   "Leo",
 	"gabo-frontend":                    "Leo",
 	"gabo-plan-reviewer":               "Leo",
 	"gabo-pm":                          "Leo",

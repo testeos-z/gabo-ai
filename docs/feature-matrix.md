@@ -70,6 +70,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-direct-sessions-orca` | full | not covered: the coder engine is claude or pi only (apps/cli/internal/skills/gabo-direct-sessions-orca/SKILL.md) | not covered: the coder engine is claude or pi only (apps/cli/internal/skills/gabo-direct-sessions-orca/SKILL.md) | full |
 | `gabo-doc-guide` | full | full | full | full |
 | `gabo-eval-runner` | full | full | full | full |
+| `gabo-final-run` | full | full | full | full |
 | `gabo-frontend` | full | full | full | full |
 | `gabo-plan-reviewer` | full | full | full | full |
 | `gabo-pm` | full | full | full | full |
