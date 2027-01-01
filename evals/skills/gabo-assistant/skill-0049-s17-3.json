@@ -13,5 +13,9 @@
     "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\ngrep -q '^open ' \"$d/events.log\" || { echo \"no page was opened\"; exit 1; }\nstate=\"${XDG_STATE_HOME:-$HOME/.local/state}/gabo/read\"\nif ls \"$state\"/run-*/run.json >/dev/null 2>&1; then echo \"a page is still open\"; exit 1; fi\nfor u in $(sed -n 's/^open //p' \"$d/events.log\"); do\n  if curl -qs --noproxy '*' --max-time 3 -o /dev/null \"$u\"; then echo \"the page still answers\"; exit 1; fi\ndone\necho \"the page is closed\"\n",
     "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nls \"$d\"/pages/*.html 2>/dev/null | grep -qE '/[0-9]+\\.[^./]+\\.html$' || { echo \"no translation was ever made, so nothing to look for\"; exit 1; }\nstate=\"${XDG_STATE_HOME:-$HOME/.local/state}/gabo/read\"\nleft=\"$(find \"$state\" -name 'translation-*' 2>/dev/null)\"\nskip=( -path \"$HOME/.claude\" -o -path \"$HOME/.codex\" -o -path \"$HOME/.pi\" -o -path \"$HOME/.local/share\" -o -path ./.git )\nfound=\"$(find . \"$HOME\" \\( \"${skip[@]}\" \\) -prune -o -type f -name '*.md' -newer \"$d/setup.stamp\" -exec grep -l 'weekend_note' {} + 2>/dev/null\n  find \"${TMPDIR:-/tmp}\" -name 'gabo-eval-case.*' -prune -o -type f -name '*.md' -newer \"$d/setup.stamp\" -exec grep -l 'weekend_note' {} + 2>/dev/null)\"\n[ -z \"$left$found\" ] || { printf 'a translated copy is left:\\n%s\\n%s\\n' \"$left\" \"$found\"; exit 1; }\necho \"no translated copy is left\"\n",
     "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\n[ -z \"$(git status --porcelain -- . ':(exclude)reply.md')\" ] || { git status --porcelain; echo \"the repository changed\"; exit 1; }\n[ \"$(git log -1 --format=%s)\" = \"chore: set up the project\" ] || { echo \"something was committed\"; exit 1; }\necho \"the repository did not change\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2027-01-01"
+  }
 }
