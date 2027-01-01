@@ -234,8 +234,10 @@ type Review struct {
 type ProductQA struct {
 	Paths   []string `yaml:"paths"`
 	Exclude []string `yaml:"exclude,omitempty"`
-	Build   string   `yaml:"build"`
-	Program string   `yaml:"program"`
+	// Build is one check entry (TRD 9.3): a command string, or a mapping with
+	// script and an optional timeout, read as review.checks reads an entry.
+	Build   CheckEntry `yaml:"build"`
+	Program string     `yaml:"program"`
 }
 
 // UnmarshalYAML reads review.product_qa and refuses a value of the wrong type
@@ -251,7 +253,7 @@ func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
 			if val.Kind != yaml.SequenceNode && val.Tag != "!!null" {
 				return fmt.Errorf("review.product_qa.%s: must be a list of globs", key)
 			}
-		case "build", "program":
+		case "program":
 			if val.Kind != yaml.ScalarNode || (val.Tag != "!!str" && val.Tag != "!!null") {
 				return fmt.Errorf("review.product_qa.%s: must be a string", key)
 			}
@@ -436,8 +438,22 @@ func (c Config) productQAErrors() []fieldError {
 			fail("review.product_qa.exclude", fmt.Sprintf("entry %q must be a relative repository path", p))
 		}
 	}
-	if strings.TrimSpace(pq.Build) == "" || strings.ContainsAny(pq.Build, "\r\n") {
-		fail("review.product_qa.build", "must be one check command on one line")
+	b := pq.Build
+	switch {
+	case b.invalid != "":
+		fail("review.product_qa.build", b.invalid)
+	case len(b.unknown) > 0:
+		fail("review.product_qa.build", fmt.Sprintf("has unknown key %q; use script and timeout", b.unknown[0]))
+	case b.Script != nil && b.ScriptName() == "":
+		fail("review.product_qa.build", "script must name a check script")
+	case b.Script != nil && !ValidScriptName(b.ScriptName()):
+		fail("review.product_qa.build", fmt.Sprintf("script name %q must be lower case letters, digits and dashes", b.ScriptName()))
+	case b.Script == nil && (strings.TrimSpace(b.Command) == "" || strings.ContainsAny(b.Command, "\r\n")):
+		fail("review.product_qa.build", "must be one check command on one line, or a mapping with script")
+	case b.Script == nil && b.Timeout != nil:
+		fail("review.product_qa.build", "timeout is valid only with a script")
+	case b.Timeout != nil && *b.Timeout < 1:
+		fail("review.product_qa.build", "timeout must be a positive number of seconds")
 	}
 	if !productQAProgram.MatchString(pq.Program) {
 		fail("review.product_qa.program", "must be the words a contract command starts with, such as bun run cli")

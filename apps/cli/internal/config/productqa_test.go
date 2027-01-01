@@ -32,8 +32,38 @@ func TestProductQAValidFixturePasses(t *testing.T) {
 		t.Fatal("Review.ProductQA = nil, want the key read")
 	}
 	if !slices.Equal(pq.Paths, []string{"src/**"}) || !slices.Equal(pq.Exclude, []string{"src/gen/**"}) ||
-		pq.Build != "go -C apps/cli build ./cmd/gabo" || pq.Program != "bun run cli" {
+		pq.Build.Command != "go -C apps/cli build ./cmd/gabo" || pq.Program != "bun run cli" {
 		t.Errorf("Review.ProductQA = %+v", *pq)
+	}
+}
+
+// TestProductQABuildScriptForm accepts build as a check script with a timeout
+// (TRD 9.3) and refuses a bad script name or timeout, in both validators (I0048V17).
+func TestProductQABuildScriptForm(t *testing.T) {
+	t.Parallel()
+	doc := productQAYAML("    paths: [\"src/**\"]\n    build: {script: check-links --strict, timeout: 60}\n    program: bun run cli\n")
+	cfg, err := Parse([]byte(doc))
+	if err != nil {
+		t.Fatalf("Parse() error = %v, want none", err)
+	}
+	if cfg.Review.ProductQA.Build.Script == nil || *cfg.Review.ProductQA.Build.Script != "check-links --strict" {
+		t.Errorf("Build.Script = %v, want check-links --strict", cfg.Review.ProductQA.Build.Script)
+	}
+	if err := ValidateSchema(SchemaProject, []byte(doc)); err != nil {
+		t.Errorf("ValidateSchema() error = %v, want none", err)
+	}
+	for name, block := range map[string]string{
+		"bad script name": "    paths: [\"src/**\"]\n    build: {script: Check}\n    program: bun run cli\n",
+		"zero timeout":    "    paths: [\"src/**\"]\n    build: {script: check-links, timeout: 0}\n    program: bun run cli\n",
+		"no script":       "    paths: [\"src/**\"]\n    build: {timeout: 5}\n    program: bun run cli\n",
+	} {
+		doc := productQAYAML(block)
+		if _, err := Parse([]byte(doc)); err == nil {
+			t.Errorf("%s: Parse() error = nil, want a refusal", name)
+		}
+		if err := ValidateSchema(SchemaProject, []byte(doc)); err == nil {
+			t.Errorf("%s: ValidateSchema() error = nil, want a refusal", name)
+		}
 	}
 }
 
