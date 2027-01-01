@@ -43,7 +43,7 @@ type OpenedVersion struct {
 type ApproveRequest struct {
 	Documents []OpenedVersion
 	Name      string
-	Date      string // YYYY-MM-DD, UTC
+	Date      string // YYYY-MM-DD, the day on the person's machine
 	Channel   Channel
 }
 

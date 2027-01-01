@@ -290,3 +290,26 @@ func TestPlanButtonEnablesWhenItsProofIsOpenedLater(t *testing.T) {
 		t.Fatalf("after the proof is opened the approval is still not ready: %q", note)
 	}
 }
+
+// Intent 0049 S18: the date of an approval is the date of the person's own machine, not the UTC date.
+// It is not parallel: it sets the process clock zone and restores it before the parallel tests resume.
+func TestApproveDateIsMachineDay(t *testing.T) {
+	old := time.Local
+	time.Local = time.FixedZone("UTC-3", -3*3600)
+	t.Cleanup(func() { time.Local = old })
+	files, store := fixture(map[string]string{approveSpec: specDraft})
+	specAbs := "/repo/" + approveSpec
+	pages := &fakePages{open: map[string][]Version{specAbs: {VersionOf(specDraft)}}}
+	now := time.Date(2027, 1, 1, 1, 18, 0, 0, time.UTC) // 2026-12-31 22:18 on the machine
+	u := UseCase{Files: files, Settings: fakeSettings{name: "Ana"}, Pages: pages, Store: store, Now: func() time.Time { return now }}
+	got, err := u.ApproveChat(context.Background(), specAbs)
+	if err != nil {
+		t.Fatalf("ApproveChat: %v", err)
+	}
+	if got.Date != "2026-12-31" {
+		t.Errorf("date = %q, want the machine day 2026-12-31", got.Date)
+	}
+	if !strings.Contains(store.files[approveSpec], "| Ana | 2026-12-31 | channel: chat |") {
+		t.Errorf("row does not carry the machine day:\n%s", store.files[approveSpec])
+	}
+}

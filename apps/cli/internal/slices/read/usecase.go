@@ -282,7 +282,7 @@ func (u UseCase) approve(ctx context.Context, doc IntentDocument, version Versio
 	if err != nil {
 		return Approved{}, err
 	}
-	date := u.now().UTC().Format("2006-01-02")
+	date := u.now().Local().Format("2006-01-02")
 	files, err := Approve(u.Store, ApproveRequest{Documents: docs, Name: name, Date: date, Channel: channel})
 	if err != nil {
 		return Approved{}, err
