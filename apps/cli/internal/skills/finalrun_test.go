@@ -27,6 +27,9 @@ func TestI0048V13FinalRunSkillSaysHowAFreshAgentRuns(t *testing.T) {
 		"in a temporary project or an isolated browser",
 		"the reviewer runs every scripted close row on the intent pull request",
 		"the owner reads the record on the intent pull request",
+		"held back: <reason>",
+		"The `Seen:` text always goes with the row",
+		"a credential or personal data",
 		"before it opens he is needed only for a waiver",
 		"`context` rows",
 		"`owner` rows",
@@ -51,6 +54,7 @@ func TestI0048V13LandingRulesStartTheFinalRun(t *testing.T) {
 		"run again after a new commit",
 		"impact is `unknown`",
 		"each `proven` line as `proven in <NNNN>`",
+		"At the repetition limit of the plan nothing more runs, and one question goes to the owner.",
 		"An intent with no close row has no final run",
 		"The reviewer never merges the intent pull request of an intent with close rows",
 		"With close rows and a BLOCKED task there is no final run, so the intent pull request does not open; the wave report says so.",
@@ -69,7 +73,7 @@ func TestI0048V13CloseAndE2EPointAtTheFinalRun(t *testing.T) {
 	})
 	requireIn(t, "gabo-assistant/references/wave-close.md", readCatalog(t, "gabo-assistant/references/wave-close.md"), []string{
 		"`gabo-final-run`",
-		"summary",
+		"When the intent has close rows, the summary also carries the `gabo-final-run` record: the `owner` rows as questions, each `proven` line as `proven in <NNNN>`, and the rows approved without the owner.",
 		"`owner` rows as questions",
 	})
 	requireIn(t, "gabo-review-e2e/SKILL.md", readCatalog(t, "gabo-review-e2e/SKILL.md"), []string{
