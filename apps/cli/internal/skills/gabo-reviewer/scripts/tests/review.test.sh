@@ -1257,4 +1257,17 @@ origin pqspan O_PR=productqa O_PRODUCT_QA=$'    paths: ["src/**"]\n    build: gi
 v="$(SCENARIO_CONTRACT=$'S1: `cat src/app.txt` shows it, then `git --version` prints the version' qa_scenario pqspan CLAUDE_MODE=qa_pass)"
 check "I0048V17: the command of a contract line is the span that starts with the program" grep -qE -- '^- S1 .*pass `git --version` exit 0$' "$work/pqspan/posted_7.md"
 
+# I0048V17 (review 1735, round 4): a failed git ls-tree is not run, never not configured; [!x] is a class as path.Match reads it.
+real_git="$(command -v git)"
+mkdir -p "$work/gitwrap"
+printf '#!/usr/bin/env bash\nif [[ -n "${FAIL_LS_TREE:-}" && " $* " == *" ls-tree "* ]]; then echo "fatal: simulated" >&2; exit 128; fi\nexec %s "$@"\n' "$real_git" >"$work/gitwrap/git"
+chmod +x "$work/gitwrap/git"
+origin pqlsfail O_NO_CLI=1 O_PR=productqa
+( PATH="$work/gitwrap:$PATH"; qa_scenario pqlsfail FAIL_LS_TREE=1 CLAUDE_MODE=qa_pass >/dev/null )
+check "I0048V17: a failed git ls-tree reads Product QA not run" grep -qxF '### Product QA (not run)' "$work/pqlsfail/posted_7.md"
+check "I0048V17: a failed git ls-tree names its reason, never not configured" grep -qF 'not run: could not read the merge tree' "$work/pqlsfail/posted_7.md"
+origin pqbracket O_PR=productqa O_PRODUCT_QA=$'    paths: ["src/[!x]pp.txt"]\n    build: git --version\n    program: git'
+v="$(qa_scenario pqbracket CLAUDE_MODE=qa_pass)"
+check "I0048V17: [!x] is a class of ! and x as path.Match reads it, so src/app.txt is not product behavior" grep -qxF '### Product QA (not applicable)' "$work/pqbracket/posted_7.md"
+
 finish

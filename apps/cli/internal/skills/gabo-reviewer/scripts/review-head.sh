@@ -730,7 +730,6 @@ qa_glob_re() {
         cls="${g:i+1}"
         cls="${cls%%]*}"
         if [[ -n "$cls" && "${g:i+1}" == *"]"* ]]; then
-          [[ "${cls:0:1}" != "!" ]] || cls="^${cls:1}"
           out+="[$cls]"
           i=$((i + ${#cls} + 1))
         else
@@ -789,10 +788,17 @@ if [[ "$qa_bad" == true ]]; then
   qa_pre="not run: review.product_qa in the base gabo.yaml could not be read by the reviewer (write its keys as one block or one line of flow keys: paths, exclude, build, program)"
 fi
 # A project without the key and without gabo's CLI source has no product QA to run (intent 0048 S14).
-if [[ "$qa_keyed" != true ]] &&
-  [[ -z "$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli 2>>"$logs/qa.log")" ]]; then
-  qa_applicable=true
-  qa_pre="not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source (apps/cli)"
+# Without the key, a merge tree that cannot be read is not run, never taken for "not configured" (intent 0048 S14).
+if [[ "$qa_keyed" != true ]]; then
+  if qa_cli_tree="$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli 2>>"$logs/qa.log")"; then
+    if [[ -z "$qa_cli_tree" ]]; then
+      qa_applicable=true
+      qa_pre="not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source (apps/cli)"
+    fi
+  else
+    qa_applicable=true
+    qa_pre="not run: could not read the merge tree to look for gabo CLI source (apps/cli)"
+  fi
 fi
 if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
   pr_body="$(jq -r '.body // ""' <<<"$info")"
