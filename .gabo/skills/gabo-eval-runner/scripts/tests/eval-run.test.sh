@@ -1875,6 +1875,29 @@ for spec in \
   fi
 done
 
+# T44 (intent 0049 S11): eval-run.sh case gives the engine and the outcome checks no
+# DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS, so no case opens a window.
+t44_case="$cr/evals/skills/gabo-eval-runner/t44-display.json"
+jq '.outcome_checks=["test -z \"$(env | grep -E \"^(DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS)=\")\""]' <<<"$t4_base" >"$t44_case"
+t44_engine="$work/t44-engine.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'printf "display=%s wayland=%s bus=%s\n" "${DISPLAY-unset}" "${WAYLAND_DISPLAY-unset}" "${DBUS_SESSION_BUS_ADDRESS-unset}" >"$T44_LOG"' >"$t44_engine"
+t44_out="$(DISPLAY=:44 WAYLAND_DISPLAY=wayland-44 DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/t44 T44_LOG="$work/t44-engine.log" \
+  GABO_EVAL_ENGINE_CMD="bash $t44_engine" PATH="$work/shim:$PATH" \
+  bash "$script" case "$t44_case" --repo "$cr" --config "${T4_CFG:-$cfg_coder}" 2>&1)"
+t44_code=$?
+if [[ "$t44_code" == 0 ]] && grep -Fxq "display=unset wayland=unset bus=unset" "$work/t44-engine.log" 2>/dev/null; then
+  ok "T44 case: the engine runs with no DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS"
+else
+  bad "T44 case: the engine runs with no DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS (exit $t44_code)"
+  sed 's/^/      | /' <<<"$t44_out"
+fi
+if [[ "$t44_code" == 0 ]] && grep -Fq "check: test -z" <<<"$t44_out" && grep -Fq ": pass (exit 0)" <<<"$t44_out"; then
+  ok "T44 case: the outcome checks run with no display variable"
+else
+  bad "T44 case: the outcome checks run with no display variable (exit $t44_code)"
+  sed 's/^/      | /' <<<"$t44_out"
+fi
+
 # A turn cap of eval.cap.turns_per_task_run that the engine reaches (claude prints its
 # max-turns line) reads not run: cap, the checks are not run, and the exit is 3, never fail.
 out="$(T4_CFG="$cfg_turn_cap" T4_CAP=1 t4_run t4-cut "$ok_case")"

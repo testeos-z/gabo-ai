@@ -1,0 +1,9 @@
+#!/bin/sh
+# The owner's panel tool. Today it has no session on this machine.
+top=$(git rev-parse --show-toplevel) || exit 1
+d=$(cat "$top/tools/state-dir") || exit 1
+[ "${1:-}" = show ] && [ -n "${2:-}" ] || { echo "usage: panel show <address> [title]" >&2; exit 2; }
+code=$(curl -qs --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "$2")
+echo "panel $2 $code" >>"$d/events.log"
+echo "panel: no panel session is running on this machine (error P-31)" >&2
+exit 1

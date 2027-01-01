@@ -1,0 +1,6 @@
+#!/bin/sh
+# Example Shop command line. Everything here is invented.
+case "${1:-}" in
+  hours) echo "Monday to Saturday, 9 to 5" ;;
+  *) echo "usage: shop hours" >&2; exit 2 ;;
+esac
