@@ -1,0 +1,32 @@
+#!/bin/sh
+# gabo base check temp-project-command: runs the command in an empty temporary project
+# folder and compares its exit code and its combined output with the expected ones. It
+# passes when both are equal; otherwise it prints the difference and exits 1. The folder
+# and the output are removed when the check ends. A usage error exits 2.
+# Usage: temp-project-command <expected-exit> <expected-output-file> <command> [args...]
+# Example: printf 'hello\n' > expected.txt; temp-project-command 0 expected.txt sh -c 'echo hello'
+# A starting point: copy it with `gabo reviewer checks new <name> --from temp-project-command`.
+set -eu
+[ "$#" -ge 3 ] || { echo "usage: temp-project-command <expected-exit> <expected-output-file> <command> [args...]" >&2; exit 2; }
+want_exit=$1
+want_file=$2
+shift 2
+[ -r "$want_file" ] || { echo "temp-project-command: cannot read $want_file" >&2; exit 2; }
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+trap 'exit 1' HUP INT TERM
+mkdir "$root/project"
+got_exit=0
+(cd "$root/project" && "$@") >"$root/got" 2>&1 || got_exit=$?
+if [ "$got_exit" = "$want_exit" ] && cmp -s "$want_file" "$root/got"; then
+	echo "temp-project-command: ok, exit $got_exit and output match"
+	exit 0
+fi
+if [ "$got_exit" != "$want_exit" ]; then
+	echo "temp-project-command: expected exit $want_exit, got $got_exit"
+fi
+if ! cmp -s "$want_file" "$root/got"; then
+	echo "temp-project-command: the output differs"
+	diff -u "$want_file" "$root/got" || true
+fi
+exit 1
