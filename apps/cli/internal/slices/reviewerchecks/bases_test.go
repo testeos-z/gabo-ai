@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -322,4 +323,57 @@ func TestI0048V9APISmokeStopsAServerStartedByAWrapper(t *testing.T) {
 		t.Fatalf("the wrapped server still answers on port %s", port)
 	}
 	assertEmpty(t, tmp)
+}
+
+// TestI0048V9APISmokeRemovesItsFolderOnSignal sends TERM to a run that waits for a server
+// that never answers: the check must still remove its folder and stop the waiting command.
+func TestI0048V9APISmokeRemovesItsFolderOnSignal(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	var data []byte
+	for _, b := range Catalog() {
+		if b.Name == "api-smoke" {
+			data = b.Data
+		}
+	}
+	script := filepath.Join(t.TempDir(), "api-smoke")
+	if err := os.WriteFile(script, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	port, _, _ := apiCase(t, "", tmp)
+	cmd := exec.Command("sh", script, port, "/", filepath.Join(want, "want.txt"), "sh", "-c", "sleep 30; true")
+	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(), "TMPDIR="+tmp)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// The signal is sent once the server log exists: the traps are set before it is created.
+	deadline := time.Now().Add(10 * time.Second)
+	for !serverLogExists(tmp) {
+		if time.Now().After(deadline) {
+			_ = cmd.Process.Kill()
+			t.Fatal("the check did not start its server")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait()
+	assertEmpty(t, tmp)
+}
+
+// serverLogExists reports whether a run folder under tmp holds the server log.
+func serverLogExists(tmp string) bool {
+	entries, err := os.ReadDir(tmp)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if _, err := os.Stat(filepath.Join(tmp, e.Name(), "server.log")); err == nil {
+			return true
+		}
+	}
+	return false
 }
