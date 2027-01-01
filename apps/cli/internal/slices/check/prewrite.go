@@ -51,6 +51,12 @@ func (u *UseCase) PreWrite(paths []string) (Report, error) {
 			if err != nil {
 				reason = "spec.md cannot be read (" + err.Error() + "); it counts as not accepted"
 			}
+			if reason == "" {
+				reason, err = u.proofGate(plan)
+				if err != nil {
+					reason = "the folder cannot be checked for proof.md (" + err.Error() + "); it counts as missing"
+				}
+			}
 			if reason != "" {
 				r.fail("✗ " + plan + ": " + reason)
 				break
@@ -58,6 +64,29 @@ func (u *UseCase) PreWrite(paths []string) (Report, error) {
 		}
 	}
 	return r, nil
+}
+
+// proofGate is the proof gate (intent 0048 S3) for the plan.md in a write:
+// a plan that does not exist yet waits for its folder's proof.md, whose
+// content the check of gabo check judges. An existing plan passes, so the
+// plans of old intents keep working (S5). It returns why the plan is blocked,
+// or "" when it passes; a read error other than a missing file is returned.
+func (u *UseCase) proofGate(plan string) (string, error) {
+	_, err := fs.Stat(u.project, plan)
+	switch {
+	case err == nil:
+		return "", nil
+	case !errors.Is(err, fs.ErrNotExist):
+		return "", err
+	}
+	_, err = fs.Stat(u.project, path.Join(path.Dir(plan), ProofFile))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "no proof.md; the next step is proof.md of this intent, written before the plan and merged by a person", nil
+	case err != nil:
+		return "", err
+	}
+	return "", nil
 }
 
 // checkPreWritePaths rejects an empty path list or an empty path.
