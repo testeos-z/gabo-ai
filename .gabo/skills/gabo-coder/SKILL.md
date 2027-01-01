@@ -98,6 +98,8 @@ The outcome to the cycle (TRD 9.2) holds, in this order:
 
 The outcome carries this methodology report block (intent 0027 S1, S2, S8, S12, S15, S18, S28; intent 0041 S1), as one TOON outcome object in one fenced `toon` block. A field you did not produce reads `not run: <reason>`, never as a pass; a field is never left out.
 
+Each `checks` entry holds the output and integer `exit` of its command, or one of two marks (intent 0049 S14). `reused`, with `by`, `commit` and `at`, names a passed result of this commit that the final report did not run again. `exit` -1 with `not run: <reason>` is a command the review plan did not run: its reason must be the review plan's reason, `not run: no matched profile needs it`, and the done gate accepts no other `not run` reason. Who may rely on them: the done gate and the wave cycle read them as the coder's report; the reviewer relies on neither and runs every check of its own plan.
+
 Write the block in three steps:
 
 1. Run `gabo outcome new --task <issue> --base origin/<intent-branch> > <dir>/outcome.toon`, with `<dir>` from `mktemp -d`, never the worktree; a caller that names another path gets the file there. The skeleton has every required field; prefilled are `task`, one `spec` entry per linked S#, `commits` (git log of the task branch) and `checks` (each `review.checks` command with its output and exit code), and `contract` reads `not run: no task issue` when the issue cannot be read.
