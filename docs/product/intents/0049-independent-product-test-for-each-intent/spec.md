@@ -14,7 +14,7 @@ In short: the coder tests its own change, as today. gabo tests the complete inte
 
 **Added after that acceptance.** S14 and S15 (intent L6, L7), and S16 to S19 (intent L8, L9). In each one, only what is marked **Decided** comes from the owner. He accepted the details marked **Proposed (auto)** there, and D6 to D10, on 2026-12-31, with the plan and the proof document (section 7).
 
-**Built on intent 0048.** S14 to S19 do not depend on it; S14 and S15 go first in the plan. For the rest: `tests.md`, its rows, the final run and `gabo reviewer plan --intent` come from intent 0048. Its spec was accepted on 2026-12-30, but it is not on `dev` and has no plan and no code. It is named here without a link because its files are not on this branch.
+**Built on intent 0048.** S14 to S19 do not depend on it; S14 and S15 go first in the plan. For the rest: `tests.md`, its rows, the final run and `gabo reviewer plan --intent` come from intent 0048. Its spec was accepted on 2026-12-30, but it is not on `dev` and has no plan and no code. It is named here without a link because its files are not on this branch. Note (2027-01-01, T24): [0048](../0048-test-document-for-each-intent/spec.md) is on `dev` now, and the document that this text calls `tests.md` is named `proof.md` (question 8).
 
 ## 1. Requirements
 

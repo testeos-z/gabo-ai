@@ -129,17 +129,15 @@ Rows V28 to V32 were added on 2027-01-01 and wait for the owner. No requirement 
 
 ## Proven in intent 0049
 
-The tasks of intent 0049 build what its amendments add to this spec. Its [proof document](../0049-independent-product-test-for-each-intent/proof.md) already has a row for each addition, so this table only points to them.
+The tasks of intent 0049 build what its amendments add to this spec, and its [proof document](../0049-independent-product-test-for-each-intent/proof.md) has the rows that try it. The final run of this intent does not do them (spec, section 2 and question 15).
 
-| amended requirement | rows of the 0049 proof |
-|---|---|
-| S2.3 | P2, P10, P23 |
-| S6.4, S6.5 | P22, P23 |
-| S7.3 | P5, P6 |
-| S8.2, S8.3 | P13, P17 |
-| S9.2, S9.3, S9.4, and the `context` rows | P19, P25, P16, P12, and P24 for the planted fault |
-| S10.2, S10.3 (S10.1 is V32, and P21 also tries it) | P26, P27 |
-| S12.3, S12.4, and the evidence of section 2 (S12.1 is V29, and P41 also tries it) | P29, P5, P28 |
-| S16, the added values of the report | P5, P29 |
+- `proven: S2.3, 0049/P2 0049/P10 0049/P23`
+- `proven: S3.2, 0049/P20`
+- `proven: S6.4 S6.5, 0049/P22 0049/P23`
+- `proven: S7.3, 0049/P5 0049/P6`
+- `proven: S8.2 S8.3, 0049/P13 0049/P17`
+- `proven: S9.2 S9.3 S9.4, 0049/P16 0049/P19 0049/P25`
+- `proven: S10.2 S10.3, 0049/P26 0049/P27`
+- `proven: S12.3 S12.4, 0049/P5 0049/P28 0049/P29`
 
-Each requirement has an `agent` row here. S3.2 has only the `code` row V6 here, and row P20 of 0049 tries it on the finished product. The behaviors in the table above have no row of their own in this document.
+Three additions are not behaviors of this spec: the `context` rows (P12), the planted fault (P24) and the added values of the report of S16 (P5, P29). P21 also tries S10.1 and P41 also tries S12.1, which have rows V32 and V29 here. Each requirement has an `agent` row here.

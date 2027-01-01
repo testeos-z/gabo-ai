@@ -486,7 +486,7 @@ This file is the stable personalization layer (D22). The learning layer lives in
 | `limits.allowed_engines`, `limits.allowed_providers`, `limits.allowed_models.<engine>`, `limits.max_parallelism` | list of engines, list of strings, positive integer | optional (unset means no limit) | Team bounds on class B user values; class A (intent 0034, D31, D7 there; `allowed_models` is a list of exact model names per engine, intent 0035, D32) |
 | `worktree.keep` | list | optional | Worktrees never closed (D15, D23) |
 
-A check entry in the four keys above has the form of an entry of `review.profiles[].checks`: a command split on whitespace, with no shell, or `{script, timeout}`. Like the rest of `review.*`, they are class A and hold no secret.
+A check entry in `review.tools`, `review.services` and `review.impact` has the form of an entry of `review.profiles[].checks`: a command split on whitespace, with no shell, or `{script, timeout}`. Like the rest of `review.*`, the four new keys are class A and hold no secret.
 
 Cloud fields (Railway ids, OS user, bot, session prompts, `sessions.local_orca`, the system layer) are not core keys; they live in the `agent_host` adapter, and `gabo check` reports one in `gabo.yaml` as an error naming `slots.agent_host`. `generation.*` was removed (D24) and fails as an unknown key. The repository's own `gabo.yaml` and `apps/cli/gabo.example.yaml` are complete examples.
 
