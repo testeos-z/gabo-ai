@@ -152,6 +152,17 @@ expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario
 expect_eq "Blocking issues found." "$(first_line failing)" "comment opens with the blocking verdict"
 check "comment shows the failure tail" grep -qF 'go -C apps/cli vet ./... failed' "$work/failing/posted_7.md"
 
+echo "# I0048V15: a failed check stops the model read and product QA (intent 0048 S13)"
+v="$(SCENARIO_PR_BODY='Refs #789' scenario i0048v15fail FAIL_CHECK=vet REVIEWER_AUTO_MERGE=true)"
+expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$v" "I0048V15: a failed check is blocking"
+check "I0048V15: the model is never called when a check fails" bash -c "! grep -q '^claude -p ' '$work/i0048v15fail/calls.log'"
+check "I0048V15: no product QA build runs when a check fails" bash -c "! grep -q 'build -o' '$work/i0048v15fail/calls.log'"
+check "I0048V15: the comment says the model read did not run" grep -qF 'code read: not run: checks failed' "$work/i0048v15fail/posted_7.md"
+expect_match 'failure' "$(status_line i0048v15fail reviewer/review)" "I0048V15: reviewer/review is failure"
+check "I0048V15: nothing merges when a check fails" no_merge i0048v15fail
+SCENARIO_PR_BODY='Refs #789' scenario i0048v15pass >/dev/null
+expect_eq 1 "$(grep -c '^claude -p ' "$work/i0048v15pass/calls.log")" "I0048V15: with passing checks the model is called once"
+
 echo "# blocking review"
 expect_eq "VERDICT PR #7 head $HEAD_SHA verdict=blocking merge=none" "$(scenario review_fail CLAUDE_MODE=fail)" "blocking findings are blocking"
 check "findings are posted" grep -qF 'nil dereference' "$work/review_fail/posted_7.md"
@@ -639,7 +650,7 @@ expect_eq "code read: fail: [bugs] Important: apps/cli/main.go:3 nil dereference
 check "a failed review.checks command is named above the code read section" \
   in_order failing '| `go -C apps/cli vet ./...` | failed' '### Code read ('
 check "the failure output of a failed check sits in the checks section" in_order failing 'Failure output:' '### Code read ('
-expect_eq "code read: pass" "$(last_before_marker failing)" "a failed check does not change the code read line"
+expect_eq "code read: not run: checks failed" "$(last_before_marker failing)" "a failed check makes the code read line not run (I0048V15, S13)"
 expect_eq "code read: not run: no policy file on dev" "$(last_before_marker nopolicy)" \
   "a missing policy file reads code read: not run"
 expect_eq "code read: not run: the review agent modified the checkout" "$(last_before_marker modify)" \
