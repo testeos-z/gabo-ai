@@ -158,3 +158,65 @@ func TestProductQAGlobSyntax(t *testing.T) {
 		t.Errorf("class with !: Parse() error = %v, want none", err)
 	}
 }
+
+// withReview is the base document of the S14 forms: minimal up to its review key, then body.
+func withReview(body string) string {
+	return minimal + body
+}
+
+// TestProductQAYAMLForms reads review.product_qa in each YAML form the loader accepts,
+// and refuses a duplicate key (I0048V17). The loader is the only reader of the key.
+func TestProductQAYAMLForms(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		doc     string
+		paths   []string
+		exclude []string
+		build   string
+		program string
+		wantErr bool
+	}{
+		"block":                {doc: withReview("  product_qa:\n    paths: [\"src/**\"]\n    build: git --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"quoted key":           {doc: withReview("  \"product_qa\":\n    paths: [\"src/**\"]\n    build: git --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"space before colon":   {doc: withReview("  product_qa :\n    paths: [\"src/**\"]\n    build: git --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"anchor on paths":      {doc: withReview("  product_qa:\n    paths: &p [\"src/**\"]\n    build: git --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"list with a class":    {doc: withReview("  product_qa:\n    paths: [\"src/[a]pp.txt\",\n      \"lib/**\"]\n    build: git --version\n    program: git\n"), paths: []string{"src/[a]pp.txt", "lib/**"}, build: "git --version", program: "git"},
+		"explicit key":         {doc: withReview("  ? product_qa\n  :\n    paths: [\"src/**\"]\n    build: git --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"one-line flow":        {doc: withReview("  product_qa: {paths: [\"src/**\"], build: git --version, program: git}\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"one-line review flow": {doc: head0() + "review: {checks: [go test ./...], human_only_paths: [.github/], product_qa: {paths: [\"src/**\"], build: git --version, program: git}}\n", paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"folded build":         {doc: withReview("  product_qa:\n    paths: [\"src/**\"]\n    build: >-\n      git --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"build on two lines":   {doc: withReview("  product_qa:\n    paths: [\"src/**\"]\n    build: git\n      --version\n    program: git\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"crlf line ends":       {doc: strings.ReplaceAll(withReview("  product_qa:\n    paths: [\"src/**\"]\n    build: git --version\n    program: git\n"), "\n", "\r\n"), paths: []string{"src/**"}, build: "git --version", program: "git"},
+		"alias":                {doc: withReview("  product_qa:\n    paths: &p [\"src/**\"]\n    exclude: *p\n    build: git --version\n    program: git\n"), paths: []string{"src/**"}, exclude: []string{"src/**"}, build: "git --version", program: "git"},
+		"duplicate key":        {doc: withReview("  product_qa:\n    paths: [\"src/**\"]\n    paths: [\"lib/**\"]\n    build: git --version\n    program: git\n"), wantErr: true},
+	}
+	for name, tc := range cases {
+		cfg, err := Parse([]byte(tc.doc))
+		if tc.wantErr {
+			if err == nil {
+				t.Errorf("%s: Parse() error = nil, want a refusal", name)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: Parse() error = %v, want none", name, err)
+			continue
+		}
+		pq := cfg.Review.ProductQA
+		if pq == nil {
+			t.Errorf("%s: Review.ProductQA = nil, want the key read", name)
+			continue
+		}
+		if !slices.Equal(pq.Paths, tc.paths) || !slices.Equal(pq.Exclude, tc.exclude) ||
+			pq.Build.Command != tc.build || pq.Program != tc.program {
+			t.Errorf("%s: Review.ProductQA = %+v, want paths %v exclude %v build %q program %q",
+				name, *pq, tc.paths, tc.exclude, tc.build, tc.program)
+		}
+	}
+}
+
+// head0 is minimal up to its review key.
+func head0() string {
+	head, _, _ := strings.Cut(minimal, "review:\n")
+	return head
+}

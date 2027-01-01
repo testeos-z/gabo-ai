@@ -20,6 +20,8 @@ type Result struct {
 	BaseCommit string
 	HeadCommit string
 	Plan       Plan
+	// ProductQA is review.product_qa of the base policy, as the plan reports it.
+	ProductQA ProductQA
 	// Worker is the worker profile of the PR body; nil when no body was given.
 	Worker *Worker
 }
@@ -59,6 +61,10 @@ func (r Reader) read(base, head string, body *string) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("changes of %s..%s: %w", base, head, err)
 	}
+	pqa, err := productQAOf(cfg.Review.ProductQA, changes)
+	if err != nil {
+		return Result{}, fmt.Errorf("review.product_qa: %w", err)
+	}
 	in := Input{Checks: cfg.Review.Checks, Profiles: cfg.Review.Profiles, Changes: changes}
 	var worker *Worker
 	if body != nil {
@@ -72,5 +78,5 @@ func (r Reader) read(base, head string, body *string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit, Plan: plan, Worker: worker}, nil
+	return Result{Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit, Plan: plan, ProductQA: pqa, Worker: worker}, nil
 }

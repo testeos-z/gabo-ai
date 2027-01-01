@@ -243,11 +243,12 @@ type ProductQA struct {
 // UnmarshalYAML reads review.product_qa and refuses a value of the wrong type
 // with its key name, before yaml.v3 can report only a line number (intent 0048 S14).
 func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind != yaml.MappingNode {
+	n = aliasTarget(n)
+	if n == nil || n.Kind != yaml.MappingNode {
 		return fmt.Errorf("review.product_qa: must be a mapping of paths, exclude, build and program")
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		key, val := n.Content[i].Value, n.Content[i+1]
+		key, val := n.Content[i].Value, aliasTarget(n.Content[i+1])
 		switch key {
 		case "paths", "exclude":
 			if val.Kind != yaml.SequenceNode {
@@ -258,7 +259,7 @@ func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
 				continue
 			}
 			for j := 0; j+1 < len(val.Content); j += 2 {
-				k, bv := val.Content[j].Value, val.Content[j+1]
+				k, bv := val.Content[j].Value, aliasTarget(val.Content[j+1])
 				switch {
 				case k == "script" && (bv.Kind != yaml.ScalarNode || bv.Tag != "!!str"):
 					return fmt.Errorf("review.product_qa.build.script: must be a string")
@@ -279,6 +280,14 @@ func (p *ProductQA) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*p = ProductQA(v)
 	return nil
+}
+
+// aliasTarget follows a YAML alias (*name) to the node it names, so an alias reads as its anchor.
+func aliasTarget(n *yaml.Node) *yaml.Node {
+	for n != nil && n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	return n
 }
 
 var (

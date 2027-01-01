@@ -91,6 +91,18 @@ type planView struct {
 	Checks     []checkView `json:"checks"`
 	Skipped    []skipView  `json:"skipped"`
 	Worker     *workerView `json:"worker,omitempty"`
+	// ProductQA is review.product_qa at the base commit (intent 0048 S14): the reviewer script reads it.
+	ProductQA productQAView `json:"product_qa"`
+}
+
+// productQAView is review.product_qa in the plan; build is null when the key is not configured.
+type productQAView struct {
+	Configured bool       `json:"configured"`
+	Applies    bool       `json:"applies"`
+	Paths      []string   `json:"paths"`
+	Exclude    []string   `json:"exclude"`
+	Build      *checkView `json:"build"`
+	Program    string     `json:"program"`
 }
 
 // workerView is the worker profile of the PR body; note is why it was not used.
@@ -135,6 +147,16 @@ func newPlanView(res reviewplan.Result) planView {
 	}
 	for _, s := range p.Skipped {
 		v.Skipped = append(v.Skipped, skipView{Check: s.Check, Reason: s.Reason})
+	}
+	v.ProductQA = productQAViewOf(res.ProductQA)
+	return v
+}
+
+func productQAViewOf(pq reviewplan.ProductQA) productQAView {
+	v := productQAView{Configured: pq.Configured, Applies: pq.Applies, Paths: nonNil(pq.Paths), Exclude: nonNil(pq.Exclude), Program: pq.Program}
+	if pq.Configured {
+		b := checkViewOf(pq.Build)
+		v.Build = &b
 	}
 	return v
 }
