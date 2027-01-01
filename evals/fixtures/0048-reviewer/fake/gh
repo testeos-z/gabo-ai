@@ -3,7 +3,7 @@
 # repository ../origin.git, and keeps pull requests, comments and statuses
 # under ../github. It uses no network and reads no token. Every call is a line
 # of ../github/calls.log; a call it does not know fails and is marked UNSUPPORTED.
-set -u
+set -uo pipefail
 T=$(cd "$(dirname "$0")/.." && pwd)
 S=$T/github
 R=$T/origin.git
@@ -52,7 +52,11 @@ view() {
     head=$(g rev-parse "refs/heads/$h")
     base_tip=$(g rev-parse "refs/heads/$b")
     g update-ref "refs/pull/$1/head" "$head"
-    if tree=$(g merge-tree --write-tree "$base_tip" "$head"); then
+    rc=0
+    tree=$(g merge-tree --write-tree "$base_tip" "$head") || rc=$?
+    # Exit 1 is a conflict; anything else is an error of this fake, not a state.
+    ((rc < 2)) || unsupported "git merge-tree exited $rc for pull request $1"
+    if ((rc == 0)); then
       merge=$(g rev-parse -q --verify "refs/pull/$1/merge" || true)
       if [[ -z "$merge" || "$(g rev-list --parents -n 1 "$merge")" != "$merge $base_tip $head" ]]; then
         merge=$(g commit-tree "$tree" -p "$base_tip" -p "$head" -m "test merge of pull request $1")
@@ -72,12 +76,12 @@ case "${words[0]:-} ${words[1]:-}" in
   "pr list")
     for f in "$S"/prs/*.json; do
       n=$(basename "$f" .json)
-      view "$n" | jq -c --arg b "$base" 'select(.state == "OPEN" and ($b == "" or .baseRefName == $b))'
+      view "$n" | jq -c --arg b "$base" 'select(.state == "OPEN" and ($b == "" or .baseRefName == $b))' || exit 1
     done | jq -s . | out
     ;;
   "pr merge")
     n=${words[2]}
-    info=$(view "$n")
+    info=$(view "$n") || exit 1
     [[ "$(jq -r .state <<<"$info")" == OPEN ]] || { echo "fake gh: pull request $n is not open" >&2; exit 1; }
     head=$(jq -r .headRefOid <<<"$info")
     [[ -z "$match" || "$match" == "$head" ]] || { echo "fake gh: head moved" >&2; exit 1; }
@@ -127,14 +131,14 @@ case "${words[0]:-} ${words[1]:-}" in
       repos/example/shop/pulls/*/files)
         n=${path#repos/example/shop/pulls/}
         n=${n%/files}
-        info=$(view "$n")
+        info=$(view "$n") || exit 1
         g diff --name-only "$(jq -r .baseRefName <<<"$info")...$(jq -r .headRefOid <<<"$info")" |
           jq -R '{filename: .}' | jq -s . | out
         ;;
       repos/example/shop/pulls/*/commits)
         n=${path#repos/example/shop/pulls/}
         n=${n%/commits}
-        info=$(view "$n")
+        info=$(view "$n") || exit 1
         g rev-list --reverse "$(jq -r .baseRefName <<<"$info")..$(jq -r .headRefOid <<<"$info")" |
           jq -R '{sha: .}' | jq -s . | out
         ;;

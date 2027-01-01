@@ -12,6 +12,11 @@ gabo=$(cd "$(dirname "$gabo")" && pwd)/$(basename "$gabo")
 for tool in git jq flock setsid base64 sed; do
   command -v "$tool" >/dev/null || { echo "setup: $tool is not installed" >&2; exit 1; }
 done
+# The fake GitHub needs "git merge-tree --write-tree", new in git 2.38.
+v=$(git version | awk '{print $3}')
+IFS=. read -r major minor _ <<<"$v"
+((major > 2 || (major == 2 && minor >= 38))) ||
+  { echo "setup: git $v is too old; the reviewer case needs git 2.38 or newer" >&2; exit 1; }
 T=$(mktemp -d)
 mkdir -p "$T/home" "$T/bin" "$T/tmp" "$T/github/prs" "$T/github/comments" "$T/github/statuses" "$T/github/commit-pulls"
 : >"$T/model.log"

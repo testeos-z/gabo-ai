@@ -7,7 +7,7 @@ It serves rows V24, V25 and V26 of the proof document of intent 0048.
 
 ## You need
 
-A Linux shell with bash, git, jq, flock, setsid and base64, and a gabo binary.
+A Linux shell with bash, git 2.38 or newer, jq, flock, setsid and base64, and a gabo binary.
 
 ## Start the reviewer on one pull request
 
