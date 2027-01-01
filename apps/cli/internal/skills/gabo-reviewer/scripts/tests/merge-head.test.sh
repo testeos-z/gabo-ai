@@ -175,7 +175,7 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # final comment shows the unrecognized output as untrusted text, and each
 # attempt's engine log is kept beside review.log.
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo '682c48a41225b065e03e5d829b9b501e048d1f529014e9d9b8e0ff0e3ba23851  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo 'f69c325d58e803bfa009490ed5482cf3bd35ec22782a4c227c08c33e187a8b99  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

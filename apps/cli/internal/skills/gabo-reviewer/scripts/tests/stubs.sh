@@ -39,7 +39,7 @@
 
 write_stub_context() {
   local v
-  for v in STUB_LOG FIXTURE FAIL_CHECK CLAUDE_MODE PI_MODE CODEX_MODE CODEX_VERSION OPENCODE_MODE OPENCODE_VERSION GABO_VERSION; do
+  for v in STUB_LOG FIXTURE FAIL_CHECK DIRTY_CHECK CLAUDE_MODE PI_MODE CODEX_MODE CODEX_VERSION OPENCODE_MODE OPENCODE_VERSION GABO_VERSION; do
     printf '%s=%q\n' "$v" "${!v:-}"
   done >"$1/stub-context"
 }
@@ -245,6 +245,8 @@ if [[ -n "${FAIL_CHECK:-}" ]] && grep -Eq -- "$FAIL_CHECK" <<<"$args"; then
   [[ -z "${TEST_DB_URL:-}" ]] || echo "open ${TEST_DB_URL}: connection refused"
   exit 1
 fi
+# DIRTY_CHECK: a check that leaves a file in the merge worktree it ran in.
+if [[ -n "${DIRTY_CHECK:-}" ]] && grep -Eq -- "$DIRTY_CHECK" <<<"$args"; then echo dirty >"$PWD/dirty-by-check.txt"; fi
 out="" prev=""
 for a in "$@"; do [[ "$prev" == -o ]] && out="$a"; prev="$a"; done
 # A build with -o writes this stub as the binary under test, next to a copy of

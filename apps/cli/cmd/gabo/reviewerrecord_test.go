@@ -157,6 +157,6 @@ func TestReviewerRecordBoundsItsOutputLikeACoderCheck(t *testing.T) {
 	recs := loadRecords(t, state)
 	want := boundCheckOutput([]byte(b.String()))
 	if len(recs) != 1 || recs[0].Output != want || !strings.HasSuffix(want, "line 99\n") || strings.Contains(want, "line 0\n") {
-		t.Fatalf("output = %q, want the bound of a coder check %q", recs[0].Output, want)
+		t.Fatalf("records = %+v, want one with the bound of a coder check %q", recs, want)
 	}
 }

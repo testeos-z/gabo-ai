@@ -433,7 +433,14 @@ record_check() {
   local n
   [[ -z "${6:-}" ]] || args+=(--script "$6")
   for n in "${passed_env[@]+"${passed_env[@]}"}"; do args+=(--env "$n"); done
-  (cd "$mirror" && env "${record_env[@]+"${record_env[@]}"}" "$GABO_BIN" "${args[@]}" </dev/null >/dev/null 2>&1) || true
+  (cd "$mirror" && for n in "${passed_env[@]+"${passed_env[@]}"}"; do export "$n"; done && "$GABO_BIN" "${args[@]}" </dev/null >/dev/null 2>&1) || true
+}
+
+# merge_clean: the merge worktree is at the merge commit with nothing changed. The checks share it,
+# so a result is kept only when the check left it as it found it (intent 0049 S14: nothing uncommitted).
+merge_clean() {
+  [[ "$(git -C "$merge_wt" rev-parse HEAD 2>/dev/null)" == "$merge_sha" ]] &&
+    [[ -z "$(git -C "$merge_wt" status --porcelain 2>/dev/null)" ]]
 }
 
 # --- checks ---------------------------------------------------------------------
@@ -452,11 +459,9 @@ failed=()
 # prints is redacted from the failure output before it is posted.
 missing_env=()
 passed_env=()
-record_env=()
 for name in $CHECK_ENV; do
   if [[ -n "${!name:-}" ]]; then
     check_env+=("$name=${!name}")
-    record_env+=("$name=${!name}")
     passed_env+=("$name")
   else
     missing_env+=("$name")
@@ -481,6 +486,8 @@ i=0
   read -ra argv <<<"$value"
   record_script=""
   ran=false
+  clean_before=false
+  merge_clean && clean_before=true
   if [[ "$kind" == script ]]; then
     check="script $value"
     if copy_base_script "${argv[0]:-}" "$logs/checks/$name"; then
@@ -502,7 +509,7 @@ i=0
   took=$((SECONDS - started))
   # An upgrade PR runs its checks with GABO_UPGRADE_PR=1, where gabo check only validates the config:
   # no result of it is kept for reuse.
-  if [[ "$ran" == true && "$upgrade" != true ]]; then
+  if [[ "$ran" == true && "$clean_before" == true && "$upgrade" != true ]] && merge_clean; then
     record_check "$kind" "$value" "$code" "$took" "$logs/$name.log" "$record_script"
   fi
   if ((code == 0)); then

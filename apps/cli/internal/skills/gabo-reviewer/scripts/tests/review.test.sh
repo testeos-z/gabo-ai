@@ -1128,10 +1128,20 @@ check "S14: the value of a listed name is not in any record call" bash -c "! gre
 origin f8coder O_PR=docsproduct
 mkdir -p "$work/f8coder" "$work/f8coder-state/gabo"
 jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8coder/plan.json"
-jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{schema: 1, records: [{tree: "1111111111111111111111111111111111111111", command: "go -C apps/cli build ./...", machine: "m", gabo_version: "0.4.0", commit: "2222222222222222222222222222222222222222", by: "coder", exit: 0, output: "ok", seconds: 1, at: $at}]}' >"$work/f8coder-state/gabo/checks.json"
+f8tree="$(git -C "$ORIGIN" rev-parse "$MERGE_SHA^{tree}")"
+jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg tree "$f8tree" --arg commit "$MERGE_SHA" --arg machine "$(hostname)" '{schema: 1, records: [{tree: $tree, command: "go -C apps/cli build ./...", machine: $machine, gabo_version: "0.4.0", commit: $commit, by: "coder", exit: 0, output: "ok", seconds: 1, at: $at}]}' >"$work/f8coder-state/gabo/checks.json"
 v8coder="$(scenario f8coder XDG_STATE_HOME="$work/f8coder-state")"
 expect_match 'verdict=clean merge=' "$v8coder" "S14: a passing result of the coder gets its verdict"
 expect_eq 3 "$(grep -c '^go-argc=' "$work/f8coder/calls.log")" "S14: a passing result of the coder still runs the whole plan"
+
+# The checks share the merge worktree: a check that leaves it changed keeps no record, nor the next one.
+origin f8dirty O_PR=docsproduct
+mkdir -p "$work/f8dirty"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8dirty/plan.json"
+scenario f8dirty DIRTY_CHECK='go -C apps/cli vet' >/dev/null
+expect_eq 1 "$(record_calls f8dirty | wc -l)" "S14: only the check that left the merge worktree as it found it is recorded"
+check "S14: the check that changed the worktree is not recorded" bash -c "! record_calls f8dirty | grep -qF -- '--entry go -C apps/cli vet'"
+check "S14: the check after a changed worktree is not recorded" bash -c "! record_calls f8dirty | grep -qF -- '--entry go -C apps/cli test'"
 
 
 # A script check records its kind, entry and the content of the base copy that ran.
