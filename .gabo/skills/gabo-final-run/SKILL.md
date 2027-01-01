@@ -42,7 +42,7 @@ A `context` row keeps its own id and names the earlier journey it reuses.
 
 The outcome carries, in this order:
 
-- `trace id: <id>; sources: <proof.md path and commit, user doc paths>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-final-run; review status: pending, the owner reads the record before the pour`
+- `trace id: <id>; sources: <proof.md path and commit, user doc paths>; prompt version: <version>; model: <model>; cost: <amount or unknown>; author: gabo-final-run; review status: pending, the owner reads the record before the intent pull request opens`
 - `intent: <NNNN-slug>` and `build commit: <sha>`
 - the record lines above
 - `owner questions`: one question per `owner` row, with what it asks

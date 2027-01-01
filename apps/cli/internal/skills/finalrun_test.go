@@ -24,6 +24,7 @@ func TestI0048V13FinalRunSkillSaysHowAFreshAgentRuns(t *testing.T) {
 		"`not run: <tool> not available`",
 		"A `pass` without evidence counts as `not run`",
 		"Nobody tells the agent where a fault is",
+		"in a temporary project or an isolated browser",
 		"`context` rows",
 		"`owner` rows",
 		"`proven in <NNNN>`",
@@ -47,6 +48,8 @@ func TestI0048V13LandingRulesStartTheFinalRun(t *testing.T) {
 		"run again after a new commit",
 		"impact is `unknown`",
 		"each `proven` line as `proven in <NNNN>`",
+		"An intent with no close row has no final run",
+		"The reviewer never merges the intent pull request of an intent with close rows",
 	})
 }
 
