@@ -221,7 +221,7 @@ flowchart TD
 
 | component | level | states | stories | used by |
 |---|---|---|---|---|
-| Button: Approve, Cancel, Open again, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
+| Button: Approve, Cancel, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
 | Status badge: Waiting for approval, Accepted, Read only, Changed: open again, Closed | atom | default | to add with the code (T14) | Reading page |
 | Translation banner | atom | default | to add with the code (T14) | Document view |
 | Language list: the original and the offered translations, each named in its own language | molecule | default, hover, focus, disabled (while a translation loads), empty (only the original is offered; a notice gives the reason) | to add with the code (T14) | Reading page |
