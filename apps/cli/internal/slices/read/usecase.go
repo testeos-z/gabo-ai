@@ -221,12 +221,12 @@ func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Stat
 				return "No name to approve with: set alias in your user file, or git config user.name."
 			}
 			if u.changedSince(doc, shown) {
-				return "Not approved. The document changed after you opened it. Press Open again: gabo opens the current text."
+				return "Not approved. The document changed after you opened it. Ask gabo to open it again: gabo opens the current text."
 			}
 			if doc.Name == "plan.md" {
 				switch err := u.proofOpen(doc); {
 				case errors.Is(err, ErrChanged):
-					return "Not approved. The document proof.md changed after you opened it. Press Open again: gabo opens the current text."
+					return "Not approved. The document proof.md changed after you opened it. Ask gabo to open it again: gabo opens the current text."
 				case err != nil:
 					return "Open the proof document too, then approve: ask gabo to open it."
 				}

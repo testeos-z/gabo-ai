@@ -127,7 +127,7 @@ func TestApproveSaysWhenTheDocumentChanged(t *testing.T) {
 	srv := serveForTest(t, page, t.TempDir(), nil)
 	form := url.Values{"version": {string(page.Version)}, "confirm": {"yes"}}
 	status, body := post(t, srv.URL()+"approve", form, map[string]string{"Origin": "http://" + srv.host})
-	if status != http.StatusConflict || !strings.Contains(body, "changed after you opened it") || !strings.Contains(body, "Open again") {
+	if status != http.StatusConflict || !strings.Contains(body, "changed after you opened it") || !strings.Contains(body, "open it again") {
 		t.Fatalf("status = %d, body:\n%s", status, body)
 	}
 }

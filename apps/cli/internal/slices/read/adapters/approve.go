@@ -9,7 +9,7 @@ import (
 )
 
 // changedMessage is the refusal of an approval whose document is not the version the person read.
-const changedMessage = "Not approved. The document changed after you opened it. Press Open again: gabo opens the current text."
+const changedMessage = "Not approved. The document changed after you opened it. Ask gabo to open it again: gabo opens the current text."
 
 // handleApprove serves the approval address of a page (intent 0049 S18). A GET shows the confirmation
 // and never approves; only a POST from the same origin, with the exact version shown and the
@@ -61,6 +61,8 @@ func (s *Server) approvePost(w http.ResponseWriter, r *http.Request) {
 	}
 	approved, err := s.page.Approval.Approve(s.page.Version)
 	switch {
+	case errors.Is(err, read.ErrProofChanged):
+		writeNotice(w, http.StatusConflict, "Approval not written", "Not approved. The document proof.md changed after you opened it. Ask gabo to open it again: gabo opens the current text.")
 	case errors.Is(err, read.ErrChanged):
 		writeNotice(w, http.StatusConflict, "Approval not written", changedMessage)
 	case errors.Is(err, read.ErrNotWaiting):

@@ -71,7 +71,7 @@ func TestChangedDocumentShowsTheNoticeInThePanel(t *testing.T) {
 	}
 	files.files["/repo/"+approveSpec] = specDraft + "\nchanged after the reading\n"
 	out := pages.served[0].page.Render("")
-	if !strings.Contains(out, "The document changed after you opened it. Press Open again: gabo opens the current text.") || strings.Contains(out, "href=\"approve\"") {
+	if !strings.Contains(out, "The document changed after you opened it. Ask gabo to open it again: gabo opens the current text.") || strings.Contains(out, "href=\"approve\"") {
 		t.Errorf("changed document has no notice in the approval panel:\n%s", out)
 	}
 }
@@ -87,7 +87,7 @@ func TestChangedProofSaysItChangedAndNamesIt(t *testing.T) {
 	}
 	files.files[proofAbs] = proofDraft + "\nchanged after the reading\n"
 	note := pages.served[0].page.Approval.Ready()
-	if !strings.Contains(note, "proof.md changed after you opened it") || !strings.Contains(note, "Press Open again") {
+	if !strings.Contains(note, "proof.md changed after you opened it") || !strings.Contains(note, "Ask gabo to open it again") {
 		t.Errorf("a changed proof gives the wrong note: %q", note)
 	}
 	if strings.Contains(note, "Open the proof document too") {

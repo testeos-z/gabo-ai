@@ -267,7 +267,7 @@ The chat surface has no components: it uses the wording of the messages table.
 | S18 | button only for a document that waits | Approval panel; absent for intents and accepted specs, whose status reads Read only |
 | S18 | plan whose proof document is not opened too | Approval panel, disabled, with "Open the proof document too, then approve: ask gabo to open it" |
 | S18 | approval recorded | Status badge Accepted; focus moves to it; the page then shows the ended state |
-| S18 | file changed after opening | Notice in the approval panel, with Open again |
+| S18 | file changed after opening | Notice in the approval panel, with the request to ask gabo to open it again |
 | S18 | request from another site or without the random address | Refused response, with no document content |
 | S18 | explicit yes or unclear answer in the chat | Chat surface (no page element) |
 | S19 | place failed: reason and link | Chat |
@@ -280,7 +280,7 @@ The chat surface has no components: it uses the wording of the messages table.
 
 | case | what happened | why | what to do next |
 |---|---|---|---|
-| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Press Open again: gabo opens the current text. |
+| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Ask gabo to open it again: gabo opens the current text. |
 | an answer that is not a yes | "Not approved yet. Your answer is not a clear yes." | An approval needs an explicit yes, and nothing was written. | Answer yes or no. gabo asks again. |
 | a plan before its proof document | "Approval is not open yet for this plan." | The plan is approved together with its proof document, and that one was not opened. | "Open the proof document too, then approve: ask gabo to open it." |
 | a language not offered | "French is not offered for this document." | Its translation lacks a row or an id of the original, so it may not match. | Read the English original, or ask gabo to translate it again. |
