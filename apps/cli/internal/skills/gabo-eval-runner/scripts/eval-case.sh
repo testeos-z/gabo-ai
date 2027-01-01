@@ -10,6 +10,9 @@
 #
 #   eval-run.sh case <case-file> --config <gabo.yaml> [--repo <dir>]
 #
+# --engine <claude|codex|opencode|pi> names the engine as run does; it is required when
+# runtimes.coder is session, and it overrides runtimes.coder when both are set.
+#
 # Exit 0 when the engine exits 0 and every check passes, 1 on a refusal or a failing
 # case, 2 on bad usage. Nothing is refused after the engine starts. The scratch
 # directory is printed and kept with the engine and check logs; only the login copies
@@ -129,7 +132,7 @@ one_line() {
 }
 
 usage() {
-  echo "usage: eval-run.sh case <case-file> --config <gabo.yaml> [--repo <dir>]" >&2
+  echo "usage: eval-run.sh case <case-file> --config <gabo.yaml> [--repo <dir>] [--engine <claude|codex|opencode|pi>]" >&2
   exit 2
 }
 
@@ -138,6 +141,7 @@ case_file="$1"
 shift
 config=""
 repo="."
+engine_arg=""
 while (($#)); do
   case "$1" in
     --config)
@@ -148,6 +152,11 @@ while (($#)); do
     --repo)
       repo="${2:-}"
       [[ -n "$repo" ]] || usage
+      shift 2
+      ;;
+    --engine)
+      engine_arg="${2:-}"
+      [[ -n "$engine_arg" ]] || usage
       shift 2
       ;;
     *) usage ;;
@@ -170,12 +179,20 @@ cap_turns="$(bash "$set_script" config turns_per_task_run --config "$config")" |
 limit="${GABO_EVAL_ENGINE_TIMEOUT:-1800}"
 export GOFLAGS="${GOFLAGS:+$GOFLAGS }-buildvcs=false"
 
-engine="$(cfg_value runtimes coder)"
-case "$engine" in
-  "") echo "refused config: runtimes.coder is not set" >&2; exit 1 ;;
-  claude | codex | pi | opencode) ;;
-  *) echo "refused config: runtimes.coder must be claude, codex, pi or opencode" >&2; exit 1 ;;
-esac
+if [[ -n "$engine_arg" ]]; then
+  case "$engine_arg" in
+    claude | codex | pi | opencode) engine="$engine_arg" ;;
+    *) echo "refused --engine: $engine_arg is not claude, codex, opencode or pi" >&2; exit 1 ;;
+  esac
+else
+  engine="$(cfg_value runtimes coder)"
+  case "$engine" in
+    "") echo "refused config: runtimes.coder is not set" >&2; exit 1 ;;
+    claude | codex | pi | opencode) ;;
+    session) echo "refused config: runtimes.coder is session, so name the engine with --engine <claude|codex|opencode|pi>" >&2; exit 1 ;;
+    *) echo "refused config: runtimes.coder must be claude, codex, pi or opencode" >&2; exit 1 ;;
+  esac
+fi
 
 if [[ -n "${GABO_EVAL_GABO:-}" ]] && ! command -v -- "$GABO_EVAL_GABO" >/dev/null 2>&1; then
   echo "refused GABO_EVAL_GABO: '$GABO_EVAL_GABO' is not one executable gabo" >&2
