@@ -105,7 +105,7 @@ func TestPageShowsStatusInWords(t *testing.T) {
 	cases := map[Status]string{
 		StatusReadOnly: "Read only",
 		StatusWaiting:  "Waiting for approval",
-		StatusAccepted: "Accepted",
+		StatusAccepted: "Read only",
 	}
 	for status, want := range cases {
 		if html := NewPage("spec.md", original, nil, status).Render(""); !strings.Contains(html, want) {

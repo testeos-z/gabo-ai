@@ -210,7 +210,14 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		// The page's own Close button submits a form: it gets the closed page, which says that nothing was
+		// approved. A close request without a form (gabo read --close) keeps its 204.
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(read.RenderNotice("Closed", "This page is closed. Nothing was approved.")))
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
 		}

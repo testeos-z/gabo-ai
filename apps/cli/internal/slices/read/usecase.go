@@ -153,9 +153,12 @@ func (u UseCase) Open(ctx context.Context, req Request) (Opened, error) {
 		return Opened{}, err
 	}
 	page := NewPage(doc.Relative, text, translations, StatusOf(doc.Name, text))
-	page.Approval = u.approvalOf(ctx, doc, page.Status)
-	if page.Status == StatusPartial {
+	page.Approval = u.approvalOf(ctx, doc, page.Status, page.Version)
+	switch {
+	case page.Status == StatusPartial:
 		page.ApprovalNote = "Accepted in part: the rest is accepted in the chat."
+	case page.Approval == nil:
+		page.ApprovalNote = "Read only. This document does not wait for approval."
 	}
 	out := Opened{Place: reading.Place}
 	for _, r := range page.Refused {
@@ -204,7 +207,7 @@ func (u UseCase) chatOpened(doc IntentDocument, text, place string, req Request,
 // approvalOf gives a page its approval when the document waits for the person's approval (intent
 // 0049 S18): a spec, or a plan. Whether it can be written is asked again at each request, so a proof
 // document opened after the plan enables the button. A document that does not wait has none.
-func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Status) *PageApproval {
+func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Status, shown Version) *PageApproval {
 	switch status {
 	case StatusReadOnly, StatusAccepted, StatusPartial:
 		return nil
@@ -217,8 +220,16 @@ func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Stat
 			if noName {
 				return "No name to approve with: set alias in your user file, or git config user.name."
 			}
-			if doc.Name == "plan.md" && u.proofOpen(doc) != nil {
-				return "Open the proof document too, then approve: ask gabo to open it."
+			if u.changedSince(doc, shown) {
+				return "Not approved. The document changed after you opened it. Ask gabo to open it again: gabo opens the current text."
+			}
+			if doc.Name == "plan.md" {
+				switch err := u.proofOpen(doc); {
+				case errors.Is(err, ErrChanged):
+					return "Not approved. The document proof.md changed after you opened it. Ask gabo to open it again: gabo opens the current text."
+				case err != nil:
+					return "Open the proof document too, then approve: ask gabo to open it."
+				}
 			}
 			return ""
 		},
@@ -226,6 +237,12 @@ func (u UseCase) approvalOf(ctx context.Context, doc IntentDocument, status Stat
 			return u.approve(context.Background(), doc, v, ChannelPage)
 		},
 	}
+}
+
+// changedSince reports whether the file on disk is no longer the text the page shows (intent 0049 S18).
+func (u UseCase) changedSince(doc IntentDocument, shown Version) bool {
+	raw, err := u.Files.ReadFile(doc.Path)
+	return err == nil && VersionOf(string(raw)) != shown
 }
 
 // ApproveChat is the chat answer of gabo read --approve (intent 0049 S18): it writes the approval of
