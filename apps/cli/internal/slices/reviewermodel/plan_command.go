@@ -27,13 +27,20 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 			"plan cannot narrow, and the rubrics. The policy is gabo.yaml at the base commit.\n" +
 			"--pr-body names a file with the PR body: its line \"worker profile: <profile>\" adds\n" +
 			"the review type that profile declares at the base commit, and never removes one.\n" +
-			"--json prints the same content as one object with a version field.",
+			"--json prints the same content as one object with a version field.\n" +
+			"--intent <NNNN-slug> prints instead the scripted rows of the intent's proof.md at the\n" +
+			"base commit, each with the review.checks entry or profile check that runs it, or\n" +
+			"\"not configured\", and exits 1 on a pr row that no entry runs and on a row whose script is\n" +
+			"missing (a close script marked new is not failing).",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(c *cobra.Command, _ []string) error {
 			base, _ := c.Flags().GetString("base")
 			head, _ := c.Flags().GetString("head")
 			asJSON, _ := c.Flags().GetBool("json")
+			if c.Flags().Changed("intent") {
+				return runIntent(c, reader, base, head, asJSON)
+			}
 			res, err := readPlan(c, reader, base, head)
 			if err != nil {
 				return err
@@ -52,6 +59,7 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 	cmd.Flags().String("head", "", "head ref of the range")
 	cmd.Flags().String("pr-body", "", "file with the PR body, read for its worker profile line")
 	cmd.Flags().Bool("json", false, "print one JSON object with a version field")
+	cmd.Flags().String("intent", "", "intent folder name NNNN-slug: print the scripted rows of its proof.md at the base")
 	_ = cmd.MarkFlagRequired("base")
 	_ = cmd.MarkFlagRequired("head")
 	return cmd
@@ -192,4 +200,88 @@ func nonNil[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// runIntent prints the scripted rows of an intent's proof.md at the base (--intent).
+// It returns an error, exit 1, when a row fails the plan, after printing every row.
+func runIntent(c *cobra.Command, reader reviewplan.Reader, base, head string, asJSON bool) error {
+	if c.Flags().Changed("pr-body") {
+		return fmt.Errorf("--intent and --pr-body cannot be combined")
+	}
+	intent, _ := c.Flags().GetString("intent")
+	res, err := reader.ReadIntent(base, head, intent)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		enc := json.NewEncoder(c.OutOrStdout())
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(newIntentView(res)); err != nil {
+			return err
+		}
+	} else {
+		writeIntentText(c.OutOrStdout(), res)
+	}
+	if n := res.Failing(); n > 0 {
+		return fmt.Errorf("%d scripted row(s) fail the plan", n)
+	}
+	return nil
+}
+
+// intentView is the content both the text and the JSON output of --intent print.
+type intentView struct {
+	Version    int       `json:"version"`
+	Intent     string    `json:"intent"`
+	Base       string    `json:"base"`
+	Head       string    `json:"head"`
+	BaseCommit string    `json:"base_commit"`
+	HeadCommit string    `json:"head_commit"`
+	Rows       []rowView `json:"rows"`
+	Failing    int       `json:"failing"`
+}
+
+type rowView struct {
+	ID     string `json:"id"`
+	When   string `json:"when"`
+	Kind   string `json:"kind"`
+	Check  string `json:"check"`
+	New    bool   `json:"new"`
+	Status string `json:"status"`
+	Runs   string `json:"runs,omitempty"`
+}
+
+func newIntentView(res reviewplan.IntentResult) intentView {
+	v := intentView{
+		Version:    PlanVersion,
+		Intent:     res.Intent,
+		Base:       res.Base,
+		Head:       res.Head,
+		BaseCommit: res.BaseCommit,
+		HeadCommit: res.HeadCommit,
+		Rows:       []rowView{},
+		Failing:    res.Failing(),
+	}
+	for _, r := range res.Rows {
+		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs})
+	}
+	return v
+}
+
+func kindWord(r reviewplan.IntentRow) string {
+	if r.Script {
+		return "script"
+	}
+	return "command"
+}
+
+func writeIntentText(w io.Writer, res reviewplan.IntentResult) {
+	fmt.Fprintf(w, "intent %s at %s (%s)\n", res.Intent, res.Base, res.BaseCommit)
+	for _, r := range res.Rows {
+		status := r.Status
+		if r.Status == reviewplan.StatusRuns {
+			status = "runs by " + r.Runs
+		}
+		fmt.Fprintf(w, "%s %s %s %s: %s\n", r.ID, r.When, kindWord(r), r.Check, status)
+	}
+	fmt.Fprintf(w, "scripted rows: %d, failing: %d\n", len(res.Rows), res.Failing())
 }
