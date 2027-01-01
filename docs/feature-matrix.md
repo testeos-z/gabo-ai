@@ -57,6 +57,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-contract-agent-host` | full | full | full | full |
 | `gabo-contract-direct-sessions` | full | full | full | full |
 | `gabo-contract-memory` | full | full | full | full |
+| `gabo-contract-open-page` | full | full | full | full |
 | `gabo-contract-methodology` | full | full | full | full |
 | `gabo-contract-notifications` | full | full | full | full |
 | `gabo-contract-repository-host` | full | full | full | full |
