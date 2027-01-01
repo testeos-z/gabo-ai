@@ -380,15 +380,15 @@ run --wave mc-two stamp pr-opened 9 >/dev/null
 run --wave mc-two stamp pr-opened 10 >/dev/null
 ct mc-two T1 9 $SA 30 passed
 expect_eq "slow check: unknown (no reviewer check times recorded for PR #10)" "$(slow_lines mc-two)" "only the PR with no check time is named"
-echo "# a review is stamped once (intent 0049 S15)"
-ct once T1 7 $SA 30 passed
-before_once="$(run --wave once measures)"
-ct once T1 7 $SA 30 passed
-expect_eq "$before_once" "$(run --wave once measures)" "a repeated stamp of the same review changes no line"
-expect_eq "1" "$(grep -c '^check-time ' "$waves/once/stamps")" "a repeated stamp is not written again"
+echo "# a later review of the same head is recorded (intent 0049 S15)"
 ct redo T1 7 $SA 60 failed
 ct redo T1 7 $SA 130 passed
 expect_eq "slow check: $CHECK (T1): 130 s" "$(slow_lines redo)" "a passing review of the same head after a failed one is recorded"
+ct redo2 T1 7 $SA 150 passed
+ct redo2 T2 8 $SB 5 failed
+ct redo2 T1 7 $SA 150 passed
+ct redo2 T2 8 $SB 6 passed
+expect_eq "slow check: $CHECK (T1): 150 s" "$(slow_lines redo2)" "a later review whose rows repeat an earlier row is kept whole"
 
 echo
 echo "$passes passed, $failures failed"

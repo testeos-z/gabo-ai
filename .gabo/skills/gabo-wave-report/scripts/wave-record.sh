@@ -94,19 +94,6 @@ case $cmd in
         '' | *[!0-9]*) echo "wave-record: stamp incident: the PR is a number" >&2; exit 2 ;;
       esac
     fi
-    # A review is stamped once (intent 0049 S15): an identical check-time line of this wave (same PR,
-    # head, check, time and result, without the stamp time) is not written again. A later review of the
-    # same head with other values is a new review.
-    if [ "$event" = check-time ] && [ -f "$stamps" ]; then
-      cand="check-time $*"
-      if CAND=$cand awk '
-        { l = $0; sub(/ [^ ]+$/, "", l) }
-        l == ENVIRON["CAND"] { found = 1 }
-        END { exit !found }' "$stamps"; then
-        echo "check-time already recorded: $cand"
-        exit 0
-      fi
-    fi
     mkdir -p "$dir"
     line="$event${*:+ $*} ${at:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
     echo "$line" >>"$stamps"

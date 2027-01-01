@@ -72,7 +72,7 @@ func TestWaveReportStampsReviewsBeforeMeasures(t *testing.T) {
 	if stamp < 0 || measures < 0 || stamp > measures {
 		t.Fatalf("step 9 must stamp the check times of the reviews before it runs measures:\n%s", step)
 	}
-	if !strings.Contains(step, "before") {
-		t.Fatalf("step 9 must say that the stamping comes before measures:\n%s", step)
+	if !strings.Contains(step, "before running `measures`") || !strings.Contains(step, "no check-time stamp yet") {
+		t.Fatalf("step 9 must stamp before running measures, and only the reviews with no check-time stamp yet:\n%s", step)
 	}
 }
