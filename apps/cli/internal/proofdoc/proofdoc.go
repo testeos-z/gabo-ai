@@ -34,8 +34,10 @@ var (
 
 const (
 	columnsLine = "| id | requirement | kind | tool | services | steps | should see | who | when | check |"
-	noCheck     = "—"
 )
+
+// noChecks are the check cells that mean no check.
+var noChecks = []string{"", "—", "-"}
 
 // Check returns one line per problem of proof against spec, without the path
 // of the file (the caller names it). It returns nil when the document has no
@@ -94,7 +96,7 @@ func Check(spec, proof []byte) []string {
 		if !slices.Contains(whens, row["when"]) {
 			out = append(out, fmt.Sprintf("%s has when %q, which is not allowed (%s)", name, row["when"], strings.Join(whens, ", ")))
 		}
-		if row["who"] == "script" && (row["check"] == "" || row["check"] == noCheck) {
+		if row["who"] == "script" && slices.Contains(noChecks, row["check"]) {
 			out = append(out, name+" is a script row with no check")
 		}
 	}
@@ -151,8 +153,12 @@ func markLines(proof []byte) (internal map[string]bool, exempt bool) {
 	return internal, exempt
 }
 
-// splitRefs splits a requirement cell on commas; an empty cell has none.
+// splitRefs splits a requirement cell on commas; an empty cell has none, and
+// a context row is one reference, since its link may hold commas.
 func splitRefs(cell string) []string {
+	if c := strings.TrimSpace(cell); strings.HasPrefix(c, "context:") {
+		return []string{c}
+	}
 	var out []string
 	for _, r := range strings.Split(cell, ",") {
 		if r = strings.TrimSpace(r); r != "" {

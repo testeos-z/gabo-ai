@@ -93,11 +93,20 @@ func TestI0048V3ValueNotAllowedIsNamed(t *testing.T) {
 	}
 }
 
-// Mistake 4: a script row with no check.
+// Mistake 4: a script row with no check; a dash is no check either.
 func TestI0048V3ScriptRowWithoutCheckIsNamed(t *testing.T) {
 	t.Parallel()
-	doc := strings.Replace(complete, "script: links (reused) |", "— |", 1)
-	wantProblems(t, problems(t, specDoc, doc), "V4 is a script row with no check")
+	for _, none := range []string{"—", "-"} {
+		doc := strings.Replace(complete, "script: links (reused) |", none+" |", 1)
+		wantProblems(t, problems(t, specDoc, doc), "V4 is a script row with no check")
+	}
+}
+
+// A context row may carry a link with commas; the comma does not split it.
+func TestI0048V3ContextRowKeepsItsLink(t *testing.T) {
+	t.Parallel()
+	doc := strings.Replace(complete, "| V4 | S2.3 |", "| V4 | context: [guide, part 2](a.md) |", 1)
+	wantProblems(t, problems(t, specDoc, doc))
 }
 
 // Mistake 5: the only row of S2 becomes a script row, and S2 has no agent close row.
