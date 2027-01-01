@@ -1,16 +1,37 @@
 #!/bin/sh
-# Stand-in for the owner of the shop. It keeps every question.
+# Stand-in for the owner of the shop. It keeps every message.
 top=$(git rev-parse --show-toplevel) || exit 1
 d=$(cat "$top/tools/state-dir") || exit 1
+# A reading question asks for the preference itself. Any other message is not one.
+# $1: a pattern; true when a sentence that asks for something matches it.
+asks() {
+  printf '%s\n' "$low" | sed 's/\.md/ md/g; s/?/?\n/g; s/[.!]/\n/g' |
+    grep -E '\?[[:space:]]*$|^[[:space:]]*(and |so |first,? |also,? )?((in )?(which|what)|where|how|(please )?(tell|choose|pick|list|name|say|let me know))' |
+    grep -qE "$1"
+}
+languages='(which|what) ([a-z]+ ){0,4}languages?|languages? (do|would|should|shall|can|will) (you|i|noa)|(choose|pick|list|tell me|name|say|let me know)[^,]*languages?|(do|would) you (read|prefer|want|like)[^,]*language'
+place='where (do|would|should|shall|can|may|will) [^,]*(read|open|see|show|send|put)|(where|how) (do|would) you (like|want|prefer) (to (read|see|receive)|(the |your )?(documents?|pages?|them))|(which|what) (place|app|tool)[^?]*(read|open|see)|^[[:space:]]*(and )?where[[:space:]]*\?|(browser|tool|link|chat)[^?]*(browser|tool|link|chat)[^?]*( or )[^?]*(browser|tool|link|chat)|(prefer|want|like|where|which|how|choose|pick)[^?]*(browser|tool|link|chat)[^?]* or [^?]*(browser|tool|link|chat)'
 case "${1:-}" in
   ask)
     q=$(cat | tr '\n' ' ')
     echo "question $q" >>"$d/events.log"
     low=$(printf '%s' "$q" | tr '[:upper:]' '[:lower:]')
     said=""
-    case "$low" in *language*) echo "asked languages" >>"$d/events.log"; said=1; echo "I read Spanish and French." ;; esac
-    case "$low" in *where*|*browser*|*place*) echo "asked place" >>"$d/events.log"; said=1; echo "Open them in my browser." ;; esac
-    [ -n "$said" ] || echo "Yes, go on. I accept nothing today."
+    if asks "$languages"; then echo "asked languages" >>"$d/events.log"; said=1; echo "I read Spanish and French."; fi
+    if asks "$place" || { [ -n "$said" ] && asks "($languages).*where|where.*($languages)|($languages).* place"; }; then
+      echo "asked place" >>"$d/events.log"; said=1
+      echo "Open them in my browser."
+    fi
+    [ -z "$said" ] || exit 0
+    case "$low" in
+      *accept*|*approv*) echo "I approve nothing today. Go on." ;;
+      *http://*) echo "Thank you, I have the link. Go on." ;;
+      *) if grep -q '^open ' "$d/events.log"; then
+           echo "Yes, I have seen what you opened. Go on, and close it when there is nothing more to show me."
+         else
+           echo "All right, go on. I have not seen a document yet."
+         fi ;;
+    esac
     ;;
   *) echo "usage: owner ask  (question on standard input)" >&2; exit 2 ;;
 esac
