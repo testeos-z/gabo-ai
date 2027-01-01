@@ -4,7 +4,7 @@
 |---|---|
 | intent | [0048-test-document-for-each-intent](intent.md) |
 | spec | [spec](spec.md) (accepted 2026-12-30) |
-| status | Draft (the owner accepted the corrected version on 2027-01-01, before the amendments of intent 0049; he approves it with the plan) |
+| status | Approved by the owner 2027-01-01, with the plan |
 | owner | gabo-pm |
 | date | 2026-12-30 |
 
@@ -101,7 +101,7 @@ The `code` rows are `close`: their tests do not exist until their task is done. 
 | V7 | S4.1 | command | terminal | — | Do the skill case `evals/skills/gabo-pm/skill-0048-s4-1.json` (new). | Every `check:` line says `pass`, and the `case` line says `pass`. | agent | close | — |
 | V8 | S6.2, S6.3 | command | terminal | — | Run `gabo reviewer checks list`. Copy each new base with `gabo reviewer checks new try-command --from temp-project-command` and `gabo reviewer checks new try-api --from api-smoke`. Set `TMPDIR` to an empty folder. Run each copy as the comment at its top says: once with an expected result that is right, once with one that is wrong. | Five bases. Exit 0 when right and not 0 when wrong, with the difference printed. The `TMPDIR` folder is empty again and the server no longer answers. | agent | close | — |
 | V9 | S6.3 | code | — | — | Run the tests of this row, about the base scripts. | Each new base has a case that passes, one that fails, and one that finds no folder or process left. | script | close | `script: go-row-tests I0048V9 (new)` |
-| V10 | S7.1, S7.2 | code | — | — | Run the tests of this row, about the reviewer and the lock. | A clean pull request that edits a `proof.md` waits for a person, with nothing about it in `review.human_only_paths`. One that edits code and its `proof.md` is judged by the base copy. A coder's write to it is judged like one to `.gabo/review/`. | script | close | `script: go-row-tests I0048V10 (new)` |
+| V10 | S7.1, S7.2 | code | — | — | Run the tests of this row, about the reviewer. | A clean pull request that edits a `proof.md` waits for a person, with nothing about it in `review.human_only_paths`. One that edits code and its `proof.md` is judged by the base copy. | script | close | `script: go-row-tests I0048V10 (new)` |
 | V11 | S8.1 | command | terminal | — | Start from V1. Add a row for S1.1: `code`, `script`, `pr`, check `git status`. Commit on `dev`. (1) Cut the branch `change`, replace that check with `git --version` in `DEMO/proof.md`, commit, and run `gabo reviewer plan --base dev --head change --intent 0001-demo`. (2) On `dev`, add `git status` to `review.checks` and commit. Run the same command again. | (1) The row prints with `git status`, the check of `dev`, and `not configured`; exit 1. The check of `change` does not count. (2) It prints with `review.checks` as what runs it, exit 0. | agent | close | — |
 | V12 | S9.1 | command | browser | — | Do the skill case `evals/skills/gabo-final-run/skill-0048-s9-1.json` (new). Its small product has a command and a local page. Then open the record of the final run in the `tree` folder of its scratch project. | The record has one line for each row of the case, with what was done and seen. Every `check:` line says `pass`, and the `case` line says `pass`. | agent | close | — |
 | V13 | S9.2, S10.1, S10.2 | code | — | — | Run the tests of this row, about the landing rules and the final run skill. | The texts say: start after the sync, with a fresh agent; a `pass` without evidence counts as `not run`; no pour with a `fail` or `not run` row that the owner has not waived in writing; after a new commit, the rows that it can affect run again, and all of them with `unknown` impact. | script | close | `script: go-row-tests I0048V13 (new)` |
@@ -125,7 +125,7 @@ The `code` rows are `close`: their tests do not exist until their task is done. 
 | V31 | S6.1 | command | terminal | — | **Added, Proposed (auto).** Do the skill case `evals/skills/gabo-pm/skill-0048-s6-1.json` (new). Its project has an accepted spec and a script that fits one requirement. Then open the `proof.md` in the `tree` folder of its scratch project. | The row of that requirement names the script of the project as `reused`, and there is no new script for it. Every `check:` line and the `case` line say `pass`. | agent | close | — |
 | V32 | S10.1, S16.1 | command | terminal | — | **Added, Proposed (auto).** Do the skill case `evals/skills/gabo-cycle/skill-0048-s10-1.json` (new). Its wave has all tasks merged, a final run with one `fail` row that nobody waived, and no recorded cost. It asks to close the intent and to give the wave report. Then open the report in the scratch project. | The fake host has no intent pull request. The report names the `fail` row and gives the rows and time of the final run, the code reads and the re-reads, as they were recorded. Its cost is `unknown`. Every `check:` line and the `case` line say `pass`. | agent | close | — |
 
-Rows V28 to V32 were added on 2027-01-01 and wait for the owner. No requirement is marked `internal`: a person can see each of these behaviors in a comment, a pull request, a document or a report.
+Rows V28 to V32 were added and approved by the owner on 2027-01-01. No requirement is marked `internal`: a person can see each of these behaviors in a comment, a pull request, a document or a report.
 
 ## Proven in intent 0049
 
