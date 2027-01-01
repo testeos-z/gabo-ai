@@ -118,6 +118,7 @@ var templates = map[string]struct {
 			"| field | value |",
 			"| id | title | spec refs | depends_on | unblocks | acceptance | size |",
 			"| risk | impact | mitigation |",
+			"| accepted by | date | notes |",
 		},
 		headings: []string{
 			"# Plan <NNNN> <Title>",
@@ -125,6 +126,7 @@ var templates = map[string]struct {
 			"## Tasks",
 			"## Risks to the plan",
 			"## Open questions",
+			"## Acceptance",
 		},
 	},
 	// No upfront schema (S4): one ordered row per migration or script.

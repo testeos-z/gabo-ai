@@ -1,0 +1,18 @@
+version: 1
+mode: auto
+
+repo:
+  name: example/reading-sample
+  integration_branch: dev
+
+runtimes:
+  coder: claude
+  reviewer: claude
+  assistant: [claude]
+
+review:
+  checks:
+    - go version
+  human_only_paths: [.github/]
+
+parallelism: 1

@@ -51,4 +51,12 @@ Task ids are local to the intent. A dependency in another intent is written `<NN
 ## Open questions
 
 1. <question> (<owner or role that answers it>)
+
+## Acceptance
+
+Filled by a human only: the owner approves on the reading page or with an explicit answer in the chat, with the proof document approved at the same time (intent 0049 S18). An agent never fills this record.
+
+| accepted by | date | notes |
+|---|---|---|
+| <name> | <YYYY-MM-DD> | <conditions or "—"> |
 ```

@@ -23,6 +23,8 @@ type Check struct {
 	Command string `json:"command"`
 	Exit    int    `json:"exit"`
 	Output  string `json:"output"`
+	// Reused is set when the result was proven on this commit and not run again (S14).
+	Reused *Reuse `json:"reused,omitempty"`
 }
 
 // IssueReader reads the task issue: its title and body.
@@ -35,9 +37,20 @@ type CommitReader interface {
 	Commits(base string) ([]Commit, error)
 }
 
-// CheckRunner runs one review.checks command.
+// Entry is one check of the final report: a review.checks command or a check of the review plan.
+// Script marks a script check, whose Command reads "script <name> [args]" and runs from its base
+// copy (the port decides how). NotRun is the plan's reason for an entry the plan does not run.
+// Timeout is the script's timeout in seconds, 0 when absent.
+type Entry struct {
+	Command string
+	Script  bool
+	Timeout int
+	NotRun  string
+}
+
+// CheckRunner runs one check entry.
 type CheckRunner interface {
-	Run(command string) (Check, error)
+	Run(entry Entry) (Check, error)
 }
 
 // Ports are the reads Gather makes; the composition root wires them to gh, git and the checks.
@@ -126,6 +139,16 @@ func Gather(issue string, p Ports, base string, commands []string) ([]byte, erro
 // and review.checks. An unreadable issue sets contract to NoTaskIssue and
 // leaves no spec slot; an unreadable git log sets commits to "not run: ...".
 func GatherRun(issue string, p Ports, base string, commands []string, run Run) ([]byte, error) {
+	entries := make([]Entry, 0, len(commands))
+	for _, c := range commands {
+		entries = append(entries, Entry{Command: c})
+	}
+	return GatherPlanned(issue, p, base, entries, run)
+}
+
+// GatherPlanned is GatherRun for the checks of a review plan (0049 S14): an entry the plan does
+// not run reads "not run: <reason>" with exit -1 and is never started; every other entry is run.
+func GatherPlanned(issue string, p Ports, base string, entries []Entry, run Run) ([]byte, error) {
 	s := skeleton{Sources: []string{}, Spec: []specSlot{}, Checks: []Check{}}
 	s.TraceID, s.Author, s.Model, s.PromptVersion = run.TraceID, run.Author, run.Model, run.PromptVersion
 	s.Cost, s.ReviewStatus = run.Cost, run.ReviewStatus
@@ -153,10 +176,14 @@ func GatherRun(issue string, p Ports, base string, commands []string, run Run) (
 	default:
 		s.Commits = commits
 	}
-	for _, c := range commands {
-		ch, err := p.Checks.Run(c)
+	for _, e := range entries {
+		if e.NotRun != "" {
+			s.Checks = append(s.Checks, Check{Command: e.Command, Exit: -1, Output: "not run: " + e.NotRun})
+			continue
+		}
+		ch, err := p.Checks.Run(e)
 		if err != nil {
-			ch = Check{Command: c, Exit: -1, Output: "not run: " + oneLine(err.Error())}
+			ch = Check{Command: e.Command, Exit: -1, Output: "not run: " + oneLine(err.Error())}
 		}
 		s.Checks = append(s.Checks, ch)
 	}

@@ -25,6 +25,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo outcome validate` | full | full | full | full |
 | `gabo outcome stop` | full | full | full | full |
 | `gabo prompt` | full | full | full | full |
+| `gabo read` | full | full | full | full |
 | `gabo reviewer model` | full | full | full | full |
 | `gabo reviewer profiles add` | full | full | full | full |
 | `gabo reviewer profiles edit` | full | full | full | full |
@@ -36,6 +37,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo reviewer head` | full | full | full | full |
 | `gabo reviewer checks new` | full | full | full | full |
 | `gabo reviewer checks list` | full | full | full | full |
+| `gabo reviewer record` | full | full | full | full |
 | `gabo status` | full | full | full | full |
 | `gabo version` | full | full | full | full |
 | `gabo worker add` | full | full | full | full |
@@ -56,6 +58,7 @@ Every partial or not covered reason is one line and names its source file or a T
 | `gabo-contract-agent-host` | full | full | full | full |
 | `gabo-contract-direct-sessions` | full | full | full | full |
 | `gabo-contract-memory` | full | full | full | full |
+| `gabo-contract-open-page` | full | full | full | full |
 | `gabo-contract-methodology` | full | full | full | full |
 | `gabo-contract-notifications` | full | full | full | full |
 | `gabo-contract-repository-host` | full | full | full | full |

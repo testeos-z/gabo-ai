@@ -108,7 +108,9 @@ want="wall time: 5405 s
 session-started coder-a: 2
 session-started coder-b: 1
 pr-opened: 2
-pr-merged: 2"
+pr-merged: 2
+slow check: unknown (no reviewer check times recorded for PR #11)
+slow check: unknown (no reviewer check times recorded for PR #12)"
 m1="$(run --wave w3 measures)"
 expect_eq "$want" "$m1" "two coders, two merged PRs"
 expect_eq "$m1" "$(run --wave w3 measures)" "the same input twice gives the same output"
@@ -163,6 +165,72 @@ wave-reported 2026-11-12T11:00:00Z
 wave-reported 2026-11-12T11:30:05Z
 EOS
 expect_eq "wall time: 5405 s" "$(run --wave w11 measures | head -1)" "two wave-reported lines in order"
+
+echo "# slow checks (intent 0049 S15, D7)"
+SA=1111111111111111111111111111111111111111
+SB=2222222222222222222222222222222222222222
+CHECK='go -C apps/cli test ./...'
+ct() { run --wave "$1" stamp check-time "${PROJ:-p/one}" "$2" "$3" "$4" "$5" "$6" "$CHECK" >/dev/null; }
+slow_lines() { run --wave "$1" measures | grep '^slow check' || true; }
+run --wave sc-bad stamp check-time p/one T1 7 notasha 10 passed "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with a sha that is not 40 hex exits 2"
+run --wave sc-bad stamp check-time p/one T1 7 $SA 10 maybe "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with a result other than passed or failed exits 2"
+run --wave sc-bad stamp check-time p/one T1 7 $SA 1.5 passed "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with seconds that are not a whole number or unknown exits 2"
+run --wave sc-bad stamp check-time "p q" T1 7 $SA 10 passed "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with a project that is not one word exits 2"
+expect_eq "no" "$([ -e "$waves/sc-bad" ] && echo yes || echo no)" "a refused check-time creates no stamps"
+expect_eq "2" "$(run --wave sc-bad stamp check-time p/one T1 7 $SA 10 passed >/dev/null; echo $?)" "check-time with no check name exits 2"
+ct sl121 T1 7 $SA 121 passed
+expect_eq "slow check: $CHECK (T1): 121 s" "$(slow_lines sl121)" "121 seconds gives one line with its check, task and time"
+ct sl120 T1 7 $SA 120 passed
+expect_eq "" "$(slow_lines sl120)" "120 seconds gives no line"
+ct gr6080 T1 7 $SA 60 passed
+ct gr6080 T2 8 $SB 80 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines gr6080)" "60 to 80 seconds gives one line with both times"
+ct gr1018 T1 7 $SA 10 passed
+ct gr1018 T2 8 $SB 18 passed
+expect_eq "" "$(slow_lines gr1018)" "10 to 18 seconds gives no line"
+ct gr100 T1 7 $SA 100 passed
+ct gr100 T2 8 $SB 124 passed
+expect_eq "slow check: $CHECK (T2): 124 s" "$(slow_lines gr100)" "100 to 124 seconds is not grown, and over 120 s it is a slow line (TRD 9.2)"
+ct failbase T1 7 $SA 60 failed
+ct failbase T2 8 $SB 80 passed
+expect_eq "" "$(slow_lines failbase)" "a failed check never counts as grown"
+ct I0049-20261231T100000Z T1 7 $SA 60 passed
+ct I0049-20261231T110000Z T2 8 $SB 80 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines I0049-20261231T110000Z)" "the first reviewed task is found in an earlier wave of the intent"
+ct last T1 7 $SA 130 passed
+ct last T1 7 $SB 90 passed
+expect_eq "" "$(slow_lines last)" "a task reviewed twice uses its last review whose checks all passed"
+ct unk T1 7 $SA unknown passed
+expect_eq "slow check: unknown (reviewer comment of T1: $CHECK has no readable time)" "$(slow_lines unk)" "a check time that cannot be read gives an unknown line"
+PROJ=p/one ct I0003-20261231T100000Z T1 7 $SA 30 passed
+PROJ=p/two ct I0003-20261231T110000Z T1 7 $SA 60 passed
+PROJ=p/two ct I0003-20261231T120000Z T2 8 $SB 80 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines I0003-20261231T120000Z)" "waves of another project with the same intent number do not set the baseline"
+ct I0009-20261231T100000Z T1 7 $SA unknown passed
+ct I0009-20261231T110000Z T2 8 $SB 80 passed
+expect_eq "slow check: unknown (reviewer comment of T1: $CHECK has no readable time)" "$(slow_lines I0009-20261231T110000Z)" "a baseline with no readable time gives an unknown line, not a silent skip"
+mkdir -p "$waves/I0011-20261231T100000Z"
+printf 'check-time T1 7 %s 121 passed %s\n' "$SA" "$CHECK" >>"$waves/I0011-20261231T100000Z/stamps"
+PROJ=p/one ct I0011-20261231T100000Z T2 8 $SB 121 passed
+expect_eq "slow check: unknown (a check-time stamp has no readable format)
+slow check: $CHECK (T2): 121 s" "$(slow_lines I0011-20261231T100000Z)" "a stamp in the old format is unknown and does not set the project or a time"
+mkdir -p "$waves/I0012-20261231T100000Z"
+printf 'check-time T1 7 %s 60 passed %s\n' "$SA" "$CHECK" >>"$waves/I0012-20261231T100000Z/stamps"
+PROJ=p/one ct I0012-20261231T110000Z T2 8 $SB 80 passed
+expect_eq "slow check: unknown (a check-time stamp has no readable format)" "$(slow_lines I0012-20261231T110000Z)" "an old-format stamp in an earlier wave of the intent is unknown too"
+
+ct rerun T1 7 $SA 130 passed
+ct rerun T1 7 $SA 40 failed
+expect_eq "slow check: $CHECK (T1): 130 s" "$(slow_lines rerun)" "a second review of the same head that fails does not cancel the last passing review"
+ct firstfail T1 7 $SA 60 failed
+ct firstfail T2 8 $SB 80 passed
+SC=3333333333333333333333333333333333333333
+ct firstfail T1 7 $SC 60 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines firstfail)" "the first reviewed task is the baseline even when its first review failed"
 
 echo "# saves keys with an entry label"
 run --wave s2 saves add 'gabo/trace/I0001-20261113T101500Z#start' 21 >/dev/null
@@ -297,6 +365,31 @@ expect_eq "1" "$?" "an unreadable record exits 1"
 run --wave o1 outcomes >/dev/null
 expect_eq "2" "$?" "outcomes without a file exits 2"
 expect_eq "" "$(find "$waves/o1" -type f 2>/dev/null)" "outcomes writes no file"
+
+echo "# missing check times (intent 0049 S15)"
+mc=missing-check
+run --wave $mc stamp pr-opened 7 >/dev/null
+expect_eq "slow check: unknown (no reviewer check times recorded for PR #7)" "$(slow_lines $mc)" "a PR of the wave with no check time gives an unknown line"
+run --wave mc-none stamp wave-started >/dev/null
+expect_eq "" "$(slow_lines mc-none)" "a wave with no pull request prints no unknown line"
+run --wave mc-some stamp pr-opened 8 >/dev/null
+run --wave mc-some stamp pr-merged 8 >/dev/null
+ct mc-some T1 8 $SA 30 passed
+expect_eq "" "$(slow_lines mc-some)" "a PR with a check time gives no unknown line"
+run --wave mc-two stamp pr-opened 9 >/dev/null
+run --wave mc-two stamp pr-opened 10 >/dev/null
+ct mc-two T1 9 $SA 30 passed
+expect_eq "slow check: unknown (no reviewer check times recorded for PR #10)" "$(slow_lines mc-two)" "only the PR with no check time is named"
+echo "# a later review of the same head is recorded (intent 0049 S15)"
+ct redo T1 7 $SA 60 failed
+ct redo T1 7 $SA 130 passed
+expect_eq "slow check: $CHECK (T1): 130 s" "$(slow_lines redo)" "a passing review of the same head after a failed one is recorded"
+CHECK_B='go vet ./...'
+run --wave redo2 stamp check-time p/one T1 7 $SA 150 passed "$CHECK" >/dev/null
+run --wave redo2 stamp check-time p/one T1 7 $SA 5 failed "$CHECK_B" >/dev/null
+run --wave redo2 stamp check-time p/one T1 7 $SA 150 passed "$CHECK" >/dev/null
+run --wave redo2 stamp check-time p/one T1 7 $SA 6 passed "$CHECK_B" >/dev/null
+expect_eq "slow check: $CHECK (T1): 150 s" "$(slow_lines redo2)" "a later review of the same head whose rows repeat an earlier row is kept whole"
 
 echo
 echo "$passes passed, $failures failed"

@@ -1,6 +1,6 @@
 ---
 name: gabo-config-writer
-description: "Trigger: write gabo config, edit gabo.yaml, set a config key, set alias, interaction level, tone or language, credential env var. Edits the right YAML file directly, then runs gabo check."
+description: "Trigger: write gabo config, edit gabo.yaml, set a config key, set alias, interaction level, tone or language, reading languages or reading place, credential env var. Edits the right YAML file directly, then runs gabo check."
 license: Apache-2.0
 metadata:
   author: gabo-ai
@@ -18,7 +18,7 @@ Load whenever an agent writes a gabo config value: the setup skill at J1 step 7 
 | project file | team keys of this project | `gabo.yaml` at the repository root |
 | project-local file | the keys of one person in this project, gitignored and never committed (intent 0034 D1) | `gabo.local.yaml` at the repository root |
 
-- **Personal keys** are exactly `alias`, `interaction_level`, `tone`, `language`. Write them only to the global user file, never to `gabo.yaml` (there they are ignored with a warning).
+- **Personal keys** are exactly `alias`, `interaction_level`, `tone`, `language`, `reading.languages`, `reading.place`. Write them only to the global user file, never to `gabo.yaml` (there they are ignored with a warning).
 - **Team keys** are every other key (`version`, `mode`, `repo`, `slots`, `runtimes`, `plan_change`, `review`, `worktree`, `developers`, and the rest of the project schema). Write them only to `gabo.yaml`, never to the global user file, even though that file would accept them as a fallback; the one exception is the per-engine role models below.
 - The allowed keys, types and enums come from the JSON Schemas (`gabo.user.schema.json`, `gabo.project.schema.json`, draft 2020-12, `additionalProperties: false`), published at the URL on each file's first line and embedded in the CLI that `gabo check` runs.
 

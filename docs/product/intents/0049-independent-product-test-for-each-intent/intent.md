@@ -5,7 +5,7 @@
 | intent id | 0049-independent-product-test-for-each-intent |
 | status | Specified (spec accepted by the owner 2026-12-31) |
 | owner | gabo-pm |
-| product card | not opened yet |
+| product card | [#1454 Test reviewer](https://github.com/testeos-z/gabo-ai/issues/1454) (as intent 0048; taken by the assistant when the owner ordered the wave, 2026-12-31, and told to him) |
 | date | 2026-12-31 |
 
 ## Problem
@@ -115,7 +115,7 @@ Not verified: which credentials an agent inherits on each engine, and how often 
 | 3 | Which limit of repetitions and spend applies? | carried to spec (section 6, question 3) |
 | 4 | Do the coder's tests count as the independent test? | answered by the owner 2026-12-31 (L5): they are valid for the change (level 1); they neither count nor compete at the level of the intent |
 | 5 | How far does the approval of the third agent reach? | carried to spec (section 6, question 5) |
-| 6 | Which product card holds this change? | open: the owner names the card |
+| 6 | Which product card holds this change? | answered: #1454 Test reviewer |
 | 7 | One name for the proof document: `tests.md` (0048) or `proof.md` (L7)? | carried to spec (section 6, question 8) |
 | 8 | Does the title need wider wording, now that it also covers repeated checks and reading? | open: the owner decides; the folder keeps its name |
 
@@ -123,7 +123,7 @@ Not verified: which credentials an agent inherits on each engine, and how often 
 
 | kind | reference |
 |---|---|
-| product card | not opened yet |
+| product card | [#1454](https://github.com/testeos-z/gabo-ai/issues/1454) |
 | PRD | [PRD](../../PRD.md) |
 | spec | [spec](spec.md) (accepted by the owner 2026-12-31) |
 | proof | [proof](proof.md) (approved by the owner 2026-12-31) |

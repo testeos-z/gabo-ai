@@ -111,6 +111,9 @@ var baseKeyClasses = []KeyClassEntry{
 	{"conventions", ClassPersonal},
 	// Intent 0037 D2: the person's answer to the star question, in the user layer.
 	{"discoverability.star", ClassPersonal},
+	// Intent 0049 S16: the reading languages and place, asked once and kept in the user file.
+	{"reading.languages", ClassPersonal},
+	{"reading.place", ClassPersonal},
 }
 
 // ClassOf returns the class of a dotted key path, and false when the table

@@ -80,6 +80,12 @@ shopt -s nullglob
 here="$(cd "$(dirname "$0")" && pwd -P)"
 set_script="$here/eval-set.sh"
 
+# `case` runs one skill case of evals/skills/ (intent 0049 S9, plan T4); see eval-case.sh.
+if [[ "${1:-}" == case ]]; then
+  shift
+  exec bash "$here/eval-case.sh" "$@"
+fi
+
 usage() {
   echo "usage: eval-run.sh run <evals-dir> --head <ref> --config <gabo.yaml> [--repo <dir>] [--config-path <path>]... [--pr <n>] [--engine <claude|codex|opencode|pi|all>[,...]]..." >&2
   exit 2
@@ -253,6 +259,14 @@ fi
 run_id="eval-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
 
 scratches=()
+# The login copy of the run in progress: an EXIT, INT or TERM removes it (never an empty path).
+current_home=""
+cleanup_home() {
+  [[ -z "$current_home" ]] || { chmod -R u+w "$current_home" 2>/dev/null; rm -rf "$current_home"; }
+}
+trap cleanup_home EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 run_verdict=""
 passing_tasks=0
 failures_rec=""
@@ -481,6 +495,7 @@ run_one() {
     if [[ -n "$cap_turns" && "$engine" != claude ]]; then
       printf 'Turn limit for this run: %s turns. Stop and report at this limit.\n' "$cap_turns" >>"$scratch/prompt.txt"
     fi
+    current_home="$scratch/home"
     prepare_home "$engine" "$scratch/home"
     engine_run "$engine" "$tree" "$scratch/prompt.txt" "$scratch/engine.log" "$scratch/gh-config" || ecode=$?
     if [[ -n "$cap_turns" && "$engine" == claude ]] && grep -Eq '^Error: Reached max turns' "$scratch/engine.log"; then
@@ -491,7 +506,7 @@ run_one() {
         rc=0
         # The check step runs as CI does (intent 0041, issue #1283): the reviewer link is
         # user-level, and gabo check skips it only when CI is set. CI is set for this subshell only.
-        (cd "$tree" && isolate_vars "$scratch/home" && export CI=1 && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
+        (cd "$tree" && unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK && export GH_CONFIG_DIR="$scratch/gh-config" && isolate_vars "$scratch/home" && export CI=1 && run_bounded bash -c "$c") >>"$scratch/checks.log" 2>&1 || rc=$?
         if ((rc == 0)); then
           detail+="    check: $(one_line "$c"): pass (exit 0)"$'\n'
         else
@@ -510,6 +525,7 @@ run_one() {
 
   chmod -R u+w "$scratch/home" 2>/dev/null
   rm -rf "$scratch/home"
+  current_home=""
   if ((turn_cut)); then
     run_verdict=cut
     run_why="cap eval.cap.turns_per_task_run"

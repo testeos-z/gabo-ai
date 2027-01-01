@@ -58,7 +58,8 @@ func TestPersonalKeysResolveGlobalFirst(t *testing.T) {
 	if len(res.Warnings) != 6 {
 		t.Fatalf("warnings = %q, want one per ignored personal key", res.Warnings)
 	}
-	for i, key := range PersonalKeys {
+	// The project file sets these six personal keys; the reading keys are not in it.
+	for i, key := range []string{"alias", "interaction_level", "tone", "language", "conventions", "discoverability.star"} {
 		if w := res.Warnings[i]; !strings.Contains(w, key) || !strings.Contains(w, "/src/p/gabo.yaml") {
 			t.Errorf("warning %d = %q, want it to name %s and the project file", i, w, key)
 		}

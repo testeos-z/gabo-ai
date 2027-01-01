@@ -222,7 +222,7 @@ func TestKeyClassTableIsMirroredInSchemas(t *testing.T) {
 // PersonalKeys is derived from the table, in table order.
 func TestPersonalKeysComeFromTheTable(t *testing.T) {
 	t.Parallel()
-	want := []string{"alias", "interaction_level", "tone", "language", "conventions", "discoverability.star"}
+	want := []string{"alias", "interaction_level", "tone", "language", "conventions", "discoverability.star", "reading.languages", "reading.place"}
 	if !slices.Equal(PersonalKeys, want) {
 		t.Errorf("PersonalKeys = %v, want %v", PersonalKeys, want)
 	}

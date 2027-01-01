@@ -1079,4 +1079,77 @@ SCENARIO_PR_BODY='worker profile: design' scenario f3plain REVIEWER_GABO_BIN="$r
 check "S14: a worker profile adds no plan section without review.profiles" no_plan_section f3plain
 expect_eq "- gabo-review-rubric" "$(prompt_rubrics f3plain)" "S14: a project without review.profiles keeps its rubrics"
 
+
+echo "## T8 (intent 0049 S14): the reviewer keeps a record of each check that ran"
+record_calls() { grep '^gabo-call reviewer record ' "$work/$1/calls.log"; }
+origin f8rec O_PR=docsproduct
+mkdir -p "$work/f8rec"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8rec/plan.json"
+v8="$(scenario f8rec)"
+expect_match 'verdict=clean merge=' "$v8" "S14: the review gets its verdict with the records"
+expect_eq 3 "$(record_calls f8rec | wc -l)" "S14: one record for each check that ran"
+expect_eq 3 "$(record_calls f8rec | grep -c -- "--commit $MERGE_SHA ")" "S14: each record names the merge commit"
+expect_eq 3 "$(record_calls f8rec | grep -c -- '--kind command --entry go -C apps/cli ')" "S14: each record names its kind and entry"
+check "S14: the record of vet names its entry" bash -c "grep '^gabo-call reviewer record ' '$work/f8rec/calls.log' | grep -qF -- '--entry go -C apps/cli vet ./...'"
+expect_eq 3 "$(record_calls f8rec | grep -cE -- '--exit 0 --seconds [0-9]+ --output ')" "S14: each record names its exit, seconds and output"
+
+# A gabo that refuses the record (an older gabo, or a failed write) changes neither the verdict nor the comment.
+v8r="$(scenario f8refuse FAIL_RECORD=1)"
+expect_eq "$v8" "$v8r" "S14: a refused record leaves the verdict line as it is"
+# The time column of a check (whole seconds) differs from run to run; the rest of the comment must not.
+comment_without_times() { sed -E 's/ [0-9]+s \|/ Ns |/g' "$work/$1/posted_7.md"; }
+same_comment_without_times() { diff -q <(comment_without_times "$1") <(comment_without_times "$2") >/dev/null; }
+check "S14: a refused record leaves the posted comment as it is" same_comment_without_times f8rec f8refuse
+expect_eq 3 "$(record_calls f8refuse | wc -l)" "S14: the refused record is still attempted once per check"
+
+# The real gabo writes the record in the state folder of the reviewer, as reviewer.
+origin f8real O_PR=docsproduct
+v8real="$(scenario f8real REVIEWER_GABO_BIN="$real_gabo")"
+expect_match 'verdict=clean merge=' "$v8real" "S14: the real gabo keeps the review verdict"
+check "S14: the real gabo writes the record with the merge commit" grep -qF "\"commit\": \"$MERGE_SHA\"" "$fake_home/.local/state/gabo/checks.json"
+check "S14: the record of the real gabo names the reviewer as its author" grep -qF '"by": "reviewer"' "$fake_home/.local/state/gabo/checks.json"
+
+
+# An upgrade PR runs its checks with GABO_UPGRADE_PR=1 (gabo check only validates there): none is recorded.
+origin f8upgrade O_STAMP=0.4.0 O_PR=upgrade O_HEAD_STAMP=9.9.9 O_AUTO_MERGE=true O_CHECKS='go -C apps/cli test ./...
+gabo check'
+scenario f8upgrade GABO_VERSION=0.4.1 >/dev/null
+check "S14: an upgrade PR keeps no record of its checks" bash -c "! grep -q '^gabo-call reviewer record ' '$work/f8upgrade/calls.log'"
+
+# review.check_env: a listed name reaches the record by name, never with its value.
+origin f8env O_PR=docsproduct O_CHECK_ENV='TEST_DB_URL'
+mkdir -p "$work/f8env"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}], skipped: []}' >"$work/f8env/plan.json"
+scenario f8env TEST_DB_URL=listed-value >/dev/null
+check "S14: a listed check_env name is passed to the record by name" bash -c "grep '^gabo-call reviewer record ' '$work/f8env/calls.log' | grep -qF -- '--env TEST_DB_URL'"
+check "S14: the value of a listed name is not in any record call" bash -c "! grep '^gabo-call reviewer record ' '$work/f8env/calls.log' | grep -q listed-value"
+
+# A passing result of the coder is a record the reviewer never reads: the whole plan still runs.
+origin f8coder O_PR=docsproduct
+mkdir -p "$work/f8coder" "$work/f8coder-state/gabo"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8coder/plan.json"
+f8tree="$(git -C "$ORIGIN" rev-parse "$MERGE_SHA^{tree}")"
+jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg tree "$f8tree" --arg commit "$MERGE_SHA" --arg machine "$(hostname)" '{schema: 1, records: [{tree: $tree, command: "go -C apps/cli build ./...", machine: $machine, gabo_version: "0.4.0", commit: $commit, by: "coder", exit: 0, output: "ok", seconds: 1, at: $at}]}' >"$work/f8coder-state/gabo/checks.json"
+v8coder="$(scenario f8coder XDG_STATE_HOME="$work/f8coder-state")"
+expect_match 'verdict=clean merge=' "$v8coder" "S14: a passing result of the coder gets its verdict"
+expect_eq 3 "$(grep -c '^go-argc=' "$work/f8coder/calls.log")" "S14: a passing result of the coder still runs the whole plan"
+
+# The checks share the merge worktree: a check that leaves it changed keeps no record, nor the next one.
+origin f8dirty O_PR=docsproduct
+mkdir -p "$work/f8dirty"
+jq -n '{version: 1, full: true, full_reason: "no review.profiles", profiles: [], rubrics: ["gabo-review-rubric"], checks: [{command: "go -C apps/cli build ./..."}, {command: "go -C apps/cli vet ./..."}, {command: "go -C apps/cli test ./..."}], skipped: []}' >"$work/f8dirty/plan.json"
+scenario f8dirty DIRTY_CHECK='go -C apps/cli vet' >/dev/null
+expect_eq 1 "$(record_calls f8dirty | wc -l)" "S14: only the check that left the merge worktree as it found it is recorded"
+check "S14: the check that changed the worktree is not recorded" bash -c "! grep '^gabo-call reviewer record ' '$work/f8dirty/calls.log' | grep -qF -- '--entry go -C apps/cli vet'"
+check "S14: the check after a changed worktree is not recorded" bash -c "! grep '^gabo-call reviewer record ' '$work/f8dirty/calls.log' | grep -qF -- '--entry go -C apps/cli test'"
+
+
+# A script check records its kind, entry and the content of the base copy that ran.
+origin f8script O_PR=docsproduct O_CHECK_SCRIPT=1
+mkdir -p "$work/f8script"
+jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: ["docs"], checks: [{script: "check-links --strict"}], skipped: []}' >"$work/f8script/plan.json"
+scenario f8script >/dev/null
+check "S14: a script check record names its kind and entry" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qF -- '--kind script --entry check-links --strict '"
+check "S14: a script check record names the base copy that ran" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qE -- ' --script [^ ]+'"
+
 finish

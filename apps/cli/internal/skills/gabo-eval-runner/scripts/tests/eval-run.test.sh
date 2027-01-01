@@ -1804,6 +1804,258 @@ else
   sed 's/^/      | /' <<<"$out"
 fi
 
+
+# T4 (intent 0049 S2, S9, S11; plan T4): eval-run.sh case runs one skill case in a
+# scratch copy of its fixture project. The answer file is never copied there, a case
+# with no acceptance record, no fixture or no check is refused before any engine starts.
+cr="$work/case-repo"
+mkdir -p "$cr/evals/fixtures/t4/one/src" "$cr/evals/skills/gabo-eval-runner" "$cr/evals/fixtures/t4/linked"
+printf 'a\n' >"$cr/evals/fixtures/t4/one/src/app.txt"
+printf 'ANSWER-SECRET-T4\n' >"$cr/evals/fixtures/t4/one/answer.txt"
+ln -s "$cr/evals/fixtures/t4/one/answer.txt" "$cr/evals/fixtures/t4/linked/answer-link.txt"
+t4_base='{"id":"skill-t4-001","skill":"gabo-eval-runner","task_input":"Do the task in this project.","fixture":"evals/fixtures/t4/one","answer":"evals/fixtures/t4/one/answer.txt","outcome_checks":["grep -qx done out.txt","test ! -e answer.txt","! grep -rq ANSWER-SECRET-T4 ."],"acceptance":{"accepted_by":"owner","accepted_on":"2026-12-31"}}'
+t4_case() { # t4_case <name> <jq filter>: a case file from the base case with the filter applied
+  local f="$cr/evals/skills/gabo-eval-runner/$1.json"
+  jq "$2" <<<"$t4_base" >"$f"
+  printf '%s\n' "$f"
+}
+t4_run() { # t4_run <name> <case file>: the case command with the fake engine and the gh shim first on PATH
+  local name="$1" f="$2"
+  FAKE_COUNT="$work/$name.count" FAKE_RUNS="$work/$name.runs" FAKE_FAIL_RUN="${T4_FAIL:-0}" FAKE_CAP_RUN="${T4_CAP:-0}" FAKE_OUTCOME=none \
+    GH_ENTERPRISE_TOKEN=ghe-secret GITHUB_ENTERPRISE_TOKEN=ghe-secret SSH_AUTH_SOCK=/tmp/agent.sock \
+    GH_TOKEN=gh-secret GITHUB_TOKEN=gh-secret \
+    GABO_EVAL_ENGINE_CMD="$fake" PATH="$work/shim:$PATH" \
+    bash "$script" case "$f" --repo "$cr" --config "${T4_CFG:-$cfg_coder}" 2>&1
+}
+
+ok_case="$(t4_case t4-pass '.')"
+out="$(t4_run t4-pass "$ok_case")"
+code=$?
+has "T4 case: each outcome check prints one line with its result" "$code" 0 "check: grep -qx done out.txt: pass (exit 0)" "$out"
+has "T4 case: the verdict line names the case and the engine" "$code" 0 "case skill-t4-001 on claude: pass" "$out"
+has "T4 case: the scratch path is printed so the output is kept" "$code" 0 "scratch: " "$out"
+if [[ "$(cat "$work/t4-pass.count" 2>/dev/null)" == 1 ]] && grep -Fq "token=unset/unset" "$work/t4-pass.runs" && grep -Fq "ssh=unset" "$work/t4-pass.runs"; then
+  ok "T4 case: the engine runs once and sees no GitHub token or SSH agent"
+else
+  bad "T4 case: the engine runs once and sees no GitHub token or SSH agent"
+  sed 's/^/      | /' "$work/t4-pass.runs" 2>/dev/null
+fi
+t4_scratch="$(sed -n 's/^scratch: //p' <<<"$out")"
+if [[ -n "$t4_scratch" && -z "$(find "$t4_scratch" \( -name answer.txt -o -name ".claude.json" \) 2>/dev/null)" ]]; then
+  ok "T4 case: the answer file is not in the scratch project and no login file is kept there"
+else
+  bad "T4 case: the answer file is not in the scratch project and no login file is kept there"
+fi
+
+out="$(T4_FAIL=1 t4_run t4-fail "$ok_case")"
+code=$?
+has "T4 case: a failing check prints fail with its exit code and the case fails" "$code" 1 "case skill-t4-001 on claude: fail: check grep -qx done out.txt failed (exit 1)" "$out"
+has "T4 case: the failing check line keeps its exit code" "$code" 1 "check: grep -qx done out.txt: fail (exit 1)" "$out"
+
+for spec in \
+  "t4-noacc|del(.acceptance)|no acceptance record" \
+  "t4-nullacc|.acceptance=null|no acceptance record" \
+  "t4-nofix|del(.fixture)|missing fixture" \
+  "t4-nofixdir|.fixture=\"evals/fixtures/t4/none\"|fixture evals/fixtures/t4/none is not a directory" \
+  "t4-nochk|.outcome_checks=[]|missing outcome_checks" \
+  "t4-blankchk|.outcome_checks=[\" \"]|missing outcome_checks" \
+  "t4-link|.fixture=\"evals/fixtures/t4/linked\"|fixture holds a symbolic link" \
+  "t4-noans|.answer=\"evals/answers/none.txt\"|answer file missing" \
+  "t4-blankacc|.acceptance.accepted_by=\"\"|no acceptance record" \
+  "t4-secret|.task_input=\"token sk-abcdefghijklmnopqrstuvwx\"|token or key pattern"; do
+  IFS='|' read -r name filter reason <<<"$spec"
+  f="$(t4_case "$name" "$filter")"
+  out="$(t4_run "$name" "$f")"
+  code=$?
+  if [[ "$code" == 1 ]] && grep -Fq "refused $f: $reason" <<<"$out" && [[ ! -e "$work/$name.count" ]]; then
+    ok "T4 case refused before any engine starts: $reason"
+  else
+    bad "T4 case refused before any engine starts: $reason (exit $code)"
+    sed 's/^/      | /' <<<"$out"
+  fi
+done
+
+# T44 (intent 0049 S11): eval-run.sh case gives the engine and the outcome checks no
+# DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS, so no case opens a window.
+t44_case="$cr/evals/skills/gabo-eval-runner/t44-display.json"
+jq '.outcome_checks=["test -z \"$(env | grep -E \"^(DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS)=\")\""]' <<<"$t4_base" >"$t44_case"
+t44_engine="$work/t44-engine.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'printf "display=%s wayland=%s bus=%s\n" "${DISPLAY-unset}" "${WAYLAND_DISPLAY-unset}" "${DBUS_SESSION_BUS_ADDRESS-unset}" >"$T44_LOG"' >"$t44_engine"
+t44_out="$(DISPLAY=:44 WAYLAND_DISPLAY=wayland-44 DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/t44 T44_LOG="$work/t44-engine.log" \
+  GABO_EVAL_ENGINE_CMD="bash $t44_engine" PATH="$work/shim:$PATH" \
+  bash "$script" case "$t44_case" --repo "$cr" --config "${T4_CFG:-$cfg_coder}" 2>&1)"
+t44_code=$?
+if [[ "$t44_code" == 0 ]] && grep -Fxq "display=unset wayland=unset bus=unset" "$work/t44-engine.log" 2>/dev/null; then
+  ok "T44 case: the engine runs with no DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS"
+else
+  bad "T44 case: the engine runs with no DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS (exit $t44_code)"
+  sed 's/^/      | /' <<<"$t44_out"
+fi
+if [[ "$t44_code" == 0 ]] && grep -Fq "check: test -z" <<<"$t44_out" && grep -Fq ": pass (exit 0)" <<<"$t44_out"; then
+  ok "T44 case: the outcome checks run with no display variable"
+else
+  bad "T44 case: the outcome checks run with no display variable (exit $t44_code)"
+  sed 's/^/      | /' <<<"$t44_out"
+fi
+
+# A turn cap of eval.cap.turns_per_task_run that the engine reaches (claude prints its
+# max-turns line) reads not run: cap, the checks are not run, and the exit is 3, never fail.
+out="$(T4_CFG="$cfg_turn_cap" T4_CAP=1 t4_run t4-cut "$ok_case")"
+code=$?
+has "T4 case: a turn cap the engine reaches reads not run, never fail" "$code" 3 "case skill-t4-001 on claude: not run: cap eval.cap.turns_per_task_run" "$out"
+has "T4 case: the checks of a cut case are not run" "$code" 3 "check: grep -qx done out.txt: not run (cap eval.cap.turns_per_task_run)" "$out"
+has "T4 case: a fake engine command is named in the verdict line" 0 0 "fake engine command GABO_EVAL_ENGINE_CMD" "$(t4_run t4-label "$ok_case")"
+
+# The login files the engine gets are copied from HOME and removed with the checks: none is kept in scratch.
+mkdir -p "$work/t4-home"
+printf '{}\n' >"$work/t4-home/.claude.json"
+out="$(export HOME="$work/t4-home"; t4_run t4-login "$ok_case")"
+code=$?
+t4_scratch="$(sed -n 's/^scratch: //p' <<<"$out")"
+if [[ "$code" == 0 && -n "$t4_scratch" && -z "$(find "$t4_scratch" -name ".claude.json" 2>/dev/null)" ]]; then
+  ok "T4 case: the owner's login copy is removed from scratch with the checks"
+else
+  bad "T4 case: the owner's login copy is removed from scratch with the checks (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
+out="$(export GABO_EVAL_GABO="gabo --version"; t4_run t4-gabo "$ok_case")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "refused GABO_EVAL_GABO: 'gabo --version'" <<<"$out" && [[ ! -e "$work/t4-gabo.count" ]]; then
+  ok "T4 case: a GABO_EVAL_GABO that is not one executable refuses the case before any engine starts"
+else
+  bad "T4 case: a GABO_EVAL_GABO that is not one executable refuses the case before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
+out="$(bash "$script" case "$ok_case" --repo "$cr" --config "$cfg_coder" --bogus 2>&1)"
+code=$?
+has "T4 case: bad usage exits 2" "$code" 2 "usage: eval-run.sh case" "$out"
+
+
+# Review round 3 (T4): the outcome checks get the engine's environment (no GitHub token, no SSH agent,
+# GH_CONFIG_DIR at the scratch folder); a failing mktemp refuses at once; an interrupt removes the login copies.
+mkdir -p "$cr/evals/fixtures/t4/env"
+printf '%s\n' 'printf "GH_TOKEN=[%s] GITHUB_TOKEN=[%s] GH_ENTERPRISE_TOKEN=[%s] GITHUB_ENTERPRISE_TOKEN=[%s] SSH_AUTH_SOCK=[%s]\n" "$GH_TOKEN" "$GITHUB_TOKEN" "$GH_ENTERPRISE_TOKEN" "$GITHUB_ENTERPRISE_TOKEN" "$SSH_AUTH_SOCK"' 'printf "GH_CONFIG_DIR=[%s]\n" "$GH_CONFIG_DIR"' >"$cr/evals/fixtures/t4/env/envcheck.sh"
+ec_case="$(t4_case t4-envchk '.fixture="evals/fixtures/t4/env" | .outcome_checks=["bash envcheck.sh"] | del(.answer)')"
+out="$(t4_run t4-envchk "$ec_case")"
+code=$?
+ecl="$(sed -n 's/^checks log: //p' <<<"$out")"
+if [[ "$code" == 0 && -n "$ecl" ]] && grep -Fq 'GH_TOKEN=[] GITHUB_TOKEN=[] GH_ENTERPRISE_TOKEN=[] GITHUB_ENTERPRISE_TOKEN=[] SSH_AUTH_SOCK=[]' "$ecl" && grep -Eq 'GH_CONFIG_DIR=\[[^]]*/gh-config\]' "$ecl"; then
+  ok "T4 case: the outcome checks see no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder"
+else
+  bad "T4 case: the outcome checks see no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder (exit $code)"
+  sed 's/^/      | /' "$ecl" 2>/dev/null
+fi
+
+out="$(export TMPDIR=/nonexistent-t4-dir/x; t4_run t4-tmp "$ok_case")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "scratch directory could not be made" <<<"$out" && [[ ! -e "$work/t4-tmp.count" ]]; then
+  ok "T4 case: an invalid TMPDIR refuses at once, before any engine starts"
+else
+  bad "T4 case: an invalid TMPDIR refuses at once, before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
+t4_int_home="$work/t4-int-home"
+mkdir -p "$t4_int_home"
+printf '{}\n' >"$t4_int_home/.claude.json"
+rm -f "$work/t4-int.started"
+env HOME="$t4_int_home" GABO_EVAL_ENGINE_CMD="touch $work/t4-int.started; sleep 3" PATH="$work/shim:$PATH" \
+  bash "$script" case "$ok_case" --repo "$cr" --config "$cfg_coder" >"$work/t4-int.out" 2>&1 &
+t4_int_pid=$!
+for _ in $(seq 100); do [[ -e "$work/t4-int.started" ]] && break; sleep 0.1; done
+kill -TERM "$t4_int_pid" 2>/dev/null
+wait "$t4_int_pid" 2>/dev/null
+if [[ -e "$work/t4-int.started" && -z "$(find "$work/tmp" -name .claude.json 2>/dev/null)" ]]; then
+  ok "T4 case: an interrupt removes the engine's login copies from scratch"
+else
+  bad "T4 case: an interrupt removes the engine's login copies from scratch"
+  find "$work/tmp" -name .claude.json 2>/dev/null | sed 's/^/      | /'
+fi
+
+# --- T42 (intent 0049 S9, S11; issue #1662) ---------------------------------
+# case takes --engine as run does: a session config names no engine, so --engine is
+# needed; an unknown engine is refused before any engine starts; --engine is not
+# refused by a config that names a real engine.
+cfg_session="$work/session.yaml"
+printf 'runtimes:\n  coder: session\neval:\n  min_tasks: 1\n' >"$cfg_session"
+t42_case() { # t42_case <name> <config> [engine args...]: the case command with the fake engine
+  local name="$1" cfg="$2"
+  shift 2
+  FAKE_COUNT="$work/$name.count" FAKE_RUNS="$work/$name.runs" FAKE_FAIL_RUN=0 FAKE_CAP_RUN=0 FAKE_OUTCOME=none \
+    GH_TOKEN=gh-secret GITHUB_TOKEN=gh-secret SSH_AUTH_SOCK=/tmp/agent.sock \
+    GABO_EVAL_ENGINE_CMD="$fake" PATH="$work/shim:$PATH" \
+    bash "$script" case "$ok_case" --repo "$cr" --config "$cfg" "$@" 2>&1
+}
+out="$(t42_case t42-sess-claude "$cfg_session" --engine claude)"
+code=$?
+has "T42 case: a session config runs the case with --engine claude" "$code" 0 "case skill-t4-001 on claude: pass" "$out"
+out="$(t42_case t42-sess-none "$cfg_session")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq -- "--engine" <<<"$out" && [[ ! -e "$work/t42-sess-none.count" ]]; then
+  ok "T42 case: a session config without --engine is refused before any engine starts, naming --engine"
+else
+  bad "T42 case: a session config without --engine is refused before any engine starts, naming --engine (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+out="$(t42_case t42-sess-bad "$cfg_session" --engine gemini)"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "refused --engine: gemini" <<<"$out" && [[ ! -e "$work/t42-sess-bad.count" ]]; then
+  ok "T42 case: an unknown --engine is refused before any engine starts"
+else
+  bad "T42 case: an unknown --engine is refused before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+out="$(t42_case t42-cod "$cfg_coder" --engine codex)"
+code=$?
+has "T42 case: --engine codex runs the case on codex whatever runtimes.coder says" "$code" 0 "case skill-t4-001 on codex: pass" "$out"
+
+# run: an outcome check sees no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder.
+e="$work/t42-env/evals"
+mkdir -p "$e"
+task "$start" | jq --arg c "env | grep -E '^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|SSH_AUTH_SOCK|GH_CONFIG_DIR)=' >envcheck.txt; true" \
+  '.outcome_checks = [$c]' >"$e/eval-001.json"
+out="$(run_eval t42-env "$e" "$cfg_coder")"
+code=$?
+t42_scr="$(sed -n 's/.*(scratch \([^;)]*\).*/\1/p' <<<"$out" | head -1)"
+t42_env="$t42_scr/tree/envcheck.txt"
+if [[ "$code" == 0 ]] && [[ -f "$t42_env" ]] && ! grep -Eq '^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|SSH_AUTH_SOCK)=' "$t42_env" && grep -Eq '^GH_CONFIG_DIR=.*/gh-config$' "$t42_env"; then
+  ok "T42 run: an outcome check sees no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder"
+else
+  bad "T42 run: an outcome check sees no GitHub token or SSH agent, and GH_CONFIG_DIR is the scratch folder (exit $code)"
+  sed 's/^/      | /' "$t42_env" 2>/dev/null
+  sed 's/^/      | /' <<<"$out"
+fi
+
+# run: an invalid TMPDIR refuses the run before any engine starts.
+out="$(export TMPDIR=/nonexistent-t42-dir/x; run_eval t42-tmp "$e" "$cfg_coder")"
+code=$?
+if [[ "$code" == 1 ]] && grep -Fq "scratch directory could not be made" <<<"$out" && [[ ! -e "$work/t42-tmp.count" ]]; then
+  ok "T42 run: an invalid TMPDIR refuses the run before any engine starts"
+else
+  bad "T42 run: an invalid TMPDIR refuses the run before any engine starts (exit $code)"
+  sed 's/^/      | /' <<<"$out"
+fi
+
+# run: an interrupt removes the engine's login copies from scratch.
+t42_int_home="$work/t42-int-home"
+mkdir -p "$t42_int_home"
+printf '{}\n' >"$t42_int_home/.claude.json"
+rm -f "$work/t42-int.started"
+env HOME="$t42_int_home" GABO_EVAL_ENGINE_CMD="touch $work/t42-int.started; sleep 3" PATH="$work/shim:$PATH" \
+  bash "$script" run "$e" --repo "$repo" --head "$head" --config "$cfg_coder" >"$work/t42-int.out" 2>&1 &
+t42_int_pid=$!
+for _ in $(seq 100); do [[ -e "$work/t42-int.started" ]] && break; sleep 0.1; done
+kill -TERM "$t42_int_pid" 2>/dev/null
+wait "$t42_int_pid" 2>/dev/null
+if [[ -e "$work/t42-int.started" && -z "$(find "$work/tmp" -path '*gabo-eval-run.*' -name .claude.json 2>/dev/null)" ]]; then
+  ok "T42 run: an interrupt removes the engine's login copies from scratch"
+else
+  bad "T42 run: an interrupt removes the engine's login copies from scratch"
+  find "$work/tmp" -path '*gabo-eval-run.*' -name .claude.json 2>/dev/null | sed 's/^/      | /'
+fi
+
 # A failed mktemp once left the scratch path empty, so the clean-up ran chmod -R and rm -rf on
 # /home. The two commands are fakes here: they only write down what they were asked to do.
 e="$work/noscratch/evals"
