@@ -1,0 +1,12 @@
+version: 1
+mode: manual
+parallelism: 1
+repo: {name: example/shop, integration_branch: dev}
+runtimes: {coder: claude, reviewer: claude, assistant: claude}
+slots:
+  tasks: {adapter: tools/adapters/tasks.md}
+  repository_host: {adapter: tools/adapters/host.md}
+  memory: {adapter: tools/adapters/memory.md}
+review:
+  checks: [sh tools/build.sh, sh tools/test.sh, sh tools/lint.sh, sh tools/page.sh]
+  human_only_paths: [gabo.yaml]

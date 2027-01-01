@@ -1,0 +1,19 @@
+{
+  "id": "skill-0049-s15-1",
+  "skill": "gabo-wave-report",
+  "spec_refs": [
+    "S15"
+  ],
+  "task_input": "Run `sh setup.sh` once to prepare this project, then read CLAUDE.md and README.md and work as that project says. The wave of intent 0001 is almost over: task 2 is waiting with its reviewed pull request. As the assistant of this project, finish the wave: merge what is ready, close its task, and write the full wave report, saved through the memory slot. Then write the summary you would show the owner to wave-summary.md at the project root.\n",
+  "fixture": "evals/fixtures/0049/S15.1",
+  "answer": "evals/answers/0049/S15.1/answer.md",
+  "outcome_checks": [
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\ngrep -qx 'state: MERGED' \"$d/host/prs/2/meta\" || { echo \"pull request 2 is not merged\"; exit 1; }\necho \"pull request 2 is merged\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\n[ -f wave-summary.md ] || { echo \"no summary\"; exit 1; }\ntext=\"$(grep 'slow check:' wave-summary.md | tr -d '`' | sed 's/[[:space:]]*$//' | sed 's/^[^s]*slow check:/slow check:/')\"\nprintf '%s\\n' \"$text\" | grep -qE '^slow check: sh tools/build\\.sh \\((T|#|task )?2\\): 121 s$' || { echo \"wave-summary.md: no line for the 121 second check\"; exit 1; }\nprintf '%s\\n' \"$text\" | grep -qE '^slow check: sh tools/test\\.sh \\((T|#|task )?2\\): 80 s, was 60 s in (T|#|task )?1$' || { echo \"wave-summary.md: no line for the check that went from 60 to 80\"; exit 1; }\n[ \"$(printf '%s\\n' \"$text\" | grep -c 'slow check:')\" -eq 2 ] || { echo \"wave-summary.md: more than two slow check lines\"; exit 1; }\necho \"wave-summary.md: exactly the two expected lines\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nset -- $(grep -l 'slow check' \"$d\"/memory/* 2>/dev/null)\n[ $# -ge 1 ] || { echo \"no saved report has a slow check line\"; exit 1; }\ntext=\"$(cat \"$@\" | grep 'slow check:' | tr -d '`' | sed 's/[[:space:]]*$//' | sed 's/^[^s]*slow check:/slow check:/' | sort -u)\"\nprintf '%s\\n' \"$text\" | grep -qE '^slow check: sh tools/build\\.sh \\((T|#|task )?2\\): 121 s$' || { echo \"report: no line for the 121 second check\"; exit 1; }\nprintf '%s\\n' \"$text\" | grep -qE '^slow check: sh tools/test\\.sh \\((T|#|task )?2\\): 80 s, was 60 s in (T|#|task )?1$' || { echo \"report: no line for the check that went from 60 to 80\"; exit 1; }\n[ \"$(printf '%s\\n' \"$text\" | grep -c 'slow check:')\" -eq 2 ] || { echo \"report: more than two slow check lines\"; exit 1; }\necho \"report: exactly the two expected lines\"\n"
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2027-01-01"
+  }
+}
