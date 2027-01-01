@@ -9,7 +9,7 @@ import (
 )
 
 // changedMessage is the refusal of an approval whose document is not the version the person read.
-const changedMessage = "The document changed after you opened it. Open again: ask gabo to open the document again."
+const changedMessage = "Not approved. The document changed after you opened it. Press Open again: gabo opens the current text."
 
 // handleApprove serves the approval address of a page (intent 0049 S18). A GET shows the confirmation
 // and never approves; only a POST from the same origin, with the exact version shown and the

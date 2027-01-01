@@ -109,7 +109,7 @@ func NewPage(document, original string, translations []Translation, status Statu
 
 // ContentSecurityPolicy lets the page load nothing and run nothing; inline style is its own.
 // ContentSecurityPolicy is the policy of every page: it loads nothing and runs nothing.
-const ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'"
+const ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 const pageStyle = "body{font-family:system-ui,sans-serif;margin:0 auto;max-width:48rem;padding:1rem;color:#1a1a1a;background:#fff;line-height:1.5}" +
 	"nav ul{list-style:none;padding:0;display:flex;gap:.5rem;flex-wrap:wrap}" +

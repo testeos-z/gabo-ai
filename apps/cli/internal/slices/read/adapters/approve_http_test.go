@@ -65,7 +65,7 @@ func TestApprovePagePostWritesOnceAndCloses(t *testing.T) {
 	srv := serveForTest(t, page, t.TempDir(), nil)
 	form := url.Values{"version": {string(page.Version)}, "confirm": {"yes"}}
 	status, body := post(t, srv.URL()+"approve", form, map[string]string{"Origin": "http://" + srv.host, "Sec-Fetch-Site": "same-origin"})
-	if status != http.StatusOK || !strings.Contains(body, "Approved as Ana") || calls != 1 {
+	if status != http.StatusOK || !strings.Contains(body, "Accepted by Ana") || calls != 1 {
 		t.Fatalf("POST = %d, calls = %d, body:\n%s", status, calls, body)
 	}
 	select {

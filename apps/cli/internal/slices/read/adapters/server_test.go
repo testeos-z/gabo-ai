@@ -472,3 +472,11 @@ func TestServeSetsHTMLContentTypeWithCharset(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want text/html; charset=utf-8", got)
 	}
 }
+
+func TestServeRefusesToBeFramed(t *testing.T) {
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	_, h, _ := fetch(t, srv.URL(), "", nil)
+	if !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Errorf("no frame-ancestors 'none' in the policy: %q", h.Get("Content-Security-Policy"))
+	}
+}
