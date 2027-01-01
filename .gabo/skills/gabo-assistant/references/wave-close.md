@@ -8,3 +8,4 @@
    - `next`: start the next eligible intent as in Wave Start, only an unclaimed one (Intent Claims), without asking the owner; a comfort question still unanswered does not hold it.
    - `wait`: stop and report; the next wave starts when the owner asks.
    - With no eligible intent, wait in either case, and say which intents are waiting and why.
+6. Final run (intent 0048 S12, D7): when the intent has an `agent` close row, the wave waits for the `gabo-final-run` record before it pours the intent. The owner gets its summary: the `owner` rows as questions, each `proven` line as `proven in <NNNN>`, and the rows approved without the owner. The reviewer never merges that intent pull request on its own.
