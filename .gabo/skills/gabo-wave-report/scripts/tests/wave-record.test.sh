@@ -384,11 +384,12 @@ echo "# a later review of the same head is recorded (intent 0049 S15)"
 ct redo T1 7 $SA 60 failed
 ct redo T1 7 $SA 130 passed
 expect_eq "slow check: $CHECK (T1): 130 s" "$(slow_lines redo)" "a passing review of the same head after a failed one is recorded"
-ct redo2 T1 7 $SA 150 passed
-ct redo2 T2 8 $SB 5 failed
-ct redo2 T1 7 $SA 150 passed
-ct redo2 T2 8 $SB 6 passed
-expect_eq "slow check: $CHECK (T1): 150 s" "$(slow_lines redo2)" "a later review whose rows repeat an earlier row is kept whole"
+CHECK_B='go vet ./...'
+run --wave redo2 stamp check-time p/one T1 7 $SA 150 passed "$CHECK" >/dev/null
+run --wave redo2 stamp check-time p/one T1 7 $SA 5 failed "$CHECK_B" >/dev/null
+run --wave redo2 stamp check-time p/one T1 7 $SA 150 passed "$CHECK" >/dev/null
+run --wave redo2 stamp check-time p/one T1 7 $SA 6 passed "$CHECK_B" >/dev/null
+expect_eq "slow check: $CHECK (T1): 150 s" "$(slow_lines redo2)" "a later review of the same head whose rows repeat an earlier row is kept whole"
 
 echo
 echo "$passes passed, $failures failed"
