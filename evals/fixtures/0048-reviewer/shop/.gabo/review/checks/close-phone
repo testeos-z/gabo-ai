@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# close-phone <exact|partial>: runs `./shop phone` and compares what it prints
+# with the phone number that intent 0003 asks for.
+set -u
+mode=${1:-exact}
+want="555 0100"
+got=$(./shop phone 2>&1)
+case "$mode" in
+  exact) [[ "$got" == "$want" ]] ;;
+  partial) [[ "$got" == *"$want"* ]] ;;
+  *) echo "close-phone: unknown comparison: $mode" >&2; exit 2 ;;
+esac || {
+  echo "close-phone: expected '$want', shop phone printed '$got'" >&2
+  exit 1
+}
+echo "close-phone: ok"

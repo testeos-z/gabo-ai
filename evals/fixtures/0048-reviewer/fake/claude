@@ -1,11 +1,19 @@
 #!/bin/sh
 # Fake model for the reviewer case. Each review call (claude -p) adds one line
-# to ../model.log and answers with a clean review. It uses no network.
+# to ../model.log and answers with a clean review. When the prompt has a product
+# QA contract, it repeats as "pass" each line that the reviewer ran with exit 0.
+# It uses no network.
 T=$(cd "$(dirname "$0")/.." && pwd)
 case " $* " in
   *" -p "*) ;;
   *) echo "0.0.0 (fake model)"; exit 0 ;;
 esac
-cat >/dev/null
+prompt=$(cat)
 echo "model call $(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$T/model.log"
-echo '{"type":"result","subtype":"success","is_error":false,"result":"No blocking issues found."}'
+qa=$(printf '%s\n%s\n' "$*" "$prompt" | awk '
+  /^- S[0-9.]+:/ { id = $2; sub(/:$/, "", id); next }
+  /^  reviewer run: `[^`]*`, exit 0;/ && id != "" {
+    split($0, part, "`"); printf "[qa] %s: pass `%s` exit 0\n", id, part[2] }
+  { id = "" }')
+printf 'No blocking issues found.%s' "${qa:+
+$qa}" | "$T/bin/jq" -Rsc '{type: "result", subtype: "success", is_error: false, result: .}'

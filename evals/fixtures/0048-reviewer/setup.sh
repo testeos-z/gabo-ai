@@ -9,21 +9,31 @@ src=$(cd "$(dirname "$0")" && pwd)
 gabo=${GABO:-$(command -v gabo || true)}
 [[ -n "$gabo" && -x "$gabo" ]] || { echo "setup: no gabo binary; set GABO=<path>" >&2; exit 1; }
 gabo=$(cd "$(dirname "$gabo")" && pwd)/$(basename "$gabo")
-for tool in git jq flock setsid base64 sed; do
+for tool in git jq flock setsid base64 sed awk tar go; do
   command -v "$tool" >/dev/null || { echo "setup: $tool is not installed" >&2; exit 1; }
 done
+root=$(git -C "$src" rev-parse --show-toplevel) ||
+  { echo "setup: the case must be inside a checkout of gabo" >&2; exit 1; }
+go_bin=$(command -v go)
+modcache=$(go env GOMODCACHE)
 # The fake GitHub needs "git merge-tree --write-tree", new in git 2.38.
 v=$(git version | awk '{print $3}')
 IFS=. read -r major minor _ <<<"$v"
 ((major > 2 || (major == 2 && minor >= 38))) ||
   { echo "setup: git $v is too old; the reviewer case needs git 2.38 or newer" >&2; exit 1; }
 T=$(mktemp -d)
-mkdir -p "$T/home" "$T/bin" "$T/tmp" "$T/github/prs" "$T/github/comments" "$T/github/statuses" "$T/github/commit-pulls"
+mkdir -p "$T/home" "$T/bin" "$T/tmp" "$T/github/prs" "$T/github/issues" "$T/github/comments" "$T/github/statuses" "$T/github/commit-pulls"
 : >"$T/model.log"
 : >"$T/github/calls.log"
-cp "$src/fake/gh" "$src/fake/claude" "$T/bin/"
+: >"$T/bun.log"
+cp "$src/fake/gh" "$src/fake/claude" "$src/fake/bun" "$T/bin/"
 cp "$gabo" "$T/bin/gabo"
-chmod +x "$T/bin/gh" "$T/bin/claude" "$T/bin/gabo"
+# go builds from your module cache only, into the folder of the case.
+cat >"$T/bin/go" <<EOF
+#!/bin/sh
+exec env GOPROXY=$(printf '%q' "file://$modcache/cache/download") GOSUMDB=off GOTOOLCHAIN=local GOFLAGS=-modcacherw $(printf '%q' "$go_bin") "\$@"
+EOF
+chmod +x "$T/bin/gh" "$T/bin/claude" "$T/bin/gabo" "$T/bin/bun" "$T/bin/go"
 # jq and friends may live outside /usr/bin: link them after the fakes.
 for tool in git jq flock setsid; do ln -s "$(command -v "$tool")" "$T/bin/$tool"; done
 
@@ -41,7 +51,10 @@ T=$(cd "$(dirname "$0")" && pwd)
 [ -f "$T/github/prs/${1:-none}.json" ] || { echo "usage: review <pr>" >&2; exit 2; }
 sha=$("$T/run" gh pr view "$1" --json headRefOid --jq .headRefOid)
 base=$("$T/run" gh pr view "$1" --json baseRefName --jq .baseRefName)
-cd "$T/shop" && exec "$T/run" env REVIEWER_BASE_BRANCH="$base" gabo reviewer head "$1" "$sha"
+name=$(jq -r '.repo | ltrimstr("example/")' "$T/github/prs/$1.json")
+origin=$T/$name.git
+[ "$name" != shop ] || origin=$T/origin.git
+cd "$T/$name" && exec "$T/run" env REVIEWER_BASE_BRANCH="$base" REVIEWER_REMOTE_URL="$origin" gabo reviewer head "$1" "$sha"
 EOF
 cat >"$T/show" <<'EOF'
 #!/bin/sh
@@ -49,11 +62,13 @@ cat >"$T/show" <<'EOF'
 T=$(cd "$(dirname "$0")" && pwd)
 "$T/run" gh pr view "${1:?usage: show <pr>}" --json state --jq '"state: \(.state)  base: \(.baseRefName)  head: \(.headRefName) \(.headRefOid)"'
 sha=$("$T/run" gh pr view "$1" --json headRefOid --jq .headRefOid)
+repo=$(jq -r .repo "$T/github/prs/$1.json")
 echo "statuses:"
-"$T/run" gh api "repos/example/shop/commits/$sha/statuses" --jq '.[] | "  \(.context) \(.state): \(.description)"'
-"$T/run" gh api "repos/example/shop/issues/$1/comments" --jq '.[] | "--- comment \(.id)\n\(.body)"'
+"$T/run" gh api "repos/$repo/commits/$sha/statuses" --jq '.[] | "  \(.context) \(.state): \(.description)"'
+"$T/run" gh api "repos/$repo/issues/$1/comments" --jq '.[] | "--- comment \(.id)\n\(.body)"'
 echo "--- model.log: $(wc -l <"$T/model.log") line(s)"
 cat "$T/model.log"
+[ "$repo" != example/stall ] || { echo "--- bun.log"; cat "$T/bun.log"; }
 EOF
 chmod +x "$T/run" "$T/review" "$T/show"
 "$T/run" git config --global user.name demo
@@ -71,28 +86,60 @@ mkdir "$T/install"
 commit() {
   "$T/run" env GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z git commit -qm "$1"
 }
+# new_repo <name> <bare repository>: commits the files of $T/<name> and pushes dev.
+new_repo() {
+  cd "$T/$1"
+  "$T/run" git init -q
+  "$T/run" git add -A -f
+  commit "chore: the $1"
+  "$T/run" git init -q --bare "$2"
+  "$T/run" git remote add origin "$2"
+  "$T/run" git push -q origin dev
+}
 cp -R "$src/shop" "$T/shop"
-cd "$T/shop"
-chmod +x shop .gabo/review/checks/*
-"$T/run" git init -q
-"$T/run" git add -A
-commit "chore: the shop"
-"$T/run" git init -q --bare "$T/origin.git"
-"$T/run" git remote add origin "$T/origin.git"
-"$T/run" git push -q origin dev
+chmod +x "$T/shop/shop" "$T/shop"/.gabo/review/checks/*
+new_repo shop "$T/origin.git"
+cp -R "$src/stall" "$T/stall"
+new_repo stall "$T/stall.git"
+# A copy of the committed files of this checkout, with a short gabo.yaml: the
+# checks of this repository are too slow for the case and it needs another name.
+mkdir "$T/gabo"
+git -C "$root" archive HEAD | tar -x -C "$T/gabo"
+cat >"$T/gabo/gabo.yaml" <<'EOF'
+version: 1
+mode: manual
+parallelism: 1
+repo:
+  name: example/gabo
+  integration_branch: dev
+runtimes:
+  coder: claude
+  reviewer: claude
+  assistant: claude
+review:
+  checks: [git --version]
+  auto_merge: false
+EOF
+new_repo gabo "$T/gabo.git"
 
 for n in $(cd "$src/prs" && ls ./*.sh | sed 's|^\./||; s|\.sh$||' | sort -n); do
-  pr_task_commits=""
+  pr_repo=shop pr_task_commits="" pr_body="An invented change." pr_contract=""
   . "$src/prs/$n.sh"
+  cd "$T/$pr_repo"
   "$T/run" git switch -q -c "$pr_head" "$pr_base"
   change
   "$T/run" git add -A
   commit "$pr_title"
   "$T/run" git push -q origin "$pr_head"
   jq -n --argjson n "$n" --arg b "$pr_base" --arg h "$pr_head" --arg t "$pr_title" \
+    --arg r "example/$pr_repo" --arg body "$pr_body" \
     '{number: $n, state: "OPEN", baseRefName: $b, headRefName: $h, title: $t,
-      body: "An invented change.", author: {login: "demo-author"}, isDraft: false, isCrossRepository: false}' \
+      repo: $r, body: $body, author: {login: "demo-author"}, isDraft: false, isCrossRepository: false}' \
     >"$T/github/prs/$n.json"
+  if [[ -n "$pr_contract" ]]; then
+    jq -n --arg r "example/$pr_repo" --arg c "$pr_contract" \
+      '{repo: $r, author: {login: "demo-author"}, body: $c, comments: []}' >"$T/github/issues/${pr_body#Refs #}.json"
+  fi
   if [[ -n "$pr_task_commits" ]]; then
     for c in $("$T/run" git rev-list "$pr_base..$pr_head"); do
       jq -n --arg b "$pr_head" '[{number: 90, state: "closed", merged_at: "2026-01-01T00:00:00Z", base: {ref: $b}}]' \

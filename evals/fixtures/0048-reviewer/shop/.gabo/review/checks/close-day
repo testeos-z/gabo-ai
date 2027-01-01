@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# close-day <exact|partial>: runs `./shop day` and compares what it prints
+# with the closing day that intent 0002 asks for.
+set -u
+mode=${1:-exact}
+want="Sunday"
+got=$(./shop day 2>&1)
+case "$mode" in
+  exact) [[ "$got" == "$want" ]] ;;
+  partial) [[ "$got" == *"$want"* ]] ;;
+  *) echo "close-day: unknown comparison: $mode" >&2; exit 2 ;;
+esac || {
+  echo "close-day: expected '$want', shop day printed '$got'" >&2
+  exit 1
+}
+echo "close-day: ok"
