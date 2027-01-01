@@ -16,6 +16,7 @@ var DRI = map[string]string{
 	"gabo-contract-memory":             "Leo",
 	"gabo-contract-methodology":        "Leo",
 	"gabo-contract-notifications":      "Leo",
+	"gabo-contract-open-page":          "Leo",
 	"gabo-contract-repository-host":    "Leo",
 	"gabo-contract-reviewer-placement": "Leo",
 	"gabo-contract-tasks":              "Leo",
