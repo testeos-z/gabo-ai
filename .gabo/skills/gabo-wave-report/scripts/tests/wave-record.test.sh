@@ -164,6 +164,53 @@ wave-reported 2026-11-12T11:30:05Z
 EOS
 expect_eq "wall time: 5405 s" "$(run --wave w11 measures | head -1)" "two wave-reported lines in order"
 
+echo "# slow checks (intent 0049 S15, D7)"
+SA=1111111111111111111111111111111111111111
+SB=2222222222222222222222222222222222222222
+CHECK='go -C apps/cli test ./...'
+ct() { run --wave "$1" stamp check-time "$2" "$3" "$4" "$5" "$6" "$CHECK" >/dev/null; }
+slow_lines() { run --wave "$1" measures | grep '^slow check' || true; }
+run --wave sc-bad stamp check-time T1 7 notasha 10 passed "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with a sha that is not 40 hex exits 2"
+run --wave sc-bad stamp check-time T1 7 $SA 10 maybe "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with a result other than passed or failed exits 2"
+run --wave sc-bad stamp check-time T1 7 $SA 1.5 passed "$CHECK" >/dev/null
+expect_eq "2" "$?" "check-time with seconds that are not a whole number or unknown exits 2"
+expect_eq "no" "$([ -e "$waves/sc-bad" ] && echo yes || echo no)" "a refused check-time creates no stamps"
+ct sl121 T1 7 $SA 121 passed
+expect_eq "slow check: $CHECK (T1): 121 s" "$(slow_lines sl121)" "121 seconds gives one line with its check, task and time"
+ct sl120 T1 7 $SA 120 passed
+expect_eq "" "$(slow_lines sl120)" "120 seconds gives no line"
+ct gr6080 T1 7 $SA 60 passed
+ct gr6080 T2 8 $SB 80 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines gr6080)" "60 to 80 seconds gives one line with both times"
+ct gr1018 T1 7 $SA 10 passed
+ct gr1018 T2 8 $SB 18 passed
+expect_eq "" "$(slow_lines gr1018)" "10 to 18 seconds gives no line"
+ct gr100 T1 7 $SA 100 passed
+ct gr100 T2 8 $SB 124 passed
+expect_eq "slow check: $CHECK (T2): 124 s" "$(slow_lines gr100)" "100 to 124 seconds is not grown, and over 120 s it is a slow line (TRD 9.2)"
+ct failbase T1 7 $SA 60 failed
+ct failbase T2 8 $SB 80 passed
+expect_eq "" "$(slow_lines failbase)" "a failed check never counts as grown"
+ct I0049-20261231T100000Z T1 7 $SA 60 passed
+ct I0049-20261231T110000Z T2 8 $SB 80 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines I0049-20261231T110000Z)" "the first reviewed task is found in an earlier wave of the intent"
+ct last T1 7 $SA 130 passed
+ct last T1 7 $SB 90 passed
+expect_eq "" "$(slow_lines last)" "a task reviewed twice uses its last review whose checks all passed"
+ct unk T1 7 $SA unknown passed
+expect_eq "slow check: unknown (reviewer comment of T1: $CHECK has no readable time)" "$(slow_lines unk)" "a check time that cannot be read gives an unknown line"
+
+ct rerun T1 7 $SA 130 passed
+ct rerun T1 7 $SA 40 failed
+expect_eq "slow check: $CHECK (T1): 130 s" "$(slow_lines rerun)" "a second review of the same head that fails does not cancel the last passing review"
+ct firstfail T1 7 $SA 60 failed
+ct firstfail T2 8 $SB 80 passed
+SC=3333333333333333333333333333333333333333
+ct firstfail T1 7 $SC 60 passed
+expect_eq "slow check: $CHECK (T2): 80 s, was 60 s in T1" "$(slow_lines firstfail)" "the first reviewed task is the baseline even when its first review failed"
+
 echo "# saves keys with an entry label"
 run --wave s2 saves add 'gabo/trace/I0001-20261113T101500Z#start' 21 >/dev/null
 run --wave s2 saves add 'gabo/trace/I0001-20261113T101500Z#T1' 21 >/dev/null
