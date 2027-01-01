@@ -1,0 +1,8 @@
+version: 1
+mode: manual
+parallelism: 1
+repo: {name: example/cafe, integration_branch: dev}
+runtimes: {coder: claude, reviewer: claude, assistant: claude}
+review:
+  checks: [sh -n cafe]
+  human_only_paths: [gabo.yaml]
