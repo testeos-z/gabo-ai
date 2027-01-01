@@ -4,11 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/config"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/kernel/osfs"
 	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read"
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/slices/read/adapters/docstore"
 )
 
 // Files is the driven adapter of read.Files: the project root and the documents on disk.
@@ -70,6 +72,60 @@ func (s Settings) Reading(ctx context.Context) (read.Reading, error) {
 		return read.Reading{}, err
 	}
 	return read.Reading{Languages: res.Config.Reading.Languages, Place: res.Config.Reading.Place}, nil
+}
+
+// Name is the name an approval carries: the alias of the user file, else the git user name (intent
+// 0049 S18). The page shows it and never asks for it.
+func (s Settings) Name(ctx context.Context) (string, error) {
+	wd, err := s.Getwd()
+	if err != nil {
+		return "", err
+	}
+	root := config.ProjectRoot(ctx, s.Runner, wd)
+	res, err := config.LoadLayers(osfs.FS{}, config.LayerPaths(s.Getenv, root))
+	if err != nil {
+		return "", err
+	}
+	if alias := strings.TrimSpace(res.Config.Alias); alias != "" {
+		return alias, nil
+	}
+	out, err := s.Runner.Run(ctx, kernel.Command{Name: "git", Args: []string{"config", "user.name"}, Dir: root})
+	if err != nil || out.ExitCode != 0 {
+		return "", nil
+	}
+	return strings.TrimSpace(string(out.Stdout)), nil
+}
+
+// Documents is the driven adapter of read.DocumentStore: the documents of the project root, written
+// only while they still hold the version that was read.
+type Documents struct {
+	Files Files
+}
+
+func (d Documents) store() (*docstore.Store, error) {
+	root, err := d.Files.Root(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return docstore.New(root)
+}
+
+// Load reads a document by its repository-relative path.
+func (d Documents) Load(rel string) (read.DocFile, error) {
+	s, err := d.store()
+	if err != nil {
+		return read.DocFile{}, err
+	}
+	return s.Load(rel)
+}
+
+// Save writes a document, only while it still has the expected version.
+func (d Documents) Save(rel string, expected read.Version, text string) error {
+	s, err := d.store()
+	if err != nil {
+		return err
+	}
+	return s.Save(rel, expected, text)
 }
 
 // Remote reports an SSH session: the page would open on the other machine, so the document goes to the chat.

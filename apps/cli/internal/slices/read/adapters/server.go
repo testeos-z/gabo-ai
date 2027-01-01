@@ -65,8 +65,8 @@ type Server struct {
 // It writes the translations as temporary copies in its own run directory and
 // closes after the lifetime, or when Close is called.
 func Serve(page read.Page, opts Options) (*Server, error) {
-	if opts.ScratchRoot == "" {
-		return nil, errors.New("read: no scratch directory for the page")
+	if !filepath.IsAbs(opts.ScratchRoot) {
+		return nil, errors.New("read: the scratch folder of the page must be an absolute path")
 	}
 	clock := opts.Clock
 	if clock == nil {
@@ -108,7 +108,7 @@ func Serve(page read.Page, opts Options) (*Server, error) {
 	s.host = net.JoinHostPort("127.0.0.1", port)
 	s.origin = "http://" + s.host
 	s.path = "/" + token + "/"
-	if err := writeRunInfo(dir, runInfo{Document: opts.Document, URL: s.URL()}); err != nil {
+	if err := writeRunInfo(dir, runInfo{Document: opts.Document, URL: s.URL(), Version: page.Version}); err != nil {
 		_ = ln.Close()
 		_ = os.RemoveAll(dir)
 		return nil, err
@@ -188,7 +188,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", read.ContentSecurityPolicy)
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Referrer-Policy", "no-referrer")
+	// same-origin, not no-referrer: a form POST from a no-referrer page carries "Origin: null" in a browser,
+	// which the approval refuses. The page loads nothing from another site, so no referrer leaves it.
+	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Cache-Control", "no-store")
 	if r.Host != s.host {
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -213,6 +215,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			f.Flush()
 		}
 		s.requestClose()
+		return
+	}
+	if tokenMatches(r.URL.Path, s.path+"approve") {
+		s.handleApprove(w, r)
 		return
 	}
 	if !tokenMatches(r.URL.Path, s.path) {

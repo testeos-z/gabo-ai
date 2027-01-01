@@ -16,12 +16,15 @@ const (
 	StatusWaiting
 	// StatusAccepted is a document whose approval is already written.
 	StatusAccepted
+	// StatusPartial is a spec accepted only in part: the rest is accepted in the chat.
+	StatusPartial
 )
 
 var statusLabels = map[Status]string{
 	StatusReadOnly: "Read only",
 	StatusWaiting:  "Waiting for approval",
 	StatusAccepted: "Accepted",
+	StatusPartial:  "Partly accepted",
 }
 
 // Translation is one translated text of a document, by its BCP 47 tag.
@@ -43,6 +46,21 @@ type Page struct {
 	Offered  []Translation
 	Refused  []Refusal
 	Status   Status
+	// Version is the version of the original: an approval belongs to it.
+	Version Version
+	// Approval is the approval button; nil when the page has none to give.
+	Approval *PageApproval
+	// ApprovalNote says why the page has no button, for the person.
+	ApprovalNote string
+}
+
+// PageApproval is the approval of a page: the name it shows, and the approval it writes once the
+// person confirms, for the version the page shows. Ready is asked at each request: it is "" while
+// the approval can be written now, else the reason for the person (a plan whose proof is not open).
+type PageApproval struct {
+	Name    string
+	Ready   func() string
+	Approve func(Version) (Approved, error)
 }
 
 // languageNames gives a tag its name in its own language and in English.
@@ -77,7 +95,7 @@ func navName(tag string) string {
 
 // NewPage compares each translation with the original and keeps the accepted ones.
 func NewPage(document, original string, translations []Translation, status Status) Page {
-	page := Page{Document: document, Original: original, Status: status}
+	page := Page{Document: document, Original: original, Status: status, Version: VersionOf(original)}
 	for _, t := range translations {
 		verdict := Compare(original, t.Text)
 		if verdict.Accepted {
@@ -91,7 +109,7 @@ func NewPage(document, original string, translations []Translation, status Statu
 
 // ContentSecurityPolicy lets the page load nothing and run nothing; inline style is its own.
 // ContentSecurityPolicy is the policy of every page: it loads nothing and runs nothing.
-const ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+const ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'"
 
 const pageStyle = "body{font-family:system-ui,sans-serif;margin:0 auto;max-width:48rem;padding:1rem;color:#1a1a1a;background:#fff;line-height:1.5}" +
 	"nav ul{list-style:none;padding:0;display:flex;gap:.5rem;flex-wrap:wrap}" +
@@ -148,6 +166,7 @@ func (p Page) Render(selected string) string {
 	if current != nil {
 		b.WriteString("<footer><p>Temporary translation: deleted when this page closes.</p></footer>\n")
 	}
+	b.WriteString(p.approvalHTML())
 	b.WriteString("</body>\n</html>\n")
 	return b.String()
 }

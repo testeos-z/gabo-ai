@@ -2,9 +2,11 @@ package read
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,7 +15,7 @@ import (
 
 // NewCommand is the driving adapter of gabo read: it opens one planning document, or ends its pages.
 func NewCommand(uc UseCase) *cobra.Command {
-	var chat, closePages bool
+	var chat, closePages, approve bool
 	var translations []string
 	var closeAfter string
 	cmd := &cobra.Command{
@@ -30,6 +32,21 @@ func NewCommand(uc UseCase) *cobra.Command {
 			}
 			doc := args[0]
 			out := cmd.OutOrStdout()
+			if approve {
+				if chat || closePages || len(translations) > 0 || cmd.Flags().Changed("close-after") {
+					return fmt.Errorf("--approve takes no other flag")
+				}
+				a, err := uc.ApproveChat(ctx, doc)
+				if err != nil {
+					return approveRefusal(doc, err)
+				}
+				names := make([]string, 0, len(a.Files))
+				for _, f := range a.Files {
+					names = append(names, f.Path)
+				}
+				fmt.Fprintf(out, "approved %s as %s on %s, channel %s\n", strings.Join(names, ", "), a.Name, a.Date, a.Channel)
+				return nil
+			}
 			if closePages {
 				if chat || len(translations) > 0 || cmd.Flags().Changed("close-after") {
 					return fmt.Errorf("--close takes no other flag")
@@ -86,7 +103,26 @@ func NewCommand(uc UseCase) *cobra.Command {
 	cmd.Flags().StringArrayVar(&translations, "translation", nil, "offer a translation of the open version: <language>=<file>, repeatable")
 	cmd.Flags().StringVar(&closeAfter, "close-after", "", "close the page after this duration, at most 12 hours (for example 30m)")
 	cmd.Flags().BoolVar(&closePages, "close", false, "end the live pages of this document and delete their translated copies")
+	cmd.Flags().BoolVar(&approve, "approve", false, "chat answer: write the approval of this document, with the channel chat, while it is open")
 	return cmd
+}
+
+// approveRefusal says why a chat approval was not written and what the person does next (intent 0049 S18).
+func approveRefusal(doc string, err error) error {
+	proof := filepath.Join(filepath.Dir(doc), "proof.md")
+	switch {
+	case errors.Is(err, ErrProofNotOpen):
+		return fmt.Errorf("not approved: the proof document is not open in the chat. Open it too: gabo read %s --chat", proof)
+	case errors.Is(err, ErrProofChanged):
+		return fmt.Errorf("not approved: the proof document changed after you opened it. Open it again: gabo read %s --chat", proof)
+	case errors.Is(err, ErrChanged):
+		return fmt.Errorf("not approved: the document changed after you opened it. Open it again: gabo read %s --chat", doc)
+	case errors.Is(err, ErrNotOpen):
+		return fmt.Errorf("not approved: the document is not open in the chat. Open it first: gabo read %s --chat", doc)
+	case errors.Is(err, ErrNotWaiting):
+		return fmt.Errorf("nothing to approve: %s does not wait for approval", doc)
+	}
+	return err
 }
 
 func parseTranslation(v string) (TranslationFile, error) {

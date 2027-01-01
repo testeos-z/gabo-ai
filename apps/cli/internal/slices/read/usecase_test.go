@@ -41,7 +41,10 @@ func (f fakeFiles) ReadFile(p string) ([]byte, error) {
 type fakeSettings struct {
 	reading Reading
 	remote  bool
+	name    string
 }
+
+func (s fakeSettings) Name(context.Context) (string, error) { return s.name, nil }
 
 func (s fakeSettings) Reading(context.Context) (Reading, error) { return s.reading, nil }
 func (s fakeSettings) Remote() bool                             { return s.remote }
@@ -56,6 +59,19 @@ type fakePages struct {
 	served     []servedPage
 	closed     []string
 	closeCount int
+	open       map[string][]Version
+	recorded   []string
+}
+
+func (p *fakePages) OpenVersions(document string) ([]Version, error) { return p.open[document], nil }
+
+func (p *fakePages) RecordChat(document string, version Version) error {
+	if p.open == nil {
+		p.open = map[string][]Version{}
+	}
+	p.recorded = append(p.recorded, document)
+	p.open[document] = []Version{version}
+	return nil
 }
 
 func (p *fakePages) Serve(page Page, document string, lifetime time.Duration) (Server, error) {

@@ -24,13 +24,46 @@ func TestCommandHelpListsTheForms(t *testing.T) {
 	if err != nil {
 		t.Fatalf("--help: %v", err)
 	}
-	for _, want := range []string{"--chat", "--translation", "--close-after", "--close"} {
+	for _, want := range []string{"--chat", "--translation", "--close-after", "--close", "--approve"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help lacks %s:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "--approve") {
-		t.Fatalf("help lists --approve, which is built later (T17, T18):\n%s", out)
+}
+
+func TestCommandApproveWritesTheChatRow(t *testing.T) {
+	t.Parallel()
+	files, store := fixture(map[string]string{approveSpec: specDraft})
+	specAbs := "/repo/" + approveSpec
+	pages := &fakePages{open: map[string][]Version{specAbs: {VersionOf(specDraft)}}}
+	uc := UseCase{Files: files, Settings: fakeSettings{name: "Ana"}, Pages: pages, Store: store, Now: fixedNow}
+	out, err := runCommand(t, uc, "--approve", specAbs)
+	if err != nil {
+		t.Fatalf("--approve: %v", err)
+	}
+	if !strings.Contains(out, "as Ana on 2026-12-31, channel chat") || !strings.Contains(store.files[approveSpec], "| Ana | 2026-12-31 | channel: chat |") {
+		t.Errorf("output %q, spec:\n%s", out, store.files[approveSpec])
+	}
+}
+
+func TestCommandApproveSaysWhyItRefuses(t *testing.T) {
+	t.Parallel()
+	files, store := fixture(map[string]string{approveSpec: specDraft})
+	specAbs := "/repo/" + approveSpec
+	pages := &fakePages{open: map[string][]Version{specAbs: {VersionOf("# an older text\n")}}}
+	uc := UseCase{Files: files, Settings: fakeSettings{name: "Ana"}, Pages: pages, Store: store, Now: fixedNow}
+	_, err := runCommand(t, uc, "--approve", specAbs)
+	if err == nil || !strings.Contains(err.Error(), "changed after you opened it") || !strings.Contains(err.Error(), "gabo read") || len(store.saves) != 0 {
+		t.Fatalf("err = %v, saves = %v; want the change message and no save", err, store.saves)
+	}
+}
+
+func TestCommandApproveTakesNoOtherFlag(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"--approve", "--chat", "/repo/x"}, {"--approve", "--close", "/repo/x"}, {"--approve", "--translation", "es=/tmp/x.md", "/repo/x"}} {
+		if _, err := runCommand(t, UseCase{}, args...); err == nil {
+			t.Errorf("%v: accepted, want a refusal", args)
+		}
 	}
 }
 
@@ -99,5 +132,17 @@ func TestCommandRejectsChatWithPageOptions(t *testing.T) {
 		if _, err := runCommand(t, uc, args...); err == nil {
 			t.Fatalf("%v: no error for a page option with --chat", args)
 		}
+	}
+}
+
+func TestCommandApproveNamesTheProofDocument(t *testing.T) {
+	t.Parallel()
+	planAbs := "/repo/" + approvePlan
+	files, store := fixture(map[string]string{approvePlan: planDraft, approveProof: proofDraft})
+	pages := &fakePages{open: map[string][]Version{planAbs: {VersionOf(planDraft)}}}
+	uc := UseCase{Files: files, Settings: fakeSettings{name: "Ana"}, Pages: pages, Store: store, Now: fixedNow}
+	_, err := runCommand(t, uc, "--approve", planAbs)
+	if err == nil || !strings.Contains(err.Error(), "proof.md") || len(store.saves) != 0 {
+		t.Fatalf("err = %v, saves = %v; want a message that names proof.md and no save", err, store.saves)
 	}
 }
