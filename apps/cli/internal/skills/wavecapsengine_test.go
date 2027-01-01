@@ -10,7 +10,7 @@ import (
 // otherwise; the skills compose no label (only the script prints them).
 func TestCapsEngineIsTheEngineOnlyWithTheTurnKey(t *testing.T) {
 	t.Parallel()
-	const rule = "`<engine>` is the session engine only when the built `gabo-coder` agent of that engine holds the turn key its runtime skill names (`maxTurns:` for Claude Code, `steps:` for OpenCode), and `--engine none` otherwise"
+	const rule = "`<engine>` is the session engine only when the built `gabo-worker-coder` agent of that engine holds the turn key its runtime skill names (`maxTurns:` for Claude Code, `steps:` for OpenCode), and `--engine none` otherwise"
 	for _, f := range []string{"gabo-cycle/SKILL.md", "gabo-assistant/SKILL.md", "gabo-wave-report/SKILL.md"} {
 		doc := assistantDocFor(t, f)
 		if f == "gabo-cycle/SKILL.md" {
