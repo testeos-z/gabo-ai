@@ -108,7 +108,9 @@ want="wall time: 5405 s
 session-started coder-a: 2
 session-started coder-b: 1
 pr-opened: 2
-pr-merged: 2"
+pr-merged: 2
+slow check: unknown (no reviewer check times recorded for PR #11)
+slow check: unknown (no reviewer check times recorded for PR #12)"
 m1="$(run --wave w3 measures)"
 expect_eq "$want" "$m1" "two coders, two merged PRs"
 expect_eq "$m1" "$(run --wave w3 measures)" "the same input twice gives the same output"
@@ -363,6 +365,28 @@ expect_eq "1" "$?" "an unreadable record exits 1"
 run --wave o1 outcomes >/dev/null
 expect_eq "2" "$?" "outcomes without a file exits 2"
 expect_eq "" "$(find "$waves/o1" -type f 2>/dev/null)" "outcomes writes no file"
+
+echo "# missing check times (intent 0049 S15)"
+mc=missing-check
+run --wave $mc stamp pr-opened 7 >/dev/null
+expect_eq "slow check: unknown (no reviewer check times recorded for PR #7)" "$(slow_lines $mc)" "a PR of the wave with no check time gives an unknown line"
+run --wave mc-none stamp wave-started >/dev/null
+expect_eq "" "$(slow_lines mc-none)" "a wave with no pull request prints no unknown line"
+run --wave mc-some stamp pr-opened 8 >/dev/null
+run --wave mc-some stamp pr-merged 8 >/dev/null
+ct mc-some T1 8 $SA 30 passed
+expect_eq "" "$(slow_lines mc-some)" "a PR with a check time gives no unknown line"
+run --wave mc-two stamp pr-opened 9 >/dev/null
+run --wave mc-two stamp pr-opened 10 >/dev/null
+ct mc-two T1 9 $SA 30 passed
+expect_eq "slow check: unknown (no reviewer check times recorded for PR #10)" "$(slow_lines mc-two)" "only the PR with no check time is named"
+echo "# a review is stamped once (intent 0049 S15)"
+ct once T1 7 $SA 30 passed
+before_once="$(run --wave once measures)"
+ct once T1 7 $SA 30 passed
+ct once T1 7 $SA 90 failed
+expect_eq "$before_once" "$(run --wave once measures)" "a repeated stamp of the same PR, SHA and check changes no line"
+expect_eq "1" "$(grep -c '^check-time ' "$waves/once/stamps")" "a repeated stamp is not written again"
 
 echo
 echo "$passes passed, $failures failed"

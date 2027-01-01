@@ -94,6 +94,19 @@ case $cmd in
         '' | *[!0-9]*) echo "wave-record: stamp incident: the PR is a number" >&2; exit 2 ;;
       esac
     fi
+    # A review is stamped once (intent 0049 S15): a repeated stamp of the same PR, SHA and check is not written again.
+    if [ "$event" = check-time ] && [ -f "$stamps" ]; then
+      dup_check=$(shift 6; echo "$*")
+      if PR=$3 SHA=$4 CHK=$dup_check awk '
+        $1 == "check-time" && $4 == ENVIRON["PR"] && $5 == ENVIRON["SHA"] {
+          c = $8; for (i = 9; i < NF; i++) c = c " " $i
+          if (c == ENVIRON["CHK"]) found = 1
+        }
+        END { exit !found }' "$stamps"; then
+        echo "check-time already recorded: $3 $4 $dup_check"
+        exit 0
+      fi
+    fi
     mkdir -p "$dir"
     line="$event${*:+ $*} ${at:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
     echo "$line" >>"$stamps"
@@ -185,6 +198,15 @@ case $cmd in
         }
       ' "$@"
     fi
+    # Missing check times (intent 0049 S15): each PR of this wave, from its pr-opened or pr-merged
+    # stamp, that has no check-time stamp yet.
+    awk '
+      ($1 == "pr-opened" || $1 == "pr-merged") && !($2 in seen) { seen[$2] = 1; order[++n] = $2 }
+      $1 == "check-time" { has[$4] = 1 }
+      END {
+        for (i = 1; i <= n; i++)
+          if (!(order[i] in has)) print "slow check: unknown (no reviewer check times recorded for PR #" order[i] ")"
+      }' "$stamps"
     ;;
   saves)
     action=${1:-}
