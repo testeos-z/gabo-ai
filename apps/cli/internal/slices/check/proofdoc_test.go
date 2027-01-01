@@ -1,0 +1,70 @@
+package check
+
+import (
+	"slices"
+	"testing"
+)
+
+// I0048V3 (intent 0048 S2, D1, D4): gabo check reads the proof.md of an intent
+// folder against the folder's spec.md. A folder without proof.md prints what it
+// printed before the check existed.
+
+const proofSpec = "# Spec 0001 Alpha\n\n## 1. Requirements\n\n" +
+	"| id | requirement | acceptance criteria | verification |\n|---|---|---|---|\n" +
+	"| S1 | The demo shall say hello. | Given the command Then it prints hello. | Run it. |\n" +
+	"| S2 | The demo shall count. | Given one Then it prints 1. Given two Then it prints 2. | Run it. |\n\n" +
+	"## 7. Acceptance\n\n| accepted by | date |\n|---|---|\n| Ana | 2026-12-31 |\n"
+
+const proofTable = "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n" +
+	"|---|---|---|---|---|---|---|---|---|---|\n" +
+	"| V1 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |\n" +
+	"| V2 | S2.1 | command | terminal | — | Run it. | 1 | agent | close | — |\n" +
+	"| V3 | S2.2 | document | terminal | — | Read it. | 2 | script | pr | script: links (reused) |\n"
+
+// proofFolder is a project whose intent folder 0001-alpha has a spec and, when
+// proof is not empty, that proof.md.
+func proofFolder(proof string) map[string]string {
+	return map[string]string{
+		intentsP + "0001-alpha/intent.md": "# Intent 0001\n",
+		intentsP + "0001-alpha/spec.md":   proofSpec,
+		intentsP + "0001-alpha/proof.md":  proof,
+	}
+}
+
+func TestI0048V3CompleteProofDocumentPasses(t *testing.T) {
+	t.Parallel()
+	r := run(t, with(project(), proofFolder(proofTable)), configFiles{projectFile: validConfig}, Settings{})
+	wantPassed(t, r, PassedLine)
+	if !slices.Equal(r.Lines, []string{PassedLine}) {
+		t.Fatalf("lines = %q, want only the passed line", r.Lines)
+	}
+}
+
+func TestI0048V3ProofDocumentProblemsFailTheCheck(t *testing.T) {
+	t.Parallel()
+	proof := "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n" +
+		"|---|---|---|---|---|---|---|---|---|---|\n" +
+		"| V1 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |\n"
+	r := run(t, with(project(), proofFolder(proof)), configFiles{projectFile: validConfig}, Settings{})
+	want := []string{"✗ " + intentsP + "0001-alpha/proof.md: S2 has no test", NextFixIntents}
+	wantFailed(t, r, want...)
+	if !slices.Equal(r.Lines, want) {
+		t.Fatalf("lines = %q, want exactly %q", r.Lines, want)
+	}
+}
+
+func TestI0048V3FolderWithoutProofPrintsWhatItPrintedBefore(t *testing.T) {
+	t.Parallel()
+	r := run(t, with(project(), proofFolder("")), configFiles{projectFile: validConfig}, Settings{})
+	if r.Failed || !slices.Equal(r.Lines, []string{PassedLine}) {
+		t.Fatalf("Failed = %v, lines = %q, want only %q", r.Failed, r.Lines, PassedLine)
+	}
+}
+
+func TestI0048V3ProofWithoutSpecFailsNamingTheSpec(t *testing.T) {
+	t.Parallel()
+	files := proofFolder(proofTable)
+	files[intentsP+"0001-alpha/spec.md"] = ""
+	r := run(t, with(project(), files), configFiles{projectFile: validConfig}, Settings{})
+	wantFailed(t, r, "✗ "+intentsP+"0001-alpha/proof.md: no spec.md to check it against", NextFixIntents)
+}

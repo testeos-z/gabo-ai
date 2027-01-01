@@ -76,6 +76,11 @@ func (u *UseCase) checkIntents(r *Report) error {
 			return err
 		}
 		fails = append(fails, ff...)
+		pf, err := u.checkProofDoc(f)
+		if err != nil {
+			return err
+		}
+		fails = append(fails, pf...)
 	}
 	for _, f := range folders {
 		fails = append(fails, checkPlanRefs(f, byNum)...)
