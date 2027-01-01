@@ -1,0 +1,42 @@
+#!/bin/sh
+# gabo base check api-smoke: starts the server command, waits until it answers on
+# 127.0.0.1:<port>, gets <path> from it, compares the body with the expected file and
+# stops the server. It passes when the body is equal; otherwise it prints the difference
+# and exits 1. A server that exits before it answers fails the check. The server is
+# stopped and the temporary files are removed when the check ends. A usage error exits 2.
+# Usage: api-smoke <port> <path> <expected-body-file> <server-command> [args...]
+# Example: api-smoke 8080 / expected.txt node server.js
+# A starting point: copy it with `gabo reviewer checks new <name> --from api-smoke`.
+set -eu
+[ "$#" -ge 4 ] || { echo "usage: api-smoke <port> <path> <expected-body-file> <server-command> [args...]" >&2; exit 2; }
+port=$1
+path=$2
+want_file=$3
+shift 3
+[ -r "$want_file" ] || { echo "api-smoke: cannot read $want_file" >&2; exit 2; }
+root=$(mktemp -d)
+pid=
+cleanup() {
+	if [ -n "$pid" ]; then
+		kill "$pid" 2>/dev/null || true
+		wait "$pid" 2>/dev/null || true
+	fi
+	rm -rf "$root"
+}
+trap cleanup EXIT
+"$@" >"$root/server.log" 2>&1 &
+pid=$!
+tries=0
+until curl -sS -o "$root/got" "http://127.0.0.1:$port$path" 2>"$root/curl.err"; do
+	kill -0 "$pid" 2>/dev/null || { echo "api-smoke: the server exited before it answered"; cat "$root/server.log"; exit 1; }
+	tries=$((tries + 1))
+	[ "$tries" -lt 50 ] || { echo "api-smoke: no answer on port $port"; cat "$root/curl.err"; exit 1; }
+	sleep 0.2
+done
+if cmp -s "$want_file" "$root/got"; then
+	echo "api-smoke: ok, the body of $path matches"
+	exit 0
+fi
+echo "api-smoke: the body of $path differs"
+diff -u "$want_file" "$root/got" || true
+exit 1

@@ -2,16 +2,27 @@ package reviewerchecks
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // runBase runs one catalog script with sh in dir and returns its output and exit code.
 func runBase(t *testing.T, dir, name string, args ...string) (string, int) {
+	t.Helper()
+	return runBaseEnv(t, dir, nil, name, args...)
+}
+
+// runBaseEnv runs one catalog script like runBase, with env added to the environment.
+func runBaseEnv(t *testing.T, dir string, env []string, name string, args ...string) (string, int) {
 	t.Helper()
 	var data []byte
 	for _, b := range Catalog() {
@@ -25,6 +36,9 @@ func runBase(t *testing.T, dir, name string, args ...string) (string, int) {
 	}
 	cmd := exec.Command("sh", append([]string{script}, args...)...)
 	cmd.Dir = dir
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	out, err := cmd.CombinedOutput()
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
@@ -59,7 +73,66 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
-func TestCatalogShipsTheThreeBases(t *testing.T) {
+// assertEmpty fails when dir still holds an entry.
+func assertEmpty(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("%s holds %d entries after the check", dir, len(entries))
+	}
+}
+
+// helperRun selects TestBaseHelperServer in the test binary.
+const helperRun = "-test.run=^TestBaseHelperServer$"
+
+// TestBaseHelperServer is the server that the api-smoke tests start with the test
+// binary. It runs only when a test starts it with GABO_BASE_HELPER set.
+func TestBaseHelperServer(t *testing.T) {
+	if os.Getenv("GABO_BASE_HELPER") != "1" {
+		t.Skip("started only by the api-smoke tests")
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:"+os.Getenv("GABO_BASE_PORT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, os.Getenv("GABO_BASE_BODY"))
+	}))
+}
+
+// apiCase returns a free port, the server command and the environment of one api-smoke run.
+func apiCase(t *testing.T, body, tmp string) (string, []string, []string) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"GABO_BASE_HELPER=1", "GABO_BASE_PORT=" + port, "GABO_BASE_BODY=" + body, "TMPDIR=" + tmp}
+	return port, []string{exe, helperRun}, env
+}
+
+// answers reports whether something accepts connections on port.
+func answers(port string) bool {
+	c, err := net.DialTimeout("tcp", "127.0.0.1:"+port, 200*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
+}
+
+func TestCatalogShipsTheFiveBases(t *testing.T) {
 	t.Parallel()
 	var names []string
 	for _, b := range Catalog() {
@@ -68,7 +141,7 @@ func TestCatalogShipsTheThreeBases(t *testing.T) {
 			t.Errorf("%s is empty", b.Name)
 		}
 	}
-	if got := strings.Join(names, " "); got != "markdown-links affected-command throwaway-db" {
+	if got := strings.Join(names, " "); got != "markdown-links affected-command throwaway-db temp-project-command api-smoke" {
 		t.Fatalf("bases = %q", got)
 	}
 }
@@ -137,5 +210,77 @@ func TestThrowawayDBRunsTheCommandWithADatabaseRemovedAfterwards(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Dir(url)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("throwaway directory %s still exists", filepath.Dir(url))
+	}
+}
+
+// TestI0048V9TempProjectCommandPassesOnRightResult is the passing case of temp-project-command.
+func TestI0048V9TempProjectCommandPassesOnRightResult(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	out, code := runBase(t, t.TempDir(), "temp-project-command", "0", filepath.Join(want, "want.txt"), "sh", "-c", "echo hello")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+// TestI0048V9TempProjectCommandFailsOnWrongResultWithDifference is the failing case.
+func TestI0048V9TempProjectCommandFailsOnWrongResultWithDifference(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	out, code := runBase(t, t.TempDir(), "temp-project-command", "0", filepath.Join(want, "want.txt"), "sh", "-c", "echo bye; exit 3")
+	if code != 1 || !strings.Contains(out, "expected exit 0, got 3") || !strings.Contains(out, "-hello") || !strings.Contains(out, "+bye") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+// TestI0048V9TempProjectCommandRemovesItsFolders is the cleanup case, for a pass and a fail.
+func TestI0048V9TempProjectCommandRemovesItsFolders(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	for _, command := range [][]string{{"sh", "-c", "echo hello"}, {"sh", "-c", "echo bye"}} {
+		tmp := t.TempDir()
+		args := append([]string{"0", filepath.Join(want, "want.txt")}, command...)
+		_, _ = runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", args...)
+		assertEmpty(t, tmp)
+	}
+}
+
+// TestI0048V9APISmokePassesOnRightAnswer is the passing case of api-smoke.
+func TestI0048V9APISmokePassesOnRightAnswer(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	port, server, env := apiCase(t, "hello\n", t.TempDir())
+	args := append([]string{port, "/", filepath.Join(want, "want.txt")}, server...)
+	out, code := runBaseEnv(t, t.TempDir(), env, "api-smoke", args...)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+// TestI0048V9APISmokeFailsOnWrongAnswerWithDifference is the failing case of api-smoke.
+func TestI0048V9APISmokeFailsOnWrongAnswerWithDifference(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	port, server, env := apiCase(t, "bye\n", t.TempDir())
+	args := append([]string{port, "/", filepath.Join(want, "want.txt")}, server...)
+	out, code := runBaseEnv(t, t.TempDir(), env, "api-smoke", args...)
+	if code != 1 || !strings.Contains(out, "-hello") || !strings.Contains(out, "+bye") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+// TestI0048V9APISmokeStopsTheServerAndRemovesItsFolder is the cleanup case, for a pass and a fail.
+func TestI0048V9APISmokeStopsTheServerAndRemovesItsFolder(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	for _, body := range []string{"hello\n", "bye\n"} {
+		tmp := t.TempDir()
+		port, server, env := apiCase(t, body, tmp)
+		args := append([]string{port, "/", filepath.Join(want, "want.txt")}, server...)
+		_, _ = runBaseEnv(t, t.TempDir(), env, "api-smoke", args...)
+		if answers(port) {
+			t.Fatalf("the server still answers on port %s after body %q", port, body)
+		}
+		assertEmpty(t, tmp)
 	}
 }
