@@ -52,7 +52,7 @@ type ApprovedFile struct {
 var (
 	// ErrRequest is an approval request that names no approvable set of documents or has a bad name, date or channel.
 	ErrRequest = errors.New("invalid approval request")
-	// ErrNotWaiting is a document whose status is not exactly Draft: an accepted, superseded or partly accepted one.
+	// ErrNotWaiting is a document whose status is not one that waits for approval, or a partly accepted spec on the page.
 	ErrNotWaiting = errors.New("document does not wait for approval")
 	// ErrChanged is a document whose text is not the one the person opened.
 	ErrChanged = errors.New("document changed since it was opened")
@@ -62,25 +62,39 @@ var (
 
 const (
 	acceptanceHeader = "accepted by|date|notes"
-	draftStatus      = "Draft"
-	acceptedStatus   = "Accepted"
+	draftWord        = "Draft"
+	acceptedWord     = "Accepted"
 	partialPrefix    = "Draft (partly accepted: "
 )
 
-// isPartial reports whether a status is a spec accepted only in part, written
-// "Draft (partly accepted: <what is left>)". The page has no button for it; the chat accepts what is left.
+// WaitsForApproval is the one criterion of the approval: a status that starts with
+// Draft waits, whether it is "Draft", "Draft: plan written, awaiting review" or a
+// spec accepted only in part. Accepted, Superseded and any other status have none.
+func WaitsForApproval(status string) bool {
+	rest, ok := strings.CutPrefix(status, draftWord)
+	return ok && (rest == "" || rest[0] == ':' || rest[0] == ' ' || rest[0] == '(')
+}
+
+// isPartial reports a spec accepted only in part, written "Draft (partly accepted: <what is left>)".
+// The page has no button for it; the chat accepts what is left.
 func isPartial(status string) bool {
 	return strings.HasPrefix(status, partialPrefix) && strings.HasSuffix(status, ")") && len(status) > len(partialPrefix)+1
 }
 
-// Approve writes one approval: a spec, or a plan together with its proof document.
-// Every document is checked before any is written, and a failed write restores the
-// ones already written. Nothing is committed, pushed or merged.
+// Approve writes one approval. A spec is written alone. A plan is written with its
+// proof document: the plan gets the row and the status, and the proof document is
+// only checked, so it must still be the version that was read. Every document is
+// checked before any is written. Nothing is committed, pushed or merged.
 func Approve(store DocumentStore, req ApproveRequest) ([]ApprovedFile, error) {
 	if err := checkRequest(req); err != nil {
 		return nil, err
 	}
-	docs := make([]DocFile, len(req.Documents))
+	type item struct {
+		doc   DocFile
+		text  string
+		write bool
+	}
+	items := make([]item, len(req.Documents))
 	for i, o := range req.Documents {
 		doc, err := store.Load(o.Path)
 		if err != nil {
@@ -90,34 +104,47 @@ func Approve(store DocumentStore, req ApproveRequest) ([]ApprovedFile, error) {
 			return nil, fmt.Errorf("%s: %w", o.Path, ErrChanged)
 		}
 		doc.Path = o.Path
-		docs[i] = doc
+		items[i] = item{doc: doc, text: doc.Text, write: path.Base(o.Path) != "proof.md"}
 	}
-	texts := make([]string, len(docs))
-	for i, doc := range docs {
-		text, err := acceptText(doc.Text, req)
+	for i := range items {
+		if !items[i].write {
+			continue
+		}
+		text, err := acceptText(items[i].doc.Text, req)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", doc.Path, err)
+			return nil, fmt.Errorf("%s: %w", items[i].doc.Path, err)
 		}
-		texts[i] = text
+		items[i].text = text
 	}
-	var done []int
-	for i, doc := range docs {
-		if err := store.Save(doc.Path, VersionOf(doc.Text), texts[i]); err != nil {
-			return nil, restore(store, docs, texts, done, err)
+	var written []ApprovedFile
+	for _, it := range items {
+		if !it.write {
+			continue
 		}
-		done = append(done, i)
-	}
-	written := make([]ApprovedFile, len(docs))
-	for i, doc := range docs {
-		written[i] = ApprovedFile{Path: doc.Path, Version: VersionOf(texts[i])}
+		if err := store.Save(it.doc.Path, VersionOf(it.doc.Text), it.text); err != nil {
+			return written, fmt.Errorf("%s: %w", it.doc.Path, err)
+		}
+		written = append(written, ApprovedFile{Path: it.doc.Path, Version: VersionOf(it.text)})
 	}
 	return written, nil
 }
 
+// filledName is the test gabo check applies to an accepted row: not empty, a dash or a <placeholder>.
+func filledName(name string) bool {
+	return name != "" && name != "—" && name != "-" && !(strings.HasPrefix(name, "<") && strings.HasSuffix(name, ">"))
+}
+
+// intentDocumentPath is docs/product/intents/<folder>/<name>, with name spec.md, plan.md or proof.md:
+// the only paths the reading slice opens (TRD 9.4).
+func intentDocumentPath(p string) bool {
+	parts := strings.Split(p, "/")
+	return path.Clean(p) == p && len(parts) == 5 && parts[0] == "docs" && parts[1] == "product" && parts[2] == "intents" &&
+		parts[3] != "" && parts[3] != ".." && (parts[4] == "spec.md" || parts[4] == "plan.md" || parts[4] == "proof.md")
+}
+
 // checkRequest accepts one spec, or one plan with its proof document in the same folder.
 func checkRequest(req ApproveRequest) error {
-	name := strings.TrimSpace(req.Name)
-	if !filledName(name) || strings.ContainsAny(req.Name, "|\r\n") {
+	if !filledName(strings.TrimSpace(req.Name)) || strings.ContainsAny(req.Name, "|\r\n") {
 		return fmt.Errorf("%w: the name must be a filled cell of one line without a pipe", ErrRequest)
 	}
 	if _, err := time.Parse("2006-01-02", req.Date); err != nil {
@@ -126,6 +153,11 @@ func checkRequest(req ApproveRequest) error {
 	if req.Channel != ChannelPage && req.Channel != ChannelChat {
 		return fmt.Errorf("%w: the channel must be page or chat", ErrRequest)
 	}
+	for _, o := range req.Documents {
+		if !intentDocumentPath(o.Path) {
+			return fmt.Errorf("%w: %s is not spec.md, plan.md or proof.md of an intent folder", ErrRequest, o.Path)
+		}
+	}
 	switch len(req.Documents) {
 	case 1:
 		if path.Base(req.Documents[0].Path) != "spec.md" {
@@ -133,8 +165,8 @@ func checkRequest(req ApproveRequest) error {
 		}
 	case 2:
 		a, b := req.Documents[0].Path, req.Documents[1].Path
-		names := []string{path.Base(a), path.Base(b)}
-		if path.Dir(a) != path.Dir(b) || !(names[0] == "plan.md" && names[1] == "proof.md" || names[0] == "proof.md" && names[1] == "plan.md") {
+		names := path.Base(a) + " " + path.Base(b)
+		if path.Dir(a) != path.Dir(b) || (names != "plan.md proof.md" && names != "proof.md plan.md") {
 			return fmt.Errorf("%w: a plan is approved together with proof.md of the same folder", ErrRequest)
 		}
 	default:
@@ -143,28 +175,10 @@ func checkRequest(req ApproveRequest) error {
 	return nil
 }
 
-// filledName is the test gabo check applies to an accepted row: not empty, a dash or a <placeholder>.
-func filledName(name string) bool {
-	return name != "" && name != "—" && name != "-" && !(strings.HasPrefix(name, "<") && strings.HasSuffix(name, ">"))
-}
-
-// restore writes back the original text of the documents already written and reports the failure.
-func restore(store DocumentStore, docs []DocFile, texts []string, done []int, cause error) error {
-	var stuck []string
-	for _, i := range done {
-		if err := store.Save(docs[i].Path, VersionOf(texts[i]), docs[i].Text); err != nil {
-			stuck = append(stuck, docs[i].Path)
-		}
-	}
-	if len(stuck) > 0 {
-		return fmt.Errorf("write failed: %w; restoring %s failed too, check them by hand", cause, strings.Join(stuck, ", "))
-	}
-	return fmt.Errorf("write failed, the documents already written were restored: %w", cause)
-}
-
 // acceptText returns the text with the approval: the status cell reads Accepted and
-// one row is added after the last row of the acceptance record. Every other byte,
-// line ending and a missing final newline included, stays as it was.
+// one row is written to the acceptance record: in the place of its template example
+// row, or after the last row. Every other byte, line ending and a missing final
+// newline included, stays as it was.
 func acceptText(text string, req ApproveRequest) (string, error) {
 	lines := strings.SplitAfter(text, "\n")
 	fenced := fenceMask(lines)
@@ -172,21 +186,23 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	partial := isPartial(value)
-	if value != draftStatus && !partial {
+	if !WaitsForApproval(value) {
 		return "", fmt.Errorf("status is %q: %w", value, ErrNotWaiting)
 	}
-	if partial && req.Channel == ChannelPage {
+	if strings.HasPrefix(value, partialPrefix) && !isPartial(value) {
+		return "", fmt.Errorf("status %q is not a partly accepted form: %w", value, ErrNotWaiting)
+	}
+	if isPartial(value) && req.Channel == ChannelPage {
 		return "", fmt.Errorf("accepted only in part: the rest is accepted in the chat: %w", ErrNotWaiting)
 	}
 	sepAt, end, err := acceptanceTable(lines, fenced)
 	if err != nil {
 		return "", err
 	}
-	last, placeholder := sepAt, -1
+	last, example := sepAt, -1
 	for j := sepAt + 1; j < end && !fenced[j] && isRow(lines[j]); j++ {
-		if cells, ok := cellsOf(lines[j]); ok && len(cells) > 0 && strings.HasPrefix(cells[0], "<") && placeholder < 0 {
-			placeholder = j
+		if cells, ok := cellsOf(lines[j]); ok && len(cells) > 0 && isTemplateCell(cells[0]) && example < 0 {
+			example = j
 		}
 		last = j
 	}
@@ -201,14 +217,14 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 		body := strings.TrimRight(line, "\r\n")
 		term := line[len(body):]
 		if i == statusAt {
-			body = setStatus(body, acceptedStatus)
+			body = setStatus(body, acceptedWord)
 		}
-		if i == placeholder {
+		if i == example {
 			body = row
 		}
 		b.WriteString(body)
 		b.WriteString(term)
-		if i == last && placeholder < 0 {
+		if i == last && example < 0 {
 			if term == "" {
 				b.WriteString(eol)
 				b.WriteString(row)
@@ -219,6 +235,12 @@ func acceptText(text string, req ApproveRequest) (string, error) {
 		}
 	}
 	return b.String(), nil
+}
+
+// isTemplateCell is the example cell of the spec and plan templates. Only that row is
+// replaced; any other row, even one that gabo check reads as unfilled, is kept.
+func isTemplateCell(cell string) bool {
+	return cell == "<name>"
 }
 
 // fenceMask marks the lines of fenced code blocks, fences included, with the reader of extract.go.
