@@ -2,9 +2,13 @@ package read
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
+
+// maxReasons is how many differences a refusal names before it counts the rest.
+const maxReasons = 3
 
 // Verdict is the result of comparing a translation with its original. A
 // translation is accepted only with no reasons.
@@ -17,18 +21,20 @@ type Verdict struct {
 // heading levels, table rows, ids, code blocks, inline code, numbers and quotes,
 // in the same order. The text of headings and cells may change. Headings and
 // table rows are compared by their level and cell count only: a reorder of them
-// is seen only where it moves an id, a number, code or a quote.
+// is seen only where it moves an id, a number, code or a quote. Each reason says
+// in plain words what is missing, added or out of order; at most three are
+// named, then the count of the rest.
 func Compare(original, translation string) Verdict {
 	want, got := Extract(original), Extract(translation)
-	var reasons []string
-	reasons = append(reasons, sequence("headings", headingKeys(want.Headings), headingKeys(got.Headings))...)
-	reasons = append(reasons, sequence("table rows", rowKeys(want.Rows), rowKeys(got.Rows))...)
-	reasons = append(reasons, sequence("ids", want.IDs, got.IDs)...)
-	reasons = append(reasons, codeReasons(want.Code, got.Code)...)
-	reasons = append(reasons, sequence("inline code", want.Spans, got.Spans)...)
-	reasons = append(reasons, sequence("numbers", want.Numbers, got.Numbers)...)
-	reasons = append(reasons, sequence("quotes", want.Quotes, got.Quotes)...)
-	return Verdict{Accepted: len(reasons) == 0, Reasons: reasons}
+	var differences []string
+	differences = append(differences, sequence("headings", headingKeys(want.Headings), headingKeys(got.Headings), "", "")...)
+	differences = append(differences, sequence("table rows", rowKeys(want.Rows), rowKeys(got.Rows), "", "")...)
+	differences = append(differences, sequence("ids", want.IDs, got.IDs, original, translation)...)
+	differences = append(differences, codeReasons(want.Code, got.Code)...)
+	differences = append(differences, sequence("inline code", want.Spans, got.Spans, original, translation)...)
+	differences = append(differences, sequence("numbers", want.Numbers, got.Numbers, original, translation)...)
+	differences = append(differences, sequence("quotes", want.Quotes, got.Quotes, original, translation)...)
+	return Verdict{Accepted: len(differences) == 0, Reasons: capped(differences)}
 }
 
 func headingKeys(headings []Heading) []string {
@@ -47,32 +53,89 @@ func rowKeys(rows []int) []string {
 	return keys
 }
 
-// sequence compares two ordered lists. It names what the translation lacks or
-// adds, and the first position where a list with the same items is out of order.
-func sequence(name string, want, got []string) []string {
+// sequence compares two ordered lists and returns one reason for each item the
+// translation lacks or adds, or for the first place where a list with the same
+// items is out of order. wantText and gotText are the texts the items come from,
+// so that a reason can name the heading they sit under; empty for headings and rows.
+func sequence(name string, want, got []string, wantText, gotText string) []string {
 	if slices.Equal(want, got) {
 		return nil
 	}
-	missing := unmatched(want, got)
-	extra := unmatched(got, want)
 	var reasons []string
-	if len(missing) > 0 {
-		reasons = append(reasons, fmt.Sprintf("%s: the translation lacks %s", name, quoteAll(missing)))
+	for _, item := range unmatched(want, got) {
+		reasons = append(reasons, fmt.Sprintf("%s: the translation lacks %s%s", name, describe(name, item), under(wantText, item)))
 	}
-	if len(extra) > 0 {
-		reasons = append(reasons, fmt.Sprintf("%s: the translation adds %s", name, quoteAll(extra)))
+	for _, item := range unmatched(got, want) {
+		reasons = append(reasons, fmt.Sprintf("%s: the translation adds %s%s", name, describe(name, item), under(gotText, item)))
 	}
 	if len(reasons) == 0 {
 		i := firstDifference(want, got)
-		reasons = append(reasons, fmt.Sprintf("%s: the translation reorders them, first at position %d (original %q, translation %q)", name, i+1, want[i], got[i]))
+		reasons = append(reasons, fmt.Sprintf("%s: out of order, first at place %d: the original has %s, the translation has %s", name, i+1, describe(name, want[i]), describe(name, got[i])))
 	}
 	return reasons
+}
+
+// describe says in plain words what one item of a list is.
+func describe(name, item string) string {
+	switch name {
+	case "headings":
+		return "a section title of level " + strings.TrimPrefix(item, "h")
+	case "table rows":
+		return "a table row of " + strings.TrimPrefix(item, "cells=") + " cells"
+	case "ids":
+		return fmt.Sprintf("the id %q", item)
+	case "inline code":
+		return "the code " + item
+	case "numbers":
+		return "the number " + item
+	case "quotes":
+		return "the quote " + item
+	}
+	return item
+}
+
+// under names the heading an item sits under in text, when it is known.
+func under(text, item string) string {
+	if heading := headingOf(text, item); heading != "" {
+		return fmt.Sprintf(", near %q", heading)
+	}
+	return ""
+}
+
+// headingOf returns the text of the last heading before the first line outside
+// code blocks that holds item as a whole word, or "" when there is none.
+func headingOf(text, item string) string {
+	if text == "" || item == "" {
+		return ""
+	}
+	word := regexp.MustCompile(`(^|[^0-9A-Za-z])` + regexp.QuoteMeta(item) + `($|[^0-9A-Za-z])`)
+	heading, marker := "", ""
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if marker != "" {
+			if closesFence(line, marker) {
+				marker = ""
+			}
+			continue
+		}
+		if m, _, ok := openFence(line); ok {
+			marker = m
+			continue
+		}
+		if m := headingPattern.FindStringSubmatch(line); m != nil {
+			heading = strings.TrimSpace(m[2])
+			continue
+		}
+		if word.MatchString(line) {
+			return heading
+		}
+	}
+	return ""
 }
 
 // codeReasons compares code blocks exactly, by count and by block.
 func codeReasons(want, got []CodeBlock) []string {
 	if len(want) != len(got) {
-		return []string{fmt.Sprintf("code blocks: the translation has %d, the original %d", len(got), len(want))}
+		return []string{fmt.Sprintf("code blocks: the translation has %d, the original has %d", len(got), len(want))}
 	}
 	var reasons []string
 	for i := range want {
@@ -81,6 +144,15 @@ func codeReasons(want, got []CodeBlock) []string {
 		}
 	}
 	return reasons
+}
+
+// capped keeps the first maxReasons differences and counts the rest.
+func capped(differences []string) []string {
+	if len(differences) <= maxReasons {
+		return differences
+	}
+	kept := slices.Clone(differences[:maxReasons])
+	return append(kept, fmt.Sprintf("and %d more differences", len(differences)-maxReasons))
 }
 
 // unmatched returns the items of a that b does not hold, counting repeats, in order.
@@ -107,12 +179,4 @@ func firstDifference(a, b []string) int {
 		}
 	}
 	return min(len(a), len(b))
-}
-
-func quoteAll(items []string) string {
-	quoted := make([]string, 0, len(items))
-	for _, item := range items {
-		quoted = append(quoted, fmt.Sprintf("%q", item))
-	}
-	return strings.Join(quoted, ", ")
 }

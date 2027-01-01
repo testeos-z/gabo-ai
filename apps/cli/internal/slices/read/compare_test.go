@@ -22,39 +22,39 @@ func TestCompareAcceptsTheSameStructureInAnotherLanguage(t *testing.T) {
 
 func TestCompareRefusesAHeadingThatTheTranslationLacks(t *testing.T) {
 	t.Parallel()
-	requireRefused(t, variant(t, "## Decisiones\n\n", ""), "headings", "lacks \"h2\"")
+	requireRefused(t, variant(t, "## Decisiones\n\n", ""), "headings", "lacks a section title of level 2")
 }
 
 func TestCompareRefusesAHeadingThatTheTranslationAdds(t *testing.T) {
 	t.Parallel()
-	requireRefused(t, variant(t, "## Decisiones", "## Decisiones\n\n### Extra"), "headings", "adds \"h3\"")
+	requireRefused(t, variant(t, "## Decisiones", "## Decisiones\n\n### Extra"), "headings", "adds a section title of level 3")
 }
 
 func TestCompareRefusesHeadingsInAnotherOrder(t *testing.T) {
 	t.Parallel()
 	verdict := read.Compare("# A\n\n## B\n\n### C\n", "# A\n\n### C\n\n## B\n")
-	requireVerdict(t, verdict, "headings", "reorders")
+	requireVerdict(t, verdict, "headings", "out of order")
 }
 
 func TestCompareRefusesATableRowThatTheTranslationLacks(t *testing.T) {
 	t.Parallel()
-	requireRefused(t, variant(t, "| S17 | Abrir un documento como página |\n", ""), "table rows", "lacks \"cells=2\"", "ids", "lacks \"S17\"")
+	requireRefused(t, variant(t, "| S17 | Abrir un documento como página |\n", ""), "table rows", "lacks a table row of 2 cells", "ids", "lacks the id \"S17\"")
 }
 
 func TestCompareRefusesIDsInAnotherOrder(t *testing.T) {
 	t.Parallel()
 	verdict := read.Compare("S17 and D10 apply.\n", "D10 and S17 apply.\n")
-	requireVerdict(t, verdict, "ids", "reorders")
+	requireVerdict(t, verdict, "ids", "out of order")
 }
 
 func TestCompareRefusesAnIDThatTheTranslationLacks(t *testing.T) {
 	t.Parallel()
-	requireRefused(t, variant(t, "D10 está decidida", "Está decidida"), "ids", "lacks \"D10\"")
+	requireRefused(t, variant(t, "D10 está decidida", "Está decidida"), "ids", "lacks the id \"D10\"", "near \"Decisions\"")
 }
 
 func TestCompareRefusesAnIDThatTheTranslationAdds(t *testing.T) {
 	t.Parallel()
-	requireRefused(t, variant(t, "Espera 12 horas.", "Espera 12 horas, ver S99."), "ids", "adds \"S99\"")
+	requireRefused(t, variant(t, "Espera 12 horas.", "Espera 12 horas, ver S99."), "ids", "adds the id \"S99\"", "near \"Decisiones\"")
 }
 
 func TestCompareRefusesAChangedCodeBlock(t *testing.T) {
@@ -85,13 +85,35 @@ func TestCompareRefusesAChangedInlineCode(t *testing.T) {
 func TestCompareRefusesAnIDWithAHyphenThatTheTranslationChanges(t *testing.T) {
 	t.Parallel()
 	verdict := read.Compare("D-4 and S17 apply.\n", "S-4 and S17 apply.\n")
-	requireVerdict(t, verdict, "ids", "lacks \"D-4\"", "adds \"S-4\"")
+	requireVerdict(t, verdict, "ids", "lacks the id \"D-4\"", "adds the id \"S-4\"")
 }
 
 func TestCompareRefusesAnIDWithALetterSuffixThatTheTranslationChanges(t *testing.T) {
 	t.Parallel()
 	verdict := read.Compare("P2a and P2b apply.\n", "P2b and P2b apply.\n")
-	requireVerdict(t, verdict, "ids", "lacks \"P2a\"", "adds \"P2b\"")
+	requireVerdict(t, verdict, "ids", "lacks the id \"P2a\"", "adds the id \"P2b\"")
+}
+
+func TestCompareShowsAtMostThreeDifferencesAndCountsTheRest(t *testing.T) {
+	t.Parallel()
+	verdict := read.Compare("S1 S2 S3 S4 S5\n", "nothing here\n")
+	if len(verdict.Reasons) != 4 {
+		t.Fatalf("Reasons = %q, want three differences and a count of the rest", verdict.Reasons)
+	}
+	requireVerdict(t, verdict, "the id \"S1\"", "the id \"S3\"", "and 2 more differences")
+	if strings.Contains(strings.Join(verdict.Reasons, "\n"), "\"S4\"") {
+		t.Errorf("Reasons = %q, want no fourth difference named", verdict.Reasons)
+	}
+}
+
+func TestCompareDoesNotUseTechnicalKeysInReasons(t *testing.T) {
+	t.Parallel()
+	verdict := read.Compare(originalDoc, variant(t, "| S17 | Abrir un documento como página |\n", ""))
+	for _, reason := range verdict.Reasons {
+		if strings.Contains(reason, "cells=") || strings.Contains(reason, "h2") {
+			t.Errorf("reason %q uses a technical key, want plain words", reason)
+		}
+	}
 }
 
 func TestExtractListsIDsWithAHyphenOrALetterSuffix(t *testing.T) {
