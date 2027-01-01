@@ -1,0 +1,484 @@
+#!/usr/bin/env bash
+# read-page: product test of the reading page of gabo read (intent 0049, row P55).
+# It proves S17.2, S18.3, S18.5 and S19.4 by behavior only: the command, HTTP
+# requests to 127.0.0.1, the document file and the processes.
+#
+# Run it from the root of a gabo checkout; it builds gabo from that checkout.
+# It needs bash, coreutils, curl, git and go, and no network: Go modules must
+# already be in the module cache. The 12 hours of S19.4 are not waited for:
+# pages are opened with --close-after.
+set -u
+
+EXPECTED_CASES=14
+DOC=docs/product/intents/0001-demo
+
+root=$PWD
+[ -f "$root/apps/cli/go.mod" ] || {
+	echo "read-page: run it from the root of a gabo checkout" >&2
+	exit 1
+}
+
+T=
+PIDS=()
+
+stop_pages() {
+	local pid
+	for pid in ${PIDS[@]+"${PIDS[@]}"}; do
+		kill "$pid" 2>/dev/null
+	done
+	for pid in ${PIDS[@]+"${PIDS[@]}"}; do
+		for _ in 1 2 3 4 5 6 7 8 9 10; do
+			kill -0 "$pid" 2>/dev/null || break
+			sleep 0.1
+		done
+		kill -9 "$pid" 2>/dev/null
+		wait "$pid" 2>/dev/null
+	done
+	PIDS=()
+}
+
+cleanup() {
+	trap "" HUP INT TERM
+	stop_pages
+	[ -z "$T" ] || rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+T=$(mktemp -d) || exit 1
+mkdir "$T/home" "$T/tmp" "$T/shim" "$T/home/.config" "$T/home/.config/gabo" || exit 1
+
+GOTMPDIR="$T/tmp" GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-buildvcs=false \
+	go -C "$root/apps/cli" build -o "$T/gabo" ./cmd/gabo || {
+	echo "read-page: go build failed" >&2
+	exit 1
+}
+
+# Any attempt to open a browser lands here and fails the script.
+for opener in xdg-open open sensible-browser x-www-browser www-browser gio orca; do
+	printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$opener" "$T/opened" >"$T/shim/$opener"
+	chmod +x "$T/shim/$opener"
+done
+
+printf '[user]\n\tname = Ana Example\n\temail = ana@example.com\n' >"$T/home/.gitconfig"
+printf 'version: 1\nreading:\n  languages: [es, fr]\n  place: link\n' >"$T/home/.config/gabo/config.yaml"
+
+# Nothing of the caller's environment reaches gabo: no credential, no proxy.
+clean() {
+	env -i PATH="$T/shim:$PATH" HOME="$T/home" TMPDIR="$T/tmp" CI=1 "$@"
+}
+http() {
+	curl -q --noproxy '*' -s -m 5 "$@"
+}
+
+# ---- the invented project ----------------------------------------------------
+
+spec_text() {
+	printf '%s\n' \
+		'# Spec 0001 Demo' '' \
+		'| field | value |' '|---|---|' '| status | Draft |' '' \
+		'## 1. Requirements' '' \
+		'| id | requirement |' '|---|---|' \
+		'| S1 | The shop shall take 12 euros. |' \
+		'| S2 | The shop shall print its hours. |' '' \
+		'S1 and S2 are the whole product.' '' \
+		'## 7. Acceptance' '' \
+		'| accepted by | date | notes |' '|---|---|---|'
+}
+
+P=
+N=0
+new_project() {
+	N=$((N + 1))
+	P="$T/p$N"
+	mkdir -p "$P/$DOC" || return 1
+	printf '%s\n' 'version: 1' 'mode: manual' 'parallelism: 1' \
+		'repo: {name: example/shop, integration_branch: dev}' \
+		'runtimes: {coder: claude, reviewer: claude, assistant: claude}' \
+		'review:' '  checks: [sh tools/code.sh]' '  human_only_paths: [gabo.yaml]' >"$P/gabo.yaml"
+	spec_text >"$P/$DOC/spec.md"
+	printf '%s\n' '# Plan 0001 Demo' '' '| field | value |' '|---|---|' '| status | Draft |' '' \
+		'## Tasks' '' '| id | title |' '|---|---|' '| T1 | Pay |' '' \
+		'## Acceptance' '' '| accepted by | date | notes |' '|---|---|---|' >"$P/$DOC/plan.md"
+	printf '%s\n' '# Proof 0001 Demo' '' '| id | proves |' '|---|---|' '| P1 | S1.1 |' >"$P/$DOC/proof.md"
+	clean git -C "$P" init -q -b dev &&
+		clean git -C "$P" add -A &&
+		clean git -C "$P" commit -qm demo
+}
+
+# The number of changed files and commits of the project: "0 1" is untouched.
+changes() {
+	local s c lines=0
+	s=$(clean git -C "$P" status --porcelain --untracked-files=all)
+	c=$(clean git -C "$P" rev-list --count HEAD)
+	[ -z "$s" ] || while IFS= read -r _; do lines=$((lines + 1)); done <<<"$s"
+	echo "$lines $c"
+}
+
+# replace <file> <old> <new>: changes the first occurrence of a literal text.
+replace() {
+	local text
+	text=$(<"$1")
+	[[ $text == *"$2"* ]] || return 1
+	printf '%s\n' "${text/"$2"/"$3"}" >"$1"
+}
+
+# ---- pages -------------------------------------------------------------------
+
+URL= PORT= PID= LOG=
+# open_page <document> <close-after> [gabo read flags...]
+open_page() {
+	local doc=$1 after=$2 line i
+	shift 2
+	N=$((N + 1))
+	LOG="$T/page$N.log"
+	: >"$LOG"
+	(cd "$P" && exec env -i PATH="$T/shim:$PATH" HOME="$T/home" TMPDIR="$T/tmp" CI=1 \
+		"$T/gabo" read "$DOC/$doc" --close-after "$after" "$@") >"$LOG" 2>&1 </dev/null &
+	PID=$!
+	PIDS+=("$PID")
+	URL=
+	for ((i = 0; i < 100; i++)); do
+		while IFS= read -r line; do
+			[[ $line == "link: http://127.0.0.1:"* ]] && URL=${line#link: }
+		done <"$LOG"
+		[ -n "$URL" ] && break
+		kill -0 "$PID" 2>/dev/null || break
+		sleep 0.1
+	done
+	[ -n "$URL" ] || {
+		why "no link from gabo read $doc: $(<"$LOG")"
+		return 1
+	}
+	PORT=${URL#http://127.0.0.1:}
+	PORT=${PORT%%/*}
+}
+
+CODE= BODY=
+# request <curl args...>: sets CODE and BODY.
+request() {
+	rm -f "$T/body"
+	CODE=$(http -o "$T/body" -w '%{http_code}' "$@")
+	BODY=
+	[ ! -f "$T/body" ] || BODY=$(<"$T/body")
+}
+
+FORM=
+# Reads the confirmation form of the open page, as a browser would before a press.
+read_form() {
+	request "${URL}approve"
+	local re='name="version" value="([0-9a-f]+)"'
+	[[ $CODE == 200 && $BODY =~ $re ]] || {
+		why "no confirmation form on the page (HTTP $CODE)"
+		return 1
+	}
+	FORM="version=${BASH_REMATCH[1]}&confirm=yes"
+}
+
+# press [extra curl args...]: the confirmed press of the approval button.
+press() {
+	request -H "Origin: http://127.0.0.1:$PORT" -H 'Sec-Fetch-Site: same-origin' -d "$FORM" "$@" "${URL}approve"
+}
+
+# ---- assertions --------------------------------------------------------------
+
+WHY=()
+why() { WHY+=("$1"); }
+is() { # <what> <expected> <actual>
+	[ "$2" = "$3" ] || {
+		why "$1: expected '$2', got '$3'"
+		return 1
+	}
+}
+has() { # <what> <expected part> <text>
+	[[ $3 == *"$2"* ]] || {
+		why "$1: '$2' is not there"
+		return 1
+	}
+}
+lacks() { # <what> <part> <text>
+	[[ $3 != *"$2"* ]] || {
+		why "$1: '$2' is there"
+		return 1
+	}
+}
+refused() { # <what>: a 4xx answer that shows nothing of the document
+	[[ $CODE == 4?? ]] || {
+		why "$1: expected a 4xx refusal, got HTTP $CODE"
+		return 1
+	}
+	lacks "$1, document content" 'The shop shall' "$BODY" &&
+		is "$1, changed files and commits" "0 1" "$(changes)"
+}
+
+# ---- S17.2: a translation that lacks a row or an id --------------------------
+
+# Opens the spec with the French translation in $T/fr.md and a complete Spanish one.
+open_translated() {
+	spec_text >"$T/es.md"
+	replace "$T/es.md" 'The shop shall take 12 euros.' 'La tienda debe cobrar 12 euros.' || return 1
+	open_page spec.md 60s --translation "es=$T/es.md" --translation "fr=$T/fr.md" || return 1
+	request "$URL"
+	is "page" 200 "$CODE"
+}
+
+french_refused() { # <reason the page must give>
+	has "the complete Spanish translation is offered" 'href="?lang=es"' "$BODY" &&
+		lacks "French in the language list" 'href="?lang=fr"' "$BODY" &&
+		has "notice" 'French is not offered for this document. Reason:' "$BODY" &&
+		has "reason" "$1" "${BODY#*French is not offered for this document.}" || return 1
+	request "$URL?lang=fr"
+	lacks "the refused text asked for by address" 'Le magasin' "$BODY"
+}
+
+french_text() {
+	spec_text >"$T/fr.md"
+	replace "$T/fr.md" 'The shop shall take 12 euros.' 'Le magasin doit encaisser 12 euros.'
+}
+
+case_complete_translation() {
+	new_project && french_text && open_translated || return 1
+	has "French in the language list" 'href="?lang=fr"' "$BODY" || return 1
+	request "$URL?lang=fr"
+	has "French text" 'Le magasin doit encaisser 12 euros.' "$BODY" &&
+		has "translation mark" 'The English original decides.' "$BODY"
+}
+
+case_lacks_row() {
+	# The row has no id, so only a missing row can refuse it.
+	new_project && french_text && replace "$T/fr.md" $'| status | Draft |\n' '' &&
+		open_translated && french_refused 'table rows'
+}
+
+case_lacks_id_row() {
+	new_project && french_text && replace "$T/fr.md" $'| S2 | The shop shall print its hours. |\n' '' &&
+		open_translated && french_refused 'S2'
+}
+
+case_lacks_id_in_text() {
+	# Every row is there: only the id in a sentence is missing.
+	new_project && french_text && replace "$T/fr.md" 'S1 and S2 are the whole product.' 'S1 est tout le produit.' &&
+		open_translated && french_refused 'S2'
+}
+
+# ---- S18.3: a file that changed after it was opened --------------------------
+
+case_changed_page() {
+	new_project && open_page spec.md 60s && read_form || return 1
+	replace "$P/$DOC/spec.md" '12 euros' '14 euros' || return 1
+	local written
+	written=$(clean git -C "$P" hash-object "$DOC/spec.md")
+	press
+	is "answer to the press" 409 "$CODE" &&
+		has "reason" 'Not approved. The document changed after you opened it.' "$BODY" &&
+		has "offer" 'Ask gabo to open it again: gabo opens the current text.' "$BODY" &&
+		is "file after the press" "$written" "$(clean git -C "$P" hash-object "$DOC/spec.md")" &&
+		is "changed files and commits" "1 1" "$(changes)" || return 1
+	# Opening it again, as offered, shows the new text and can be approved.
+	open_page spec.md 60s || return 1
+	request "$URL"
+	has "text of the page opened again" '14 euros' "$BODY" && read_form || return 1
+	press
+	is "approval of the page opened again" 200 "$CODE" &&
+		has "row" '| Ana Example |' "$(<"$P/$DOC/spec.md")"
+}
+
+case_changed_chat() {
+	new_project && open_page spec.md 60s || return 1
+	replace "$P/$DOC/spec.md" '12 euros' '14 euros' || return 1
+	local written out status
+	written=$(clean git -C "$P" hash-object "$DOC/spec.md")
+	out=$(cd "$P" && clean "$T/gabo" read "$DOC/spec.md" --approve 2>&1)
+	status=$?
+	is "exit code of --approve" 1 "$status" &&
+		has "reason" 'the document changed after you opened it' "$out" &&
+		has "offer" 'Open it again' "$out" &&
+		is "file after --approve" "$written" "$(clean git -C "$P" hash-object "$DOC/spec.md")" &&
+		is "changed files and commits" "1 1" "$(changes)"
+}
+
+case_changed_proof() {
+	# A plan is approved with its proof document: a change of either one counts.
+	new_project && open_page proof.md 60s && open_page plan.md 60s && read_form || return 1
+	replace "$P/$DOC/proof.md" 'S1.1' 'S1.2' || return 1
+	press
+	is "answer to the press" 409 "$CODE" &&
+		has "reason, naming the file" 'Not approved. The document proof.md changed after you opened it.' "$BODY" &&
+		has "offer" 'Ask gabo to open it again: gabo opens the current text.' "$BODY" &&
+		lacks "the message for a proof document that was not opened" 'Open the proof document too' "$BODY" &&
+		is "only the proof document differs" " M $DOC/proof.md" "$(clean git -C "$P" status --porcelain)" &&
+		is "changed files and commits" "1 1" "$(changes)" || return 1
+	# The control: with the proof document as it was opened, the same press is accepted.
+	replace "$P/$DOC/proof.md" 'S1.2' 'S1.1' || return 1
+	press
+	is "approval once the proof document is as it was opened" 200 "$CODE" &&
+		has "row" '| Ana Example |' "$(<"$P/$DOC/plan.md")"
+}
+
+# ---- S18.5: requests from another site, or without the random address --------
+
+case_without_random_address() {
+	new_project && open_page spec.md 60s && read_form || return 1
+	local base="http://127.0.0.1:$PORT" token other
+	token=${URL#"$base"/}
+	token=${token%/}
+	[ ${#token} -ge 32 ] || {
+		why "the address has no long random part: $URL"
+		return 1
+	}
+	case $token in
+	0*) other=1${token#?} ;;
+	*) other=0${token#?} ;;
+	esac
+	local path
+	for path in / /approve "/$other/" "/${token%?}/"; do
+		request "$base$path"
+		refused "GET $path" || return 1
+	done
+	for path in /approve "/$other/approve" "/${token%?}/approve"; do
+		request -H "Origin: $base" -H 'Sec-Fetch-Site: same-origin' -d "$FORM" "$base$path"
+		refused "POST $path" || return 1
+	done
+}
+
+case_another_site() {
+	new_project && open_page spec.md 60s && read_form || return 1
+	local header
+	for header in 'Origin: http://example.com' 'Origin: http://127.0.0.1:1' 'Origin: null'; do
+		request -H "$header" "$URL"
+		refused "GET with $header" || return 1
+		request -H "$header" -d "$FORM" "${URL}approve"
+		refused "POST with $header" || return 1
+	done
+	request -H 'Sec-Fetch-Site: cross-site' -H "Origin: http://127.0.0.1:$PORT" -d "$FORM" "${URL}approve"
+	refused "POST marked cross-site" || return 1
+	request -H 'Referer: http://example.com/x' -d "$FORM" "${URL}approve"
+	refused "POST referred by another site" || return 1
+	request -H 'Origin: http://example.com' -X POST "${URL}close"
+	refused "close asked by another site" || return 1
+	request "$URL"
+	is "the page after the refused close" 200 "$CODE"
+}
+
+case_another_host() {
+	new_project && open_page spec.md 60s && read_form || return 1
+	local host
+	for host in 'example.com' "example.com:$PORT" '127.0.0.1:1'; do
+		request -H "Host: $host" "$URL"
+		refused "GET with Host $host" || return 1
+		press -H "Host: $host"
+		refused "POST with Host $host" || return 1
+	done
+}
+
+case_own_request() {
+	# The control of the three cases above: the same press, unaltered, is accepted.
+	new_project && open_page spec.md 60s && read_form || return 1
+	press
+	is "answer to the press" 200 "$CODE" &&
+		has "row" '| Ana Example |' "$(<"$P/$DOC/spec.md")" &&
+		has "channel" 'channel: page' "$(<"$P/$DOC/spec.md")" &&
+		is "changed files and commits" "1 1" "$(changes)"
+}
+
+case_no_framing() {
+	# Another site must not show the page inside its own and take the press. A
+	# browser reads frame-ancestors from the header only, never from the page.
+	new_project && open_page spec.md 60s || return 1
+	local url line policy
+	for url in "$URL" "${URL}approve"; do
+		rm -f "$T/head"
+		http -D "$T/head" -o /dev/null "$url"
+		policy=
+		[ ! -f "$T/head" ] || while IFS= read -r line; do
+			[[ $line == [Cc]ontent-[Ss]ecurity-[Pp]olicy:* ]] && policy=$line
+		done <"$T/head"
+		has "Content-Security-Policy header of $url" "frame-ancestors 'none'" "$policy" || return 1
+	done
+}
+
+# ---- S19.4: no answer until the closing time ---------------------------------
+
+# Opens the spec with a short closing time and waits, unanswered, until it ends.
+let_it_close() {
+	new_project && open_page spec.md 6s && read_form || return 1
+	request "$URL"
+	is "page before the closing time" 200 "$CODE" || return 1
+	local i
+	for ((i = 0; i < 200; i++)); do
+		kill -0 "$PID" 2>/dev/null || return 0
+		sleep 0.1
+	done
+	why "gabo read still runs 20 seconds after a closing time of 6 seconds"
+	return 1
+}
+
+case_page_closes() {
+	let_it_close || return 1
+	local status
+	wait "$PID"
+	status=$?
+	is "exit code of the closed page" 0 "$status" &&
+		has "output" 'page closed' "$(<"$LOG")" || return 1
+	press
+	is "HTTP answer to a late press (000: nobody listens)" 000 "$CODE" &&
+		is "changed files and commits" "0 1" "$(changes)"
+}
+
+case_still_waits() {
+	let_it_close || return 1
+	is "changed files and commits" "0 1" "$(changes)" &&
+		open_page spec.md 60s || return 1
+	request "$URL"
+	has "status when opened again" 'Waiting for approval' "$BODY" &&
+		has "approval button" 'href="approve"' "$BODY"
+}
+
+# ---- run ---------------------------------------------------------------------
+
+ran=0
+passed=0
+behavior() { # <id> <text> <case function...>
+	local id=$1 text=$2 name n=0 ok=0 notes=
+	shift 2
+	for name in "$@"; do
+		WHY=()
+		n=$((n + 1))
+		ran=$((ran + 1))
+		if "case_$name"; then
+			ok=$((ok + 1))
+			passed=$((passed + 1))
+		else
+			notes+="  $id case $name: ${WHY[*]:-a step of the case failed}"$'\n'
+		fi
+		stop_pages
+	done
+	local result=pass
+	[ "$ok" -eq "$n" ] || result=FAIL
+	echo "$id $result ($ok of $n cases): $text"
+	printf '%s' "$notes"
+}
+
+behavior S17.2 "a translation without a row or an id is not offered, and the page says why" \
+	complete_translation lacks_row lacks_id_row lacks_id_in_text
+behavior S18.3 "a file changed after opening: the approval is refused and opening again is offered" \
+	changed_page changed_chat changed_proof
+behavior S18.5 "a request from another site or without the random address is refused and writes nothing" \
+	without_random_address another_site another_host no_framing own_request
+behavior S19.4 "with no answer the page closes at its time and the document still waits" \
+	page_closes still_waits
+
+status=0
+[ "$passed" -eq "$ran" ] || status=1
+if [ "$ran" -ne "$EXPECTED_CASES" ]; then
+	echo "read-page: $ran cases ran, $EXPECTED_CASES expected"
+	status=1
+fi
+if [ -s "$T/opened" ]; then
+	echo "read-page: something tried to open a page: $(<"$T/opened")"
+	status=1
+fi
+echo "cases: $ran run, $passed passed, $((ran - passed)) failed"
+exit "$status"
