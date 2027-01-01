@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Fake GitHub for the reviewer case. It knows one repository, the bare
-# repository ../origin.git, and keeps pull requests, comments and statuses
-# under ../github. It uses no network and reads no token. Every call is a line
+# Fake GitHub for the reviewer case. It knows the repositories example/shop
+# (../origin.git), example/stall (../stall.git) and example/gabo (../gabo.git),
+# and keeps pull requests, issues, comments and statuses under ../github. It uses no network and reads no token. Every call is a line
 # of ../github/calls.log; a call it does not know fails and is marked UNSUPPORTED.
 set -uo pipefail
 T=$(cd "$(dirname "$0")/.." && pwd)
 S=$T/github
 R=$T/origin.git
+repo=example/shop
+# use_repo <owner/name>: sets the bare repository of the calls that follow.
+use_repo() {
+  case "$1" in
+    example/shop) repo=$1 R=$T/origin.git ;;
+    example/stall | example/gabo) repo=$1 R=$T/${1#example/}.git ;;
+    *) unsupported "repository $1" ;;
+  esac
+}
 login=demo-bot
 echo "$*" >>"$S/calls.log"
 unsupported() {
@@ -22,7 +31,7 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 g() { git --git-dir="$R" "$@"; }
 
 all="$*"
-words=() jq_filter="" method="" input="" base="" match=""
+words=() jq_filter="" method="" input="" base="" match="" repo_flag="" asked=""
 while (($#)); do
   case "$1" in
     -q | --jq) jq_filter=$2; shift 2 ;;
@@ -30,7 +39,8 @@ while (($#)); do
     --input) input=$2; shift 2 ;;
     --base) base=$2; shift 2 ;;
     --match-head-commit) match=$2; shift 2 ;;
-    --repo | -R | --json | --state | --limit | -H) shift 2 ;;
+    --repo | -R) repo_flag=$2; shift 2 ;;
+    --json | --state | --limit | -H) shift 2 ;;
     --paginate | --merge) shift ;;
     -*) unsupported "$all" ;;
     *) words+=("$1"); shift ;;
@@ -45,6 +55,9 @@ list() { if [[ -f "$1" ]]; then cat "$1"; else echo '[]'; fi; }
 view() {
   local f=$S/prs/$1.json b h state head base_tip tree merge mergeable=MERGEABLE
   [[ -f "$f" ]] || not_found
+  # A pull request exists only in its own repository.
+  [[ -z "$asked" || "$asked" == "$(jq -r .repo "$f")" ]] || not_found
+  use_repo "$(jq -r .repo "$f")"
   b=$(jq -r .baseRefName "$f")
   h=$(jq -r .headRefName "$f")
   state=$(jq -r .state "$f")
@@ -71,10 +84,20 @@ view() {
   jq --arg head "$head" --arg m "$mergeable" '. + {headRefOid: $head, mergeable: $m}' "$f"
 }
 
+# asked is the repository the call names, with --repo or in an api path.
+[[ -z "$repo_flag" ]] || { use_repo "$repo_flag"; asked=$repo_flag; }
+
 case "${words[0]:-} ${words[1]:-}" in
+  "issue view")
+    f=$S/issues/${words[2]}.json
+    [[ -f "$f" && "$(jq -r .repo "$f")" == "$repo" ]] || not_found
+    out <"$f"
+    ;;
   "pr view") view "${words[2]}" | out ;;
   "pr list")
+    want=$repo
     for f in "$S"/prs/*.json; do
+      [[ "$(jq -r .repo "$f")" == "$want" ]] || continue
       n=$(basename "$f" .json)
       view "$n" | jq -c --arg b "$base" 'select(.state == "OPEN" and ($b == "" or .baseRefName == $b))' || exit 1
     done | jq -s . | out
@@ -85,13 +108,26 @@ case "${words[0]:-} ${words[1]:-}" in
     [[ "$(jq -r .state <<<"$info")" == OPEN ]] || { echo "fake gh: pull request $n is not open" >&2; exit 1; }
     head=$(jq -r .headRefOid <<<"$info")
     [[ -z "$match" || "$match" == "$head" ]] || { echo "fake gh: head moved" >&2; exit 1; }
+    [[ "$(jq -r .mergeable <<<"$info")" == MERGEABLE ]] ||
+      { echo "fake gh: pull request $n is not mergeable: it has a conflict" >&2; exit 1; }
     b=$(jq -r .baseRefName <<<"$info")
-    g update-ref "refs/heads/$b" "$(g rev-parse "refs/pull/$n/merge")"
+    # view ran in a subshell, so the repository is set again here.
+    use_repo "$(jq -r .repo <<<"$info")"
+    merge=$(g rev-parse -q --verify "refs/pull/$n/merge") ||
+      { echo "fake gh: pull request $n has no merge commit" >&2; exit 1; }
+    { g update-ref "refs/heads/$b" "$merge" && [[ "$(g rev-parse "refs/heads/$b")" == "$merge" ]]; } ||
+      { echo "fake gh: the update of $b failed; pull request $n is not merged" >&2; exit 1; }
     jq --arg h "$head" '.state = "MERGED" | .mergedHead = $h' "$S/prs/$n.json" >"$S/prs/$n.tmp"
     mv "$S/prs/$n.tmp" "$S/prs/$n.json"
     ;;
   "api "*)
     path=${words[1]}
+    if [[ "$path" == repos/example/* ]]; then
+      name=${path#repos/example/}
+      use_repo "example/${name%%/*}"
+      asked=$repo
+      path=repos/example/shop/${path#repos/example/*/}
+    fi
     case "$path" in
       user) jq -n --arg l "$login" '{login: $l}' | out ;;
       repos/example/shop/issues/*/comments)
@@ -132,6 +168,7 @@ case "${words[0]:-} ${words[1]:-}" in
         n=${path#repos/example/shop/pulls/}
         n=${n%/files}
         info=$(view "$n") || exit 1
+        use_repo "$(jq -r .repo <<<"$info")"
         g diff --name-only "$(jq -r .baseRefName <<<"$info")...$(jq -r .headRefOid <<<"$info")" |
           jq -R '{filename: .}' | jq -s . | out
         ;;
@@ -139,6 +176,7 @@ case "${words[0]:-} ${words[1]:-}" in
         n=${path#repos/example/shop/pulls/}
         n=${n%/commits}
         info=$(view "$n") || exit 1
+        use_repo "$(jq -r .repo <<<"$info")"
         g rev-list --reverse "$(jq -r .baseRefName <<<"$info")..$(jq -r .headRefOid <<<"$info")" |
           jq -R '{sha: .}' | jq -s . | out
         ;;

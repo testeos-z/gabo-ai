@@ -1,0 +1,8 @@
+#!/bin/sh
+# Fake bun for the reviewer case. It knows only "bun run cli <args>", which runs
+# src/cli.sh of the current folder. Each call adds one line to ../bun.log.
+T=$(cd "$(dirname "$0")/.." && pwd)
+echo "bun $*" >>"$T/bun.log"
+[ "${1:-} ${2:-}" = "run cli" ] || { echo "fake bun: not supported: $*" >&2; exit 2; }
+shift 2
+exec sh src/cli.sh "$@"
