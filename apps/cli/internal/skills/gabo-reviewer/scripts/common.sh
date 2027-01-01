@@ -329,6 +329,15 @@ is_builtin_human_only() {
   return 1
 }
 
+# is_proof_doc <path>: true for an intent's proof.md, docs/product/intents/<intent>/proof.md.
+# A person merges a change to it whatever review.human_only_paths says, and also
+# on a proven intent pour (intent 0048 S7, D5); the merge gate holds it apart
+# from the built-in paths, so a pour's own approval never covers it.
+is_proof_doc() {
+  local rest="${1#docs/product/intents/}"
+  [[ "$1" == docs/product/intents/* && "$rest" == */proof.md && -n "${rest%/proof.md}" && "${rest%/proof.md}" != */* ]]
+}
+
 is_human_only() {
   local p="$1" entry
   is_builtin_human_only "$p" && return 0

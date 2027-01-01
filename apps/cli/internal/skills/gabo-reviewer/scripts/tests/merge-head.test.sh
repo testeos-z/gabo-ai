@@ -151,6 +151,23 @@ inner='{"user":{"login":"owner"},"created_at":"2026-10-20T12:30:00Z","body":"Blo
 expect_eq "$held" "$(G_EXTRA="[$(note owner notice "$other"),$inner]" gate injected_cleared)" \
   "a cleared marker on a later line of a bot comment never releases the hold"
 
+echo "# I0048V10 a change of an intent's proof.md waits for a person (intent 0048 S7, D5)"
+proof="docs/product/intents/0048-test-document-for-each-intent/proof.md"
+expect_match "^NEEDS-HUMAN-MERGE #7 $sha( |\$)" "$(G_FILES='[{"filename":"'"$proof"'"}]' gate proof_edit)" \
+  "I0048V10 a clean pull request that edits proof.md needs a human merge"
+check "I0048V10 proof.md hold: no merge call" bash -c "! grep -q '^gh pr merge' '$work/proof_edit/calls.log'"
+check "I0048V10 proof.md hold: the comment says a person merges it" grep -q 'a person merges' "$work/proof_edit/posted_7.md"
+check "I0048V10 proof.md hold: the comment names the reviewed head" grep -qF "$sha" "$work/proof_edit/posted_7.md"
+check "I0048V10 proof.md hold: the comment carries no verdict marker" bash -c "! grep -q 'gbai-reviewer-bot sha=' '$work/proof_edit/posted_7.md'"
+expect_match "^NEEDS-HUMAN-MERGE #7 $sha( |\$)" "$(REVIEWER_HUMAN_ONLY_PATHS=' ' G_FILES='[{"filename":"'"$proof"'"}]' gate proof_unlisted REVIEWER_HUMAN_ONLY_PATHS=' ')" \
+  "I0048V10 proof.md needs a human merge with no configured human-only path"
+mkdir -p "$work/proof_pour"; echo '[{"type":"dir","name":"intent.md"}]' >"$work/proof_pour/intent_dir_0048-test-document-for-each-intent.json"
+expect_match "^NEEDS-HUMAN-MERGE #7 $sha( |\$)" "$(G_FILES='[{"filename":"'"$proof"'"}]' G_HEAD_BRANCH=0048-test-document-for-each-intent G_COMMITS='[{"sha":"'"$sha"'"}]' G_APPROVED="$sha" gate proof_pour)" \
+  "I0048V10 proof.md still needs a human merge on a proven intent pour"
+check "I0048V10 proven pour: no merge call for proof.md" bash -c "! grep -q '^gh pr merge' '$work/proof_pour/calls.log'"
+expect_eq "MERGED #7 $sha" "$(G_FILES='[{"filename":"docs/product/intents/0048-test-document-for-each-intent/spec.md"},{"filename":"docs/product/intents/0048-test-document-for-each-intent/sub/proof.md"},{"filename":"docs/product/proof.md"}]' gate not_proof)" \
+  "I0048V10 a file that is not an intent proof.md does not hold"
+
 echo "# the reviewer verdict and review are untouched (S10)"
 # A deliberate pin: changing review-head.sh means updating this digest on purpose.
 # I0046 T7 moved it for the review plan consumer (S8, S9): the checks come from gabo reviewer plan.
@@ -184,8 +201,9 @@ echo "# the merge gate is unchanged by the comment order (S13)"
 # human-only paths (0032 S5, D6), and for amendment A1: only a proven pour
 # (every commit associated with a merged PR based on the intent branch)
 # skips the configured-paths hold, and built-in paths always hold
-# (reviewer findings on PRs 913 and 914).
+# (reviewer findings on PRs 913 and 914), and for the intent proof.md hold
+# (intent 0048 S7, T9): a change to an intent's proof.md waits for a person.
 check "merge-head.sh is byte-identical to the pinned gate" \
-  bash -c "echo 'cf5cedd707b62917c42eee908a85c144e3ca0dea68da8fe843d9d7f5a7e7f4b1  $src/merge-head.sh' | sha256sum -c --status"
+  bash -c "echo '2c67de8c487fccabe3416eaa37f1d1ebaf8cfe50965400478b26d6a2f6aca770  $src/merge-head.sh' | sha256sum -c --status"
 
 finish

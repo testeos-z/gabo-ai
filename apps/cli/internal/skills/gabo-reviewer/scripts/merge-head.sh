@@ -10,7 +10,8 @@
 # success, the newest marker comment by the bot login newer than the head
 # commit opens with the clean verdict and signs that SHA, and no changed path
 # human-only: review.human_only_paths plus the built-in .gabo/VERSION and
-# .gabo/skills/, except on an intent pour (intent 0032 S5, D6: the head is an
+# .gabo/skills/, and an intent's proof.md (intent 0048 S7: a person merges it
+# whatever the paths list, also on a pour), except on an intent pour (intent 0032 S5, D6: the head is an
 # <NNNN-slug> intent branch with a folder on the integration branch, pouring
 # into it): those paths were already approved on the task PRs, so holding
 # again would make every intent merge manual. The eval hold still applies to
@@ -140,12 +141,14 @@ if [[ "$pr_base" == "$INTEGRATION_BRANCH" && "$head_branch" =~ ^[0-9]{4}-[A-Za-z
 fi
 protected=""
 builtin=""
+proof=""
 while IFS= read -r f; do
   is_builtin_human_only "$f" && builtin+="$f"$'\n'
   is_human_only "$f" && protected+="$f"$'\n'
+  is_proof_doc "$f" && proof+="$f"$'\n'
 done <<<"$files"
 hold="$(eval_notice_hold "$comments" "$sha")" || skip "could not read the eval markers"
-if [[ -n "$hold" || -n "$builtin" || ( -n "$protected" && "$pour_proven" == false ) ]]; then
+if [[ -n "$hold" || -n "$builtin" || -n "$proof" || ( -n "$protected" && "$pour_proven" == false ) ]]; then
   body="$(
     if [[ -n "$hold" ]]; then
       echo "Needs human merge: the review of \`$sha\` is clean, but an eval notice holds this head (intent 0030 S10), so gabo-reviewer does not merge it. A head is released only by a cleared marker from an eval run on that head at or above the threshold, and never while a notice names it."
@@ -155,6 +158,12 @@ if [[ -n "$hold" || -n "$builtin" || ( -n "$protected" && "$pour_proven" == fals
       echo "Needs human merge: the review of \`$sha\` is clean, but this PR changes built-in human-only paths, which always need a human merge, even on a proven intent pour (intent 0032 A1):"
       echo
       head -n 20 <<<"${builtin%$'\n'}" | sed 's/^/- `/; s/$/`/'
+      echo
+    fi
+    if [[ -n "$proof" ]]; then
+      echo "Needs human merge: the review of \`$sha\` is clean, but this PR changes an intent's proof.md, which a person merges whatever review.human_only_paths says (intent 0048 S7):"
+      echo
+      head -n 20 <<<"${proof%$'\n'}" | sed 's/^/- `/; s/$/`/'
       echo
     fi
     if [[ -n "$protected" && "$pour_proven" == false ]]; then
@@ -176,6 +185,9 @@ if [[ -n "$hold" || -n "$builtin" || ( -n "$protected" && "$pour_proven" == fals
   if [[ -n "$hold" ]]; then
     suffix=" reason: eval notice"
     [[ -z "$protected" ]] || suffix+=" and human-only paths"
+    [[ -z "$proof" ]] || suffix+=" and proof.md"
+  elif [[ -n "$proof" ]]; then
+    suffix=" reason: proof.md"
   fi
   log_event "NEEDS-HUMAN-MERGE" "#$pr $sha$suffix"
   exit 0
