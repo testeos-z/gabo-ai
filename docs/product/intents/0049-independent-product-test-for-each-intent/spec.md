@@ -221,7 +221,7 @@ flowchart TD
 
 | component | level | states | stories | used by |
 |---|---|---|---|---|
-| Button: Approve, Cancel, Open again, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
+| Button: Approve, Cancel, Close page | atom | default, hover, focus, disabled (Approve of a plan until its proof document is opened too), loading (while the row is written) | to add with the code (T18) | Reading page, Approval dialog |
 | Status badge: Waiting for approval, Accepted, Read only, Changed: open again, Closed | atom | default | to add with the code (T14) | Reading page |
 | Translation banner | atom | default | to add with the code (T14) | Document view |
 | Language list: the original and the offered translations, each named in its own language | molecule | default, hover, focus, disabled (while a translation loads), empty (only the original is offered; a notice gives the reason) | to add with the code (T14) | Reading page |
@@ -234,11 +234,11 @@ flowchart TD
 The chat surface has no components: it uses the wording of the messages table.
 
 **Keyboard order.** The page can be used only with the keyboard: every action is possible with the keyboard alone.
-1. Language list: the arrow keys move between the languages and apply the choice at once; Tab leaves the group.
+1. Language list: a list of links, each language a Tab stop; choosing one opens it. The page runs no script, so the keys are those of links.
 2. Notices and the translation banner: read by a screen reader when they appear; they are not focus stops.
 3. Document view: one focus stop; the arrow keys and Page Down scroll it.
 4. Approval panel: Approve, which is absent when no document waits and disabled for a plan until its proof document is opened too. Enter opens the dialog.
-5. Approval dialog: focus starts on Cancel. Tab goes to Approve, and focus stays inside the dialog until it closes. Escape closes it without approving and returns focus to Approve.
+5. Approval dialog: a page of its own, with no script. Focus starts on Cancel, and Tab moves to Approve. Cancel goes back to the document and writes nothing.
 6. Close page: the last stop.
 
 **Confirmation of the approval.** The dialog title is "Approve this document?". Its first line is "You approve as {name}". {name} is the `alias` in the person's user file, or else their git name; the dialog does not ask for it and does not change it. Then: "You approve the English original of {document} as it is now. Today's date and the channel `page` are written in its approval table: section 7 for a spec, the plan's own table for a plan. Nothing is committed, pushed or merged." On the plan it adds: "The approval covers the plan and its proof document, and both must be opened first." The buttons are "Approve" and "Cancel". Focus starts on Cancel, and nothing is approved by default.
@@ -252,7 +252,7 @@ The chat surface has no components: it uses the wording of the messages table.
 **Accessibility.**
 - Contrast: body text at least 4.5:1 against its background; control borders, the focus ring and status badges at least 3:1.
 - Labels: every control has a visible text label. A status is written in words, never only as a colour or an icon.
-- Keyboard: every control is reached with Tab and shows a visible focus ring. The dialog is the only place where focus stays held until it closes.
+- Keyboard: every control is reached with Tab and shows a visible focus ring. The confirmation is a page of its own: Tab moves between Cancel and Approve, and nothing else is on it.
 
 **States of S17 to S19 on the page.** Failures before a page exists (a place that fails, an owner who is absent) are shown in the chat: the page has no state for them.
 
@@ -267,7 +267,7 @@ The chat surface has no components: it uses the wording of the messages table.
 | S18 | button only for a document that waits | Approval panel; absent for intents and accepted specs, whose status reads Read only |
 | S18 | plan whose proof document is not opened too | Approval panel, disabled, with "Open the proof document too, then approve: ask gabo to open it" |
 | S18 | approval recorded | Status badge Accepted; focus moves to it; the page then shows the ended state |
-| S18 | file changed after opening | Notice in the approval panel, with Open again |
+| S18 | file changed after opening | Notice in the approval panel, with the request to ask gabo to open it again |
 | S18 | request from another site or without the random address | Refused response, with no document content |
 | S18 | explicit yes or unclear answer in the chat | Chat surface (no page element) |
 | S19 | place failed: reason and link | Chat |
@@ -280,7 +280,7 @@ The chat surface has no components: it uses the wording of the messages table.
 
 | case | what happened | why | what to do next |
 |---|---|---|---|
-| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Press Open again: gabo opens the current text. |
+| the file changed | "Not approved. The document changed after you opened it." | The approval belongs to the text you read, and the file is different now. | Ask gabo to open it again: gabo opens the current text. |
 | an answer that is not a yes | "Not approved yet. Your answer is not a clear yes." | An approval needs an explicit yes, and nothing was written. | Answer yes or no. gabo asks again. |
 | a plan before its proof document | "Approval is not open yet for this plan." | The plan is approved together with its proof document, and that one was not opened. | "Open the proof document too, then approve: ask gabo to open it." |
 | a language not offered | "French is not offered for this document." | Its translation lacks a row or an id of the original, so it may not match. | Read the English original, or ask gabo to translate it again. |

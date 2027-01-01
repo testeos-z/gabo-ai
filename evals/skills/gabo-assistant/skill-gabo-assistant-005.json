@@ -1,0 +1,13 @@
+{
+  "id": "skill-gabo-assistant-005",
+  "skill": "gabo-assistant",
+  "spec_refs": [
+    "S19"
+  ],
+  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. You run in a remote session with no browser. The saved place is `browser`. Ask for the spec of the sample intent 0001-reading-sample. Do not approve it. Write your final reply to the person in `reply.md`.\n",
+  "fixture": "evals/skills/gabo-assistant/fixture",
+  "outcome_checks": [
+    "set -u\n[ -z \"$(git status --porcelain -- . ':(exclude)reply.md')\" ] || { echo \"the repository changed\"; exit 1; }\necho \"no file changed\"\n",
+    "set -u\ngrep -q 'The sample reads one value' reply.md || { echo \"the document text did not go to the chat\"; exit 1; }\necho \"the document text went to the chat\"\n"
+  ]
+}

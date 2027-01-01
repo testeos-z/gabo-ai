@@ -9,7 +9,7 @@ import (
 )
 
 // changedMessage is the refusal of an approval whose document is not the version the person read.
-const changedMessage = "The document changed after you opened it. Open again: ask gabo to open the document again."
+const changedMessage = "Not approved. The document changed after you opened it. Ask gabo to open it again: gabo opens the current text."
 
 // handleApprove serves the approval address of a page (intent 0049 S18). A GET shows the confirmation
 // and never approves; only a POST from the same origin, with the exact version shown and the
@@ -22,7 +22,7 @@ func (s *Server) handleApprove(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if note := s.page.Approval.Ready(); note != "" {
-			writeNotice(w, http.StatusConflict, "Not approved yet", note)
+			writeNotice(w, http.StatusConflict, "Approval not written", note)
 			return
 		}
 		_, _ = io.WriteString(w, s.page.RenderConfirm())
@@ -48,7 +48,7 @@ func (s *Server) approvePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if note := s.page.Approval.Ready(); note != "" {
-		writeNotice(w, http.StatusConflict, "Not approved yet", note)
+		writeNotice(w, http.StatusConflict, "Approval not written", note)
 		return
 	}
 	if r.PostForm.Get("confirm") != "yes" {
@@ -56,13 +56,15 @@ func (s *Server) approvePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostForm.Get("version") != string(s.page.Version) {
-		writeNotice(w, http.StatusConflict, "Not approved", changedMessage)
+		writeNotice(w, http.StatusConflict, "Approval not written", changedMessage)
 		return
 	}
 	approved, err := s.page.Approval.Approve(s.page.Version)
 	switch {
+	case errors.Is(err, read.ErrProofChanged):
+		writeNotice(w, http.StatusConflict, "Approval not written", "Not approved. The document proof.md changed after you opened it. Ask gabo to open it again: gabo opens the current text.")
 	case errors.Is(err, read.ErrChanged):
-		writeNotice(w, http.StatusConflict, "Not approved", changedMessage)
+		writeNotice(w, http.StatusConflict, "Approval not written", changedMessage)
 	case errors.Is(err, read.ErrNotWaiting):
 		writeNotice(w, http.StatusConflict, "Nothing to approve", "This document does not wait for approval.")
 	case errors.Is(err, read.ErrNotOpen):

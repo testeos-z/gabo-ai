@@ -472,3 +472,20 @@ func TestServeSetsHTMLContentTypeWithCharset(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want text/html; charset=utf-8", got)
 	}
 }
+
+func TestServeRefusesToBeFramed(t *testing.T) {
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	_, h, _ := fetch(t, srv.URL(), "", nil)
+	if !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Errorf("no frame-ancestors 'none' in the policy: %q", h.Get("Content-Security-Policy"))
+	}
+}
+
+func TestClosePageFormSaysNothingWasApproved(t *testing.T) {
+	t.Parallel()
+	srv := serveForTest(t, pageWithTranslation, t.TempDir(), newFakeClock())
+	status, body := post(t, srv.URL()+"close", url.Values{}, map[string]string{"Origin": "http://" + srv.host})
+	if status != http.StatusOK || !strings.Contains(body, "This page is closed. Nothing was approved.") {
+		t.Fatalf("close form = %d, body:\n%s", status, body)
+	}
+}

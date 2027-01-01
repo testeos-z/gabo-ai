@@ -2,6 +2,7 @@ package read
 
 import (
 	"html"
+	"path"
 	"strings"
 )
 
@@ -24,27 +25,36 @@ func (p Page) approvalHTML() string {
 	return b.String()
 }
 
-// RenderConfirm is the confirmation of an approval. It names the approver and posts the version that
-// was shown; a GET of the page never approves, and the page runs no script.
+// RenderConfirm is the confirmation of an approval (intent 0049 S18). It names the approver, says what the
+// approval writes, and offers Cancel, which goes back to the document and writes nothing. Cancel has the
+// focus. The page runs no script: the confirmation is a page of its own, and a GET of it never approves.
 func (p Page) RenderConfirm() string {
 	name := ""
 	if p.Approval != nil {
 		name = p.Approval.Name
 	}
-	return shell(p.Document+" · approve", "<main><section class=\"approval\"><h1>Approve this text</h1>"+
-		"<p>You approve as "+html.EscapeString(name)+". The approval belongs to the text shown on the page; if the file changes, it is refused.</p>"+
+	proof := ""
+	if path.Base(p.Document) == "plan.md" {
+		proof = "<p>The approval covers the plan and its proof document, and both must be opened first.</p>"
+	}
+	return shell(p.Document+" · approve", "<main><section class=\"approval\"><h1>Approve this document?</h1>"+
+		"<p>You approve as "+html.EscapeString(name)+".</p>"+
+		"<p>You approve the English original of "+html.EscapeString(p.Document)+" as it is now. Today's date and the channel <code>page</code> are written in its approval table: section 7 for a spec, the plan's own table for a plan. Nothing is committed, pushed or merged.</p>"+
+		proof+
+		"<div class=\"actions\">"+
+		"<form method=\"get\" action=\"./\"><button type=\"submit\" autofocus>Cancel</button></form>"+
 		"<form method=\"post\" action=\"approve\">"+
 		"<input type=\"hidden\" name=\"version\" value=\""+html.EscapeString(string(p.Version))+"\">"+
 		"<input type=\"hidden\" name=\"confirm\" value=\"yes\">"+
-		"<button type=\"submit\">Confirm approval</button></form>"+
-		"<p><a href=\"./\">Back to the document</a></p></section></main>")
+		"<button type=\"submit\">Approve</button></form>"+
+		"</div></section></main>")
 }
 
-// RenderDone is the page after an approval: what was written, and that nothing was committed.
+// RenderDone is the page after an approval: the acceptance line, and that the page has ended.
 func (p Page) RenderDone(a Approved) string {
-	return shell(p.Document+" · approved", "<main><section class=\"approval\" role=\"status\"><h1>Approved</h1>"+
-		"<p>Approved as "+html.EscapeString(a.Name)+" on "+html.EscapeString(a.Date)+", channel "+html.EscapeString(string(a.Channel))+".</p>"+
-		"<p>Nothing was committed, pushed or merged. This page is closed.</p></section></main>")
+	return shell(p.Document+" · accepted", "<main><section class=\"approval\" role=\"status\"><h1>Accepted</h1>"+
+		"<p>Accepted by "+html.EscapeString(a.Name)+" on "+html.EscapeString(a.Date)+" with "+html.EscapeString(string(a.Channel))+". This page has ended.</p>"+
+		"<p>Nothing was committed, pushed or merged.</p></section></main>")
 }
 
 // RenderNotice is a refusal of the page, with the reason for the person.
