@@ -1229,4 +1229,18 @@ v="$(qa_scenario pqbad CLAUDE_MODE=qa_pass)"
 check "I0048V17: a key the reviewer cannot read is named, never skipped" grep -qF 'could not be read by the reviewer' "$work/pqbad/posted_7.md"
 check "I0048V17: the unreadable key reads Product QA not run" grep -qxF '### Product QA (not run)' "$work/pqbad/posted_7.md"
 
+# I0048V17 (review 1735, round 2): a multi-line list is refused, a nested build mapping is read, null is absent, a class glob matches.
+origin pqmulti O_PR=productqa O_PRODUCT_QA=$'    paths: [\n      "src/**"\n    ]\n    build: git --version\n    program: git'
+v="$(qa_scenario pqmulti CLAUDE_MODE=qa_pass)"
+check "I0048V17: a paths list over several lines is refused, never read as no change" grep -qF 'could not be read by the reviewer' "$work/pqmulti/posted_7.md"
+origin pqnested O_PR=productqa O_CHECK_SCRIPT=1 O_PRODUCT_QA=$'    paths: ["src/**"]\n    build:\n      script: check-links\n      timeout: 60\n    program: git'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqnested CLAUDE_MODE=qa_pass)"
+check "I0048V17: a build written as a nested mapping runs its base check script" grep -qxF 'build under test: passed' "$work/pqnested/posted_7.md"
+origin pqnull O_PR=productqa O_PRODUCT_QA=' null'
+v="$(qa_scenario pqnull CLAUDE_MODE=qa_pass)"
+check "I0048V17: product_qa: null is absent, as gabo reads it" grep -qxF '### Product QA (not applicable)' "$work/pqnull/posted_7.md"
+origin pqclass O_PR=productqa O_PRODUCT_QA=$'    paths: ["src/[a]pp.txt"]\n    build: git --version\n    program: git'
+v="$(SCENARIO_CONTRACT="$pq_contract" qa_scenario pqclass CLAUDE_MODE=qa_pass)"
+check "I0048V17: a class in a glob matches as review.profiles does" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqclass/posted_7.md"
+
 finish

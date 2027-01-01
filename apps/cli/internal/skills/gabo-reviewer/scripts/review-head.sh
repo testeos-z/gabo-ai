@@ -654,41 +654,61 @@ qa_set_build() {
     qa_build_cmd="$raw"
   fi
 }
-if grep -qE '^[[:space:]]*product_qa:' "$base_yaml" 2>/dev/null; then
-  qa_keyed=true
-  # The first value line of the key: the rest of its line, or the next line when that is empty.
-  qa_first="$(awk '/^[[:space:]]*product_qa:/ { sub(/^[^:]*:/, ""); if ($0 ~ /[^[:space:]]/) { print; exit } found = 1; next } found && /[^[:space:]]/ { print; exit }' "$base_yaml")"
-  qa_first="$(qa_strip "$qa_first")"
-  if [[ "$qa_first" == "{"* ]]; then
-    if ! qa_pairs="$(qa_flow_pairs "$qa_first")"; then
+# qa_read_block_list <paths|exclude>: the items of a block list of the key; a list that is not closed is refused.
+qa_read_block_list() {
+  local key="$1" line item
+  while IFS= read -r line; do
+    if [[ "$line" == "["* && "$line" != *"]" ]]; then
       qa_bad=true
-      qa_pairs=""
+      continue
     fi
-    while IFS=$'\t' read -r qk qv; do
-      case "$qk" in
-        paths) mapfile -t qa_paths < <(qa_list_items "$qv") ;;
-        exclude) mapfile -t qa_excludes < <(qa_list_items "$qv") ;;
-        build) qa_set_build "$qv" ;;
-        program) qa_program="$qv" ;;
-        *) qa_bad=true ;;
-      esac
-    done <<<"$qa_pairs"
-  else
-    qa_program="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.program | head -n 1)")"
-    qa_set_build "$(yaml_get "$base_yaml" review.product_qa.build | head -n 1)"
-    while IFS= read -r qx; do
-      [[ -z "$qx" ]] || qa_paths+=("$qx")
-    done < <(yaml_get "$base_yaml" review.product_qa.paths | while IFS= read -r qy; do qa_list_items "$qy"; done)
-    while IFS= read -r qx; do
-      [[ -z "$qx" ]] || qa_excludes+=("$qx")
-    done < <(yaml_get "$base_yaml" review.product_qa.exclude | while IFS= read -r qy; do qa_list_items "$qy"; done)
-  fi
-  [[ -n "$qa_program" && ${#qa_paths[@]} -gt 0 && (-n "$qa_build_cmd" || -n "$qa_build_script") ]] || qa_bad=true
+    while IFS= read -r item; do
+      [[ -z "$item" ]] && continue
+      if [[ "$key" == paths ]]; then qa_paths+=("$item"); else qa_excludes+=("$item"); fi
+    done < <(qa_list_items "$line")
+  done < <(yaml_get "$base_yaml" "review.product_qa.$key")
+}
+qa_first=""
+if grep -qE '^[[:space:]]*product_qa:' "$base_yaml" 2>/dev/null; then
+  # The first value line of the key: the rest of its line, or the first child line when that is empty.
+  qa_first="$(awk '/^[[:space:]]*product_qa:/ { ind = match($0, /[^[:space:]]/) - 1; sub(/^[^:]*:/, ""); if ($0 ~ /[^[:space:]]/) { print; exit } found = 1; next } found && /[^[:space:]]/ { if (match($0, /[^[:space:]]/) - 1 > ind) print; exit }' "$base_yaml")"
+  qa_first="$(qa_strip "$qa_first")"
 fi
+case "$qa_first" in
+  '' | null | Null | NULL | '~') ;;
+  *)
+    qa_keyed=true
+    if [[ "$qa_first" == "{"* ]]; then
+      if ! qa_pairs="$(qa_flow_pairs "$qa_first")"; then
+        qa_bad=true
+        qa_pairs=""
+      fi
+      while IFS=$'\t' read -r qk qv; do
+        case "$qk" in
+          paths) mapfile -t qa_paths < <(qa_list_items "$qv") ;;
+          exclude) mapfile -t qa_excludes < <(qa_list_items "$qv") ;;
+          build) qa_set_build "$qv" ;;
+          program) qa_program="$qv" ;;
+          *) qa_bad=true ;;
+        esac
+      done <<<"$qa_pairs"
+    else
+      qa_program="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.program | head -n 1)")"
+      qa_set_build "$(yaml_get "$base_yaml" review.product_qa.build | head -n 1)"
+      if [[ -z "$qa_build_cmd" && -z "$qa_build_script" ]]; then
+        qa_build_script="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.build.script | head -n 1)")"
+        qa_build_timeout="$(qa_strip "$(yaml_get "$base_yaml" review.product_qa.build.timeout | head -n 1)")"
+      fi
+      qa_read_block_list paths
+      qa_read_block_list exclude
+    fi
+    [[ -n "$qa_program" && ${#qa_paths[@]} -gt 0 && (-n "$qa_build_cmd" || -n "$qa_build_script") ]] || qa_bad=true
+    ;;
+esac
 # qa_glob_re <glob>: the ERE of a path glob with the rules of review.profiles: * is one
-# segment, ** is any number of segments (**/ may be none), ? is one character.
+# segment, ** is any number of segments (**/ may be none), ? is one character, [..] a class.
 qa_glob_re() {
-  local g="$1" out="" i c
+  local g="$1" out="" i c cls
   for ((i = 0; i < ${#g}; i++)); do
     c="${g:i:1}"
     case "$c" in
@@ -706,7 +726,18 @@ qa_glob_re() {
         fi
         ;;
       '?') out+="[^/]" ;;
-      '.' | '+' | '(' | ')' | '|' | '^' | '$' | '[' | ']' | '{' | '}' | '\\') out+="\\$c" ;;
+      '[')
+        cls="${g:i+1}"
+        cls="${cls%%]*}"
+        if [[ -n "$cls" && "${g:i+1}" == *"]"* ]]; then
+          [[ "${cls:0:1}" != "!" ]] || cls="^${cls:1}"
+          out+="[$cls]"
+          i=$((i + ${#cls} + 1))
+        else
+          out+="\\["
+        fi
+        ;;
+      '.' | '+' | '(' | ')' | '|' | '^' | '$' | ']' | '{' | '}' | '\\') out+="\\$c" ;;
       *) out+="$c" ;;
     esac
   done
