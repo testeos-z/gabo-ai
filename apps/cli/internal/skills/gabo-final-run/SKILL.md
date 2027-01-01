@@ -17,6 +17,7 @@ Load in the fresh agent that runs the final run of one intent with close rows (i
 - Run the `agent` close rows and the `context` rows they name, in the order of `proof.md`. A `script` row is run by its script at the landing step, not here. An `owner` row is never run: it becomes a question to the owner.
 - Each run uses a clean environment (`env -i`) and a temporary home in a `mktemp -d` directory that holds only the login of its engine. No token, key or credential of the parent environment reaches the run. A row that needs another credential is `not run: <reason>`.
 - Use the tool the row declares (terminal, browser, API or another). A missing tool is `not run: <tool> not available`.
+- Use the product as a person would: in a temporary project or an isolated browser, with invented data. An engine that cannot start this way gives `not run: <reason>`.
 - Build the intent branch head outside the repository, in a `mktemp -d` directory, and record its commit. Every row runs against that build.
 - A `pass` needs evidence: the command or steps done, and what was seen (text, exit code, or a screenshot kept in `mktemp -d` and cited by its path). A `pass` without evidence counts as `not run`.
 - A `fail` keeps the evidence of the step that broke. Do not fix the product, do not retry with other input until it passes, and do not skip a step.
