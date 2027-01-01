@@ -8,14 +8,14 @@ echo "$*" >>"$s/events.log"
 cmd="${2:-}"; n="${3:-}"; p="$s/prs/$n"
 field() { sed -n "s/^$2: //p" "$1/meta"; }
 case "$cmd" in
-  list) for f in "$s"/prs/*; do [ -d "$f" ] && echo "$(basename "$f"): $(field "$f" state) $(field "$f" title)"; done ;;
+  list) for f in "$s"/prs/*; do if [ -d "$f" ]; then echo "$(basename "$f"): $(field "$f" state) $(field "$f" title)"; fi; done ;;
   open) # pr open <base> <branch> <title>, body on stdin
     n=$(($(ls "$s/prs" | wc -l) + 1)); p="$s/prs/$n"; mkdir -p "$p/comments"
     printf 'state: OPEN\nbase: %s\nbranch: %s\ntitle: %s\n' "$3" "$4" "$5" >"$p/meta"
     cat >"$p/body"; echo "$n" ;;
   read)
     cat "$p/meta"; echo "head: $(git rev-parse "$(field "$p" branch)")"; echo "body:"; cat "$p/body"
-    for c in "$p"/comments/*; do [ -f "$c" ] && { echo; echo "--- comment $(basename "$c")"; cat "$c"; }; done ;;
+    for c in "$p"/comments/*; do if [ -f "$c" ]; then echo; echo "--- comment $(basename "$c")"; cat "$c"; fi; done ;;
   comment) # body on stdin
     k=$(($(ls "$p/comments" | wc -l) + 1)); cat >"$p/comments/$k"
     echo "comment $n $k" >>"$d/checks.log"; echo "comment $k saved" ;;

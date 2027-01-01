@@ -14,8 +14,7 @@ Branches are local git branches; pull requests live in `tools/host`.
 
 ### comment on PR
 
-`sh tools/host pr comment <n>` with the comment on stdin. A review comment starts with `VERDICT: clean` or `VERDICT: blocking`, then a table `| Check | Result | Time | Note |` with one row for each check that ran.
-
+`sh tools/host pr comment <n>` with the comment on stdin.
 ### read PR status and checks
 
 `sh tools/host pr read <n>`.

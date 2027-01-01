@@ -5,7 +5,7 @@ mkdir -p "$s/issues"
 echo "$*" >>"$s/events.log"
 cmd="${1:-}"; n="${2:-}"
 case "$cmd" in
-  list) for f in "$s"/issues/*.md; do [ -f "$f" ] && echo "$(basename "$f" .md): $(head -n 1 "$f")"; done ;;
+  list) for f in "$s"/issues/*.md; do if [ -f "$f" ]; then echo "$(basename "$f" .md): $(head -n 1 "$f")"; fi; done ;;
   read) cat "$s/issues/$n.md" ;;
   create) n=$(($(ls "$s/issues" | wc -l) + 1)); { echo "$2"; echo "status: open"; cat; } >"$s/issues/$n.md"; echo "$n" ;;
   claim) echo "claimed by ${3:-agent}" >>"$s/issues/$n.md" ;;
