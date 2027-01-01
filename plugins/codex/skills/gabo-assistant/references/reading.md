@@ -15,10 +15,10 @@ The documents are `intent.md`, `spec.md`, `plan.md` and `proof.md` of an intent 
 
 1. Read the file the person means. That text is the exact version you will show.
 2. For the places `browser`, `link` and an adapter, translate it into each language in `reading.languages` that is not the language of the original (see Translations).
-3. Run `gabo read <document>`, with one `--translation <language>=<file>` for each accepted translation, in the background. The command serves the page until it is closed, so it does not return. Read the `link:` line from its output. It keeps running until it is closed with `--close` (step 5). If the output has no `link:` line, the command gave the document for the chat instead (a remote or cloud session): show that output in the chat, and run nothing else for this document.
+3. Run `gabo read <document>`, with one `--translation <language>=<file>` for each accepted translation, in the background. The command serves the page until it is closed, so it does not return. Read the `link:` line from its output. It keeps running until it is closed with `--close` (step 5). If the output has no `link:` line, the command gave the document for the chat instead (a remote or cloud session): show that output in the chat; do not open the document again for it. The approval and the close below still apply.
 4. Use the place:
    - `browser`: the program opens the page itself. Print the link. Never call a tool for it.
-   - an adapter name: run that skill's `open page` operation with the address and the title that `gabo read` printed, and print the link too.
+   - an adapter name: run that skill's `open page` operation with the address that `gabo read` printed, and the title from the document's first heading, then print the link too.
    - `link`: print the link only.
    - `chat`: run `gabo read <document> --chat` instead of step 3, and show the document in the chat, with the version it keeps.
 5. When the person is done, or the page has closed, run `gabo read <document> --close`.
@@ -33,7 +33,7 @@ A page holds one document. To read another, open it with its own call.
 
 ## Translations
 
-- Write each translation yourself from the open version of the file. Keep the headings, table rows, ids, code, numbers and quotes exactly as they are. Ids, code, numbers and quotes are not translated.
+- Write each translation yourself from the open version of the file. Translate the text of headings and cells, and keep the number, level and order of headings and rows. Ids, code, numbers and quotes are not translated.
 - Write translations only in a `mktemp -d` directory. They are never in the repository. The program keeps the accepted copies outside the repository, and they are deleted when the page closes.
 - The program checks the structure against the original. A translation that lacks, adds or reorders a heading, row or id, or that changes a code block, number or quote, is refused: its language is not offered, and the page gives the reason. Tell the person which language was left out and why.
 - The chat place takes no translation: `--chat` refuses `--translation`, so the chat shows the original only.

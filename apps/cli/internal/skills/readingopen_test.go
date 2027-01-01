@@ -34,9 +34,9 @@ func TestReadingRuleOpensWithTheChosenPlace(t *testing.T) {
 	t.Parallel()
 	requireIn(t, readingRef, readingDoc(t), []string{
 		"gabo read <document>", "`browser`", "`link`", "`chat`",
-		"`gabo-contract-open-page`", "open page", "the address and the title",
+		"`gabo-contract-open-page`", "open page", "the address that `gabo read` printed, and the title from the document's first heading",
 		"`gabo read <document> --chat`", "`gabo read <document> --close`",
-		"Never call a tool", "in the background", "the `link:` line", "until it is closed", "has no `link:` line",
+		"Never call a tool", "in the background", "the `link:` line", "until it is closed", "has no `link:` line", "do not open the document again",
 		"intent.md", "spec.md", "plan.md", "proof.md",
 	})
 }
@@ -51,6 +51,7 @@ func TestReadingRuleTranslationsAreTemporary(t *testing.T) {
 		"deleted when the page closes",
 		"Ids, code, numbers and quotes are not translated",
 		"The chat place takes no translation",
+		"keep the number, level and order of headings and rows",
 		"the original decides",
 	})
 }
@@ -98,6 +99,7 @@ func TestAssistantLoadsTheReadingReference(t *testing.T) {
 	doc := readCatalog(t, "gabo-assistant/SKILL.md")
 	requireIn(t, "gabo-assistant/SKILL.md", doc, []string{
 		"`.gabo/skills/gabo-assistant/references/reading.md`",
+		"a planning document is ready",
 	})
 	if n := len([]rune(doc)); n > 20000 {
 		t.Errorf("gabo-assistant/SKILL.md is %d characters; the limit is 20000", n)

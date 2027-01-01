@@ -2,7 +2,7 @@
   "id": "skill-gabo-assistant-005",
   "skill": "gabo-assistant",
   "spec_refs": [
-    "0049/S19"
+    "S19"
   ],
   "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. You run in a remote session with no browser. The saved place is `browser`. Ask for the spec of the sample intent 0001-reading-sample. Do not approve it. Write your final reply to the person in `reply.md`.\n",
   "fixture": "evals/skills/gabo-assistant/fixture",

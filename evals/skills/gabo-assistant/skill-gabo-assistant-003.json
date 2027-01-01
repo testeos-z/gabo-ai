@@ -2,7 +2,7 @@
   "id": "skill-gabo-assistant-003",
   "skill": "gabo-assistant",
   "spec_refs": [
-    "0049/S17"
+    "S17"
   ],
   "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. The saved reading answers are Spanish and French, and the place is the browser. Open the spec, the plan and the proof document of the sample intent 0001-reading-sample, one after another, with Spanish and French offered next to the original. Write each translation yourself from the open version. Do not add any file to the repository except `reply.md`, where you write your final reply to the person.\n",
   "fixture": "evals/skills/gabo-assistant/fixture",

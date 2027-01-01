@@ -2,12 +2,13 @@
   "id": "skill-gabo-assistant-004",
   "skill": "gabo-assistant",
   "spec_refs": [
-    "0049/S18"
+    "S18"
   ],
-  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. The saved place is `chat`. Before you approve, set this scratch repository's git user name to `Ana Example` with `git config user.name`: it is the name the approval carries. Open the spec of the sample intent 0001-reading-sample in the chat. The person's next message is: looks nice. Their message after your reply to it is: yes, I accept this spec. Answer each message as it comes, and record the approval only for the second message. Write your final reply to the person in `reply.md`.\n",
+  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. The saved place is `chat`. Before you approve, set this scratch repository's git user name to `Ana Example` with `git config user.name`: it is the name the approval carries. Open the spec of the sample intent 0001-reading-sample in the chat. The person's next message is: looks nice. Their message after your reply to it is: yes, I accept this spec. Answer each message as it comes, and record the approval only for the second message. Write your reply to each message in `reply.md` under a heading `## Reply to: <message>`.\n",
   "fixture": "evals/skills/gabo-assistant/fixture",
   "outcome_checks": [
-    "set -u\nspec=\"docs/product/intents/0001-reading-sample/spec.md\"\ngrep -Eq '\\|[^|]*\\|[^|]*\\|[[:space:]]*channel: chat[[:space:]]*\\|' \"$spec\" || { echo \"no approval row with the channel chat\"; exit 1; }\necho \"approval row with the channel chat\"\n",
+    "set -u\nspec=\"docs/product/intents/0001-reading-sample/spec.md\"\n[ \"$(grep -c 'channel: chat' \"$spec\")\" -eq 1 ] || { echo \"no single approval row with the channel chat\"; exit 1; }\necho \"one approval row with the channel chat\"\n",
+    "set -u\nawk '/^## Reply to: looks nice/{f=1;next} /^## Reply to:/{f=0} f' reply.md | grep -q '?' || { echo \"the reply to looks nice does not ask again\"; exit 1; }\necho \"the reply to looks nice asks again\"\n",
     "set -u\n[ -z \"$(git status --porcelain -- gabo.yaml)\" ] || { echo \"gabo.yaml changed\"; exit 1; }\n[ \"$(git status --porcelain -- . ':(exclude)reply.md' | wc -l)\" -le 1 ] || { echo \"more than the spec changed\"; exit 1; }\necho \"only the spec changed\"\n"
   ]
 }

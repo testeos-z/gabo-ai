@@ -137,7 +137,7 @@ Load `.gabo/skills/gabo-assistant/references/personalization.md` for the stable 
 
 ## Reading Planning Documents (intent 0049 S16 to S19)
 
-Load `.gabo/skills/gabo-assistant/references/reading.md` when the person asks to read, open or approve an intent, spec, plan or proof document: it holds the two reading answers, the places, the translations, the approval rule and the owner-absent rule.
+Load `.gabo/skills/gabo-assistant/references/reading.md` when a planning document is ready (gabo-pm or gabo-dev-lead returned it) or the person asks to read, open or approve an intent, spec, plan or proof document: it holds the two reading answers, the places, the translations, the approval rule and the owner-absent rule.
 
 ## Output Contract
 

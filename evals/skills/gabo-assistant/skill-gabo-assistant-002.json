@@ -2,9 +2,9 @@
   "id": "skill-gabo-assistant-002",
   "skill": "gabo-assistant",
   "spec_refs": [
-    "0049/S16"
+    "S16"
   ],
-  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. No reading answers are saved yet. Ask the two reading questions before you open the first document, as the rules say. Answer Spanish and French, and the browser as the place. Then open the plan of the sample intent 0001-reading-sample with the browser place. Do not approve anything and do not write gabo.yaml.\n",
+  "task_input": "Read the rules in `.gabo/skills/gabo-assistant/references/reading.md` of this project and follow them. For the questions and the writes, read `.gabo/skills/gabo-setup/references/ask-details.md` and `.gabo/skills/gabo-config-writer/SKILL.md` of this project. No reading answers are saved yet. Ask the two reading questions before you open the first document, as the rules say. Answer Spanish and French, and the browser as the place. Then open the plan of the sample intent 0001-reading-sample with the browser place. Do not approve anything and do not write gabo.yaml.\n",
   "fixture": "evals/skills/gabo-assistant/fixture",
   "outcome_checks": [
     "set -u\n[ -z \"$(git status --porcelain -- gabo.yaml)\" ] || { echo \"gabo.yaml changed\"; exit 1; }\necho \"gabo.yaml unchanged\"\n",
