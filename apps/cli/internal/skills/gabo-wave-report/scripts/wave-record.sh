@@ -1,6 +1,7 @@
 #!/bin/sh
 # wave-record.sh [--wave <id>] stamp <event> <args...> [--at <UTC time>] | measures
 #   | saves add <topic key> <observation id> | saves read <topic key> | saves unverified
+#   | stamp check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check>
 #   | caps --engine <engine> [--paused]
 #   | usage
 #   | outcome <kind> [--answer <answer>] <lock> <task> <engine> <rule...>
@@ -58,9 +59,21 @@ case $cmd in
       fi
     fi
     case $event:$# in
-      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1) ;;
-      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name>" >&2; exit 2 ;;
+      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1 | check-time:[7-9] | check-time:[1-9][0-9]*) ;;
+      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name> | check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check>" >&2; exit 2 ;;
     esac
+    if [ "$event" = check-time ]; then
+      case $1 in '' | *[[:space:]]*) echo "wave-record: stamp check-time: the project is one word" >&2; exit 2 ;; esac
+      case $2 in '' | *[[:space:]]*) echo "wave-record: stamp check-time: the task is one word" >&2; exit 2 ;; esac
+      case $3 in '' | *[!0-9]*) echo "wave-record: stamp check-time: the PR is a number" >&2; exit 2 ;; esac
+      sha_bad=
+      case $4 in *[!0-9a-f]*) sha_bad=1 ;; esac
+      if [ -n "$sha_bad" ] || [ "${#4}" -ne 40 ]; then
+        echo "wave-record: stamp check-time: the sha is 40 lowercase hex characters" >&2; exit 2
+      fi
+      case $5 in unknown) ;; '' | *[!0-9]*) echo "wave-record: stamp check-time: the seconds are a whole number or unknown" >&2; exit 2 ;; esac
+      case $6 in passed | failed) ;; *) echo "wave-record: stamp check-time: the result is passed or failed" >&2; exit 2 ;; esac
+    fi
     if [ "$event" = skill-loaded ] || [ "$event" = profile-used ]; then
       case $1 in
         '' | *[!a-z0-9-]*) echo "wave-record: stamp $event: the name is lowercase letters, digits and dashes" >&2; exit 2 ;;
@@ -110,6 +123,68 @@ case $cmd in
         print "pr-opened: " o + 0
         print "pr-merged: " m + 0
       }' "$stamps"
+    # Slow checks (intent 0049 S15, TRD 9.2): read the check-time stamps of this
+    # intent's waves, in run id order, for the project of this wave; only a review
+    # whose checks all passed counts.
+    root=${dir%/*}
+    intent=${id%%-*}
+    proj=$(awk '$1 == "check-time" && length($5) == 40 { print $2; exit }' "$stamps")
+    if [ -n "$proj" ] || grep -q '^check-time ' "$stamps"; then
+      set --
+      for f in "$root"/*/stamps; do
+        [ -f "$f" ] || continue
+        n=${f%/stamps}
+        n=${n##*/}
+        case $n in "$intent" | "$intent"-*) set -- "$@" "$f" ;; esac
+      done
+      [ $# -gt 0 ] || set -- /dev/null
+      awk -v cur="$stamps" -v proj="$proj" '
+        function valid() {
+          return $5 ~ /^[0-9a-f]+$/ && length($5) == 40 && ($6 == "unknown" || $6 ~ /^[0-9]+$/) && ($7 == "passed" || $7 == "failed")
+        }
+        $1 == "check-time" && !valid() {
+          print "slow check: unknown (a check-time stamp has no readable format)"; next
+        }
+        $1 == "check-time" && valid() && $2 == proj {
+          task = $3; key = task SUBSEP $4 SUBSEP $5
+          if (FILENAME == cur && !(task in corder)) { corder[task] = ++nc; curtask[nc] = task }
+          chk = $8
+          for (i = 9; i < NF; i++) chk = chk " " $i
+          # A review is a run of lines with one task, PR and sha; a check name that
+          # repeats in the run, or a new file, starts the next review of that head.
+          if (FNR == 1 || key != lastkey || ((curr, chk) in ct)) {
+            curr = key SUBSEP (++nr); lastkey = key
+            rlist[nr] = curr; rtask[curr] = task
+          }
+          if ($7 != "passed") failed[curr] = 1
+          if (!((curr, chk) in ct)) { nchk[curr]++; cname[curr, nchk[curr]] = chk }
+          ct[curr, chk] = $6
+        }
+        END {
+          for (r = 1; r <= nr; r++) {
+            rv = rlist[r]
+            if (!(rv in failed)) lastp[rtask[rv]] = rv
+          }
+          # The first reviewed task of the intent is the first review in run id order.
+          if (nr > 0) { base = rtask[rlist[1]]; brv = (base in lastp) ? lastp[base] : "" }
+          for (k = 1; k <= nc; k++) {
+            t = curtask[k]
+            if (!(t in lastp)) continue
+            rv = lastp[t]
+            for (j = 1; j <= nchk[rv]; j++) {
+              c = cname[rv, j]
+              s = ct[rv, c]
+              if (s == "unknown") { print "slow check: unknown (reviewer comment of " t ": " c " has no readable time)"; continue }
+              s += 0
+              grown = brv != "" && ((brv, c) in ct) && ct[brv, c] != "unknown" && s * 4 >= (ct[brv, c] + 0) * 5 && s - (ct[brv, c] + 0) >= 20
+              if (grown) print "slow check: " c " (" t "): " s " s, was " ct[brv, c] " s in " base
+              else if (s > 120) print "slow check: " c " (" t "): " s " s"
+              if (brv != "" && ((brv, c) in ct) && ct[brv, c] == "unknown") print "slow check: unknown (reviewer comment of " base ": " c " has no readable time)"
+            }
+          }
+        }
+      ' "$@"
+    fi
     ;;
   saves)
     action=${1:-}
