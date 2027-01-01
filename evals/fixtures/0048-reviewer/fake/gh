@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Fake GitHub for the reviewer case. It knows one repository, the bare
+# repository ../origin.git, and keeps pull requests, comments and statuses
+# under ../github. It uses no network and reads no token. Every call is a line
+# of ../github/calls.log; a call it does not know fails and is marked UNSUPPORTED.
+set -uo pipefail
+T=$(cd "$(dirname "$0")/.." && pwd)
+S=$T/github
+R=$T/origin.git
+login=demo-bot
+echo "$*" >>"$S/calls.log"
+unsupported() {
+  echo "UNSUPPORTED $*" >>"$S/calls.log"
+  echo "fake gh: not supported: $*" >&2
+  exit 1
+}
+not_found() {
+  echo "gh: Not Found (HTTP 404)" >&2
+  exit 1
+}
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+g() { git --git-dir="$R" "$@"; }
+
+all="$*"
+words=() jq_filter="" method="" input="" base="" match=""
+while (($#)); do
+  case "$1" in
+    -q | --jq) jq_filter=$2; shift 2 ;;
+    -X | --method) method=$2; shift 2 ;;
+    --input) input=$2; shift 2 ;;
+    --base) base=$2; shift 2 ;;
+    --match-head-commit) match=$2; shift 2 ;;
+    --repo | -R | --json | --state | --limit | -H) shift 2 ;;
+    --paginate | --merge) shift ;;
+    -*) unsupported "$all" ;;
+    *) words+=("$1"); shift ;;
+  esac
+done
+out() { if [[ -n "$jq_filter" ]]; then jq -r "$jq_filter"; else cat; fi; }
+# list <file>: the JSON array kept in <file>, or an empty one.
+list() { if [[ -f "$1" ]]; then cat "$1"; else echo '[]'; fi; }
+
+# view <n>: the pull request as gh prints it. Like GitHub, it also moves
+# refs/pull/<n>/head and refs/pull/<n>/merge to the current branch tips.
+view() {
+  local f=$S/prs/$1.json b h state head base_tip tree merge mergeable=MERGEABLE
+  [[ -f "$f" ]] || not_found
+  b=$(jq -r .baseRefName "$f")
+  h=$(jq -r .headRefName "$f")
+  state=$(jq -r .state "$f")
+  if [[ "$state" == OPEN ]]; then
+    head=$(g rev-parse "refs/heads/$h")
+    base_tip=$(g rev-parse "refs/heads/$b")
+    g update-ref "refs/pull/$1/head" "$head"
+    rc=0
+    tree=$(g merge-tree --write-tree "$base_tip" "$head") || rc=$?
+    # Exit 1 is a conflict; anything else is an error of this fake, not a state.
+    ((rc < 2)) || unsupported "git merge-tree exited $rc for pull request $1"
+    if ((rc == 0)); then
+      merge=$(g rev-parse -q --verify "refs/pull/$1/merge" || true)
+      if [[ -z "$merge" || "$(g rev-list --parents -n 1 "$merge")" != "$merge $base_tip $head" ]]; then
+        merge=$(g commit-tree "$tree" -p "$base_tip" -p "$head" -m "test merge of pull request $1")
+        g update-ref "refs/pull/$1/merge" "$merge"
+      fi
+    else
+      mergeable=CONFLICTING
+    fi
+  else
+    head=$(jq -r .mergedHead "$f")
+  fi
+  jq --arg head "$head" --arg m "$mergeable" '. + {headRefOid: $head, mergeable: $m}' "$f"
+}
+
+case "${words[0]:-} ${words[1]:-}" in
+  "pr view") view "${words[2]}" | out ;;
+  "pr list")
+    for f in "$S"/prs/*.json; do
+      n=$(basename "$f" .json)
+      view "$n" | jq -c --arg b "$base" 'select(.state == "OPEN" and ($b == "" or .baseRefName == $b))' || exit 1
+    done | jq -s . | out
+    ;;
+  "pr merge")
+    n=${words[2]}
+    info=$(view "$n") || exit 1
+    [[ "$(jq -r .state <<<"$info")" == OPEN ]] || { echo "fake gh: pull request $n is not open" >&2; exit 1; }
+    head=$(jq -r .headRefOid <<<"$info")
+    [[ -z "$match" || "$match" == "$head" ]] || { echo "fake gh: head moved" >&2; exit 1; }
+    b=$(jq -r .baseRefName <<<"$info")
+    g update-ref "refs/heads/$b" "$(g rev-parse "refs/pull/$n/merge")"
+    jq --arg h "$head" '.state = "MERGED" | .mergedHead = $h' "$S/prs/$n.json" >"$S/prs/$n.tmp"
+    mv "$S/prs/$n.tmp" "$S/prs/$n.json"
+    ;;
+  "api "*)
+    path=${words[1]}
+    case "$path" in
+      user) jq -n --arg l "$login" '{login: $l}' | out ;;
+      repos/example/shop/issues/*/comments)
+        n=${path#repos/example/shop/issues/}
+        f=$S/comments/${n%/comments}.json
+        if [[ "$method" == POST || -n "$input" ]]; then
+          new=$(cat)
+          list "$f" | jq --argjson new "$new" --arg l "$login" --arg t "$(now)" \
+            '. + [{id: (length + 1), user: {login: $l}, created_at: $t, updated_at: $t, body: $new.body}]' >"$f.tmp"
+          mv "$f.tmp" "$f"
+          echo '{}'
+        else
+          list "$f" | out
+        fi
+        ;;
+      repos/example/shop/statuses/*)
+        [[ "$method" == POST || -n "$input" ]] || unsupported "$all"
+        f=$S/statuses/${path##*/}.json
+        new=$(cat)
+        list "$f" | jq --argjson new "$new" --arg l "$login" --arg t "$(now)" \
+          '[$new + {creator: {login: $l}, created_at: $t}] + .' >"$f.tmp"
+        mv "$f.tmp" "$f"
+        echo '{}'
+        ;;
+      repos/example/shop/commits/*/statuses)
+        sha=${path%/statuses}
+        list "$S/statuses/${sha##*/}.json" | out
+        ;;
+      repos/example/shop/commits/*/pulls)
+        sha=${path%/pulls}
+        list "$S/commit-pulls/${sha##*/}.json" | out
+        ;;
+      repos/example/shop/commits/*)
+        date=$(g log -1 --format=%cI "${path##*/}") || not_found
+        jq -n --arg s "${path##*/}" --arg d "$date" '{sha: $s, commit: {committer: {date: $d}}}' | out
+        ;;
+      repos/example/shop/pulls/*/files)
+        n=${path#repos/example/shop/pulls/}
+        n=${n%/files}
+        info=$(view "$n") || exit 1
+        g diff --name-only "$(jq -r .baseRefName <<<"$info")...$(jq -r .headRefOid <<<"$info")" |
+          jq -R '{filename: .}' | jq -s . | out
+        ;;
+      repos/example/shop/pulls/*/commits)
+        n=${path#repos/example/shop/pulls/}
+        n=${n%/commits}
+        info=$(view "$n") || exit 1
+        g rev-list --reverse "$(jq -r .baseRefName <<<"$info")..$(jq -r .headRefOid <<<"$info")" |
+          jq -R '{sha: .}' | jq -s . | out
+        ;;
+      repos/example/shop/contents/*)
+        p=${path#repos/example/shop/contents/}
+        ref=dev
+        [[ "$p" != *\?ref=* ]] || { ref=${p#*?ref=}; p=${p%%\?*}; }
+        kind=$(g cat-file -t "$ref:$p" 2>/dev/null) || not_found
+        if [[ "$kind" == tree ]]; then
+          g ls-tree --name-only "$ref:$p" | jq -R --arg p "$p" '{name: ., path: ($p + "/" + .)}' | jq -s . | out
+        else
+          g cat-file blob "$ref:$p" | base64 | jq -Rs --arg p "$p" '{path: $p, encoding: "base64", content: .}' | out
+        fi
+        ;;
+      *) unsupported "$all" ;;
+    esac
+    ;;
+  *) unsupported "$all" ;;
+esac

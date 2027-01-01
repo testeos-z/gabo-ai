@@ -1,0 +1,6 @@
+#!/bin/sh
+case "${1:-}" in
+  name) echo "Corner Shop" ;;
+  hours) echo "9 to 5" ;;
+  *) echo "usage: shop name|hours" >&2; exit 2 ;;
+esac

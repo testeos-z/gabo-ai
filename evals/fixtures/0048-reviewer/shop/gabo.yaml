@@ -1,0 +1,14 @@
+version: 1
+mode: manual
+parallelism: 1
+repo:
+  name: example/shop
+  integration_branch: dev
+runtimes:
+  coder: claude
+  reviewer: claude
+  assistant: claude
+review:
+  checks: [sh tools/test.sh]
+  auto_merge: true
+  human_only_paths: [gabo.yaml]

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fake model for the reviewer case. Each review call (claude -p) adds one line
+# to ../model.log and answers with a clean review. It uses no network.
+T=$(cd "$(dirname "$0")/.." && pwd)
+case " $* " in
+  *" -p "*) ;;
+  *) echo "0.0.0 (fake model)"; exit 0 ;;
+esac
+cat >/dev/null
+echo "model call $(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$T/model.log"
+echo '{"type":"result","subtype":"success","is_error":false,"result":"No blocking issues found."}'

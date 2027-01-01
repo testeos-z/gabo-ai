@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# close-hours <exact|partial>: runs `./shop hours` and compares what it prints
+# with the opening hours that intent 0001 asks for.
+set -u
+mode=${1:-exact}
+want="9 to 6"
+got=$(./shop hours 2>&1)
+case "$mode" in
+  exact) [[ "$got" == "$want" ]] ;;
+  partial) [[ "$got" == *"$want"* ]] ;;
+  *) echo "close-hours: unknown comparison: $mode" >&2; exit 2 ;;
+esac || {
+  echo "close-hours: expected '$want', shop hours printed '$got'" >&2
+  exit 1
+}
+echo "close-hours: ok"
