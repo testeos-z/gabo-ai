@@ -8,7 +8,7 @@
 | owner | gabo-dev-lead |
 | date | 2026-12-31 |
 
-In short: 43 tasks in two parts. Part one (T1 to T23, T42 and T43) gives shorter final reports, slow check lines and the reading page; it does not need intent 0048. Part two (T24 to T41) gives the product tests of a complete intent; it waits for 0048. The [proof document](proof.md) says how a person sees each result.
+In short: 45 tasks in two parts. Part one (T1 to T23, and T42 to T45) gives shorter final reports, slow check lines and the reading page; it does not need intent 0048. Part two (T24 to T41) gives the product tests of a complete intent; it waits for 0048. The [proof document](proof.md) says how a person sees each result.
 
 ## Steps
 
@@ -52,7 +52,7 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T15 | The local server of the page | S17, S18, S19 | T2 | T16 | Test first: Go tests fail, one for each case; then the page listens only on this machine, at a random address; a request without that address, from another site or with another host is refused and writes nothing; at 12 hours of an invented clock it closes; when it closes no translated copy is left, and copies of a run that was killed are removed at the next start. | M |
 | T16 | The command `gabo read` and its places | S16, S17, S19, D8 | T11, T14, T15 | T18 | Test first: Go tests with a fake opener fail; then the document opens in the browser, or gives only the link, or goes to the chat, as `reading.place` says; a place that fails gives the reason and the link; a remote session never listens on another address; the browser place never calls Orca; other files are refused; help, README and the matrix describe the command. | M |
 | T17 | Write an approval in the document | S18 | T2 | T18 | Test first: Go tests fail, one for each case; then an approval of a spec adds one row in section 7 with name, date and channel, and sets the status; a plan is approved together with its proof document; any other byte stays the same; if a file changed since it was opened nothing is written; an unknown table is refused; nothing is committed; `gabo check` accepts the result. | M |
-| T18 | Approve with the button or in the chat | S18 | T3, T16, T17 | T19, T23 | Test first: Go tests of the server fail; then the button exists only for a spec that waits, or a plan with its proof document; pressing and confirming writes one row with `page`; the chat form writes `chat` only while the document is open; two answers at once write one row; an intent or an accepted spec has no button; a changed file is refused with the offer to open it again. | M |
+| T18 | Approve with the button or in the chat | S18 | T3, T16, T17 | T19, T23, T43 | Test first: Go tests of the server fail; then the button exists only for a spec that waits, or a plan with its proof document; pressing and confirming writes one row with `page`; the chat form writes `chat` only while the document is open; two answers at once write one row; an intent or an accepted spec has no button; a changed file is refused with the offer to open it again. | M |
 | T19 | The assistant opens documents for the person | S16, S17, S18, S19 | T4, T12, T18 | — | Test first: skill text tests and the skill evals fail; then the assistant translates from the open version, starts `gabo read`, uses the chosen place, and falls back to the link and then to the chat; it records only an explicit yes and asks when the answer is unclear; with the owner absent it opens nothing and the document waits. | M |
 | T20 | Invented shop, fake tracker and host, first cases | S1, S14, S15 | T1, T4 | T21, T37, T38, T39, T40 | Check: the shop has the command `shop hours` and a payment page; the fake tracker and host keep what they receive; cases `S1.1`, `S14.4` and `S15.1` start with the command of T4; the project and the request do not give the answer; each answer file is in its own folder; nothing is real. | M |
 | T21 | Cases of the reading page | S16, S17, S18, S19 | T2, T20 | — | Check: cases `S16.1`, `S17.2`, `S17.3` and `S19.1` exist with their translations and a browser command with an empty profile; `S17.2` has good and bad translations; `S19.1` declares a tool that fails; each has its answer file; `gabo check` accepts the documents of each case. | M |
@@ -78,6 +78,8 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T41 | Proof document of 0049 in the final format | S5, S13 | T25, T26 | — | Check: the document has the final name and columns, with the same rows and no lost behavior; `gabo check` passes with the checks of T25 and T26; each script and case it names exists; a person merges it. | S |
 | T42 | A skill case runs with a session engine | S9, S11 | — | — | Test first: script tests with a fake engine fail; then `case` takes `--engine` as `run` does, and `runtimes.coder: session` without it is refused with a message that names the option; in `run`, an outcome check sees no GitHub token or SSH agent, an invalid temporary folder is refused, and an interrupt leaves no login copy. Added 2026-12-31 from T4 and T20 ([#1662](https://github.com/testeos-z/gabo-ai/issues/1662)). | S |
 | T43 | Finish the approved design of the reading page | S17, S18 | T18 | — | Test first: Go tests fail; then the confirmation has its title, its text and the buttons Cancel and Approve, with the focus on Cancel; the closed page says whether the document was approved; an accepted spec reads "Read only"; a changed document is named; no other page can show this one in a frame. Added 2027-01-01 from T18 ([#1671](https://github.com/testeos-z/gabo-ai/issues/1671)). | S |
+| T44 | A reason that a person understands, and no window from a case | S17, S11 | — | — | Test first: Go and script tests fail; then the reason for a language left out names in plain words at most three differences and counts the rest, with what is accepted unchanged; a case gives its engine and checks no display variable. Added 2027-01-01 from T21 ([#1682](https://github.com/testeos-z/gabo-ai/issues/1682)). | S |
+| T45 | No silence about missing check times, and the person's own date | S15, S18 | — | — | Test first: script and Go tests fail; then a pull request of the wave without check times gives an `unknown` line; the report stamps the times of a review that has none yet; an approval has the date of the person's machine. Added 2027-01-01 from the final run ([#1684](https://github.com/testeos-z/gabo-ai/issues/1684)). | S |
 
 ### Task details
 
@@ -130,6 +132,8 @@ Intent 0048 has no plan, so it has no task ids to cite. When its plan exists, it
 | T41 | independent author | `docs/product/intents/0049-independent-product-test-for-each-intent/proof.md` | P2, P10, and the whole close | 0048 S1 and S2; a person merges it | none |
 | T42 | coder | `SKILL.md`, `scripts/eval-case.sh`, `scripts/eval-run.sh` and their tests, in `apps/cli/internal/skills/gabo-eval-runner/` | the rows that use a case | — | 2 |
 | T43 | coder | `apps/cli/internal/slices/read/`, one test in `apps/cli/internal/slices/check/`, section 3 of the spec | P48, P50, P55 | — | 2 |
+| T44 | coder | `apps/cli/internal/slices/read/compare.go`, `apps/cli/internal/skills/gabo-eval-runner/scripts/eval-case.sh` and their tests | P46, and the rows that use a case | — | none |
+| T45 | coder | `apps/cli/internal/skills/gabo-wave-report/`, `apps/cli/internal/slices/read/usecase.go` and their tests | P36, P48, P49 | — | none |
 
 T1, T2, T3 and T24 are changes of planning documents: each has its own issue and pull request, with no code. These four and the author tasks are not for coders. In the tracker they carry `needs-user`, so that a wave does not give them to a coder; the assistant starts them.
 
@@ -141,7 +145,7 @@ T1, T2, T3 and T24 are changes of planning documents: each has its own issue and
 - After T1: T5, T6 and T10.
 - After T5 and T6: T7 and T8. Then T9, not at the same time as T10 (both edit `outcomes.md`).
 - After T2: T11, T13, T15 and T17. The last three share a new folder, so each keeps to its own files.
-- T42 waits for nothing, and T43 only for T18.
+- T42, T44 and T45 wait for nothing, and T43 only for T18.
 - After T1 and T4: T20. After T2 and T20: T21. Both can run next to any code task.
 - In order, one by one: T14, T16, T18, T19.
 - After T24 and what each one waits for in 0048: T25, T27, T31, T32, T34, and the cases T37 to T40.

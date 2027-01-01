@@ -2056,5 +2056,26 @@ else
   find "$work/tmp" -path '*gabo-eval-run.*' -name .claude.json 2>/dev/null | sed 's/^/      | /'
 fi
 
+# A failed mktemp once left the scratch path empty, so the clean-up ran chmod -R and rm -rf on
+# /home. The two commands are fakes here: they only write down what they were asked to do.
+e="$work/noscratch/evals"
+mkdir -p "$e" "$work/noscratch/home"
+task "$start" >"$e/eval-001.json"
+for c in chmod rm; do
+  printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$c" "$work/noscratch/asked" >"$work/shim/$c"
+  chmod +x "$work/shim/$c"
+done
+out="$(export HOME="$work/noscratch/home" TMPDIR="$work/noscratch/missing"; run_eval noscratch "$e" "$cfg_coder")"
+code=$?
+rm -f "$work/shim/chmod" "$work/shim/rm"
+if [[ "$code" == 1 ]] && grep -Fq "scratch directory could not be made" <<<"$out" && [[ ! -e "$work/noscratch.count" ]] &&
+  ! grep -Eq ' /(home|tree|gh-config)(/|$)' "$work/noscratch/asked" 2>/dev/null; then
+  ok "an invalid TMPDIR refuses the run before any engine starts and cleans no path outside scratch"
+else
+  bad "an invalid TMPDIR refuses the run before any engine starts and cleans no path outside scratch (exit $code)"
+  sed 's/^/      | /' "$work/noscratch/asked" 2>/dev/null
+  sed 's/^/      | /' <<<"$out"
+fi
+
 echo "passes: $passes failures: $failures"
 [[ "$failures" == 0 ]]

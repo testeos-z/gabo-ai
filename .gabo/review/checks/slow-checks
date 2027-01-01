@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# slow-checks: product test of the slow check lines of the wave report
+# (intent 0049, row P38). It proves S15.1, S15.2 and S15.3 by behavior only:
+# invented reviewer times are given to the wave-record.sh command and the slow
+# check lines of its measures are compared whole.
+#
+# Run it from the root of a gabo checkout. It needs bash, coreutils and what
+# wave-record.sh needs, and no network.
+set -u
+
+EXPECTED_CASES=6
+
+root=$PWD
+record="$root/.gabo/skills/gabo-wave-report/scripts/wave-record.sh"
+[ -f "$record" ] || {
+	echo "slow-checks: run it from the root of a gabo checkout" >&2
+	exit 1
+}
+
+T=
+cleanup() {
+	trap "" HUP INT TERM
+	[ -z "$T" ] || rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+T=$(mktemp -d) || exit 1
+
+N=0 H=
+wave=I0001-20260101T000000Z
+
+# wave_record <args...>: on the state folder of the case only.
+wave_record() {
+	env -i PATH="$PATH" HOME="$H" XDG_STATE_HOME="$H/state" sh "$record" --wave "$wave" "$@"
+}
+
+# new_wave: an empty state folder.
+new_wave() {
+	N=$((N + 1))
+	H="$T/home$N"
+	mkdir "$H"
+}
+
+# review <task> <pr> <head digit> <check> <seconds>...: one review whose checks
+# all passed.
+review() {
+	local task=$1 pr=$2 head
+	printf -v head '%040d' "$3"
+	shift 3
+	while [ $# -ge 2 ]; do
+		wave_record stamp check-time example/shop "$task" "$pr" "$head" "$2" passed "$1" >"$T/stamp" 2>&1 || {
+			why "stamp check-time failed: $(<"$T/stamp")"
+			return 1
+		}
+		shift 2
+	done
+}
+
+WHY=()
+why() { WHY+=("$1"); }
+
+SEEN=
+# slow_lines <expected line>...: the slow check lines are these and no other.
+slow_lines() {
+	local out line got= want=
+	out=$(wave_record measures 2>&1) || {
+		why "measures failed: $out"
+		return 1
+	}
+	while IFS= read -r line; do
+		[[ $line != "slow check:"* ]] || got+="$line"$'\n'
+	done <<<"$out"
+	for line in "$@"; do
+		want+="$line"$'\n'
+	done
+	SEEN=${got%$'\n'}
+	SEEN=${SEEN//$'\n'/ + }
+	[ "$(printf '%s' "$got" | sort)" = "$(printf '%s' "$want" | sort)" ] || {
+		why "slow check lines: expected '${want%$'\n'}', got '${got%$'\n'}'"
+		return 1
+	}
+}
+
+# A case that expects no line for its check also gives a check of 121 seconds,
+# so a report that read no time cannot pass.
+SENTINEL='slow check: sentinel (T1): 121 s'
+
+# ---- S15.1: a check of more than two minutes ---------------------------------
+
+case_over_121() {
+	new_wave && review T1 1 1 'go test' 121 &&
+		slow_lines 'slow check: go test (T1): 121 s'
+}
+
+case_over_without_growth() {
+	new_wave && review T1 1 1 'go test' 100 && review T2 2 2 'go test' 124 &&
+		slow_lines 'slow check: go test (T2): 124 s'
+}
+
+case_last_passed_review() {
+	new_wave && review T1 1 1 'go test' 130 sentinel 121 && review T1 1 2 'go test' 90 sentinel 121 &&
+		slow_lines "$SENTINEL"
+}
+
+# ---- S15.2: exactly two minutes, no growth -----------------------------------
+
+case_exactly_120() {
+	new_wave && review T1 1 1 'go test' 120 sentinel 121 &&
+		slow_lines "$SENTINEL"
+}
+
+# ---- S15.3: a check that grows between tasks ---------------------------------
+
+case_grew() {
+	new_wave && review T1 1 1 'go test' 60 && review T2 2 2 'go test' 80 &&
+		slow_lines 'slow check: go test (T2): 80 s, was 60 s in T1'
+}
+
+case_grew_too_little() {
+	new_wave && review T1 1 1 'go test' 10 sentinel 121 && review T2 2 2 'go test' 18 &&
+		slow_lines "$SENTINEL"
+}
+
+# ---- run ---------------------------------------------------------------------
+
+cases=0
+passed=0
+behavior() { # <id> <text> <case function...>
+	local id=$1 text=$2 name n=0 ok=0 notes= observed=
+	shift 2
+	for name in "$@"; do
+		WHY=()
+		SEEN=
+		n=$((n + 1))
+		cases=$((cases + 1))
+		if "case_$name"; then
+			ok=$((ok + 1))
+			passed=$((passed + 1))
+		else
+			notes+="  $id case $name: ${WHY[*]:-a step of the case failed}"$'\n'
+		fi
+		observed+="${observed:+ | }$name: ${SEEN:-no line}"
+	done
+	local result=pass
+	[ "$ok" -eq "$n" ] || result=FAIL
+	echo "$id $result ($ok of $n cases): $text; got: $observed"
+	printf '%s' "$notes"
+}
+
+behavior S15.1 "a check of more than 120 seconds gives one line with its name, task and time" \
+	over_121 over_without_growth last_passed_review
+behavior S15.2 "a check of 120 seconds that did not grow gives no line" \
+	exactly_120
+behavior S15.3 "a check that grew 25 % and 20 seconds shows both times, a smaller growth no line" \
+	grew grew_too_little
+
+status=0
+[ "$passed" -eq "$cases" ] || status=1
+if [ "$cases" -ne "$EXPECTED_CASES" ]; then
+	echo "slow-checks: $cases cases ran, $EXPECTED_CASES expected"
+	status=1
+fi
+echo "cases: $cases run, $passed passed, $((cases - passed)) failed"
+exit "$status"
