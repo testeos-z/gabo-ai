@@ -42,7 +42,7 @@ func (u *UseCase) checkProofDoc(f *intentFolder) ([]string, error) {
 		return rows, ok
 	}
 	var out []string
-	for _, l := range proofdoc.CheckWith(spec, proof, rowsOf) {
+	for _, l := range proofdoc.CheckWith(spec, proof, f.num, rowsOf) {
 		out = append(out, "✗ "+name+": "+l)
 	}
 	if readErr != nil {

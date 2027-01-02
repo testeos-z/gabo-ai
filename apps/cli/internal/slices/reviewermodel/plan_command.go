@@ -267,6 +267,8 @@ type intentView struct {
 	Rows       []rowView `json:"rows"`
 	Failing    int       `json:"failing"`
 	Problems   []string  `json:"problems,omitempty"`
+	// ProvenNotJudged is true when the document has proven lines that this plan does not judge.
+	ProvenNotJudged bool `json:"proven_not_judged"`
 }
 
 type rowView struct {
@@ -282,15 +284,16 @@ type rowView struct {
 
 func newIntentView(res reviewplan.IntentResult) intentView {
 	v := intentView{
-		Version:    PlanVersion,
-		Intent:     res.Intent,
-		Base:       res.Base,
-		Head:       res.Head,
-		BaseCommit: res.BaseCommit,
-		HeadCommit: res.HeadCommit,
-		Rows:       []rowView{},
-		Failing:    res.Failing(),
-		Problems:   res.Problems,
+		Version:         PlanVersion,
+		Intent:          res.Intent,
+		Base:            res.Base,
+		Head:            res.Head,
+		BaseCommit:      res.BaseCommit,
+		HeadCommit:      res.HeadCommit,
+		Rows:            []rowView{},
+		Failing:         res.Failing(),
+		Problems:        res.Problems,
+		ProvenNotJudged: res.ProvenNotJudged,
 	}
 	for _, r := range res.Rows {
 		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs, Timeout: r.Timeout})
@@ -326,6 +329,9 @@ func writeIntentText(w io.Writer, res reviewplan.IntentResult) {
 		}
 	}
 	fmt.Fprintf(w, "scripted rows: %d, failing: %d\n", scripted, res.Failing())
+	if res.ProvenNotJudged {
+		fmt.Fprintf(w, "proven: lines are not judged here: gabo check judges them\n")
+	}
 	if agent > 0 {
 		fmt.Fprintf(w, "agent close rows: %d\n", agent)
 	}

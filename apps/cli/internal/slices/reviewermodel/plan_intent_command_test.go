@@ -106,11 +106,11 @@ func TestI0048V11PlanIntentExitCodes(t *testing.T) {
 	t.Parallel()
 	newClose := "# Proof 0001 Demo\n\n" + intentHeaderCmd +
 		"| V9 | S1.2 | code | — | — | Run it. | ok | script | close | script: go-row-tests I0048V6 (new) |\n" +
-	"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
+		"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 	policyScript := planPolicy + "    - name: links\n      paths: [\"links/**\"]\n      checks:\n        - script: links-check\n"
 	missing := "# Proof 0001 Demo\n\n" + intentHeaderCmd +
 		"| V9 | S1.1 | code | — | — | Run it. | ok | script | pr | script: links-check |\n" +
-	"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
+		"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 	cases := []struct {
 		name, policy, proof, want string
 		wantErr                   bool
@@ -143,5 +143,25 @@ func TestI0048V14TextCountsScriptedRowsApart(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+// I0049P11: plan --intent says that the proven lines of the document are not
+// judged here (gabo check judges them), in the text and in the JSON field.
+func TestI0049P11PlanIntentSaysProvenLinesAreNotJudged(t *testing.T) {
+	t.Parallel()
+	dir := intentFixture(t, planPolicy, intentCmdProof+"\nproven: S1.1, 0049/P2\n")
+	out, _ := runPlan(t, dir, "--base", "main", "--head", "feat", "--intent", "0001-demo")
+	if !strings.Contains(out, "proven: lines are not judged here: gabo check judges them\n") {
+		t.Errorf("text output lacks the proven line notice:\n%s", out)
+	}
+	js, _ := runPlan(t, dir, "--base", "main", "--head", "feat", "--intent", "0001-demo", "--json")
+	if !strings.Contains(js, "\"proven_not_judged\": true") {
+		t.Errorf("json lacks proven_not_judged true:\n%s", js)
+	}
+	plain := intentFixture(t, planPolicy, intentCmdProof)
+	out2, _ := runPlan(t, plain, "--base", "main", "--head", "feat", "--intent", "0001-demo")
+	if strings.Contains(out2, "proven: lines") {
+		t.Errorf("a document without proven lines prints the notice:\n%s", out2)
 	}
 }

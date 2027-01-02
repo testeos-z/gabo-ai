@@ -47,7 +47,7 @@ func TestI0048V3ProofDocumentProblemsFailTheCheck(t *testing.T) {
 		"|---|---|---|---|---|---|---|---|---|---|\n" +
 		"| V1 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |\n"
 	r := run(t, with(project(), proofFolder(proof)), configFiles{projectFile: validConfig}, Settings{})
-	want := []string{"✗ " + intentsP + "0001-alpha/proof.md: S2 has no test", NextFixIntents}
+	want := []string{"✗ " + intentsP + "0001-alpha/proof.md: S2 has no test: add a row that names S2 (a product row is a close row of any kind but code)", NextFixIntents}
 	wantFailed(t, r, want...)
 	if !slices.Equal(r.Lines, want) {
 		t.Fatalf("lines = %q, want exactly %q", r.Lines, want)
@@ -89,7 +89,7 @@ func TestI0049T25ProvenRowsOfAnotherIntentAreRead(t *testing.T) {
 
 	files[intentsP+"0001-alpha/proof.md"] = alpha + "\nproven: S2.2, 0002/P9\n"
 	r = run(t, with(project(), files), configFiles{projectFile: validConfig}, Settings{})
-	want := []string{"✗ " + intentsP + "0001-alpha/proof.md: proven names 0002/P9, which is not a row of intent 0002", "✗ " + intentsP + "0001-alpha/proof.md: S2.2 has no product test", NextFixIntents}
+	want := []string{"✗ " + intentsP + "0001-alpha/proof.md: proven names 0002/P9, which intent 0002 has no row P9: name a product row of intent 0002 that exists", "✗ " + intentsP + "0001-alpha/proof.md: S2.2 has no product test: add a row with who agent, when close, a kind other than code, that names S2.2", NextFixIntents}
 	wantFailed(t, r, want...)
 	if !slices.Equal(r.Lines, want) {
 		t.Fatalf("lines = %q, want exactly %q", r.Lines, want)

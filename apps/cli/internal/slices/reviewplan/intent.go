@@ -64,6 +64,9 @@ type IntentResult struct {
 	HeadCommit string
 	Rows       []IntentRow
 	Problems   []string
+	// ProvenNotJudged is set when proof.md has proven lines: the plan does not read
+	// the rows of other intents they name, gabo check judges them.
+	ProvenNotJudged bool
 }
 
 // Failing counts the rows that fail the plan (S8): a pr row that no entry runs,
@@ -109,12 +112,12 @@ func (r Reader) ReadIntent(base, head, intent string) (IntentResult, error) {
 	if err != nil {
 		return IntentResult{}, fmt.Errorf("read proof.md of intent %s at %s: %w", intent, base, err)
 	}
-	res := IntentResult{Intent: intent, Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit}
+	res := IntentResult{Intent: intent, Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit, ProvenNotJudged: proofdoc.HasProven(proof)}
 	spec, err := r.Repo.File(baseCommit, intentsDir+intent+"/spec.md")
 	if err != nil {
 		res.Problems = []string{"no spec.md of intent " + intent + " at " + base + " to check proof.md against"}
 	} else {
-		res.Problems = proofdoc.Check(spec, proof)
+		res.Problems = proofdoc.CheckWith(spec, proof, intentNumber(intent), nil)
 	}
 	if len(res.Problems) > 0 {
 		return res, fmt.Errorf("%w: proof.md of intent %s at %s has %d problem(s):\n  %s",
@@ -210,4 +213,12 @@ func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile)
 		}
 	}
 	return "", 0
+}
+
+// intentNumber returns the four-digit number that starts an intent folder name.
+func intentNumber(intent string) string {
+	if len(intent) < 4 {
+		return ""
+	}
+	return intent[:4]
 }
