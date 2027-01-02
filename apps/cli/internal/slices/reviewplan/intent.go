@@ -51,6 +51,8 @@ type IntentRow struct {
 	Status string
 	Runs   string
 	Who    string
+	// Timeout is the limit in seconds of the entry that runs the row; 0 for the review.checks default.
+	Timeout int
 }
 
 // IntentResult is the scripted rows of one intent at the base commit.
@@ -150,12 +152,12 @@ func intentRowOf(row map[string]string, checks []string, profiles []config.Profi
 	if script {
 		entry = config.CheckEntry{Script: &check}
 	}
-	runs := runsBy(entry, checks, profiles)
+	runs, limit := runsBy(entry, checks, profiles)
 	named := script && config.ValidScriptName(entry.ScriptName())
 	exists := named && scriptPresent(entry.ScriptName())
 	switch {
 	case runs != "" && (!script || exists):
-		out.Status, out.Runs = StatusRuns, runs
+		out.Status, out.Runs, out.Timeout = StatusRuns, runs, limit
 	case named && isNew && out.When == "close":
 		out.Status, out.Runs = StatusNew, runs
 	case script && !exists:
@@ -180,16 +182,17 @@ func checkCell(cell string) (check string, script, isNew bool) {
 	return s, false, isNew
 }
 
-// runsBy names where entry runs: review.checks first, then the first profile
-// whose checks hold it; "" when none does.
-func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile) string {
+// runsBy names where entry runs, and the timeout of the entry that runs it: a profile script
+// entry's own limit in seconds, 0 when it has none. It is review.checks first, then the first
+// profile whose checks hold it; "" when none does.
+func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile) (string, int) {
 	key := checkKey(entry)
 	if key == "" {
-		return ""
+		return "", 0
 	}
 	for _, c := range checks {
 		if checkKey(config.CheckEntry{Command: c}) == key {
-			return "review.checks"
+			return "review.checks", 0
 		}
 	}
 	for _, p := range profiles {
@@ -198,9 +201,13 @@ func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile)
 		}
 		for _, e := range *p.Checks {
 			if checkKey(e) == key {
-				return "profile " + p.Name
+				limit := 0
+				if e.Timeout != nil {
+					limit = *e.Timeout
+				}
+				return "profile " + p.Name, limit
 			}
 		}
 	}
-	return ""
+	return "", 0
 }

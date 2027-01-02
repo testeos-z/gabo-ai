@@ -7,12 +7,14 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/proofdoc"
 )
 
 // proofCases is the shared list of proof.md documents: the cases of merge-head.test.sh
-// (intent 0048 T11, I0048V14) and the cases that a fresh verifier found skipped (intent
-// 0048 T12). Each is read by proof_close_state, the shell reader of the merge hold,
-// and by the plan.
+// (intent 0048 T11, I0048V14), the cases a fresh verifier found skipped (T12), and the
+// documents gabo check refused by mistake (T12 follow-up). Each is read by proof_close_state,
+// the shell reader of the merge hold, and by the plan.
 var proofCases = []struct{ name, proof string }{
 	{"close row of an agent, escaped pipe", intentHeader + "| V1 | S1.1 | command | terminal | - | a \\| b | pass | agent | close | - |\n"},
 	{"pr row only", intentHeader + "| V1 | S1.1 | command | terminal | - | a | pass | agent | pr | - |\n"},
@@ -40,10 +42,35 @@ var proofCases = []struct{ name, proof string }{
 	{"other table that says close", "| a | b |\n|---|---|\n| close | x |\n\n" + intentHeader + "| V2 | S1.1 | code | - | - | r | 0 | script | pr | script: markdown-links README.md |\n"},
 	{"proof table with no rows", intentHeader},
 	{"close agent row alone", intentHeader + "| V1 | S1.1 | command | terminal | - | a | pass | agent | close | - |\n"},
+	// The documents gabo check refused by mistake: the plan reads them as gabo check did, and the
+	// shell reader may still refuse them (a closed list, merge-head.sh is the safe side).
+	{"pipe in prose", "Use a | b in the text.\n\n" + intentHeader + "| V1 | S1.1 | code | - | - | r | 0 | script | close | script: check-close |\n"},
+	{"pipe in inline code", "Write `a | b` here.\n\n" + intentHeader + "| V1 | S1.1 | code | - | - | r | 0 | script | close | script: check-close |\n"},
+	{"pipe in a fenced block", "```\n| a | b |\n```\n\n" + intentHeader + "| V1 | S1.1 | code | - | - | r | 0 | script | close | script: check-close |\n"},
+	{"example table in a fenced block", "```markdown\n| id | x |\n|---|---|\n| V9 | close |\n```\n\n" + intentHeader + "| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: markdown-links README.md |\n"},
+	{"disclosed in another table", "| a | b |\n|---|---|\n| disclosed | x |\n\n" + intentHeader + "| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: markdown-links README.md |\n"},
+	{"header with capitals", "| ID | Requirement | Kind | Tool | Services | Steps | Should See | Who | When | Check |\n|---|---|---|---|---|---|---|---|---|---|\n| V1 | S1.1 | code | - | - | r | 0 | script | close | script: check-close |\n"},
+	{"one more column", "| id | requirement | kind | tool | services | steps | should see | who | when | check | note |\n|---|---|---|---|---|---|---|---|---|---|---|\n| V1 | S1.1 | code | - | - | r | 0 | script | close | script: check-close | n |\n"},
+}
+
+// allowedRefusals is the closed list of documents the shell reader (merge-head.sh) refuses
+// and the plan reads: the false refusals gabo check made before, which the plan now accepts
+// as gabo check reads them. Any other case that the shell reads as unreadable, and the plan
+// accepts, fails the test. A close row the plan does not list fails it in every case.
+var allowedRefusals = map[string]bool{
+	"pipe in prose":                   true,
+	"pipe in inline code":             true,
+	"pipe in a fenced block":          true,
+	"example table in a fenced block": true,
+	"disclosed in another table":      true,
+	"header with capitals":            true,
+	"one more column":                 true,
 }
 
 // I0048V14: for every case of the shared list that proof_close_state reads as close or
 // unreadable, the plan gives a close row or refuses the document (exit 1). Never "no close row".
+// A document the plan accepts where the shell reads it as unreadable is allowed only for the
+// closed list, and never with a close row that the plan does not list.
 func TestI0048V14PlanAgreesWithTheShellReader(t *testing.T) {
 	t.Parallel()
 	lib, err := filepath.Abs(filepath.Join("..", "..", "skills", "gabo-reviewer", "scripts", "common.sh"))
@@ -53,18 +80,28 @@ func TestI0048V14PlanAgreesWithTheShellReader(t *testing.T) {
 	for _, c := range proofCases {
 		state := shellProofState(t, lib, c.proof)
 		res, err := Reader{Repo: intentRepo(intentPolicy, c.proof, "check-close")}.ReadIntent("main", "feat", "0001-demo")
-		if state == "none" {
-			continue
-		}
-		if err != nil && errors.Is(err, ErrUnreadable) {
+		if errors.Is(err, ErrUnreadable) {
 			continue
 		}
 		if err != nil {
-			t.Errorf("%s: shell reads %s, plan error = %v; want a close row or ErrUnreadable", c.name, state, err)
+			if state != "none" {
+				t.Errorf("%s: shell reads %s, plan error = %v; want a close row or ErrUnreadable", c.name, state, err)
+			}
 			continue
 		}
-		if !hasCloseRow(res.Rows) {
-			t.Errorf("%s: shell reads %s, plan has no close row and no refusal: rows = %+v", c.name, state, res.Rows)
+		rows, _ := proofdoc.ReadProof([]byte(c.proof))
+		if hasCloseRow(rows) && !hasCloseRow(res.Rows) {
+			t.Errorf("%s: the document has a close row the plan does not list: rows = %+v", c.name, res.Rows)
+		}
+		if state == "none" {
+			continue
+		}
+		if state == "unreadable" && !allowedRefusals[c.name] {
+			t.Errorf("%s: shell reads unreadable, the plan accepts it, and the case is not in the closed list", c.name)
+			continue
+		}
+		if state == "close" && !hasCloseRow(res.Rows) {
+			t.Errorf("%s: shell reads close, plan has no close row and no refusal: rows = %+v", c.name, res.Rows)
 		}
 	}
 }
@@ -79,10 +116,19 @@ func shellProofState(t *testing.T, lib, proof string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func hasCloseRow(rows []IntentRow) bool {
-	for _, r := range rows {
-		if r.When == "close" {
-			return true
+func hasCloseRow(v any) bool {
+	switch rows := v.(type) {
+	case []IntentRow:
+		for _, r := range rows {
+			if r.When == "close" {
+				return true
+			}
+		}
+	case []map[string]string:
+		for _, r := range rows {
+			if r["when"] == "close" {
+				return true
+			}
 		}
 	}
 	return false
@@ -126,6 +172,21 @@ func TestI0048V14CloseCommandRows(t *testing.T) {
 	}
 	if res.Rows[1].Status != StatusNotConfigured {
 		t.Fatalf("unconfigured command row = %+v, want not configured", res.Rows[1])
+	}
+}
+
+// I0048V14: a close row carries the timeout of the profile entry that runs it (the entry's own
+// limit, as review.checks runs it); a row with no such entry has none.
+func TestI0048V14CloseRowCarriesTheTimeoutOfItsEntry(t *testing.T) {
+	t.Parallel()
+	policy := "version: 1\nruntimes:\n  coder: session\n  reviewer: session\n  assistant: [claude]\nrepo:\n  name: testeos-z/gabo-ai\n  integration_branch: dev\nparallelism: 3\nreview:\n  checks:\n    - go test ./...\n  human_only_paths: [gabo.yaml]\n  profiles:\n    - name: docs\n      paths: [\"docs/**\"]\n      checks:\n        - script: markdown-links README.md\n          timeout: 7\n"
+	proof := intentHeader + "| V1 | S1.1 | code | - | - | Run the links. | ok | script | close | script: markdown-links README.md |\n"
+	res, err := Reader{Repo: intentRepo(policy, proof, "markdown-links")}.ReadIntent("main", "feat", "0001-demo")
+	if err != nil {
+		t.Fatalf("ReadIntent: %v", err)
+	}
+	if len(res.Rows) != 1 || res.Rows[0].Timeout != 7 {
+		t.Fatalf("rows = %+v, want one close row with the timeout 7 of its entry", res.Rows)
 	}
 }
 

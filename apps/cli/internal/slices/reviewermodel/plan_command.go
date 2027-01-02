@@ -32,7 +32,9 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 			"--intent <NNNN-slug> prints instead the scripted rows of the intent's proof.md at the\n" +
 			"base commit, each with the review.checks entry or profile check that runs it, or\n" +
 			"\"not configured\", and exits 1 on a pr row that no entry runs and on a row whose script is\n" +
-			"missing (a close script marked new is not failing).",
+			"missing (a close script marked new is not failing). It refuses a proof.md that gabo check\n" +
+			"refuses, with each problem on a line (exit 1, also in --json), and lists the close rows of\n" +
+			"an agent or the owner with the status agent: the final run reads them, not the reviewer.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -268,13 +270,14 @@ type intentView struct {
 }
 
 type rowView struct {
-	ID     string `json:"id"`
-	When   string `json:"when"`
-	Kind   string `json:"kind"`
-	Check  string `json:"check"`
-	New    bool   `json:"new"`
-	Status string `json:"status"`
-	Runs   string `json:"runs,omitempty"`
+	ID      string `json:"id"`
+	When    string `json:"when"`
+	Kind    string `json:"kind"`
+	Check   string `json:"check"`
+	New     bool   `json:"new"`
+	Status  string `json:"status"`
+	Runs    string `json:"runs,omitempty"`
+	Timeout int    `json:"timeout,omitempty"`
 }
 
 func newIntentView(res reviewplan.IntentResult) intentView {
@@ -290,7 +293,7 @@ func newIntentView(res reviewplan.IntentResult) intentView {
 		Problems:   res.Problems,
 	}
 	for _, r := range res.Rows {
-		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs})
+		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs, Timeout: r.Timeout})
 	}
 	return v
 }
@@ -314,5 +317,16 @@ func writeIntentText(w io.Writer, res reviewplan.IntentResult) {
 		}
 		fmt.Fprintf(w, "%s %s %s %s: %s\n", r.ID, r.When, kindWord(r), r.Check, status)
 	}
-	fmt.Fprintf(w, "scripted rows: %d, failing: %d\n", len(res.Rows), res.Failing())
+	scripted, agent := 0, 0
+	for _, r := range res.Rows {
+		if r.Who == "" {
+			scripted++
+		} else {
+			agent++
+		}
+	}
+	fmt.Fprintf(w, "scripted rows: %d, failing: %d\n", scripted, res.Failing())
+	if agent > 0 {
+		fmt.Fprintf(w, "agent close rows: %d\n", agent)
+	}
 }

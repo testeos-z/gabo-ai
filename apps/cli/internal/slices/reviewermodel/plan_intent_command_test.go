@@ -129,3 +129,16 @@ func TestI0048V11PlanIntentExitCodes(t *testing.T) {
 		})
 	}
 }
+
+// I0048V14: the text output counts the scripted rows, and names the close rows of an agent or the owner apart.
+func TestI0048V14TextCountsScriptedRowsApart(t *testing.T) {
+	t.Parallel()
+	proof := intentCmdProof + "| V2 | S1.2 | command | terminal | - | a | b | agent | close | - |\n"
+	dir := intentFixture(t, planPolicy, proof)
+	out, _ := runPlan(t, dir, "--base", "main", "--head", "feat", "--intent", "0001-demo")
+	for _, want := range []string{"scripted rows: 1, failing: 1\n", "agent close rows: 1\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+}

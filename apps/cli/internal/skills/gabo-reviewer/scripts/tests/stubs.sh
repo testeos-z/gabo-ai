@@ -275,6 +275,8 @@ case "${1:-}" in
       plan)
         # I0048V14: --intent answers from the fixture intent plan; without one it fails as an older gabo or a missing proof.md does.
         if [[ " $* " == *" --intent "* ]]; then
+          # I0048V14 follow-up: REAL_GABO_PLAN runs the real gabo reviewer plan --intent of this checkout.
+          [[ -z "${REAL_GABO_PLAN:-}" ]] || exec "$REAL_GABO_BIN" "$@"
           [[ -f "$FIXTURE/intent_plan.json" ]] || { echo "Error: read proof.md of intent 0048-close-fixture at dev: file does not exist" >&2; exit 1; }
           [[ -z "${INTENT_PLAN_ERROR:-}" ]] || echo "$INTENT_PLAN_ERROR" >&2
           cat "$FIXTURE/intent_plan.json"
@@ -330,7 +332,7 @@ go -C apps/cli test ./...}"
     echo "version: 1"
     echo "mode: auto"
     # The real gabo binary of the worker profile tests validates this file.
-    [[ -z "${O_WORKERS:-}" ]] || echo "parallelism: 3"
+    [[ -z "${O_WORKERS:-}${O_REAL_YAML:-}" ]] || echo "parallelism: 3"
     echo
     echo "repo:"
     echo "  name: ${O_REPO:-example-org/example-repo}"
@@ -420,22 +422,28 @@ make_origin() {
     mkdir -p "$src/tests" && echo "echo run" >"$src/tests/run.sh"
   fi
   write_yaml "$src/gabo.yaml"
-  # I0048V14: O_INTENT=<slug> puts an intent folder with a proof.md of one close row (check-close) on the base,
-  # and the close script .gabo/review/checks/check-close, which exits O_CLOSE_EXIT (default 0).
+  # I0048V14: O_INTENT=<slug> puts an intent folder on the base: proof.md with one close row (check-close), or the
+  # rows of O_INTENT_ROWS (printf %b), spec.md with S1, and the close script .gabo/review/checks/check-close, which
+  # exits O_CLOSE_EXIT (default 0), sleeps 3 seconds with O_CLOSE_SLEEP=1, or is absent with O_NO_CLOSE_SCRIPT=1.
   if [[ -n "${O_INTENT:-}" ]]; then
     mkdir -p "$src/docs/product/intents/$O_INTENT" "$src/.gabo/review/checks"
-    cat >"$src/docs/product/intents/$O_INTENT/proof.md" <<'PROOF'
-| id | requirement | kind | tool | services | steps | should see | who | when | check |
-|---|---|---|---|---|---|---|---|---|---|
-| V1 | S1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |
-PROOF
-    cat >"$src/.gabo/review/checks/check-close" <<'CLOSE'
+    printf '%s\n' "| id | requirement | kind | tool | services | steps | should see | who | when | check |" "|---|---|---|---|---|---|---|---|---|---|" >"$src/docs/product/intents/$O_INTENT/proof.md"
+    if [[ -n "${O_INTENT_ROWS:-}" ]]; then
+      printf '%b\n' "$O_INTENT_ROWS" >>"$src/docs/product/intents/$O_INTENT/proof.md"
+    else
+      echo "| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |" >>"$src/docs/product/intents/$O_INTENT/proof.md"
+    fi
+    printf '%s\n' "| id | requirement | acceptance criteria |" "|---|---|---|" "| S1 | Links | Given a Then b. Given c Then d. |" >"$src/docs/product/intents/$O_INTENT/spec.md"
+    if [[ -z "${O_NO_CLOSE_SCRIPT:-}" ]]; then
+      cat >"$src/.gabo/review/checks/check-close" <<'CLOSE'
 #!/usr/bin/env bash
 echo "close-check base args=$*"
+SLEEP_LINE
 exit EXIT_CODE
 CLOSE
-    sed -i "s/EXIT_CODE/${O_CLOSE_EXIT:-0}/" "$src/.gabo/review/checks/check-close"
-    chmod 755 "$src/.gabo/review/checks/check-close"
+      sed -i "s/EXIT_CODE/${O_CLOSE_EXIT:-0}/; s/SLEEP_LINE/${O_CLOSE_SLEEP:+sleep 3}/" "$src/.gabo/review/checks/check-close"
+      chmod 755 "$src/.gabo/review/checks/check-close"
+    fi
   fi
   if [[ -n "${O_CHECK_SCRIPT:-}" ]]; then
     mkdir -p "$src/.gabo/review/checks"

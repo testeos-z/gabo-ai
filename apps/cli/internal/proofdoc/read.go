@@ -10,12 +10,14 @@ import (
 // ReadProof reads the proof table of a proof.md without doubt (intent 0048 S12).
 // It returns the rows of the one proof table, with who and when read without
 // their backticks as merge-head.sh reads them, and one problem per line that
-// makes the document unreadable: a pipe line outside a table, a table that is
+// makes the document unreadable: a table line outside a table, a table that is
 // not the proof table but has a when column or says close, a second proof table,
-// a proof table with no rows, a line of the proof table that is not a row of it,
-// an HTML comment that is not closed or that holds a pipe line. A document with
-// a problem is never judged: the reviewer refuses it and gabo check names the
-// same problems (Check).
+// a proof table with no rows, a line of the proof table that is not a row of it
+// (the cells of the header), and an HTML comment that is not closed or that holds
+// a pipe line. Fenced code blocks are not read, and a line that is prose (no
+// leading pipe and fewer than three pipes) is not a table line. A document with a
+// problem is never judged: the reviewer refuses it and gabo check names the same
+// problems (Check).
 func ReadProof(b []byte) ([]map[string]string, []string) {
 	rows, problems, _ := readProof(b)
 	return rows, problems
@@ -23,14 +25,14 @@ func ReadProof(b []byte) ([]map[string]string, []string) {
 
 // readProof is ReadProof and also reports whether the document has the proof table.
 func readProof(b []byte) ([]map[string]string, []string, bool) {
-	text, problems := stripComments(string(b))
+	text, problems := stripComments(stripFences(string(b)))
 	lines := strings.Split(strings.ReplaceAll(text, "\r", ""), "\n")
 	var (
 		rows      []map[string]string
 		found     bool
 		inTable   bool
 		inProof   bool
-		ncols     int
+		header    []string
 		proofRows int
 		start     int
 	)
@@ -42,7 +44,7 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 	}
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
-		if !strings.Contains(line, "|") || strings.Trim(line, " \t>") == "" {
+		if !tableLine(line) {
 			closeTable()
 			continue
 		}
@@ -52,13 +54,13 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 				continue
 			}
 			if inProof {
-				if !outerPipes(line) || len(c) != ncols {
-					problems = append(problems, fmt.Sprintf("line %d: a line of the proof table is not a row of it (outer pipes and %d cells)", i+1, ncols))
+				if !outerPipes(line) || len(c) != len(header) {
+					problems = append(problems, fmt.Sprintf("line %d: a line of the proof table is not a row of it (outer pipes and %d cells)", i+1, len(header)))
 					continue
 				}
 				proofRows++
-				row := make(map[string]string, len(Columns))
-				for j, h := range Columns {
+				row := make(map[string]string, len(header))
+				for j, h := range header {
 					row[h] = c[j]
 				}
 				row["who"] = strings.ReplaceAll(row["who"], "`", "")
@@ -72,16 +74,20 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 			continue
 		}
 		next := ""
-		if i+1 < len(lines) && strings.Contains(lines[i+1], "|") {
+		if i+1 < len(lines) && tableLine(lines[i+1]) {
 			next = lines[i+1]
 		}
 		if nc := rowCells(next); len(nc) > 0 && isSep(nc) {
 			inTable, start = true, i+1
-			if outerPipes(line) && slices.Equal(c, Columns) {
+			lower := make([]string, len(c))
+			for j := range c {
+				lower[j] = strings.ToLower(c[j])
+			}
+			if containsAll(lower, Columns) {
 				if found {
 					problems = append(problems, fmt.Sprintf("line %d: a second proof table", i+1))
 				}
-				found, inProof, ncols, proofRows = true, true, len(c), 0
+				found, inProof, header, proofRows = true, true, lower, 0
 			} else {
 				if slices.ContainsFunc(c, whenHeader) {
 					problems = append(problems, fmt.Sprintf("line %d: a table with a when column is not the proof table", i+1))
@@ -100,6 +106,28 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 		problems = append(problems, "proof.md has no table with the ten columns ("+columnsLine+")")
 	}
 	return rows, problems, found
+}
+
+// stripFences blanks the fenced code blocks of s (three backquotes or tildes), so
+// that a table in a code block is read as code, never as a table. A fence that is
+// not closed blanks the rest of the document.
+func stripFences(s string) string {
+	var out []string
+	inFence := false
+	for _, l := range strings.Split(s, "\n") {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			inFence = !inFence
+			out = append(out, "")
+			continue
+		}
+		if inFence {
+			out = append(out, "")
+			continue
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
 }
 
 // stripComments removes the HTML comments of text, as merge-head.sh does, and
@@ -130,7 +158,16 @@ func stripComments(s string) (string, []string) {
 	return out.String(), problems
 }
 
-var sepCellRE = regexp.MustCompile(`^:?-+:?$`)
+var (
+	sepCellRE = regexp.MustCompile(`^:?-+:?$`)
+	closeRE   = regexp.MustCompile(`(?i)\bclose\b`)
+)
+
+// tableLine reports whether a line can be a table line: it starts with a pipe, or
+// it holds three pipes or more. A line with fewer pipes and no leading pipe is prose.
+func tableLine(line string) bool {
+	return strings.HasPrefix(strings.TrimLeft(line, " \t>"), "|") || strings.Count(line, "|") >= 3
+}
 
 // rowCells splits one line into its cells as merge-head.sh does: a leading
 // quote marker and trailing blanks are dropped, the outer pipes are outside
@@ -182,7 +219,7 @@ func whenHeader(h string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(n)), "when")
 }
 
-// saysClose reports whether a line says close in any case.
+// saysClose reports whether a line says close as a word, in any case.
 func saysClose(line string) bool {
-	return strings.Contains(strings.ToLower(line), "close")
+	return closeRE.MatchString(line)
 }

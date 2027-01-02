@@ -110,3 +110,44 @@ func containsProblem(problems []string, sub string) bool {
 	}
 	return false
 }
+
+// I0048V14: prose, inline code, fenced blocks, a word that contains close, a capitalised header and one more
+// column are read as gabo check read them before (a false refusal of the plan was a defect).
+func TestI0048V14FalseRefusalsAreAccepted(t *testing.T) {
+	t.Parallel()
+	row := proofRow("V1", "script", "pr", "script: x")
+	cases := map[string]string{
+		"pipe in prose":                   "Use a | b in the text.\n\n" + proofHdr + row,
+		"pipe in inline code":             "Write `a | b` here.\n\n" + proofHdr + row,
+		"pipe in a fenced block":          "```\n| a | b |\n| c | d |\n```\n\n" + proofHdr + row,
+		"example table in a fenced block": "```markdown\n| id | x |\n|---|---|\n| V9 | close |\n```\n\n" + proofHdr + row,
+		"disclosed in another table":      "| a | b |\n|---|---|\n| disclosed | x |\n\n" + proofHdr + row,
+		"header with capitals":            "| ID | Requirement | Kind | Tool | Services | Steps | Should See | Who | When | Check |\n|---|---|---|---|---|---|---|---|---|---|\n" + row,
+		"one more column":                 "| id | requirement | kind | tool | services | steps | should see | who | when | check | note |\n|---|---|---|---|---|---|---|---|---|---|---|\n| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: x | n |\n",
+	}
+	for name, doc := range cases {
+		rows, problems := ReadProof([]byte(doc))
+		if len(problems) != 0 {
+			t.Errorf("%s: problems = %q, want none", name, problems)
+		}
+		if len(rows) != 1 || rows[0]["who"] != "script" || rows[0]["check"] != "script: x" {
+			t.Errorf("%s: rows = %v, want one row with who script and check read by the header name", name, rows)
+		}
+	}
+}
+
+// I0048V14: a row outside the table, and a row with one cell too many, stay refused.
+func TestI0048V14RowsOutsideTheTableStayRefused(t *testing.T) {
+	t.Parallel()
+	row := proofRow("V1", "script", "pr", "script: x")
+	cases := map[string]string{
+		"a row with a leading pipe after a blank line": row + "\n\n| stray | row |\n",
+		"three pipes and no leading pipe outside":      row + "\n\nV2 | S1.1 | close | x\n",
+		"a row with one cell too many":                 proofHdr + "| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: x | extra |\n",
+	}
+	for name, doc := range cases {
+		if _, problems := ReadProof([]byte(doc)); len(problems) == 0 {
+			t.Errorf("%s: no problem, want one", name)
+		}
+	}
+}
