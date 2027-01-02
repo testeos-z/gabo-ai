@@ -102,7 +102,7 @@ type Settings struct {
 	Task   string
 	Engine string
 	// Session is the session the engine declares for the call (GABO_SESSION):
-	// "main" only from an OpenCode main session, anything else is a coder's.
+	// "main" only from an OpenCode or Pi main session, anything else is a coder's.
 	Session string
 	// Base reads whether a test file is tracked at the worktree's base commit
 	// (intent 0028 D6); nil reads nothing, so no test file is recorded.

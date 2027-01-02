@@ -158,12 +158,12 @@ func NewCommand(factory Factory) *cobra.Command {
 			"that writes no file passes; empty stdin or stdin that is not such a JSON\n" +
 			"object exits 2 with one usage line.\n" +
 			"A write by a coder session (the call has an agent_id, or the engine gives none, or\n" +
-			"the engine is OpenCode and GABO_SESSION is not main)\n" +
+			"the engine is OpenCode or Pi and GABO_SESSION is not main)\n" +
 			"to gabo.yaml, to .gabo/review/ or to a path under review.human_only_paths is\n" +
 			"judged by the\n" +
 			"human_only_paths lock: at block it exits 1 with one \"✗ human_only_paths: <rule>\"\n" +
 			"line and its \"next:\" line (the route a coder reads: a human edits this path, or the\n" +
-			"owner's main session of Claude Code, Codex or OpenCode does); at ask it exits 3; at warn\n" +
+			"owner's main session of Claude Code, Codex, OpenCode or Pi does); at ask it exits 3; at warn\n" +
 			"it records and passes; off passes. A gabo.yaml that cannot be read blocks such\n" +
 			"a write. A coder write to an existing test file (*_test.go, *.test.*, *_test.*,\n" +
 			"or a path under test/ or tests/) that the merge base with origin/<integration_branch>\n" +

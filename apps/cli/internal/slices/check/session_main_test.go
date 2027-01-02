@@ -48,7 +48,11 @@ func TestCoderSessionOpenCodeMainOnlyWhenDeclared(t *testing.T) {
 		{name: "opencode unset", engine: "opencode", want: true},
 		{name: "opencode MAIN is not main", engine: "opencode", session: "MAIN", want: true},
 		{name: "opencode main with agent id", agentID: "a1", engine: "opencode", session: "main", want: true},
-		{name: "pi main", engine: "pi", session: "main", want: true},
+		{name: "pi main", engine: "pi", session: "main", want: false},
+		{name: "pi child", engine: "pi", session: "child", want: true},
+		{name: "pi unset", engine: "pi", want: true},
+		{name: "pi MAIN is not main", engine: "pi", session: "MAIN", want: true},
+		{name: "pi main with agent id", agentID: "a1", engine: "pi", session: "main", want: true},
 		{name: "unnamed engine main", session: "main", want: true},
 		{name: "claude main unchanged", engine: "claude", want: false},
 		{name: "claude child unchanged", engine: "claude", session: "child", want: false},
@@ -82,8 +86,11 @@ func TestOpenCodeMainSessionRebuildsAgentsCoderIsBlocked(t *testing.T) {
 	if v := judgeSessionShell(t, "opencode", "main", "a1", "", command); v.Exit != ExitFailed {
 		t.Errorf("shell main session with an agent id exit = %d, want %d", v.Exit, ExitFailed)
 	}
-	if v := judgeSessionShell(t, "pi", "main", "", "", command); v.Exit != ExitFailed {
-		t.Errorf("pi shell exit = %d, want %d (Pi stays strict)", v.Exit, ExitFailed)
+	if v := judgeSessionShell(t, "pi", "main", "", "", command); v.Exit != 0 {
+		t.Errorf("pi main shell exit = %d, want 0: %s", v.Exit, v.Out)
+	}
+	if v := judgeSessionShell(t, "pi", "child", "", "", command); v.Exit != ExitFailed {
+		t.Errorf("pi child shell exit = %d, want %d", v.Exit, ExitFailed)
 	}
 	if v := judgeSessionShell(t, "claude", "", "", "", command); v.Exit != 0 {
 		t.Errorf("claude main shell exit = %d, want 0 (unchanged)", v.Exit)
@@ -97,8 +104,11 @@ func TestOpenCodeMainSessionRebuildsAgentsCoderIsBlocked(t *testing.T) {
 	if v := judgeSessionWrite(t, "opencode", "", ".claude/agents/x.md"); v.Exit != ExitFailed {
 		t.Errorf("write unset session exit = %d, want %d", v.Exit, ExitFailed)
 	}
-	if v := judgeSessionWrite(t, "pi", "main", ".claude/agents/x.md"); v.Exit != ExitFailed {
-		t.Errorf("pi write exit = %d, want %d (Pi stays strict)", v.Exit, ExitFailed)
+	if v := judgeSessionWrite(t, "pi", "main", ".claude/agents/x.md"); v.Exit != 0 {
+		t.Errorf("pi main write exit = %d, want 0: %s", v.Exit, v.Out)
+	}
+	if v := judgeSessionWrite(t, "pi", "child", ".claude/agents/x.md"); v.Exit != ExitFailed {
+		t.Errorf("pi child write exit = %d, want %d", v.Exit, ExitFailed)
 	}
 }
 
@@ -152,7 +162,7 @@ func TestShellWorkDirJudgesRelativePaths(t *testing.T) {
 // humanOnlyRoute names the next step (issue #1514, point 4).
 func TestHumanOnlyRouteNamesTheMainSession(t *testing.T) {
 	t.Parallel()
-	const want = "a human edits this path, or the owner's main session of Claude Code, Codex or OpenCode does; on Pi gabo cannot tell the main session from a coder"
+	const want = "a human edits this path, or the owner's main session of Claude Code, Codex, OpenCode or Pi does"
 	if humanOnlyRoute != want {
 		t.Fatalf("humanOnlyRoute = %q, want %q", humanOnlyRoute, want)
 	}
