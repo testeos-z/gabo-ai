@@ -46,7 +46,7 @@ const intentProof = "# Proof 0001 Demo\n\n" + intentHeader +
 
 // closeAgent is the agent close row that a valid proof needs for S1 (intent 0049 S5).
 // The row tests of this file count their own rows, so withoutAgent drops it.
-const closeAgent = "| V0 | S1 | command | terminal | — | Run it. | hello | agent | close | — |\n"
+const closeAgent = "| V0 | S1.1, S1.2 | command | terminal | — | Run it. | hello | agent | close | — |\n"
 
 func withoutAgent(rows []IntentRow) []IntentRow {
 	var out []IntentRow

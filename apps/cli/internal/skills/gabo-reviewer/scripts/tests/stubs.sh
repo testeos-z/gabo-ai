@@ -429,11 +429,11 @@ make_origin() {
     mkdir -p "$src/docs/product/intents/$O_INTENT" "$src/.gabo/review/checks"
     printf '%s\n' "| id | requirement | kind | tool | services | steps | should see | who | when | check |" "|---|---|---|---|---|---|---|---|---|---|" >"$src/docs/product/intents/$O_INTENT/proof.md"
     if [[ -n "${O_INTENT_ROWS:-}" ]]; then
-      printf '%s\n' '| V0 | S1 | command | terminal | - | Run it. | ok | agent | close | - |' >>"$src/docs/product/intents/$O_INTENT/proof.md"
+      printf '%s\n' '| V0 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |' >>"$src/docs/product/intents/$O_INTENT/proof.md"
       printf '%b\n' "$O_INTENT_ROWS" >>"$src/docs/product/intents/$O_INTENT/proof.md"
     else
       echo "| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |" >>"$src/docs/product/intents/$O_INTENT/proof.md"
-      echo "| V0 | S1 | command | terminal | - | Run it. | ok | agent | close | - |" >>"$src/docs/product/intents/$O_INTENT/proof.md"
+      echo "| V0 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |" >>"$src/docs/product/intents/$O_INTENT/proof.md"
     fi
     printf '%s\n' "| id | requirement | acceptance criteria |" "|---|---|---|" "| S1 | Links | Given a Then b. Given c Then d. |" >"$src/docs/product/intents/$O_INTENT/spec.md"
     if [[ -z "${O_NO_CLOSE_SCRIPT:-}" ]]; then

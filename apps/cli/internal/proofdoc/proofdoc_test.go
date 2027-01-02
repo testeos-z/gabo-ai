@@ -34,7 +34,10 @@ const v3 = "| V3 | S2.2 | screen | browser | — | Open it. | 2 | agent | close 
 const v4 = "| V4 | S2.3 | document | terminal | — | Read it. | 3 | script | pr | script: links (reused) |\n"
 
 // complete has every row the spec needs.
-const complete = proofHeader + v1 + v2 + v3 + v4
+const v5 = "| V5 | S2.3 | command | terminal | — | Run it. | 3 | agent | close | — |\n"
+
+// complete has every row the spec needs.
+const complete = proofHeader + v1 + v2 + v3 + v4 + v5
 
 func problems(t *testing.T, spec, proof string) []string {
 	t.Helper()
@@ -64,14 +67,14 @@ func TestI0048V3MissingRowIsNoTest(t *testing.T) {
 // Mistake 2: a row names a requirement the spec does not have.
 func TestI0048V3UnknownRequirementIsNamed(t *testing.T) {
 	t.Parallel()
-	doc := proofHeader + v1 + v2 + strings.Replace(v3, "S2.2", "S9.1", 1) + v4
+	doc := proofHeader + v1 + v2 + strings.Replace(v3, "S2.2", "S9.1", 1) + v4 + v5
 	wantProblems(t, problems(t, specDoc, doc), "V3 names S9.1, which the spec does not have", "S2.2 has no product test")
 }
 
 // A behavior number past the last Given/Then of the requirement is unknown too.
 func TestI0048V3BehaviorPastTheLastGivenIsUnknown(t *testing.T) {
 	t.Parallel()
-	doc := proofHeader + v1 + v2 + strings.Replace(v3, "S2.2", "S2.4", 1) + v4
+	doc := proofHeader + v1 + v2 + strings.Replace(v3, "S2.2", "S2.4", 1) + v4 + v5
 	wantProblems(t, problems(t, specDoc, doc), "V3 names S2.4, which the spec does not have", "S2.2 has no product test")
 }
 
@@ -125,15 +128,15 @@ func TestI0048V3ContextRowsSplitOutsideTheLink(t *testing.T) {
 // The lines under the table may be written as list items with code marks.
 func TestI0048V3ReadsTheLinesAsListItems(t *testing.T) {
 	t.Parallel()
-	script := proofHeader + v1 + "| V2 | S2 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
+	script := proofHeader + v1 + "| V2 | S2.1, S2.2, S2.3 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
 	wantProblems(t, problems(t, specDoc, script+"\n- `internal: S2, the count is private`\n"))
 }
 
 // Mistake 5: the only row of S2 becomes a script row, and S2 has no agent close row.
 func TestI0048V3NoAgentCloseRowIsNamed(t *testing.T) {
 	t.Parallel()
-	doc := proofHeader + v1 + "| V2 | S2 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
-	wantProblems(t, problems(t, specDoc, doc), "S2 has no agent close row")
+	doc := proofHeader + v1 + "| V2 | S2.1, S2.2, S2.3 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
+	wantProblems(t, problems(t, specDoc, doc), "S2 has no product test")
 }
 
 // The forms and lines: S2.1@<hash>, S2@<hash>, context rows, internal,
@@ -142,7 +145,7 @@ func TestI0048V3ReadsTheFormsAndTheLines(t *testing.T) {
 	t.Parallel()
 	doc := proofHeader +
 		"| V1 | S1.1@3f9a1c2b | command | terminal | — | Run it. | hello | agent | close | — |\n" +
-		"| V2 | S2.1@3f9a1c2b, S2@91be07d2 | command | terminal | — | Run it. | 1 | agent | close | — |\n" +
+		"| V2 | S2.1@3f9a1c2b, S2.2@91be07d2, S2.3 | command | terminal | — | Run it. | 1 | agent | close | — |\n" +
 		"| V3 | context: 0041/S1 | command | terminal | — | Run it. | 2 | agent | close | — |\n" +
 		"| V4 | context: | screen | browser | — | Open it. | 3 | script | pr | script: links (reused) |\n" +
 		"\ninternal: S1, the text is a private helper\nproven: S2.3, 0049/P2\n"
@@ -153,9 +156,9 @@ func TestI0048V3ReadsTheFormsAndTheLines(t *testing.T) {
 // agent close row is not a demand.
 func TestI0048V3InternalLineSkipsTheCloseRow(t *testing.T) {
 	t.Parallel()
-	script := proofHeader + v1 + "| V2 | S2 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
+	script := proofHeader + v1 + "| V2 | S2.1, S2.2, S2.3 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
 	wantProblems(t, problems(t, specDoc, script+"\ninternal: S2, the count is private\n"))
-	wantProblems(t, problems(t, specDoc, script), "S2 has no agent close row")
+	wantProblems(t, problems(t, specDoc, script), "S2 has no product test")
 }
 
 // An exempt document needs no agent close row when its rows are document,
@@ -166,15 +169,15 @@ func TestI0048V3ExemptLineSkipsTheCloseRow(t *testing.T) {
 		"| V1 | S1.1 | document | terminal | — | Read it. | hello | script | pr | script: markdown-links (reused) |\n" +
 		"| V2 | S2.1 | document | terminal | — | Read it. | 1 | script | pr | script: markdown-links (reused) |\n"
 	wantProblems(t, problems(t, specDoc, docs+"\nexempt: documentation only\n"))
-	script := proofHeader + v1 + "| V2 | S2 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
-	wantProblems(t, problems(t, specDoc, script+"\nexempt: documentation only\n"), "exempt line does not hold: its rows must be document rows of a script on pr", "S2 has no agent close row")
+	script := proofHeader + v1 + "| V2 | S2.1, S2.2, S2.3 | command | terminal | — | Run it. | 1 | script | pr | script: git-version (new) |\n"
+	wantProblems(t, problems(t, specDoc, script+"\nexempt: documentation only\n"), "exempt line does not hold: its rows must be document rows of a script on pr", "S2 has no product test")
 }
 
 // Every agent and owner row is close (spec S2, section 2).
 func TestI0048V3AgentAndOwnerRowsAreClose(t *testing.T) {
 	t.Parallel()
 	doc := strings.Replace(complete, "| V1 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |", "| V1 | S1.1 | document | terminal | — | Read it. | hello | owner | pr | — |", 1)
-	wantProblems(t, problems(t, specDoc, doc), "V1 has who \"owner\" with when \"pr\", but every agent and owner row is close", "S1 has no agent close row")
+	wantProblems(t, problems(t, specDoc, doc), "V1 has who \"owner\" with when \"pr\", but every agent and owner row is close", "S1 has no product test")
 }
 
 // The spec's Given/Then count is the number of behaviors of a requirement.
@@ -204,7 +207,7 @@ func lookup0049(num string) ([]map[string]string, bool) {
 	}
 	var rows []map[string]string
 	for _, id := range []string{"P2", "P10", "P22", "P23"} {
-		rows = append(rows, map[string]string{"id": id})
+		rows = append(rows, map[string]string{"id": id, "kind": "command", "when": "close"})
 	}
 	return rows, true
 }
@@ -216,7 +219,7 @@ func problemsWith(spec, proof string, rowsOf ProofRows) []string {
 // A promised behavior with no product test is named by its id (S5, S2.2).
 func TestI0049T25BehaviorWithoutProductTestIsNamed(t *testing.T) {
 	t.Parallel()
-	doc := strings.Replace(complete, v4, "", 1)
+	doc := strings.Replace(strings.Replace(complete, v4, "", 1), v5, "", 1)
 	wantProblems(t, problems(t, specDoc, doc), "S2.3 has no product test")
 }
 
@@ -266,9 +269,9 @@ func TestI0049T25ExemptLineChangesTheResult(t *testing.T) {
 	t.Parallel()
 	docs := proofHeader +
 		"| V1 | S1.1 | document | terminal | — | Read it. | hello | script | pr | script: markdown-links (reused) |\n" +
-		"| V2 | S2 | document | terminal | — | Read it. | 1 | script | pr | script: markdown-links (reused) |\n"
+		"| V2 | S2.1, S2.2, S2.3 | document | terminal | — | Read it. | 1 | script | pr | script: markdown-links (reused) |\n"
 	wantProblems(t, problems(t, specDoc, docs+"\nexempt: documentation only\n"))
-	wantProblems(t, problems(t, specDoc, docs), "S1 has no agent close row", "S2 has no agent close row")
+	wantProblems(t, problems(t, specDoc, docs), "S1 has no product test", "S2 has no product test")
 }
 
 // A spec without a requirements table is named on its own line.
@@ -276,4 +279,36 @@ func TestI0049T25SpecWithoutRequirementsTableIsNamed(t *testing.T) {
 	t.Parallel()
 	doc := proofHeader + "| V1 | context: 0041/S1 | command | terminal | — | Run it. | hello | agent | close | — |\n"
 	wantProblems(t, problems(t, "# Spec 0001 Demo\n\nNo table.\n", doc), "spec.md has no readable requirements table (id, requirement, acceptance criteria)")
+}
+
+// I0049T25 review follow-ups: a bare requirement reference proves no behavior,
+// a product test is a close row, and a proven line names product rows only.
+
+// A row that names the whole requirement proves none of its behaviors (S5).
+func TestI0049T25BareRequirementProvesNoBehavior(t *testing.T) {
+	t.Parallel()
+	doc := proofHeader + v1 + "| V2 | S2 | command | terminal | — | Run it. | 1 | agent | close | — |\n" + v4 + v5
+	wantProblems(t, problems(t, specDoc, doc), "S2.1 has no product test", "S2.2 has no product test")
+}
+
+// A row that is not a close row is no product test (spec 0049 section 1).
+func TestI0049T25NonCloseRowIsNoProductTest(t *testing.T) {
+	t.Parallel()
+	doc := strings.Replace(complete, v5, "", 1)
+	wantProblems(t, problems(t, specDoc, doc), "S2.3 has no product test")
+}
+
+// A proven line names product rows only, of this document or of another intent.
+func TestI0049T25ProvenLineNamesOnlyProductRows(t *testing.T) {
+	t.Parallel()
+	doc := strings.Replace(complete, v5, "| V5 | S2.3 | code | — | — | Run it. | 3 | script | close | script: go-row-tests I0049 (new) |\n", 1)
+	wantProblems(t, problemsWith(specDoc, doc+"\nproven: S2.3, V5\n", lookup0049),
+		"proven names V5, which is not a product row of this document (a close row of any kind but code)",
+		"S2.3 has no product test")
+	code := func(num string) ([]map[string]string, bool) {
+		return []map[string]string{{"id": "P7", "kind": "code", "when": "close"}}, num == "0049"
+	}
+	wantProblems(t, problemsWith(specDoc, doc+"\nproven: S2.3, 0049/P7\n", code),
+		"proven names 0049/P7, which is not a product row of intent 0049 (a close row of any kind but code)",
+		"S2.3 has no product test")
 }

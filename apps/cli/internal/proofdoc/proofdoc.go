@@ -21,8 +21,6 @@ var (
 	kinds = []string{"command", "screen", "api", "document", "code"}
 	whos  = []string{"script", "agent", "owner"}
 	whens = []string{"pr", "close"}
-	// executableKinds are the rows whose product a close agent must follow (S2).
-	executableKinds = []string{"command", "screen", "api"}
 )
 
 var (
@@ -71,7 +69,7 @@ func CheckWith(spec, proof []byte, rowsOf ProofRows) []string {
 
 	covered := map[string]bool{}    // a row or a proven line names the requirement
 	productAny := map[string]bool{} // a product row or a proven line names it
-	productBeh := map[string]bool{} // a product test names the behavior, as S2.3
+	productBeh := map[string]bool{} // a product row names the behavior, as S2.3
 	closed := map[string]bool{}     // an agent close row names the requirement
 	for i, row := range rows {
 		name := row["id"]
@@ -99,9 +97,11 @@ func CheckWith(spec, proof []byte, rowsOf ProofRows) []string {
 				continue
 			}
 			covered[id] = true
-			if row["kind"] != "code" {
+			if isProduct(row) {
 				productAny[id] = true
-				markBehaviors(productBeh, id, behavior, n)
+				if behavior != "" {
+					productBeh[id+"."+behavior] = true
+				}
 			}
 			if row["who"] == "agent" && row["when"] == "close" {
 				closed[id] = true
@@ -152,31 +152,22 @@ func CheckWith(spec, proof []byte, rowsOf ProofRows) []string {
 	return out
 }
 
-// markBehaviors marks the behavior of a requirement reference as tested: the
-// one behavior of S2.3, or every behavior of S2 when the reference has none.
-func markBehaviors(set map[string]bool, id, behavior string, n int) {
-	if behavior != "" {
-		set[id+"."+behavior] = true
-		return
-	}
-	for k := 1; k <= n; k++ {
-		set[fmt.Sprintf("%s.%d", id, k)] = true
-	}
+// isProduct reports whether a row is a product test: a close row of any kind
+// but code (spec 0049 S1, section 1). A code row is a coder's test.
+func isProduct(row map[string]string) bool {
+	return row["kind"] != "code" && row["when"] == "close"
 }
 
 // behaviorRE is a behavior of a requirement, as S2.3.
 var behaviorRE = regexp.MustCompile(`^(S[0-9]+)\.([0-9]+)$`)
 
 // provenBehaviors reads the proven lines (spec section 2): behaviors, a comma,
-// then rows of this document or of another intent (0049/P2). It returns the
-// behaviors that the lines prove, as S2.3, and one problem for each line that
-// names a behavior the spec does not have or a row that does not exist. A row
-// of another intent is read only when rowsOf is set.
+// then product rows of this document or of another intent (0049/P2). It
+// returns the behaviors that the lines prove, as S2.3, and one problem for each
+// line that names a behavior the spec does not have or a row that is not a
+// product row of the document or intent it names. A row of another intent is
+// read only when rowsOf is set.
 func provenBehaviors(lines []string, own []map[string]string, counts map[string]int, rowsOf ProofRows) ([]string, []string) {
-	ownIDs := map[string]bool{}
-	for _, r := range own {
-		ownIDs[r["id"]] = true
-	}
 	var proves, problems []string
 	for _, line := range lines {
 		beh, rowPart, found := strings.Cut(strings.TrimPrefix(line, "proven:"), ",")
@@ -185,23 +176,28 @@ func provenBehaviors(lines []string, own []map[string]string, counts map[string]
 			problems = append(problems, fmt.Sprintf("proven line %q needs behaviors, a comma and rows (proven: S2.3, 0049/P2)", line))
 			continue
 		}
+		var lineProblems, lineProves []string
 		for _, tok := range behaviors {
 			m := behaviorRE.FindStringSubmatch(tok)
 			if m == nil {
-				problems = append(problems, fmt.Sprintf("proven names %s, which the spec does not have", tok))
+				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which the spec does not have", tok))
 				continue
 			}
 			if k, _ := strconv.Atoi(m[2]); k < 1 || k > counts[m[1]] {
-				problems = append(problems, fmt.Sprintf("proven names %s, which the spec does not have", tok))
+				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which the spec does not have", tok))
 				continue
 			}
-			proves = append(proves, m[1]+"."+m[2])
+			lineProves = append(lineProves, m[1]+"."+m[2])
 		}
 		for _, tok := range rowIDs {
 			num, id, cross := strings.Cut(tok, "/")
 			if !cross {
-				if !idRE.MatchString(tok) || !ownIDs[tok] {
-					problems = append(problems, fmt.Sprintf("proven names %s, which is not a row of this document", tok))
+				row, ok := findRow(own, tok)
+				switch {
+				case !ok:
+					lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which is not a row of this document", tok))
+				case !isProduct(row):
+					lineProblems = append(lineProblems, notProduct(tok, "this document"))
 				}
 				continue
 			}
@@ -209,22 +205,41 @@ func provenBehaviors(lines []string, own []map[string]string, counts map[string]
 				continue
 			}
 			rows, found := rowsOf(num)
-			if !found || !idRE.MatchString(id) || !hasRow(rows, id) {
-				problems = append(problems, fmt.Sprintf("proven names %s, which is not a row of intent %s", tok, num))
+			if !found || !idRE.MatchString(id) {
+				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which is not a row of intent %s", tok, num))
+				continue
+			}
+			if row, ok := findRow(rows, id); !ok {
+				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which is not a row of intent %s", tok, num))
+			} else if !isProduct(row) {
+				lineProblems = append(lineProblems, notProduct(tok, "intent "+num))
 			}
 		}
+		if len(lineProblems) > 0 {
+			problems = append(problems, lineProblems...)
+			continue
+		}
+		proves = append(proves, lineProves...)
 	}
 	return proves, problems
 }
 
-// hasRow reports whether rows hold the proof row id.
-func hasRow(rows []map[string]string, id string) bool {
+// notProduct is the problem of a proven row that is no product row.
+func notProduct(tok, where string) string {
+	return fmt.Sprintf("proven names %s, which is not a product row of %s (a close row of any kind but code)", tok, where)
+}
+
+// findRow returns the row with the proof id, and false when rows hold none.
+func findRow(rows []map[string]string, id string) (map[string]string, bool) {
+	if !idRE.MatchString(id) {
+		return nil, false
+	}
 	for _, r := range rows {
 		if r["id"] == id {
-			return true
+			return r, true
 		}
 	}
-	return false
+	return nil, false
 }
 
 // tokens splits a cell or a line part on spaces, tabs and commas.
@@ -240,11 +255,13 @@ type marks struct {
 	problems []string
 }
 
-// readMarks reads internal: S4, <reason>, exempt: <reason> and proven: lines. A
+// readMarks reads internal: S4, <reason>, exempt: <reason> and proven: lines,
+// outside the HTML comments (readProof names a comment that is not closed). A
 // mark without its reason is not a mark.
 func readMarks(proof []byte) marks {
+	text, _ := stripComments(string(proof))
 	m := marks{internal: map[string]bool{}}
-	for _, l := range strings.Split(string(proof), "\n") {
+	for _, l := range strings.Split(text, "\n") {
 		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "- "))
 		l = strings.Trim(l, "`")
 		switch {
@@ -336,9 +353,6 @@ func splitRefs(cell string) []string {
 	return out
 }
 
-// table returns the rows of the first Markdown table whose header holds every
-// column in want (the ten columns when want is empty), keyed by lower-cased
-// header.
 // Table returns the rows of the first Markdown table of b whose header holds
 // every column in want (the ten proof columns when want is empty), keyed by the
 // lower-cased header. An escaped pipe is a pipe inside its cell.

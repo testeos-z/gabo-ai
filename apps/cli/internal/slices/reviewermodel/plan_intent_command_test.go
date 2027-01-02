@@ -12,7 +12,7 @@ const intentHeaderCmd = "| id | requirement | kind | tool | services | steps | s
 
 const intentCmdProof = "# Proof 0001 Demo\n\n" + "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n|---|---|---|---|---|---|---|---|---|---|\n" +
 	"| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n" +
-	"| V8 | S1 | command | terminal | - | Run it. | ok | agent | close | - |\n"
+	"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 
 // intentFixture: main has the policy and the proof of intent 0001-demo; feat adds a docs file.
 func intentFixture(t *testing.T, policy, proof string) string {
@@ -106,11 +106,11 @@ func TestI0048V11PlanIntentExitCodes(t *testing.T) {
 	t.Parallel()
 	newClose := "# Proof 0001 Demo\n\n" + intentHeaderCmd +
 		"| V9 | S1.2 | code | — | — | Run it. | ok | script | close | script: go-row-tests I0048V6 (new) |\n" +
-	"| V8 | S1 | command | terminal | - | Run it. | ok | agent | close | - |\n"
+	"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 	policyScript := planPolicy + "    - name: links\n      paths: [\"links/**\"]\n      checks:\n        - script: links-check\n"
 	missing := "# Proof 0001 Demo\n\n" + intentHeaderCmd +
 		"| V9 | S1.1 | code | — | — | Run it. | ok | script | pr | script: links-check |\n" +
-	"| V8 | S1 | command | terminal | - | Run it. | ok | agent | close | - |\n"
+	"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 	cases := []struct {
 		name, policy, proof, want string
 		wantErr                   bool
