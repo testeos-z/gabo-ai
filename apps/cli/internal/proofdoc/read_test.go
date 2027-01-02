@@ -53,7 +53,7 @@ func TestI0048V14ValuesOfWhoAndWhen(t *testing.T) {
 	cases := []struct {
 		name, proof, problem string
 	}{
-		{"backticked close and script", proofHdr + proofRow("V1", "`script`", "`close`", "script: x") + proofRow("V2", "script", "pr", "script: y"), ""},
+		{"backticked close and script", proofHdr + proofRow("V1", "`script`", "`close`", "script: x") + proofRow("V2", "script", "pr", "script: y") + "| V3 | S1 | command | - | - | Run. | 0. | agent | close | - |\n", ""},
 		{"misspelt who", proofHdr + proofRow("V1", "scritp", "close", "script: x"), `has who "scritp"`},
 		{"capitalised when", proofHdr + proofRow("V1", "script", "Close", "script: x"), `has when "Close"`},
 		{"misspelt when", proofHdr + proofRow("V1", "script", "clsoe", "script: x"), `has when "clsoe"`},

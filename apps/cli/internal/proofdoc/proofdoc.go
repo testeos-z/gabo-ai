@@ -39,21 +39,40 @@ const (
 // noChecks are the check cells that mean no check.
 var noChecks = []string{"", "—", "-"}
 
+// ProofRows returns the rows of another intent's proof.md, keyed by the
+// lower-cased column names, and false when that intent has none. A proven line
+// names its rows with it.
+type ProofRows func(num string) ([]map[string]string, bool)
+
 // Check returns one line per problem of proof against spec, without the path
 // of the file (the caller names it). It returns nil when the document has no
-// problem. spec must be the spec.md of the same intent folder.
-func Check(spec, proof []byte) []string {
-	ids, counts := specRequirements(spec)
+// problem. spec must be the spec.md of the same intent folder. The rows of
+// other intents that a proven line names are not read: Check accepts such a
+// line and CheckWith judges it.
+func Check(spec, proof []byte) []string { return CheckWith(spec, proof, nil) }
+
+// CheckWith is Check with rowsOf, which reads the proof rows of another intent.
+// With a nil rowsOf the rows of other intents are not judged here.
+func CheckWith(spec, proof []byte, rowsOf ProofRows) []string {
+	ids, counts, specOK := specRequirements(spec)
 	rows, out, ok := readProof(proof)
 	if !ok {
 		return out
 	}
-	internal, exempt := markLines(proof)
-	exemptHolds := exempt && documentOnly(rows)
+	if !specOK {
+		return append(out, "spec.md has no readable requirements table (id, requirement, acceptance criteria)")
+	}
+	mk := readMarks(proof)
+	out = append(out, mk.problems...)
+	exemptHolds := mk.exempt && documentOnly(rows)
+	if mk.exempt && !exemptHolds {
+		out = append(out, "exempt line does not hold: its rows must be document rows of a script on pr")
+	}
 
-	covered := map[string]bool{}
-	closed := map[string]bool{}
-	demands := map[string]bool{}
+	covered := map[string]bool{}    // a row or a proven line names the requirement
+	productAny := map[string]bool{} // a product row or a proven line names it
+	productBeh := map[string]bool{} // a product test names the behavior, as S2.3
+	closed := map[string]bool{}     // an agent close row names the requirement
 	for i, row := range rows {
 		name := row["id"]
 		if !idRE.MatchString(name) {
@@ -80,8 +99,9 @@ func Check(spec, proof []byte) []string {
 				continue
 			}
 			covered[id] = true
-			if slices.Contains(executableKinds, row["kind"]) {
-				demands[id] = true
+			if row["kind"] != "code" {
+				productAny[id] = true
+				markBehaviors(productBeh, id, behavior, n)
 			}
 			if row["who"] == "agent" && row["when"] == "close" {
 				closed[id] = true
@@ -103,26 +123,164 @@ func Check(spec, proof []byte) []string {
 			out = append(out, name+" is a script row with no check")
 		}
 	}
+	proven, provenProblems := provenBehaviors(mk.proven, rows, counts, rowsOf)
+	out = append(out, provenProblems...)
+	for _, beh := range proven {
+		id, _, _ := strings.Cut(beh, ".")
+		covered[id], productAny[id], productBeh[beh] = true, true, true
+	}
 	for _, id := range ids {
-		if !covered[id] {
+		switch {
+		case !covered[id]:
 			out = append(out, id+" has no test")
 			continue
+		case mk.internal[id] || exemptHolds:
+			continue
+		case !productAny[id]:
+			out = append(out, id+" has no product test")
+			continue
 		}
-		if demands[id] && !closed[id] && !exemptHolds && !internal[id] {
+		for k := 1; k <= counts[id]; k++ {
+			if beh := fmt.Sprintf("%s.%d", id, k); !productBeh[beh] {
+				out = append(out, beh+" has no product test")
+			}
+		}
+		if !closed[id] {
 			out = append(out, id+" has no agent close row")
 		}
 	}
 	return out
 }
 
+// markBehaviors marks the behavior of a requirement reference as tested: the
+// one behavior of S2.3, or every behavior of S2 when the reference has none.
+func markBehaviors(set map[string]bool, id, behavior string, n int) {
+	if behavior != "" {
+		set[id+"."+behavior] = true
+		return
+	}
+	for k := 1; k <= n; k++ {
+		set[fmt.Sprintf("%s.%d", id, k)] = true
+	}
+}
+
+// behaviorRE is a behavior of a requirement, as S2.3.
+var behaviorRE = regexp.MustCompile(`^(S[0-9]+)\.([0-9]+)$`)
+
+// provenBehaviors reads the proven lines (spec section 2): behaviors, a comma,
+// then rows of this document or of another intent (0049/P2). It returns the
+// behaviors that the lines prove, as S2.3, and one problem for each line that
+// names a behavior the spec does not have or a row that does not exist. A row
+// of another intent is read only when rowsOf is set.
+func provenBehaviors(lines []string, own []map[string]string, counts map[string]int, rowsOf ProofRows) ([]string, []string) {
+	ownIDs := map[string]bool{}
+	for _, r := range own {
+		ownIDs[r["id"]] = true
+	}
+	var proves, problems []string
+	for _, line := range lines {
+		beh, rowPart, found := strings.Cut(strings.TrimPrefix(line, "proven:"), ",")
+		behaviors, rowIDs := tokens(beh), tokens(rowPart)
+		if !found || len(behaviors) == 0 || len(rowIDs) == 0 {
+			problems = append(problems, fmt.Sprintf("proven line %q needs behaviors, a comma and rows (proven: S2.3, 0049/P2)", line))
+			continue
+		}
+		for _, tok := range behaviors {
+			m := behaviorRE.FindStringSubmatch(tok)
+			if m == nil {
+				problems = append(problems, fmt.Sprintf("proven names %s, which the spec does not have", tok))
+				continue
+			}
+			if k, _ := strconv.Atoi(m[2]); k < 1 || k > counts[m[1]] {
+				problems = append(problems, fmt.Sprintf("proven names %s, which the spec does not have", tok))
+				continue
+			}
+			proves = append(proves, m[1]+"."+m[2])
+		}
+		for _, tok := range rowIDs {
+			num, id, cross := strings.Cut(tok, "/")
+			if !cross {
+				if !idRE.MatchString(tok) || !ownIDs[tok] {
+					problems = append(problems, fmt.Sprintf("proven names %s, which is not a row of this document", tok))
+				}
+				continue
+			}
+			if rowsOf == nil {
+				continue
+			}
+			rows, found := rowsOf(num)
+			if !found || !idRE.MatchString(id) || !hasRow(rows, id) {
+				problems = append(problems, fmt.Sprintf("proven names %s, which is not a row of intent %s", tok, num))
+			}
+		}
+	}
+	return proves, problems
+}
+
+// hasRow reports whether rows hold the proof row id.
+func hasRow(rows []map[string]string, id string) bool {
+	for _, r := range rows {
+		if r["id"] == id {
+			return true
+		}
+	}
+	return false
+}
+
+// tokens splits a cell or a line part on spaces, tabs and commas.
+func tokens(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == '\t' || r == ',' })
+}
+
+// marks are the lines under the table of a proof.md (spec section 2).
+type marks struct {
+	internal map[string]bool // requirements marked internal, with a reason
+	exempt   bool            // the document is exempt, with a reason
+	proven   []string        // the proven lines, judged by provenBehaviors
+	problems []string
+}
+
+// readMarks reads internal: S4, <reason>, exempt: <reason> and proven: lines. A
+// mark without its reason is not a mark.
+func readMarks(proof []byte) marks {
+	m := marks{internal: map[string]bool{}}
+	for _, l := range strings.Split(string(proof), "\n") {
+		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "- "))
+		l = strings.Trim(l, "`")
+		switch {
+		case strings.HasPrefix(l, "internal:"):
+			id, reason, found := strings.Cut(strings.TrimPrefix(l, "internal:"), ",")
+			id, reason = strings.TrimSpace(id), strings.TrimSpace(reason)
+			switch {
+			case !reqSpecRE.MatchString(id):
+				m.problems = append(m.problems, fmt.Sprintf("internal line %q names no requirement (internal: S4, <reason>)", l))
+			case !found || reason == "":
+				m.problems = append(m.problems, fmt.Sprintf("internal: %s has no reason (write internal: %s, <reason>)", id, id))
+			default:
+				m.internal[id] = true
+			}
+		case strings.HasPrefix(l, "exempt:"):
+			if strings.TrimSpace(strings.TrimPrefix(l, "exempt:")) == "" {
+				m.problems = append(m.problems, "exempt: has no reason (write exempt: <reason>)")
+			} else {
+				m.exempt = true
+			}
+		case strings.HasPrefix(l, "proven:"):
+			m.proven = append(m.proven, l)
+		}
+	}
+	return m
+}
+
 // specRequirements returns the live requirements of spec.md in table order,
 // with the number of behaviors of each: one for each Given (a requirement
-// with no Given has one). A row whose text says "(removed" is not live.
-func specRequirements(spec []byte) ([]string, map[string]int) {
+// with no Given has one), and whether spec.md has the requirements table. A
+// row whose text says "(removed" is not live.
+func specRequirements(spec []byte) ([]string, map[string]int, bool) {
 	rows, ok := table(spec, "id", "requirement", "acceptance criteria")
 	counts := map[string]int{}
 	if !ok {
-		return nil, counts
+		return nil, counts, false
 	}
 	var ids []string
 	for _, row := range rows {
@@ -134,27 +292,7 @@ func specRequirements(spec []byte) ([]string, map[string]int) {
 		counts[id] = max(n, 1)
 		ids = append(ids, id)
 	}
-	return ids, counts
-}
-
-// markLines reads the lines under the table: internal: <requirement>, <reason>
-// marks a requirement that needs only a code row, and exempt: <reason> marks a
-// document that needs no agent close row. proven: lines are accepted here and
-// judged by a later task.
-func markLines(proof []byte) (internal map[string]bool, exempt bool) {
-	internal = map[string]bool{}
-	for _, l := range strings.Split(string(proof), "\n") {
-		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "- "))
-		l = strings.Trim(l, "`")
-		switch {
-		case strings.HasPrefix(l, "internal:"):
-			id, _, _ := strings.Cut(strings.TrimPrefix(l, "internal:"), ",")
-			internal[strings.TrimSpace(id)] = true
-		case strings.HasPrefix(l, "exempt:"):
-			exempt = true
-		}
-	}
-	return internal, exempt
+	return ids, counts, true
 }
 
 // documentOnly reports whether every row is a document row of a script that
@@ -196,6 +334,16 @@ func splitRefs(cell string) []string {
 		}
 	}
 	return out
+}
+
+// table returns the rows of the first Markdown table whose header holds every
+// column in want (the ten columns when want is empty), keyed by lower-cased
+// header.
+// Table returns the rows of the first Markdown table of b whose header holds
+// every column in want (the ten proof columns when want is empty), keyed by the
+// lower-cased header. An escaped pipe is a pipe inside its cell.
+func Table(b []byte, want ...string) ([]map[string]string, bool) {
+	return table(b, want...)
 }
 
 // table returns the rows of the first Markdown table whose header holds every
