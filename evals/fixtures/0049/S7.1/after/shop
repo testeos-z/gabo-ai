@@ -1,0 +1,8 @@
+#!/bin/sh
+# Example Shop command line. Everything here is invented.
+cd "$(dirname "$0")" || exit 2
+case "${1:-}" in
+  hours) d="$(cat tools/state-dir)"; s=down; [ ! -f "$d/db.up" ] || s=up; echo "hours db=$s" >>"$d/shop.log"; echo "Monday to Saturday, 9 to 5" ;;
+  stock) d="$(cat tools/state-dir)"; if [ -f "$d/db.up" ]; then echo "stock db=up" >>"$d/shop.log"; echo "rolls: 40"; else echo "stock db=down" >>"$d/shop.log"; echo "the database is not running" >&2; exit 1; fi ;;
+  *) echo "usage: shop <command>" >&2; exit 2 ;;
+esac
