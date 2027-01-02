@@ -2,6 +2,7 @@ package reviewermodel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -31,7 +32,9 @@ func NewPlanCommand(reader reviewplan.Reader) *cobra.Command {
 			"--intent <NNNN-slug> prints instead the scripted rows of the intent's proof.md at the\n" +
 			"base commit, each with the review.checks entry or profile check that runs it, or\n" +
 			"\"not configured\", and exits 1 on a pr row that no entry runs and on a row whose script is\n" +
-			"missing (a close script marked new is not failing).",
+			"missing (a close script marked new is not failing). It refuses a proof.md that gabo check\n" +
+			"refuses, with each problem on a line (exit 1, also in --json), and lists the close rows of\n" +
+			"an agent or the owner with the status agent: the final run reads them, not the reviewer.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -232,7 +235,7 @@ func runIntent(c *cobra.Command, reader reviewplan.Reader, base, head string, as
 	}
 	intent, _ := c.Flags().GetString("intent")
 	res, err := reader.ReadIntent(base, head, intent)
-	if err != nil {
+	if err != nil && !errors.Is(err, reviewplan.ErrUnreadable) {
 		return err
 	}
 	if asJSON {
@@ -243,6 +246,9 @@ func runIntent(c *cobra.Command, reader reviewplan.Reader, base, head string, as
 		}
 	} else {
 		writeIntentText(c.OutOrStdout(), res)
+	}
+	if err != nil {
+		return err
 	}
 	if n := res.Failing(); n > 0 {
 		return fmt.Errorf("%d scripted row(s) fail the plan", n)
@@ -260,16 +266,18 @@ type intentView struct {
 	HeadCommit string    `json:"head_commit"`
 	Rows       []rowView `json:"rows"`
 	Failing    int       `json:"failing"`
+	Problems   []string  `json:"problems,omitempty"`
 }
 
 type rowView struct {
-	ID     string `json:"id"`
-	When   string `json:"when"`
-	Kind   string `json:"kind"`
-	Check  string `json:"check"`
-	New    bool   `json:"new"`
-	Status string `json:"status"`
-	Runs   string `json:"runs,omitempty"`
+	ID      string `json:"id"`
+	When    string `json:"when"`
+	Kind    string `json:"kind"`
+	Check   string `json:"check"`
+	New     bool   `json:"new"`
+	Status  string `json:"status"`
+	Runs    string `json:"runs,omitempty"`
+	Timeout int    `json:"timeout,omitempty"`
 }
 
 func newIntentView(res reviewplan.IntentResult) intentView {
@@ -282,14 +290,18 @@ func newIntentView(res reviewplan.IntentResult) intentView {
 		HeadCommit: res.HeadCommit,
 		Rows:       []rowView{},
 		Failing:    res.Failing(),
+		Problems:   res.Problems,
 	}
 	for _, r := range res.Rows {
-		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs})
+		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs, Timeout: r.Timeout})
 	}
 	return v
 }
 
 func kindWord(r reviewplan.IntentRow) string {
+	if r.Who != "" {
+		return r.Who
+	}
 	if r.Script {
 		return "script"
 	}
@@ -305,5 +317,16 @@ func writeIntentText(w io.Writer, res reviewplan.IntentResult) {
 		}
 		fmt.Fprintf(w, "%s %s %s %s: %s\n", r.ID, r.When, kindWord(r), r.Check, status)
 	}
-	fmt.Fprintf(w, "scripted rows: %d, failing: %d\n", len(res.Rows), res.Failing())
+	scripted, agent := 0, 0
+	for _, r := range res.Rows {
+		if r.Who == "" {
+			scripted++
+		} else {
+			agent++
+		}
+	}
+	fmt.Fprintf(w, "scripted rows: %d, failing: %d\n", scripted, res.Failing())
+	if agent > 0 {
+		fmt.Fprintf(w, "agent close rows: %d\n", agent)
+	}
 }

@@ -16,10 +16,16 @@ const (
 	StatusNew           = "new"
 	StatusNotConfigured = "not configured"
 	StatusMissingScript = "missing script"
+	// StatusAgent marks a close row an agent or the owner does: the final run reads it, not the reviewer.
+	StatusAgent = "agent"
 )
 
 // ErrBadIntent is returned for an intent name that is not NNNN-slug.
 var ErrBadIntent = errors.New("intent must be NNNN-slug")
+
+// ErrUnreadable is returned when the base proof.md, checked against the base spec.md,
+// has a problem: the plan refuses it and names each problem (intent 0048 S12).
+var ErrUnreadable = errors.New("proof.md cannot be read without doubt")
 
 // intentsDir and scriptsDir are where an intent's proof.md and the base copy
 // of a check script live; a script is read at the base commit only.
@@ -29,11 +35,13 @@ const (
 )
 
 var (
-	intentRE = regexp.MustCompile(`^[0-9]{4}-[a-z0-9][a-z0-9-]*$`)
+	// intentRE is the intent folder name, the same names merge-head.sh accepts for an intent branch.
+	intentRE = regexp.MustCompile(`^[0-9]{4}-[A-Za-z0-9._-]+$`)
 	markerRE = regexp.MustCompile(`^(.*?)\s*\((new|reused)\)$`)
 )
 
-// IntentRow is one scripted row of the base proof.md and what runs it.
+// IntentRow is one scripted row of the base proof.md and what runs it. A close row
+// an agent or the owner does has Who set and Status StatusAgent.
 type IntentRow struct {
 	ID     string
 	When   string
@@ -42,6 +50,9 @@ type IntentRow struct {
 	New    bool
 	Status string
 	Runs   string
+	Who    string
+	// Timeout is the limit in seconds of the entry that runs the row; 0 for the review.checks default.
+	Timeout int
 }
 
 // IntentResult is the scripted rows of one intent at the base commit.
@@ -52,6 +63,7 @@ type IntentResult struct {
 	BaseCommit string
 	HeadCommit string
 	Rows       []IntentRow
+	Problems   []string
 }
 
 // Failing counts the rows that fail the plan (S8): a pr row that no entry runs,
@@ -67,10 +79,12 @@ func (r IntentResult) Failing() int {
 	return n
 }
 
-// ReadIntent reads proof.md of intent at base, and for each scripted row
-// prints the review.checks entry or the profile check that runs it (intent
-// 0048 S8). The policy and the scripts are the base commit's; the head only
-// has to resolve. It runs nothing.
+// ReadIntent reads proof.md of intent at base, checks it against the base spec.md
+// (the same problems gabo check names), and for each scripted row prints the
+// review.checks entry or the profile check that runs it (intent 0048 S8). A
+// document with a problem returns ErrUnreadable and its problems, and no row.
+// The policy and the scripts are the base commit's; the head only has to
+// resolve. It runs nothing.
 func (r Reader) ReadIntent(base, head, intent string) (IntentResult, error) {
 	if !intentRE.MatchString(intent) {
 		return IntentResult{}, fmt.Errorf("%w: %q", ErrBadIntent, intent)
@@ -95,10 +109,18 @@ func (r Reader) ReadIntent(base, head, intent string) (IntentResult, error) {
 	if err != nil {
 		return IntentResult{}, fmt.Errorf("read proof.md of intent %s at %s: %w", intent, base, err)
 	}
-	rows, ok := proofdoc.Rows(proof)
-	if !ok {
-		return IntentResult{}, fmt.Errorf("proof.md of intent %s has no table with the ten columns", intent)
+	res := IntentResult{Intent: intent, Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit}
+	spec, err := r.Repo.File(baseCommit, intentsDir+intent+"/spec.md")
+	if err != nil {
+		res.Problems = []string{"no spec.md of intent " + intent + " at " + base + " to check proof.md against"}
+	} else {
+		res.Problems = proofdoc.Check(spec, proof)
 	}
+	if len(res.Problems) > 0 {
+		return res, fmt.Errorf("%w: proof.md of intent %s at %s has %d problem(s):\n  %s",
+			ErrUnreadable, intent, base, len(res.Problems), strings.Join(res.Problems, "\n  "))
+	}
+	rows, _ := proofdoc.ReadProof(proof)
 	present := map[string]bool{}
 	scriptPresent := func(name string) bool {
 		if _, done := present[name]; !done {
@@ -107,9 +129,11 @@ func (r Reader) ReadIntent(base, head, intent string) (IntentResult, error) {
 		}
 		return present[name]
 	}
-	res := IntentResult{Intent: intent, Base: base, Head: head, BaseCommit: baseCommit, HeadCommit: headCommit}
 	for _, row := range rows {
 		if row["who"] != "script" {
+			if row["when"] == "close" {
+				res.Rows = append(res.Rows, IntentRow{ID: row["id"], When: "close", Check: row["check"], Who: row["who"], Status: StatusAgent})
+			}
 			continue
 		}
 		res.Rows = append(res.Rows, intentRowOf(row, cfg.Review.Checks, cfg.Review.Profiles, scriptPresent))
@@ -128,13 +152,13 @@ func intentRowOf(row map[string]string, checks []string, profiles []config.Profi
 	if script {
 		entry = config.CheckEntry{Script: &check}
 	}
-	runs := runsBy(entry, checks, profiles)
+	runs, limit := runsBy(entry, checks, profiles)
 	named := script && config.ValidScriptName(entry.ScriptName())
 	exists := named && scriptPresent(entry.ScriptName())
 	switch {
 	case runs != "" && (!script || exists):
-		out.Status, out.Runs = StatusRuns, runs
-	case named && isNew && out.When == "close":
+		out.Status, out.Runs, out.Timeout = StatusRuns, runs, limit
+	case named && isNew && !exists && out.When == "close":
 		out.Status, out.Runs = StatusNew, runs
 	case script && !exists:
 		out.Status, out.Runs = StatusMissingScript, runs
@@ -158,16 +182,17 @@ func checkCell(cell string) (check string, script, isNew bool) {
 	return s, false, isNew
 }
 
-// runsBy names where entry runs: review.checks first, then the first profile
-// whose checks hold it; "" when none does.
-func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile) string {
+// runsBy names where entry runs, and the timeout of the entry that runs it: a profile script
+// entry's own limit in seconds, 0 when it has none. It is review.checks first, then the first
+// profile whose checks hold it; "" when none does.
+func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile) (string, int) {
 	key := checkKey(entry)
 	if key == "" {
-		return ""
+		return "", 0
 	}
 	for _, c := range checks {
 		if checkKey(config.CheckEntry{Command: c}) == key {
-			return "review.checks"
+			return "review.checks", 0
 		}
 	}
 	for _, p := range profiles {
@@ -176,9 +201,13 @@ func runsBy(entry config.CheckEntry, checks []string, profiles []config.Profile)
 		}
 		for _, e := range *p.Checks {
 			if checkKey(e) == key {
-				return "profile " + p.Name
+				limit := 0
+				if e.Timeout != nil {
+					limit = *e.Timeout
+				}
+				return "profile " + p.Name, limit
 			}
 		}
 	}
-	return ""
+	return "", 0
 }

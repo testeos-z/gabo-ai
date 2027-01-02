@@ -34,13 +34,15 @@ review:
         - script: go-row-tests I0048V6
 `
 
+const intentSpec = "| id | requirement | acceptance criteria |\n|---|---|---|\n| S1 | Links | Given a link Then ok. Given a second link Then ok. |\n"
+
 const intentHeader = "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n|---|---|---|---|---|---|---|---|---|---|\n"
 
 const intentProof = "# Proof 0001 Demo\n\n" + intentHeader +
 	"| V1 | S1.1 | code | — | — | Run the links. | ok | script | pr | script: markdown-links README.md |\n" +
 	"| V2 | S1.2 | code | — | — | Run the tests. | ok | script | close | script: go-row-tests I0048V6 (new) |\n" +
-	"| V3 | S2.1 | command | terminal | — | Run it. | hello | agent | close | — |\n" +
-	"| V4 | S3.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
+	"| V3 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |\n" +
+	"| V4 | S1.2 | code | — | — | Run git. | ok | script | pr | git status |\n"
 
 // intentRepo has the policy and the proof at the base commit b1, the scripts
 // named under .gabo/review/checks there, and the head h1.
@@ -48,6 +50,7 @@ func intentRepo(policy, proof string, scripts ...string) *fakeRepo {
 	files := map[string]string{
 		"b1:gabo.yaml":                 policy,
 		"b1:" + intentDir + "proof.md": proof,
+		"b1:" + intentDir + "spec.md":  intentSpec,
 	}
 	for _, s := range scripts {
 		files["b1:.gabo/review/checks/"+s] = "#!/bin/sh\n"
@@ -70,6 +73,7 @@ func TestI0048V11IntentRowsNameWhatRunsThem(t *testing.T) {
 	want := []IntentRow{
 		{ID: "V1", When: "pr", Check: "markdown-links README.md", Script: true, Status: StatusRuns, Runs: "profile docs"},
 		{ID: "V2", When: "close", Check: "go-row-tests I0048V6", Script: true, New: true, Status: StatusRuns, Runs: "profile tests"},
+		{ID: "V3", When: "close", Check: "—", Status: StatusAgent, Who: "agent"},
 		{ID: "V4", When: "pr", Check: "git status", Status: StatusRuns, Runs: "review.checks"},
 	}
 	if !slices.Equal(res.Rows, want) {
@@ -95,6 +99,7 @@ func TestI0048V11IntentRowStatus(t *testing.T) {
 	}{
 		{"uncovered pr row", "| V9 | S1.1 | code | — | — | x | ok | script | pr | nothing-here |", nil, StatusNotConfigured, 1},
 		{"close row marked new", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: go-row-tests I0048V6 (new) |", nil, StatusNew, 0},
+		{"close row marked new, script present", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: orphan-check (new) |", []string{"orphan-check"}, StatusNotConfigured, 0},
 		{"close row unmarked, script missing", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: go-row-tests I0048V6 |", nil, StatusMissingScript, 1},
 		{"pr row with missing script", "| V9 | S1.1 | code | — | — | x | ok | script | pr | script: markdown-links README.md |", nil, StatusMissingScript, 1},
 		{"pr row marked new still fails", "| V9 | S1.1 | code | — | — | x | ok | script | pr | script: markdown-links README.md (new) |", nil, StatusMissingScript, 1},
@@ -124,7 +129,7 @@ func TestI0048V11IntentRowStatus(t *testing.T) {
 func TestI0048V11IntentReadsThePolicyAtTheBase(t *testing.T) {
 	t.Parallel()
 	base := strings.Replace(intentPolicy, "    - git status\n", "", 1)
-	proof := intentHeader + "| V4 | S3.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
+	proof := intentHeader + "| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
 	repo := intentRepo(base, proof)
 	repo.files["h1:gabo.yaml"] = intentPolicy
 	res, err := Reader{Repo: repo}.ReadIntent("main", "feat", "0001-demo")

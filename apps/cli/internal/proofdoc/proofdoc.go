@@ -44,14 +44,13 @@ var noChecks = []string{"", "—", "-"}
 // problem. spec must be the spec.md of the same intent folder.
 func Check(spec, proof []byte) []string {
 	ids, counts := specRequirements(spec)
-	rows, ok := table(proof)
+	rows, out, ok := readProof(proof)
 	if !ok {
-		return []string{"proof.md has no table with the ten columns (" + columnsLine + ")"}
+		return out
 	}
 	internal, exempt := markLines(proof)
 	exemptHolds := exempt && documentOnly(rows)
 
-	var out []string
 	covered := map[string]bool{}
 	closed := map[string]bool{}
 	demands := map[string]bool{}

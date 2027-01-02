@@ -46,10 +46,12 @@ scenario() {
   mkdir -p "$fx"
   # I0048V17: SCENARIO_PLAN is the plan of gabo reviewer plan --json for this fixture.
   [[ -z "${SCENARIO_PLAN:-}" ]] || printf '%s\n' "$SCENARIO_PLAN" >"$fx/plan.json"
+  # I0048V14: SCENARIO_INTENT_PLAN is the plan of gabo reviewer plan --intent for this fixture.
+  [[ -z "${SCENARIO_INTENT_PLAN:-}" ]] || printf '%s\n' "$SCENARIO_INTENT_PLAN" >"$fx/intent_plan.json"
   echo "owner" >"$fx/user_login"
-  jq -n --arg sha "${SCENARIO_HEAD:-$HEAD_SHA}" --arg m "${SCENARIO_MERGEABLE:-MERGEABLE}" --arg b "${SCENARIO_BASE:-dev}" \
+  jq -n --arg sha "${SCENARIO_HEAD:-$HEAD_SHA}" --arg h "${SCENARIO_HEAD_BRANCH:-feature}" --arg m "${SCENARIO_MERGEABLE:-MERGEABLE}" --arg b "${SCENARIO_BASE:-dev}" \
     --arg body "${SCENARIO_PR_BODY-}" \
-    '{number:7, state:"OPEN", headRefOid:$sha, baseRefName:$b, isDraft:false, isCrossRepository:false, mergeable:$m, body:$body, author:{login:"owner"}}' >"$fx/pr_7.json"
+    '{number:7, state:"OPEN", headRefOid:$sha, baseRefName:$b, headRefName:$h, isDraft:false, isCrossRepository:false, mergeable:$m, body:$body, author:{login:"owner"}}' >"$fx/pr_7.json"
   pr_files_json "$ORIGIN" >"$fx/files_7"
   if [[ -n "${SCENARIO_ISSUE:-}" ]]; then
     printf '%s\n' "$SCENARIO_ISSUE" >"$fx/issue_789.json"
@@ -1245,5 +1247,153 @@ origin pqlsfail O_NO_CLI=1 O_PR=productqa
 ( PATH="$work/gitwrap:$PATH"; qa_scenario pqlsfail FAIL_LS_TREE=1 CLAUDE_MODE=qa_pass >/dev/null )
 check "I0048V17: a failed git ls-tree reads Product QA not run" grep -qxF '### Product QA (not run)' "$work/pqlsfail/posted_7.md"
 check "I0048V17: a failed git ls-tree names its reason, never not configured" grep -qF 'not run: could not read the merge tree to look for gabo CLI source (apps/cli/cmd/gabo)' "$work/pqlsfail/posted_7.md"
+
+echo "# I0048V14: an intent pull request runs its scripted close rows on the merge result (intent 0048 S11)"
+# intent_plan <slug> <check...>: the fixture of gabo reviewer plan --intent, one close row per check.
+intent_plan() {
+  local slug="$1"
+  shift
+  printf '%s\n' "$@" | jq -R . | jq -sc --arg i "$slug" '{version: 1, intent: $i, base: "dev", head: "head", base_commit: "b", head_commit: "h", rows: [to_entries[] | {id: ("V" + ((.key + 1) | tostring)), when: "close", kind: "script", check: .value, new: false, status: "runs"}], failing: 0}'
+}
+# intent_scenario <name>: a review of PR 7 whose head branch is the intent 0048-close-fixture.
+intent_scenario() {
+  local name="$1"
+  shift
+  SCENARIO_HEAD_BRANCH=0048-close-fixture scenario "$name" "$@"
+}
+origin v14fail O_INTENT=0048-close-fixture O_CLOSE_EXIT=1
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14fail >/dev/null
+check "I0048V14: a close script that exits 1 on the integration branch fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14fail/calls.log"
+check "I0048V14: a failed close script is no merge" no_merge v14fail
+check "I0048V14: the comment names the close script" grep -qF "check-close" "$work/v14fail/posted_7.md"
+
+origin v14pass O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14pass >/dev/null
+check "I0048V14: a close script that exits 0 leaves reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14pass/calls.log"
+check "I0048V14: the comment names the passed close script" grep -qF "check-close" "$work/v14pass/posted_7.md"
+
+origin v14missing O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN='{"version": 1, "intent": "0048-close-fixture", "rows": [{"id":"V25","when":"close","kind":"script","check":"check-gone","new":false,"status":"missing script"}], "failing": 1}' INTENT_PLAN_EXIT=1 intent_scenario v14missing >/dev/null
+check "I0048V14 M1: the comment names the close row V25 of the missing script" grep -qF "close row V25" "$work/v14missing/posted_7.md"
+check "I0048V14: a close script missing on the integration branch fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14missing/calls.log"
+check "I0048V14: the comment names the missing close script" grep -qF "check-gone" "$work/v14missing/posted_7.md"
+
+origin v14name O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture 'check clöse')" intent_scenario v14name >/dev/null
+check "I0048V14: a close script name with a space or non-ASCII fails closed" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14name/calls.log"
+
+origin v14edit O_INTENT=0048-close-fixture O_CLOSE_EXIT=1 O_PR=intentedit
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14edit >/dev/null
+check "I0048V14: a head that edits the close script to exit 0 still fails (the base copy judges)" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14edit/calls.log"
+check "I0048V14: a head that edits the close script is no merge" no_merge v14edit
+
+origin v14task
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" scenario v14task >/dev/null
+check "I0048V14: a task pull request runs no close script and asks gabo for no intent plan" bash -c "! grep -q 'reviewer plan --intent' '$work/v14task/calls.log'"
+check "I0048V14: a task pull request names no close script" bash -c "! grep -qF check-close '$work/v14task/posted_7.md'"
+
+origin v14oldintent
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14oldintent >/dev/null
+check "I0048V14: an intent with no proof.md on the base (an old intent) runs no close row" bash -c "! grep -q 'reviewer plan --intent' '$work/v14oldintent/calls.log'"
+check "I0048V14: an old intent keeps reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14oldintent/calls.log"
+
+origin v14proof O_INTENT=0048-close-fixture
+intent_scenario v14proof >/dev/null
+check "I0048V14: a proof.md that cannot be read fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14proof/calls.log"
+check "I0048V14: the reason names the error that gabo printed" grep -qF "read proof.md of intent" "$work/v14proof/posted_7.md"
+
+echo "# I0048V17: the product QA not run reason names the error gabo printed"
+origin pqerr O_PR=productqa O_PRODUCT_QA="$pq_text"
+PLAN_ERROR='Error: review.product_qa: path pattern "src/[" cannot be read' qa_scenario pqerr CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: the not run reason names the key and the error of the plan" grep -qF 'review.product_qa: path pattern "src/[" cannot be read' "$work/pqerr/posted_7.md"
+
+origin v14tree O_INTENT=0048-close-fixture
+( PATH="$work/gitwrap:$PATH"; SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14tree FAIL_LS_TREE=1 >/dev/null )
+check "I0048V14: a base tree that cannot be read fails reviewer/tests, never a silent skip" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14tree/calls.log"
+check "I0048V14: the reason names the failed read of the base tree" grep -qF "could not read the base tree" "$work/v14tree/posted_7.md"
+
+echo "# I0048V14 follow-up: close command rows, refused plans, wrong row types, pipes in names, head names"
+# once_in_calls <name> <pattern> <count>: the fixture's calls.log holds the pattern that many times.
+once_in_calls() { [[ "$(grep -c -- "$2" "$work/$1/calls.log")" -eq "$3" ]]; }
+# intent_rows <rows json>: the plan of gabo reviewer plan --intent with these rows.
+intent_rows() {
+  jq -nc --argjson rows "$1" '{version: 1, intent: "0048-close-fixture", base: "dev", head: "head", base_commit: "b", head_commit: "h", rows: $rows, failing: 0}'
+}
+vet_row='[{"id":"V1","when":"close","kind":"command","check":"go -C apps/cli vet ./...","new":false,"status":"runs","runs":"review.checks"}]'
+origin v14cmd O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_rows "$vet_row")" intent_scenario v14cmd >/dev/null
+check "I0048V14: a close command that review.checks runs runs once, not twice" once_in_calls v14cmd "args=go -C apps/cli vet" 1
+check "I0048V14: a close command that review.checks runs leaves reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14cmd/calls.log"
+
+origin v14cmdnarrow O_INTENT=0048-close-fixture
+SCENARIO_PLAN='{"version": 1, "full": false, "checks": [], "profiles": [], "rubrics": [], "skipped": []}' SCENARIO_INTENT_PLAN="$(intent_rows "$vet_row")" intent_scenario v14cmdnarrow >/dev/null
+check "I0048V14: a close command the narrowed plan left out runs once, from the close row" once_in_calls v14cmdnarrow "args=go -C apps/cli vet" 1
+check "I0048V14: the comment names the close command that ran" grep -qF "go -C apps/cli vet" "$work/v14cmdnarrow/posted_7.md"
+
+npm_row='[{"id":"V1","when":"close","kind":"command","check":"npm test","new":false,"status":"not configured"}]'
+origin v14nc O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_rows "$npm_row")" intent_scenario v14nc >/dev/null
+check "I0048V14: a close command no configured check runs fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14nc/calls.log"
+check "I0048V14: the reason names the close row that no configured check runs" grep -qF "npm test" "$work/v14nc/posted_7.md"
+
+origin v14refuse O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN='{"version": 1, "rows": [], "failing": 0, "problems": ["line 3: a pipe line belongs to no table"]}' INTENT_PLAN_EXIT=1 intent_scenario v14refuse >/dev/null
+check "I0048V14: a plan that refuses the proof fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14refuse/calls.log"
+check "I0048V14: the reason names each problem the plan printed" grep -qF "belongs to no table" "$work/v14refuse/posted_7.md"
+
+origin v14type O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN='{"version": 1, "rows": ["x"]}' intent_scenario v14type >/dev/null
+check "I0048V14: a row of the wrong type fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14type/calls.log"
+check "I0048V14: the reason says the plan cannot be read" grep -qF "cannot be read" "$work/v14type/posted_7.md"
+
+origin v14pipe O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture 'check-a|b')" intent_scenario v14pipe >/dev/null
+check "I0048V14: a check name with a pipe fails and its cell is escaped" grep -qF "check-a&#124;b" "$work/v14pipe/posted_7.md"
+
+origin v14head O_INTENT=0048-close.x_1 O_CLOSE_EXIT=1
+SCENARIO_HEAD_BRANCH=0048-close.x_1 SCENARIO_INTENT_PLAN="$(intent_plan 0048-close.x_1 check-close)" scenario v14head >/dev/null
+check "I0048V14: an intent branch with dots and underscores runs its close row" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14head/calls.log"
+check "I0048V14: that intent's close row is named in the comment" grep -qF "check-close" "$work/v14head/posted_7.md"
+
+echo "# I0048V14 follow-up: the real plan (missing script, pr rows, refusal, fenced rows) and the timeout of the entry"
+cli_dir="$(cd "$(dirname "$0")/../../../../.." && pwd)"
+REAL_GABO_BIN="$work/bin/gabo-real"
+( cd "$cli_dir" && go build -o "$REAL_GABO_BIN" ./cmd/gabo ) || { echo "FAIL: cannot build the real gabo in $cli_dir"; exit 1; }
+export REAL_GABO_BIN
+origin realmissing O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V25 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-gone |'
+intent_scenario realmissing REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14 M1: a close script missing on the integration branch fails reviewer/tests (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/realmissing/calls.log"
+check "I0048V14 M1: the comment names the close row V25 and its script check-gone (real gabo)" bash -c "grep -qF 'close row V25' '$work/realmissing/posted_7.md' && grep -qF check-gone '$work/realmissing/posted_7.md'"
+
+origin realpr O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |\n| V2 | S1.2 | code | - | - | Run npm. | ok | script | pr | npm test |'
+intent_scenario realpr REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14 M2: a pr row no entry runs does not fail an intent's close rows (real gabo exits 1)" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/realpr/calls.log"
+check "I0048V14 M2: the close script still runs next to the pr row (real gabo)" grep -qF check-close "$work/realpr/posted_7.md"
+
+origin realrefuse O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | scritp | close | script: check-close |'
+intent_scenario realrefuse REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14 M3: a refused proof fails reviewer/tests and names its problem (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/realrefuse/calls.log"
+check "I0048V14 M3: the comment names the problem (real gabo)" grep -qF 'has who "scritp"' "$work/realrefuse/posted_7.md"
+
+origin realfence O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |\n\n```markdown\n| example | x |\n```\n\nUse a | b in the text.'
+intent_scenario realfence REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14 M3: a fenced example and a pipe in prose are read as today (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/realfence/calls.log"
+
+origin realnew O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close (new) |'
+intent_scenario realnew REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14: a close script marked new that is on the integration branch runs (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/realnew/calls.log"
+check "I0048V14: that script is a check of the comment (real gabo)" grep -qF "check-close" "$work/realnew/posted_7.md"
+
+origin realhide O_REAL_YAML=1 O_CLOSE_EXIT=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run npm. | ok | script | pr | npm test |\n```code``` word\n| V2 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |'
+intent_scenario realhide REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14: a close row after a line that looks like a fence is never skipped (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/realhide/calls.log"
+
+origin v14timeout O_INTENT=0048-close-fixture O_CLOSE_SLEEP=1
+SCENARIO_INTENT_PLAN="$(intent_rows '[{"id":"V1","when":"close","kind":"script","check":"check-close","new":false,"status":"runs","runs":"profile docs","timeout":1}]')" intent_scenario v14timeout >/dev/null
+check "I0048V14 B1: a close script runs with the timeout of its own entry" grep -qF "timed out after 1s" "$work/v14timeout/posted_7.md"
+
+origin v14prfail O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_rows '[{"id":"V2","when":"pr","kind":"command","check":"npm test","new":false,"status":"not configured"},{"id":"V1","when":"close","kind":"script","check":"check-close","new":false,"status":"runs","runs":"review.checks"}]')" INTENT_PLAN_EXIT=1 intent_scenario v14prfail >/dev/null
+check "I0048V14 M2: exit 1 with no problem and no failing close row is no failure (stub)" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14prfail/calls.log"
 
 finish
