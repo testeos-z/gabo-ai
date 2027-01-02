@@ -98,7 +98,7 @@ gabo reviewer checks list                               # base check scripts and
 gabo reviewer checks new links --from markdown-links    # copy a base script to .gabo/review/checks/links
 ```
 
-`profiles` add, edit and remove change `gabo.yaml` only and refuse a result `gabo check` would refuse. `gabo.yaml` is human-only, so a profile reaches the reviewer after a human merges the PR. `checks new` copies a base script (`markdown-links`, `affected-command`, `throwaway-db`) that nothing runs until a human merges the copy and a profile references it as `script: <name>`.
+`profiles` add, edit and remove change `gabo.yaml` only and refuse a result `gabo check` would refuse. `gabo.yaml` is human-only, so a profile reaches the reviewer after a human merges the PR. `checks new` copies a base script (`markdown-links`, `affected-command`, `throwaway-db`, `temp-project-command`, `api-smoke`) that nothing runs until a human merges the copy and a profile references it as `script: <name>`.
 
 The verdict comment carries a `### Review plan` section right after the verdict line: the matched profiles, the rubrics, the worker profile or why it was not used, each check run, each skipped check with its reason, and `full list: <reason>` when the plan failed closed. A project without `review.profiles` gets no such section.
 

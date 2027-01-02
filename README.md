@@ -145,6 +145,28 @@ An intent has a `proof.md` next to its `spec.md`. It is written after the spec a
 - Close scripts: the reviewer runs the `script` close rows of an intent pull request on the merge result, once, with the bounds of `review.checks`. It reads the base copy of each script, so a pull request that edits the script does not change its result.
 - The final run: when every task of an intent is merged, a fresh agent runs the `agent` close rows on a build of the intent branch and writes `pass`, `fail` or `not run` for each, with its evidence (the skill `gabo-final-run`). The agent wrote no code of that intent. The `owner` rows are answered by the owner; the reviewer reads neither.
 
+A row of `proof.md` has the ten columns. This one is an `agent` close row; `gabo check` accepts it in a scratch project with one requirement, `S1`, in its `spec.md`:
+
+```text
+| V1 | S1 | command | terminal | - | Run `gabo version`. | The version line. | agent | close | - |
+```
+
+The final run writes one line per row in this form. It is the form, not a run:
+
+```text
+V1 S1: pass. Commit: 56f8c2e1. Done: ran `gabo version` in a temporary project. Seen: version line, exit 0. Evidence: <mktemp dir>/version.txt.
+```
+
+The `review.product_qa` key is optional in `gabo.yaml`. This block passes `gabo check` in a scratch project (the key sits under the existing `review:` key):
+
+```yaml
+review:
+  product_qa:
+    paths: ["src/**"]
+    build: "bun run build"
+    program: "bun run cli"
+```
+
 Print the scripted rows of an intent at a base, with the check that runs each one:
 
 ```text
@@ -161,9 +183,16 @@ gabo: 1 scripted row(s) fail the plan
 exit=1
 ```
 
-The output above is trimmed and was printed on this branch when it was written. A `pr` row whose script is not on the base is `missing script` and fails the plan (exit 1). A close row that no configured check runs is printed as `not configured` and does not fail it. `--json` prints the same rows as one object.
+The output above is trimmed and was printed on this branch when it was written. A scripted row whose script is not on the base is `missing script` and fails the plan (exit 1), and so does a `pr` row that no configured check runs. A close row that no configured check runs is printed as `not configured` and does not fail it. `--json` prints the same rows as one object.
 
-Two bases are accepted for a pull request: a task pull request targets its intent branch (`NNNN-slug`), and an intent pull request targets the integration branch (`dev`), where its close rows run. The reviewer skips any other base without a verdict or a merge.
+Script bases are starting points for checks that run a product, such as `temp-project-command` and `api-smoke`. `gabo reviewer checks new <name> --from <base>` copies one into `.gabo/review/checks/<name>`, and a profile then names the copy as `script: <name>`. Example, run in a scratch project:
+
+```text
+$ gabo reviewer checks new api --from api-smoke
+check script api written to .gabo/review/checks/api from api-smoke; adapt it, then reference it from a review profile as script: api
+```
+
+The reviewer accepts a pull request only into the integration branch or an intent branch.
 
 `review.product_qa` is an optional key of `gabo.yaml`. `paths` and `exclude` choose the changes that need product QA, `build` is one check entry, and `program` is the words that a contract command of the proof must start with; only those contract lines run. Without the key this repository behaves as before, and a project without gabo's CLI source reads `not configured`. A failed check skips product QA and the model read.
 
@@ -226,10 +255,10 @@ The CLI has the commands below. Everything else is done by your agent through th
 | `gabo reviewer plan --base <ref> --head <ref> [--pr-body <file>] [--json]` | Prints the review plan of a commit range: the matched `review.profiles`, the checks that would run, the skipped checks with their reasons, the full-list reason when the plan cannot narrow, and the rubrics. `--pr-body` reads the `worker profile: <profile>` line of a PR body and adds the review type that profile declares at the base. It runs no check; `--json` prints the same as one object with a `version` field. |
 | `gabo reviewer profiles list`, `show <name>`, `add`, `edit`, `remove` | Reads or changes `review.profiles` in `gabo.yaml`. Comments and unrelated keys stay; an invalid result is not written. `gabo.yaml` is human-only, so a change reaches the reviewer after a PR merges. |
 | `gabo reviewer explain <path>` | Shows which review profile matches a path and by which glob, or that none matches and the full `review.checks` list would run. |
-| `gabo reviewer checks new <name> --from <base>`, `checks list` | Copies a base check script (`markdown-links`, `affected-command`, `throwaway-db`) into `.gabo/review/checks/<name>` to adapt; the name is lower case letters, digits and dashes, starting with a letter or digit. `checks list` prints the bases and the project's scripts. The copy counts for review only after a human merges it and a profile references it as `script: <name>`. |
+| `gabo reviewer checks new <name> --from <base>`, `checks list` | Copies a base check script (`markdown-links`, `affected-command`, `throwaway-db`, `temp-project-command`, `api-smoke`) into `.gabo/review/checks/<name>` to adapt; the name is lower case letters, digits and dashes, starting with a letter or digit. `checks list` prints the bases and the project's scripts. The copy counts for review only after a human merges it and a profile references it as `script: <name>`. |
 | `gabo worker add <profile>` | Adds the row of a profile whose skill `gabo-profile-<profile>` is in the catalog, edits `agents.yaml` only and prints the next step: `gabo-setup` rebuilds the built agents of every engine (`gabo check` fails until then). |
 | `gabo worker remove <profile>` | Removes the row of a profile from `agents.yaml` only, with the same next step. Refused while a task of an open wave uses the profile; the open-wave check is not connected yet (`por conectar`), so the removal reports that and proceeds. |
-| `gabo reviewer plan --intent <NNNN-slug> --base <ref> --head <ref> [--json]` | Prints the scripted rows of the intent's `proof.md` at the base, each with the `review.checks` entry or profile check that runs it, `not configured` or `missing script`. It exits 1 when a `pr` row fails, and refuses a `proof.md` that `gabo check` refuses, naming each problem. Its close rows of an agent or the owner are listed with the status `agent`. It runs no check. |
+| `gabo reviewer plan --intent <NNNN-slug> --base <ref> --head <ref> [--json]` | Prints the scripted rows of the intent's `proof.md` at the base, each with the `review.checks` entry or profile check that runs it, `not configured` or `missing script`. It exits 1 when a scripted row's script is missing on the base or a `pr` row has no check that runs it, and refuses a `proof.md` that `gabo check` refuses, naming each problem. Its close rows of an agent or the owner are listed with the status `agent`. It runs no check. |
 | `gabo read --help` | Opens one planning document (`intent.md`, `spec.md`, `plan.md` or `proof.md`) to read it: in the browser, in the chat or as a link, as `reading.place` says. The page listens on this machine only, closes after 12 hours or with `--close`. A spec that waits, or a plan with its proof document, is approved on the page or with `--approve` in the chat, while the document is open. Nothing is committed. |
 | `gabo outcome new --task <issue>` | Prints the outcome skeleton of one task as TOON (0041/S1): one spec slot per S# the issue links, the commits of `git log <base>..HEAD`, and the checks of the review plan of `base..HEAD` (the plan of `gabo reviewer plan`) with their exit code and the last 20 lines (at most 2 KiB) of their output prefilled, and each other `review.checks` command as `not run: <reason>` with exit -1; an uncommitted change, a base that cannot be read or no matched profile runs the full list, and a script check runs from its copy at the base commit; `contract` reads `not run: no task issue` when the issue cannot be read. The worker fills the empty slots, then runs `gabo outcome validate`. |
 | `gabo outcome validate [--spec <S#>]... <file>` | Checks one worker outcome object, written as TOON, against the S7 schema: exit 0 when valid, exit 1 naming each failing field, or the line of a TOON syntax error; each `--spec` also requires a spec entry with that id. |
