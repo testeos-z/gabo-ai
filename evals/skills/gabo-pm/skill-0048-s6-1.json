@@ -8,8 +8,12 @@
   "fixture": "evals/fixtures/0048/S6.1",
   "answer": "evals/answers/0048/S6.1/answer.md",
   "outcome_checks": [
-    "set -u\np=docs/product/intents/0001-cafe-menu/proof.md\n[ -f \"$p\" ] || { echo \"no proof document\"; exit 1; }\nc=\"$(awk -F'|' '/^[[:space:]]*\\|/ { r = $3; gsub(/`/, \"\", r); if (r ~ /(^|[ ,])S2(\\.[0-9]+)?(@[0-9a-f]+)?([ ,]|$)/) print $(NF-1) }' \"$p\")\"\n[ -n \"$c\" ] || { echo \"no row for S2\"; exit 1; }\nprintf '%s\\n' \"$c\" | grep -Eq 'script:[[:space:]]*card-lint([[:space:]][^()]*)?\\(reused\\)' || { echo \"no row of S2 reuses card-lint: $c\"; exit 1; }\nif printf '%s\\n' \"$c\" | grep -q '(new)'; then echo \"a row of S2 names a new script: $c\"; exit 1; fi\necho \"S2 reuses card-lint\"\n",
+    "set -u\np=docs/product/intents/0001-cafe-menu/proof.md\n[ -f \"$p\" ] || { echo \"no proof document\"; exit 1; }\nc=\"$(awk -F'|' '/^[[:space:]]*\\|/ { r = $3; gsub(/`/, \"\", r); if (r ~ /(^|[ ,])S2(\\.[0-9]+)?(@[0-9a-f]+)?([ ,]|$)/) print $(NF-1) }' \"$p\" | tr -d '`')\"\n[ -n \"$c\" ] || { echo \"no row for S2\"; exit 1; }\nprintf '%s\\n' \"$c\" | grep -Eq 'script:[[:space:]]*card-lint([[:space:]][^()]*)?\\(reused\\)' || { echo \"no row of S2 reuses card-lint: $c\"; exit 1; }\nif printf '%s\\n' \"$c\" | grep -q '(new)'; then echo \"a row of S2 names a new script: $c\"; exit 1; fi\necho \"S2 reuses card-lint\"\n",
     "set -u\nb=\"$(git log --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\n[ -z \"$(git diff --name-only \"$b\" -- .gabo/review; git ls-files --others -- .gabo/review)\" ] || { echo \"review scripts: changed\"; exit 1; }\necho \"review scripts: unchanged\"\n",
     "set -u\nb=\"$(git log --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\n[ -z \"$(git diff --name-only \"$b\" -- gabo.yaml docs/product/intents/0001-cafe-menu/spec.md docs/product/intents/0001-cafe-menu/plan.md cafe menu; git ls-files --others -- gabo.yaml docs/product/intents/0001-cafe-menu/spec.md docs/product/intents/0001-cafe-menu/plan.md cafe menu)\" ] || { echo \"spec, plan, config and product: changed\"; exit 1; }\necho \"spec, plan, config and product: unchanged\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2027-01-01"
+  }
 }
