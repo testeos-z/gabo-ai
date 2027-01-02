@@ -472,3 +472,36 @@ func mustAbs(t *testing.T, p string) string {
 	}
 	return abs
 }
+
+// TestI0049P24_TrailingSlashLinkIsRefused: a link named with a trailing slash is still a link.
+func TestI0049P24_TrailingSlashLinkIsRefused(t *testing.T) {
+	f := newFinalRunFixture(t)
+	writeFakeEngine(t, f, "claude", recordingEngine(f))
+	target := filepath.Join(f.root, "elsewhere")
+	writeTestFile(t, filepath.Join(target, "user.md"), "outside\n")
+	link := filepath.Join(f.root, "dl")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", mustAbs(t, finalRunScript), "claude", f.proof, link+"/", f.howTo, f.prompt)
+	cmd.Env = f.env()
+	raw, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(raw), "refused") {
+		t.Fatalf("a link used with a trailing slash must be refused:\n%s", raw)
+	}
+}
+
+// TestI0049P24_PlanNameInAnyInputFileIsRefused: the how-to-open file and the
+// docs may not carry the plan or a report, whatever their folder.
+func TestI0049P24_PlanNameInAnyInputFileIsRefused(t *testing.T) {
+	f := newFinalRunFixture(t)
+	writeFakeEngine(t, f, "claude", recordingEngine(f))
+	plan := filepath.Join(f.root, "plan.md")
+	writeTestFile(t, plan, "# plan\n")
+	cmd := exec.Command("bash", mustAbs(t, finalRunScript), "claude", f.proof, f.docs, plan, f.prompt)
+	cmd.Env = f.env()
+	raw, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(raw), "refused") {
+		t.Fatalf("a plan used as how-to-open must be refused:\n%s", raw)
+	}
+}

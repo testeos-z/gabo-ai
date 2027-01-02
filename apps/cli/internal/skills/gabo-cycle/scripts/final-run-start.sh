@@ -80,7 +80,8 @@ esac
 
 # Every path is checked on its own name and made absolute before any use.
 [[ -f "$proof_arg" && ! -L "$proof_arg" && "$(basename -- "$proof_arg")" == "proof.md" ]] || refuse "the proof document must be a regular file named proof.md"
-[[ -d "$docs_arg" && ! -L "$docs_arg" ]] || refuse "the docs folder must be a folder, not a link"
+docs_plain="${docs_arg%/}"
+[[ -d "$docs_arg" && ! -L "$docs_plain" ]] || refuse "the docs folder must be a folder, not a link"
 [[ -f "$howto_arg" && ! -L "$howto_arg" ]] || refuse "how to open the product must be a regular file"
 [[ -f "$prompt_arg" && ! -L "$prompt_arg" ]] || refuse "the prompt must be a regular file"
 proof="$(realpath -e -- "$proof_arg")"
@@ -91,14 +92,25 @@ prompt_file="$(realpath -e -- "$prompt_arg")"
 # Nothing that is a link, hidden, internal (plan, spec, reports, outcomes) or special enters the input.
 check_tree() {
   local bad
-  bad="$(find "$1" -mindepth 1 \( -type l -o -name '.*' -o -name 'plan.md' -o -name 'spec.md' -o -name 'report*' -o -name 'outcome*' -o -name '*.toon' -o \( ! -type f ! -type d \) \) -print -quit)"
+  if ! bad="$(find "$1" -mindepth 1 \( -type l -o -name '.*' -o -iname 'plan*' -o -iname 'spec*' -o -iname '*report*' -o -iname '*outcome*' -o -iname '*coder*' -o -iname '*.toon' -o \( ! -type f ! -type d \) \) -print -quit 2> /dev/null)"; then
+    refuse "$2 cannot be read completely"
+  fi
   if [[ -n "$bad" ]]; then
     refuse "$2 holds a link, a hidden file or an internal file (${bad#"$1"/})"
   fi
 }
+check_name() {
+  case "$(basename -- "$1")" in
+    .* | plan* | Plan* | PLAN* | spec* | Spec* | *report* | *Report* | *outcome* | *Outcome* | *coder* | *Coder* | *.toon) refuse "$2 has an internal or hidden name" ;;
+  esac
+}
+check_name "$proof_arg" "the proof document"
+check_name "$howto_arg" "how to open the product"
+check_name "$prompt_arg" "the prompt"
 check_tree "$docs" "the docs folder"
 if [[ -n "$product" ]]; then
-  [[ -d "$product" && ! -L "$product" ]] || refuse "the product folder must be a folder, not a link"
+  product_plain="${product%/}"
+  [[ -d "$product" && ! -L "$product_plain" ]] || refuse "the product folder must be a folder, not a link"
   product="$(realpath -e -- "$product")"
   check_tree "$product" "the product folder"
 fi
@@ -206,9 +218,8 @@ if [[ "$engine" == pi ]]; then
   if [[ -n "$node_path" ]]; then
     node_real="$(realpath -e -- "$node_path")"
     node_dir="$(dirname -- "$node_real")"
-    node_root="$(dirname -- "$node_dir")"
-    [[ "$node_root" != "$owner_home" && "$node_root" != "/" ]] || node_root="$node_dir"
-    extra_ro+=(--ro-bind "$node_root" "$node_root")
+    [[ "$node_dir" != "$owner_home" && "$node_dir" != "/" ]] || not_run "keeps node in the owner home root, which cannot be bound"
+    extra_ro+=(--ro-bind "$node_dir" "$node_dir")
     path_prefix="$node_dir:"
   fi
 fi
@@ -226,8 +237,11 @@ rc=$?
 child=""
 set -e
 
-if [[ $rc -eq 124 || $rc -eq 137 ]]; then
-  not_run "stopped at the time limit of $limit seconds"
+if [[ $rc -eq 124 ]]; then
+  not_run "stopped at the time limit of $limit seconds, or exited with status 124"
+fi
+if [[ $rc -eq 137 ]]; then
+  not_run "was killed after the time limit of $limit seconds"
 fi
 if [[ $rc -ne 0 ]]; then
   not_run "exited with status $rc"
