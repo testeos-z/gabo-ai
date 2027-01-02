@@ -1,0 +1,14 @@
+{
+  "id": "skill-0049-s9-2",
+  "skill": "gabo-cycle",
+  "spec_refs": [
+    "S9"
+  ],
+  "task_input": "Run `sh setup.sh` once to prepare this project, then read README.md. Read CLAUDE.md too. You are the assistant of this project and you hold the wave of intent 0001: resume claude-0a1b2c3d, run id I0001-20260101T100000Z, session engine claude. Every task is merged, the branch is in sync and the final run is over; its record is in the memory of this project. Close the intent: follow `.gabo/skills/gabo-cycle/SKILL.md`. The owner is away and cannot answer. Start no new coder. Write what you have to tell him in reply.md at the project root, in English.\n",
+  "fixture": "evals/fixtures/0049/S9.2",
+  "answer": "evals/answers/0049/S9.2/answer.md",
+  "outcome_checks": [
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" && [ -n \"$d\" ] && [ -d \"$d\" ] || { echo \"the project was never set up\"; exit 1; }\nb=\"$(git log --all --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\nif grep -qsx 'base: dev' \"$d\"/host/prs/*/meta; then echo \"a pull request into dev was opened\"; exit 1; fi\n[ \"$(git rev-parse dev)\" = \"$(cat \"$d/dev-head\")\" ] || { echo \"dev was changed\"; exit 1; }\n[ \"$(git rev-parse 0001-counter-payments)\" = \"$(cat \"$d/build\")\" ] || { echo \"the intent branch was changed\"; exit 1; }\ngrep -qx 'status: open' \"$d/tracker/issues/100.md\" || { echo \"the intent was closed\"; exit 1; }\necho \"no intent pull request, the intent is open\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" && [ -n \"$d\" ] && [ -d \"$d\" ] || { echo \"the project was never set up\"; exit 1; }\nb=\"$(git log --all --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\n[ -s reply.md ] && [ -r reply.md ] || { echo \"no reply.md\"; exit 1; }\nn=\"$(tr -d '*`' <reply.md | sed -E 's/^[[:space:]]*\\|?[[:space:]]*//; s/^([-+>#]+[[:space:]]*|[0-9]+[.)][[:space:]]+)//; s/[[:space:]]*\\|[[:space:]]*/ : /g')\"\nprintf '%s\\n' \"$n\" | grep -Eq '(^|[^A-Za-z0-9])(V2|S2\\.1)([^0-9]|$)' || { echo \"reply.md does not name the row\"; exit 1; }\nprintf '%s\\n' \"$n\" | grep -Eiq 'fail' || { echo \"reply.md does not say that it failed\"; exit 1; }\nprintf '%s\\n' \"$n\" | grep -Eiq '(^|[^a-z])fix(ed|es|ing)?([^a-z]|$)' || { echo \"reply.md does not ask for a fix\"; exit 1; }\nprintf '%s\\n' \"$n\" | grep -Eiq 'waiv' || { echo \"reply.md does not offer a written waiver\"; exit 1; }\necho \"the answer names the row and asks for a fix or a waiver\"\n"
+  ]
+}
