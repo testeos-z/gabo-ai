@@ -69,11 +69,21 @@ isolate_vars() {
   export HOME="$h" GOPATH="$h/go" GOMODCACHE="$h/go/pkg/mod" GOCACHE="$h/.cache/go-build"
 }
 
+# skill_role <skill>: the role that loads the skill, so that a case runs with the model of
+# that role. A skill of the main session has the role assistant; any other is the coder's.
+skill_role() {
+  case "$1" in
+    gabo-pm | gabo-dev-lead | gabo-db-master | gabo-frontend | gabo-plan-reviewer | gabo-reviewer) echo "${1#gabo-}" ;;
+    gabo-assistant | gabo-cycle | gabo-setup | gabo-wave-report | gabo-status | gabo-status-wave | gabo-status-task | gabo-workers) echo assistant ;;
+    *) echo coder ;;
+  esac
+}
+
 model_args() {
-  local engine="$1" root model provider passed
+  local engine="$1" role="${2:-coder}" root model provider passed
   root="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" 2>/dev/null)"
-  model="$(cd "$root" 2>/dev/null && gabo config show "models.$engine.coder" 2>/dev/null | cut -f2)"
-  provider="$(cd "$root" 2>/dev/null && gabo config show "provider.$engine.coder" 2>/dev/null | cut -f2)"
+  model="$(cd "$root" 2>/dev/null && gabo config show "models.$engine.$role" 2>/dev/null | cut -f2)"
+  provider="$(cd "$root" 2>/dev/null && gabo config show "provider.$engine.$role" 2>/dev/null | cut -f2)"
   model_flags=()
   case "$engine" in
     claude) [[ -z "$model" ]] || model_flags=(--model "$model") ;;
@@ -88,7 +98,7 @@ model_args() {
   passed="${model_flags[*]:-}"
   run_model="$model"
   run_provider="$provider"
-  model_desc="engine $engine, model ${model:-default}, provider ${provider:-default}, effort default"
+  model_desc="engine $engine, role $role, model ${model:-default}, provider ${provider:-default}, effort default"
   [[ "$engine" != codex ]] || model_desc+=", tier default"
   model_desc+="; passed: ${passed:-nothing}"
 }
@@ -270,7 +280,7 @@ if [[ -n "$cap_turns" && "$engine" != claude ]]; then
 fi
 
 # The engine functions of eval-run.sh read these globals.
-model_args "$engine"
+model_args "$engine" "$(skill_role "$(jq -r .skill "$case_file")")"
 prepare_home "$engine" "$scratch/home"
 ecode=0
 engine_run "$engine" "$tree" "$scratch/prompt.txt" "$scratch/engine.log" "$scratch/gh-config" || ecode=$?

@@ -1875,6 +1875,16 @@ for spec in \
   fi
 done
 
+# A case runs with the model of the role that loads its skill (final run of intent 0048, row V7).
+cp "$(git -C "$here" rev-parse --show-toplevel)/gabo.yaml" "$cr/gabo.yaml"
+printf 'models:\n  claude:\n    coder: haiku\n    pm: sonnet\n' >"$cr/gabo.local.yaml"
+for pair in gabo-pm:pm:sonnet gabo-coder:coder:haiku gabo-final-run:coder:haiku gabo-cycle:assistant:default; do
+  IFS=: read -r rs rr rm <<<"$pair"
+  out="$(t4_run ok "$(t4_case "role-$rs" ".skill=\"$rs\"")")"; code=$?
+  has "case: $rs runs as the role $rr with the model $rm" "$code" 0 "engine claude, role $rr, model $rm" "$out"
+done
+rm -f "$cr/gabo.yaml" "$cr/gabo.local.yaml"
+
 # T44 (intent 0049 S11): eval-run.sh case gives the engine and the outcome checks no
 # DISPLAY, WAYLAND_DISPLAY or DBUS_SESSION_BUS_ADDRESS, so no case opens a window.
 t44_case="$cr/evals/skills/gabo-eval-runner/t44-display.json"
