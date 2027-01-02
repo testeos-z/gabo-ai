@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/testeos-z/gabo-ai/apps/cli/internal/proofdoc"
 )
 
 // Intent stage control (S7, S14): each docs/product/intents/<NNNN-slug>/
@@ -313,67 +315,15 @@ func filled(cell string) bool {
 }
 
 // parseTable returns the rows of the first Markdown table whose header holds
-// every column in want (case-insensitive), keyed by lower-cased header.
+// every column in want, keyed by lower-cased header. The proof table reader of
+// proofdoc is the only table reader (an escaped pipe is a pipe in its cell).
 func parseTable(b []byte, want ...string) ([]map[string]string, bool) {
-	lines := strings.Split(string(b), "\n")
-	for i, line := range lines {
-		header := tableCells(line)
-		if header == nil {
-			continue
-		}
-		for j := range header {
-			header[j] = strings.ToLower(header[j])
-		}
-		if !containsAll(header, want) {
-			continue
-		}
-		var rows []map[string]string
-		for _, l := range lines[i+1:] {
-			cells := tableCells(l)
-			if cells == nil {
-				break
-			}
-			if isSeparator(cells) {
-				continue
-			}
-			row := map[string]string{}
-			for j, h := range header {
-				if j < len(cells) {
-					row[h] = cells[j]
-				}
-			}
-			rows = append(rows, row)
-		}
-		return rows, true
-	}
-	return nil, false
-}
-
-func tableCells(line string) []string {
-	line = strings.TrimSpace(line)
-	if !strings.HasPrefix(line, "|") {
-		return nil
-	}
-	line = strings.TrimSuffix(strings.TrimPrefix(line, "|"), "|")
-	cells := strings.Split(line, "|")
-	for i := range cells {
-		cells[i] = strings.TrimSpace(cells[i])
-	}
-	return cells
+	return proofdoc.Table(b, want...)
 }
 
 func isSeparator(cells []string) bool {
 	for _, c := range cells {
 		if strings.Trim(c, ":-") != "" {
-			return false
-		}
-	}
-	return true
-}
-
-func containsAll(have, want []string) bool {
-	for _, w := range want {
-		if !slices.Contains(have, w) {
 			return false
 		}
 	}

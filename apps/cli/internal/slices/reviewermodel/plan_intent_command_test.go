@@ -11,7 +11,8 @@ import (
 const intentHeaderCmd = "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n|---|---|---|---|---|---|---|---|---|---|\n"
 
 const intentCmdProof = "# Proof 0001 Demo\n\n" + "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n|---|---|---|---|---|---|---|---|---|---|\n" +
-	"| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
+	"| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n" +
+	"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 
 // intentFixture: main has the policy and the proof of intent 0001-demo; feat adds a docs file.
 func intentFixture(t *testing.T, policy, proof string) string {
@@ -95,8 +96,8 @@ func TestI0048V11PlanIntentJSONHasTheSameRows(t *testing.T) {
 	if got.Version != 1 || got.Intent != "0001-demo" || got.Failing != 1 {
 		t.Fatalf("object = %+v, want version 1, intent 0001-demo, failing 1", got)
 	}
-	if len(got.Rows) != 1 || got.Rows[0].ID != "V4" || got.Rows[0].Status != "not configured" {
-		t.Fatalf("rows = %+v, want V4 not configured", got.Rows)
+	if len(got.Rows) != 2 || got.Rows[0].ID != "V4" || got.Rows[0].Status != "not configured" || got.Rows[1].ID != "V8" {
+		t.Fatalf("rows = %+v, want V4 not configured and the agent row V8", got.Rows)
 	}
 }
 
@@ -104,10 +105,12 @@ func TestI0048V11PlanIntentJSONHasTheSameRows(t *testing.T) {
 func TestI0048V11PlanIntentExitCodes(t *testing.T) {
 	t.Parallel()
 	newClose := "# Proof 0001 Demo\n\n" + intentHeaderCmd +
-		"| V9 | S1.2 | code | — | — | Run it. | ok | script | close | script: go-row-tests I0048V6 (new) |\n"
+		"| V9 | S1.2 | code | — | — | Run it. | ok | script | close | script: go-row-tests I0048V6 (new) |\n" +
+		"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 	policyScript := planPolicy + "    - name: links\n      paths: [\"links/**\"]\n      checks:\n        - script: links-check\n"
 	missing := "# Proof 0001 Demo\n\n" + intentHeaderCmd +
-		"| V9 | S1.1 | code | — | — | Run it. | ok | script | pr | script: links-check |\n"
+		"| V9 | S1.1 | code | — | — | Run it. | ok | script | pr | script: links-check |\n" +
+		"| V8 | S1.1, S1.2 | command | terminal | - | Run it. | ok | agent | close | - |\n"
 	cases := []struct {
 		name, policy, proof, want string
 		wantErr                   bool
@@ -136,9 +139,29 @@ func TestI0048V14TextCountsScriptedRowsApart(t *testing.T) {
 	proof := intentCmdProof + "| V2 | S1.2 | command | terminal | - | a | b | agent | close | - |\n"
 	dir := intentFixture(t, planPolicy, proof)
 	out, _ := runPlan(t, dir, "--base", "main", "--head", "feat", "--intent", "0001-demo")
-	for _, want := range []string{"scripted rows: 1, failing: 1\n", "agent close rows: 1\n"} {
+	for _, want := range []string{"scripted rows: 1, failing: 1\n", "agent close rows: 2\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
+	}
+}
+
+// I0049P11: plan --intent says that the proven lines of the document are not
+// judged here (gabo check judges them), in the text and in the JSON field.
+func TestI0049P11PlanIntentSaysProvenLinesAreNotJudged(t *testing.T) {
+	t.Parallel()
+	dir := intentFixture(t, planPolicy, intentCmdProof+"\nproven: S1.1, 0049/P2\n")
+	out, _ := runPlan(t, dir, "--base", "main", "--head", "feat", "--intent", "0001-demo")
+	if !strings.Contains(out, "proven: lines are not judged here: gabo check judges them\n") {
+		t.Errorf("text output lacks the proven line notice:\n%s", out)
+	}
+	js, _ := runPlan(t, dir, "--base", "main", "--head", "feat", "--intent", "0001-demo", "--json")
+	if !strings.Contains(js, "\"proven_not_judged\": true") {
+		t.Errorf("json lacks proven_not_judged true:\n%s", js)
+	}
+	plain := intentFixture(t, planPolicy, intentCmdProof)
+	out2, _ := runPlan(t, plain, "--base", "main", "--head", "feat", "--intent", "0001-demo")
+	if strings.Contains(out2, "proven: lines") {
+		t.Errorf("a document without proven lines prints the notice:\n%s", out2)
 	}
 }
