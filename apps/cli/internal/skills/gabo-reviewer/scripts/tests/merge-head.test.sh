@@ -21,8 +21,11 @@ gate() {
   local fx="$work/$name"
   mkdir -p "$fx"
   echo owner >"$fx/user_login"
-  jq -n --arg s "${G_HEAD:-$sha}" --arg b "${G_BASE:-dev}" --arg h "${G_HEAD_BRANCH:-probe/task-1}" --arg st "${G_STATE:-OPEN}" \
-    '{number:7, state:$st, baseRefName:$b, headRefName:$h, isDraft:false, isCrossRepository:false, headRefOid:$s}' >"$fx/pr_7.json"
+  local default_files='[{"filename":"apps/cli/main.go"}]'
+  local nfiles
+  nfiles="$(jq 'length' <<<"${G_FILES:-$default_files}")"
+  jq -n --argjson n "${G_CHANGED:-$nfiles}" --arg s "${G_HEAD:-$sha}" --arg b "${G_BASE:-dev}" --arg h "${G_HEAD_BRANCH:-probe/task-1}" --arg st "${G_STATE:-OPEN}" \
+    '{number:7, state:$st, baseRefName:$b, headRefName:$h, isDraft:false, isCrossRepository:false, headRefOid:$s, changedFiles:$n}' >"$fx/pr_7.json"
   jq -n --arg t "${G_TESTS:-success}" --arg l "${G_STATUS_LOGIN:-owner}" \
     '[{context:"reviewer/tests",state:$t,creator:{login:$l}},{context:"reviewer/review",state:"success",creator:{login:$l}}]' >"$fx/statuses_$sha.json"
   echo '{"commit":{"committer":{"date":"2026-10-20T11:00:00Z"}}}' >"$fx/commit_$sha.json"
@@ -170,6 +173,185 @@ expect_match "^NEEDS-HUMAN-MERGE #7 $sha( |\$)" "$(G_FILES='[{"filename":"docs/p
 expect_eq "MERGED #7 $sha" "$(G_FILES='[{"filename":"docs/product/intents/0048-test-document-for-each-intent/spec.md"},{"filename":"docs/product/intents/0048-test-document-for-each-intent/sub/proof.md"},{"filename":"docs/product/proof.md"}]' gate not_proof)" \
   "I0048V10 a file that is not an intent proof.md does not hold"
 
+echo "# I0048V14 an intent pull request with close rows waits for the owner (intent 0048 S12, D7)"
+ihead=0048-close-rows
+iproof="docs/product/intents/$ihead/proof.md"
+# proof_doc <when>: a proof.md with one row whose when is <when>. Its steps cell
+# holds an escaped pipe, which splits no cell.
+proof_doc() {
+  echo "# Proof"
+  echo
+  echo "| id | requirement | kind | tool | services | steps | should see | who | when | check |"
+  echo "|---|---|---|---|---|---|---|---|---|---|"
+  echo "| V1 | S1.1 | command | terminal | - | a \\| b | pass | agent | $1 | - |"
+}
+# base_proof <fixture> <when>: the base copy of the intent's proof.md; the contents stub
+# answers the path docs/product/intents/<slug>/proof.md from intent_dir_<slug>/proof.md.json.
+base_proof() {
+  mkdir -p "$work/$1/intent_dir_$ihead"
+  proof_doc "$2" >"$work/$1/intent_dir_$ihead/proof.md.json"
+}
+# A wrapper that logs each gh call (the contents reads name their ref), then runs the stub.
+gh_log_wrap="$work/gh-log"
+cat >"$gh_log_wrap" <<'WRAP'
+#!/usr/bin/env bash
+echo "$*" >>"$FIXTURE/gh_args.log"
+exec "$REAL_GH" "$@"
+WRAP
+chmod 755 "$gh_log_wrap"
+
+base_proof close_rows close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate close_rows)" \
+  "I0048V14 a clean intent pull request whose base proof.md has a close row waits for the owner"
+check "I0048V14 close rows: no merge call" bash -c "! grep -q '^gh pr merge' '$work/close_rows/calls.log'"
+check "I0048V14 close rows: the comment says final run" grep -qxF "Needs human merge: final run" "$work/close_rows/posted_7.md"
+check "I0048V14 close rows: the comment names the reviewed head" grep -qF "$sha" "$work/close_rows/posted_7.md"
+check "I0048V14 close rows: the comment carries no verdict marker" bash -c "! grep -q 'gbai-reviewer-bot sha=' '$work/close_rows/posted_7.md'"
+
+base_proof base_copy close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate base_copy REAL_GH=$work/bin/gh REVIEWER_GH=$gh_log_wrap)" \
+  "I0048V14 the close rows are read from the base copy of proof.md (S7)"
+check "I0048V14 base copy: the read names the base branch" grep -qF "contents/$iproof?ref=dev" "$work/base_copy/gh_args.log"
+check "I0048V14 base copy: no read names the head commit" bash -c "! grep -qF 'ref=$sha' '$work/base_copy/gh_args.log'"
+
+base_proof pr_rows pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate pr_rows)" \
+  "I0048V14 an intent pull request whose base proof.md has only pr rows merges as today"
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate no_proof)" \
+  "I0048V14 an intent pull request with no proof.md merges as today"
+base_proof unknown_when open
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate unknown_when)" \
+  "I0048V14 a proof.md with a row that is neither pr nor close cannot be read, so it holds the merge"
+mkdir -p "$work/no_table/intent_dir_$ihead"
+echo "# Proof" >"$work/no_table/intent_dir_$ihead/proof.md.json"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate no_table)" \
+  "I0048V14 a proof.md without its table cannot be read, so it holds the merge"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate api_down G_API_FAIL_CONTENTS=1)" \
+  "I0048V14 a proof.md the host cannot answer for holds the merge"
+check "I0048V14 unreadable proof.md: the comment says the base copy cannot be read" grep -q "cannot be read" "$work/api_down/posted_7.md"
+check "I0048V14 unreadable proof.md: no merge call" bash -c "! grep -q '^gh pr merge' '$work/api_down/calls.log'"
+
+mkdir -p "$work/stray/intent_dir_$ihead"
+{
+  proof_doc pr
+  echo
+  echo "V2 | S2 | command | terminal | - | c | pass | agent | close | -"
+} >"$work/stray/intent_dir_$ihead/proof.md.json"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate stray)" \
+  "I0048V14 a close row outside the table (after a blank line, with no leading pipe) holds the merge as unreadable"
+base_proof proof_and_final close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md and final run" "$(G_HEAD_BRANCH=$ihead G_FILES='[{"filename":"'"$iproof"'"}]' gate proof_and_final)" \
+  "I0048V14 the reason log names proof.md and the final run"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: human-only paths and proof.md" "$(G_FILES='[{"filename":"'"$iproof"'"},{"filename":".claude/agents/x.md"}]' gate both_paths)" \
+  "I0048V14 the reason log names proof.md and another protected path"
+
+big="$(jq -cn '[range(3000) | {filename: ("docs/generated/f" + (. | tostring) + ".md")}]')"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: incomplete file list" "$(G_FILES="$big" G_CHANGED=3001 gate short_list)" \
+  "I0048V14 a file list shorter than the changed files of the PR needs a human merge"
+check "I0048V14 short list: the comment says the list is incomplete" grep -q "list is incomplete" "$work/short_list/posted_7.md"
+check "I0048V14 short list: no merge call" bash -c "! grep -q '^gh pr merge' '$work/short_list/calls.log'"
+expect_eq "MERGED #7 $sha" "$(G_FILES="$big" gate full_list)" \
+  "I0048V14 a complete list of 3000 files merges as today"
+
+mkdir -p "$work/task_pr"
+echo "[]" >"$work/task_pr/intent_dir_$ihead.json"
+base_proof task_pr close
+expect_eq "MERGED #7 $sha" "$(G_BASE=$ihead G_HEAD_BRANCH=probe/task-1 gate task_pr REVIEWER_BASE_BRANCH=$ihead REAL_GH=$work/bin/gh REVIEWER_GH=$gh_log_wrap)" \
+  "I0048V14 a task pull request runs no close row check"
+check "I0048V14 task pull request reads no proof.md" bash -c "! grep -qF 'proof.md' '$work/task_pr/gh_args.log'"
+
+echo "# I0048V14 a document the gate cannot read holds the merge (intent 0048 S12, fail closed)"
+th_hdr='| id | requirement | kind | tool | services | steps | should see | who | when | check |'
+th_sep='|---|---|---|---|---|---|---|---|---|---|'
+extra_hdr='| id | requirement | kind | tool | services | steps | should see | who | when | check | note |'
+extra_sep='|---|---|---|---|---|---|---|---|---|---|---|'
+th_row() { echo "| $1 | S1 | command | terminal | - | a | b | agent | $2 | - |"; }
+extra_row() { echo "| $1 | S2 | command | terminal | - | c | d | agent | $2 | - | n |"; }
+th_base() { echo "$th_hdr"; echo "$th_sep"; th_row V1 pr; }
+# base_text <fixture>: the base copy of the intent's proof.md, read from stdin.
+base_text() { mkdir -p "$work/$1/intent_dir_$ihead"; cat >"$work/$1/intent_dir_$ihead/proof.md.json"; }
+unreadable_case() {
+  expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: proof.md cannot be read" "$(G_HEAD_BRANCH=$ihead gate "$1")" "I0048V14 $2"
+}
+{ th_base; echo; th_row V2 close; } | base_text c_blank_close
+unreadable_case c_blank_close "a close row after a blank line holds the merge"
+{ th_base; echo; th_row V2 Close; } | base_text c_blank_Close
+unreadable_case c_blank_Close "a Close row after a blank line holds the merge"
+{ th_base; echo; th_row V2 '**close**'; } | base_text c_blank_bold
+unreadable_case c_blank_bold "a bold close row after a blank line holds the merge"
+{ th_base; echo; th_row V2 'close (owner)'; } | base_text c_blank_suffix
+unreadable_case c_blank_suffix "a close row with a suffix after a blank line holds the merge"
+{ th_base; echo; echo '| V2 | S2 | command | oops |'; } | base_text c_blank_broken
+unreadable_case c_blank_broken "a broken row after a blank line holds the merge"
+{ th_base; echo 'V2 | S2 | command | terminal | - | c | d | agent | close | -'; } | base_text c_nolead
+unreadable_case c_nolead "a close row with no leading pipe holds the merge"
+{ th_base; echo 'V2 | S2 | command | terminal | - | c | d | agent | Close | -'; } | base_text c_nolead_Close
+unreadable_case c_nolead_Close "a Close row with no leading pipe holds the merge"
+{ th_base; echo; echo 'id | requirement | kind | tool | services | steps | should see | who | when | check'; echo '---|---|---|---|---|---|---|---|---|---'; echo 'V2 | S2 | command | terminal | - | c | d | agent | close | -'; } | base_text c_second_noouter
+unreadable_case c_second_noouter "a second table with no outer pipes and a close row holds the merge"
+{ th_base; echo; echo "$extra_hdr"; echo "$extra_sep"; extra_row V2 '**close**'; } | base_text c_second_bold
+unreadable_case c_second_bold "a second table with an extra column and a bold close holds the merge"
+{ th_base; echo; echo "$extra_hdr"; echo "$extra_sep"; extra_row V2 clsoe; } | base_text c_second_typo
+unreadable_case c_second_typo "a second table with an extra column and a misspelled when holds the merge"
+{ th_base; echo; echo '| id | requirement | kind | tool | services | steps | should see | who | When | check |'; echo "$th_sep"; th_row V2 close; } | base_text c_second_caps
+unreadable_case c_second_caps "a second table whose when header is capitalised holds the merge"
+{ echo '<!--'; th_base; echo '-->'; echo; echo "$extra_hdr"; echo "$extra_sep"; extra_row V2 '**close**'; } | base_text c_commented
+unreadable_case c_commented "an example table in an HTML comment does not hide the real table with a bold close"
+{ th_base; echo '> | V2 | S2 | command | terminal | - | c | d | agent | Close | - |'; } | base_text c_quoted
+unreadable_case c_quoted "a blockquoted row with Close holds the merge"
+{ echo "$th_hdr"; echo "$th_sep"; echo '| V1 | S1 | command | terminal | - | a | b | agent | pr | - | close |'; } | base_text c_after_pipe
+unreadable_case c_after_pipe "a cell after the last pipe of a proof row holds the merge"
+{ echo 'id | requirement | kind | tool | services | steps | should see | who | when | check'; echo '---|---|---|---|---|---|---|---|---|---'; echo 'V1 | S1 | command | terminal | - | a | b | agent | pr | -'; } | base_text c_noouter_pr
+unreadable_case c_noouter_pr "a proof table with no outer pipes holds the merge, as before"
+{ echo '<!-- | V9 | S9 | command | terminal | - | c | d | agent | close | - |'; echo '-->'; th_base; } | base_text c_hidden_close
+unreadable_case c_hidden_close "a close row hidden in an HTML comment still holds the merge"
+# The real proof documents (fixed copies in tests/fixtures) and their pr-only versions read as before (intent 0048 S1, S12).
+fixtures="$(cd "$(dirname "$0")/fixtures" && pwd -P)"
+cat "$fixtures/proof-0048.md" | base_text r48_close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r48_close)" "I0048V14 the real 0048 proof.md still has close rows"
+cat "$fixtures/proof-0049.md" | base_text r49_close
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r49_close)" "I0048V14 the real 0049 proof.md still has close rows"
+sed 's/| close |/| pr |/g' "$fixtures/proof-0048.md" | base_text r48_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r48_pr)" "I0048V14 the real 0048 proof.md with only pr rows still merges"
+sed 's/| close |/| pr |/g' "$fixtures/proof-0049.md" | base_text r49_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r49_pr)" "I0048V14 the real 0049 proof.md with only pr rows still merges"
+sed 's/$/\r/' "$fixtures/proof-0048.md" | base_text r48_crlf
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate r48_crlf)" "I0048V14 a CRLF proof.md is read with its close rows"
+sed 's/| close |/| pr |/g; s/$/\r/' "$fixtures/proof-0049.md" | base_text r49_crlf_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate r49_crlf_pr)" "I0048V14 a CRLF proof.md with only pr rows still merges"
+cat "$fixtures/proof-template.md" | base_text tmpl
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: final run" "$(G_HEAD_BRANCH=$ihead gate tmpl)" "I0048V14 the proof template reads as before"
+sed 's/| close |/| pr |/g' "$fixtures/proof-template.md" | base_text tmpl_pr
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate tmpl_pr)" "I0048V14 the proof template with only pr rows still merges"
+# Structure, not ids (intent 0048 S12, fail closed): a row outside its table holds, whatever its id.
+{ th_base; echo; echo '| P2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_p2_typo
+unreadable_case c_p2_typo "a P2 row with a misspelled when after a blank line holds the merge"
+{ th_base; echo; echo '| P2 | S2 | command | oops |'; } | base_text c_p2_broken
+unreadable_case c_p2_broken "a P2 row with broken cells after a blank line holds the merge"
+{ echo "$th_hdr"; echo "$th_sep"; echo; echo '| P2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_empty_then_p2
+unreadable_case c_empty_then_p2 "a proof table with no rows, then a P2 typo row, holds the merge"
+{ echo "$th_hdr"; echo "$th_sep"; } | base_text c_no_rows
+unreadable_case c_no_rows "a proof table with no rows holds the merge"
+{ th_base; echo; echo '| id | requirement | kind | tool | services | steps | should see | who | when? | check |'; echo "$th_sep"; echo '| P2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_when_q
+unreadable_case c_when_q "a second table with a when? column holds the merge"
+{ th_base; echo; echo 'V2a | S2 | command | terminal | - | c | d | agent | clsoe | -'; } | base_text c_id_v2a
+unreadable_case c_id_v2a "a row with the id V2a outside the table holds the merge"
+{ th_base; echo; echo '| V 2 | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_id_space
+unreadable_case c_id_space "a row with the id V 2 outside the table holds the merge"
+{ th_base; echo; echo '| [V2](x) | S2 | command | terminal | - | c | d | agent | clsoe | - |'; } | base_text c_id_link
+unreadable_case c_id_link "a row with a linked id outside the table holds the merge"
+{ th_base; echo; echo 'stray note | with a pipe'; } | base_text c_stray_pipe
+unreadable_case c_stray_pipe "a pipe line that belongs to no table holds the merge"
+{ th_base; echo '| P2 | S2 | command | terminal | - | c | d | agent | pr | - |'; } | base_text c_p_rows_ok
+expect_eq "MERGED #7 $sha" "$(G_HEAD_BRANCH=$ihead gate c_p_rows_ok)" "I0048V14 a P row inside the proof table is read as a row"
+
+# Without a changed-file count from the host, the documented limit still holds, with its own text.
+big2999="$(jq -cn '[range(2999) | {filename: ("docs/generated/f" + (. | tostring) + ".md")}]')"
+expect_eq "MERGED #7 $sha" "$(G_FILES="$big2999" G_CHANGED=null gate nocount_2999)" "I0048V14 without a changed file count, a list below 3000 files merges"
+expect_eq "NEEDS-HUMAN-MERGE #7 $sha reason: incomplete file list" "$(G_FILES="$big" G_CHANGED=null gate nocount_3000)" "I0048V14 without a changed file count, a list of 3000 files holds the merge"
+check "I0048V14 no count: the comment gives the limit in its own words" grep -q "no changed file count" "$work/nocount_3000/posted_7.md"
+check "I0048V14 no count: the comment does not print an empty count" bash -c "! grep -q 'of its  changed' '$work/nocount_3000/posted_7.md'"
+
 echo "# the reviewer verdict and review are untouched (S10)"
 # A deliberate pin: changing review-head.sh means updating this digest on purpose.
 # I0046 T7 moved it for the review plan consumer (S8, S9): the checks come from gabo reviewer plan.
@@ -207,7 +389,10 @@ echo "# the merge gate is unchanged by the comment order (S13)"
 # skips the configured-paths hold, and built-in paths always hold
 # (reviewer findings on PRs 913 and 914), and for the intent proof.md hold
 # (intent 0048 S7, T9): a change to an intent's proof.md waits for a person.
+# It moved for intent 0048 T11 (S12, D7): an intent pull request whose base
+# proof.md has a close row, or a proof.md that cannot be read, waits for the owner,
+# and a file list shorter than the changed files of the PR waits for a person.
 check "merge-head.sh is byte-identical to the pinned gate" \
-  bash -c "echo 'a51716661185833a22d9db7ec1690e90035dfe053290d5111d7c1f49ff5ab6cc  $src/merge-head.sh' | sha256sum -c --status"
+  bash -c "echo 'de4d7a0456a87f2b7ba091077cbf0c4f396e2af6435fb57feedd8a231c5eef7c  $src/merge-head.sh' | sha256sum -c --status"
 
 finish

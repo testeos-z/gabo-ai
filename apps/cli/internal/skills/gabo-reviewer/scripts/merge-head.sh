@@ -23,6 +23,11 @@
 # still merge it). The merge is exactly
 #   gh pr merge <pr> --repo <repo> --merge --match-head-commit <sha>
 # (never --admin, --auto, --squash, --rebase, or branch deletion).
+# An intent pull request (base: the integration branch, head: an intent branch)
+# is held when the base copy of its proof.md has a close row (the owner merges
+# it after the final run), or when that copy cannot be read (intent 0048 S12, D7).
+# A PR whose file list is shorter than its changed files is held too: GitHub
+# lists at most 3000 files of a pull request.
 # Prints one line: MERGED, MERGE-SKIPPED <reason>, NEEDS-HUMAN-MERGE (exit 0)
 # or MERGE-FAILED <reason> (exit 1).
 set -uo pipefail
@@ -80,7 +85,7 @@ eval_notice_hold() {
 [[ "$AUTO_MERGE" == true ]] || skip "REVIEWER_AUTO_MERGE is not true; a human merges"
 [[ -n "$BOT_LOGIN" ]] || resolve_bot_login || skip "gh cannot authenticate"
 
-info="$("$GH" pr view "$pr" --repo "$REPO" --json number,state,baseRefName,headRefName,isDraft,isCrossRepository,headRefOid 2>/dev/null)" ||
+info="$("$GH" pr view "$pr" --repo "$REPO" --json number,state,baseRefName,headRefName,isDraft,isCrossRepository,headRefOid,changedFiles 2>/dev/null)" ||
   skip "could not read the PR"
 [[ "$(jq -r .state <<<"$info")" == OPEN ]] || skip "the PR is not open"
 pr_base="$(jq -r .baseRefName <<<"$info")"
@@ -109,9 +114,24 @@ verdict="$(latest_bot_verdict "$comments" "$head_date")" || skip "could not read
 [[ "${verdict#* }" == "$sha" ]] || skip "the newest reviewer verdict comment signs another head (${verdict#* })"
 
 # A renamed file lists its old path too (previous_filename), so a rename cannot move a held path out of the check (intent 0048 S7).
-files="$("$GH" api --paginate "repos/$REPO/pulls/$pr/files" 2>/dev/null | jq -r '.[] | .filename, (.previous_filename // empty)')" ||
+files_json="$("$GH" api --paginate "repos/$REPO/pulls/$pr/files" 2>/dev/null | jq -cs 'add // []')" ||
+  skip "could not read the PR files"
+files="$(jq -r '.[] | .filename, (.previous_filename // empty)' <<<"$files_json")" ||
   skip "could not read the PR files"
 [[ -n "$files" ]] || skip "could not read the PR files (empty list)"
+# GitHub lists at most 3000 files of a pull request (REST, List pull requests
+# files), so a list shorter than the PR's changed files is incomplete: a person
+# merges it, since the files not listed are unknown. Without a count, a list of
+# 3000 files is held for the same reason.
+listed="$(jq 'length' <<<"$files_json")"
+changed="$(jq -r '.changedFiles // empty' <<<"$info")"
+truncated=false
+if is_number "$changed"; then
+  (( listed < changed )) && truncated=true
+else
+  # No count from the host: the documented limit still holds the list at 3000.
+  (( listed >= 3000 )) && truncated=true
+fi
 # Intent pour (intent 0032 S5, D6, amended by A1): the head is an
 # <NNNN-slug> intent branch with a folder on the integration branch,
 # pouring into it. The pour is proven only when every commit in the pour
@@ -140,6 +160,29 @@ if [[ "$pr_base" == "$INTEGRATION_BRANCH" && "$head_branch" =~ ^[0-9]{4}-[A-Za-z
     done
   fi
 fi
+# The base copy of an intent's proof.md judges its close rows (intent 0048 S7,
+# S12), never the head copy. Only an intent pull request (base: the integration
+# branch, head: an intent branch) reads it: a missing file merges as today, and a
+# file that cannot be read holds the merge.
+final_state=none
+if [[ "$pr_base" == "$INTEGRATION_BRANCH" && "$head_branch" =~ ^[0-9]{4}-[A-Za-z0-9._-]+$ ]]; then
+  proof_path="docs/product/intents/$head_branch/proof.md"
+  meta_err="$("$GH" api "repos/$REPO/contents/$proof_path?ref=$pr_base" 2>&1 >/dev/null)" && exists=yes ||
+    { [[ "$meta_err" == *"Not Found"* ]] && exists=no || exists=unknown; }
+  case "$exists" in
+    no) final_state=none ;;
+    yes)
+      proof_text="$("$GH" api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/$proof_path?ref=$pr_base" 2>/dev/null)" &&
+        final_state="$(proof_close_state "$proof_text")" || final_state=unreadable
+      ;;
+    *) final_state=unreadable ;;
+  esac
+fi
+final_hold=""
+case "$final_state" in
+  close) final_hold="final run" ;;
+  unreadable) final_hold="proof.md cannot be read" ;;
+esac
 protected=""
 builtin=""
 proof=""
@@ -149,10 +192,26 @@ while IFS= read -r f; do
   is_proof_doc "$f" && proof+="$f"$'\n'
 done <<<"$files"
 hold="$(eval_notice_hold "$comments" "$sha")" || skip "could not read the eval markers"
-if [[ -n "$hold" || -n "$builtin" || -n "$proof" || ( -n "$protected" && "$pour_proven" == false ) ]]; then
+if [[ -n "$hold" || -n "$builtin" || -n "$proof" || -n "$final_hold" || "$truncated" == true || ( -n "$protected" && "$pour_proven" == false ) ]]; then
   body="$(
     if [[ -n "$hold" ]]; then
       echo "Needs human merge: the review of \`$sha\` is clean, but an eval notice holds this head (intent 0030 S10), so gabo-reviewer does not merge it. A head is released only by a cleared marker from an eval run on that head at or above the threshold, and never while a notice names it."
+      echo
+    fi
+    if [[ "$truncated" == true ]] && is_number "$changed"; then
+      echo "Needs human merge: the review of \`$sha\` is clean, but the PR lists $listed of its $changed changed files. GitHub lists at most 3000 files of a pull request, so the file list is incomplete, and a person merges it."
+      echo
+    elif [[ "$truncated" == true ]]; then
+      echo "Needs human merge: the review of \`$sha\` is clean, but the host gave no changed file count for the PR, and its file list holds $listed files. GitHub lists at most 3000 files of a pull request, so the file list may be incomplete, and a person merges it."
+      echo
+    fi
+    if [[ "$final_hold" == "final run" ]]; then
+      echo "Needs human merge: final run"
+      echo
+      echo "The review of \`$sha\` is clean. The base copy of this intent's proof.md on \`$pr_base\` has close rows, so the owner merges this intent after the final run (intent 0048 S12)."
+      echo
+    elif [[ -n "$final_hold" ]]; then
+      echo "Needs human merge: the base copy of this intent's proof.md on \`$pr_base\` cannot be read, so its close rows cannot be checked (intent 0048 S12)."
       echo
     fi
     if [[ -n "$builtin" ]]; then
@@ -182,13 +241,19 @@ if [[ -n "$hold" || -n "$builtin" || -n "$proof" || ( -n "$protected" && "$pour_
   )"
   jq -n --arg b "$body" '{body: $b}' | "$GH" api -X POST "repos/$REPO/issues/$pr/comments" --input - >/dev/null ||
     fail "could not post the needs-human-merge comment"
+  # The reason log names every reason of the hold (intent 0048 S7, S12). A hold
+  # by human-only paths alone keeps its line without a reason, as before.
+  reasons=()
+  [[ -n "$hold" ]] && reasons+=("eval notice")
+  [[ -n "$builtin" || ( -n "$protected" && "$pour_proven" == false ) ]] && reasons+=("human-only paths")
+  [[ -n "$proof" ]] && reasons+=("proof.md")
+  [[ -n "$final_hold" ]] && reasons+=("$final_hold")
+  [[ "$truncated" == true ]] && reasons+=("incomplete file list")
   suffix=""
-  if [[ -n "$hold" ]]; then
-    suffix=" reason: eval notice"
-    [[ -z "$protected" ]] || suffix+=" and human-only paths"
-    [[ -z "$proof" ]] || suffix+=" and proof.md"
-  elif [[ -n "$proof" ]]; then
-    suffix=" reason: proof.md"
+  if [[ -n "$hold$proof$final_hold" || "$truncated" == true ]]; then
+    joined=""
+    for r in "${reasons[@]}"; do joined+="${joined:+ and }$r"; done
+    suffix=" reason: $joined"
   fi
   log_event "NEEDS-HUMAN-MERGE" "#$pr $sha$suffix"
   exit 0
