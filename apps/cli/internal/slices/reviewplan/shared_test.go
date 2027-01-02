@@ -161,11 +161,12 @@ func TestI0048V14CloseCommandRows(t *testing.T) {
 	t.Parallel()
 	proof := intentHeader +
 		"| V1 | S1.1 | code | - | - | r | 0 | script | close | git status |\n" +
-		"| V2 | S1.2 | code | - | - | r | 0 | script | close | go vet ./... |\n"
+		"| V2 | S1.2 | code | - | - | r | 0 | script | close | go vet ./... |\n" + closeAgent
 	res, err := Reader{Repo: intentRepo(intentPolicy, proof)}.ReadIntent("main", "feat", "0001-demo")
 	if err != nil {
 		t.Fatalf("ReadIntent: %v", err)
 	}
+	res.Rows = withoutAgent(res.Rows)
 	if len(res.Rows) != 2 || res.Rows[0].Script || res.Rows[0].Status != StatusRuns || res.Rows[0].Runs != "review.checks" {
 		t.Fatalf("configured command row = %+v, want a command that review.checks runs", res.Rows)
 	}
@@ -179,11 +180,12 @@ func TestI0048V14CloseCommandRows(t *testing.T) {
 func TestI0048V14CloseRowCarriesTheTimeoutOfItsEntry(t *testing.T) {
 	t.Parallel()
 	policy := "version: 1\nruntimes:\n  coder: session\n  reviewer: session\n  assistant: [claude]\nrepo:\n  name: testeos-z/gabo-ai\n  integration_branch: dev\nparallelism: 3\nreview:\n  checks:\n    - go test ./...\n  human_only_paths: [gabo.yaml]\n  profiles:\n    - name: docs\n      paths: [\"docs/**\"]\n      checks:\n        - script: markdown-links README.md\n          timeout: 7\n"
-	proof := intentHeader + "| V1 | S1.1 | code | - | - | Run the links. | ok | script | close | script: markdown-links README.md |\n"
+	proof := intentHeader + "| V1 | S1.1 | code | - | - | Run the links. | ok | script | close | script: markdown-links README.md |\n" + closeAgent
 	res, err := Reader{Repo: intentRepo(policy, proof, "markdown-links")}.ReadIntent("main", "feat", "0001-demo")
 	if err != nil {
 		t.Fatalf("ReadIntent: %v", err)
 	}
+	res.Rows = withoutAgent(res.Rows)
 	if len(res.Rows) != 1 || res.Rows[0].Timeout != 7 {
 		t.Fatalf("rows = %+v, want one close row with the timeout 7 of its entry", res.Rows)
 	}

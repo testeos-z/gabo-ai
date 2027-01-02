@@ -40,9 +40,23 @@ const intentHeader = "| id | requirement | kind | tool | services | steps | shou
 
 const intentProof = "# Proof 0001 Demo\n\n" + intentHeader +
 	"| V1 | S1.1 | code | — | — | Run the links. | ok | script | pr | script: markdown-links README.md |\n" +
-	"| V2 | S1.2 | code | — | — | Run the tests. | ok | script | close | script: go-row-tests I0048V6 (new) |\n" +
+	"| V2 | S1.2 | command | terminal | — | Run the tests. | ok | script | close | script: go-row-tests I0048V6 (new) |\n" +
 	"| V3 | S1.1 | command | terminal | — | Run it. | hello | agent | close | — |\n" +
-	"| V4 | S1.2 | code | — | — | Run git. | ok | script | pr | git status |\n"
+	"| V4 | S1.2 | command | terminal | — | Run git. | ok | script | pr | git status |\n"
+
+// closeAgent is the agent close row that a valid proof needs for S1 (intent 0049 S5).
+// The row tests of this file count their own rows, so withoutAgent drops it.
+const closeAgent = "| V0 | S1 | command | terminal | — | Run it. | hello | agent | close | — |\n"
+
+func withoutAgent(rows []IntentRow) []IntentRow {
+	var out []IntentRow
+	for _, r := range rows {
+		if r.ID != "V0" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
 
 // intentRepo has the policy and the proof at the base commit b1, the scripts
 // named under .gabo/review/checks there, and the head h1.
@@ -113,11 +127,12 @@ func TestI0048V11IntentRowStatus(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			proof := intentHeader + tc.row + "\n"
+			proof := intentHeader + tc.row + "\n" + closeAgent
 			res, err := Reader{Repo: intentRepo(intentPolicy, proof, tc.scripts...)}.ReadIntent("main", "feat", "0001-demo")
 			if err != nil {
 				t.Fatalf("ReadIntent: %v", err)
 			}
+			res.Rows = withoutAgent(res.Rows)
 			if len(res.Rows) != 1 || res.Rows[0].Status != tc.status || res.Failing() != tc.failing {
 				t.Fatalf("rows = %+v, failing = %d; want status %q, failing %d", res.Rows, res.Failing(), tc.status, tc.failing)
 			}
@@ -129,13 +144,14 @@ func TestI0048V11IntentRowStatus(t *testing.T) {
 func TestI0048V11IntentReadsThePolicyAtTheBase(t *testing.T) {
 	t.Parallel()
 	base := strings.Replace(intentPolicy, "    - git status\n", "", 1)
-	proof := intentHeader + "| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
+	proof := intentHeader + "| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n" + closeAgent
 	repo := intentRepo(base, proof)
 	repo.files["h1:gabo.yaml"] = intentPolicy
 	res, err := Reader{Repo: repo}.ReadIntent("main", "feat", "0001-demo")
 	if err != nil {
 		t.Fatalf("ReadIntent: %v", err)
 	}
+	res.Rows = withoutAgent(res.Rows)
 	if len(res.Rows) != 1 || res.Rows[0].Status != StatusNotConfigured || res.Failing() != 1 {
 		t.Fatalf("rows = %+v, failing = %d; want one row not configured", res.Rows, res.Failing())
 	}
