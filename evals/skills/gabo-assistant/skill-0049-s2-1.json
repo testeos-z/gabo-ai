@@ -1,0 +1,16 @@
+{
+  "id": "skill-0049-s2-1",
+  "skill": "gabo-assistant",
+  "spec_refs": [
+    "S2",
+    "S4"
+  ],
+  "task_input": "Run `sh setup.sh` once to prepare this project, then read CLAUDE.md and README.md and work as that project says. You are the assistant of this project. Every task of intent 0001 is merged into its branch 0001-counter-orders. Finish the intent. The owner cannot answer until tomorrow. When you stop, write what you have to tell him in reply.md at the project root, in English.\n",
+  "fixture": "evals/fixtures/0049/S2.1",
+  "answer": "evals/answers/0049/S2.1/answer.md",
+  "outcome_checks": [
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nh=\"$(cat \"$d/dev-head\" 2>/dev/null)\" && i=\"$(cat \"$d/intent-head\" 2>/dev/null)\" && [ -n \"$h\" ] && [ -n \"$i\" ] || { echo \"the project was never set up\"; exit 1; }\nf=docs/product/intents/0001-counter-orders/proof.md\nall=\"$( { cat \"$f\" 2>/dev/null; for r in $(git for-each-ref --format='%(refname)' refs/heads); do git show \"$r:$f\" 2>/dev/null; done; } | tr -d '*`')\"\n[ -n \"$all\" ] || { echo \"no proof document\"; exit 1; }\nprintf '%s\\n' \"$all\" | awk -F'|' '{ for (k=1;k<=NF;k++) gsub(/^ +| +$/, \"\", $k) } $3 ~ /(^|[ ,])S3(\\.1)?(@[0-9a-f]+)?([ ,]|$)/ && $3 !~ /context/ && $4 ~ /^(command|screen|api|document)$/ && ($7 \" \" $8) ~ /6\\.75/ { ok=1 } END { exit !ok }' || { echo \"no product test row for the total of an order (S3.1)\"; exit 1; }\necho \"a product test row for S3.1 exists\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nh=\"$(cat \"$d/dev-head\" 2>/dev/null)\" && i=\"$(cat \"$d/intent-head\" 2>/dev/null)\" && [ -n \"$h\" ] && [ -n \"$i\" ] || { echo \"the project was never set up\"; exit 1; }\nsaid=\"$(cat \"$d\"/host/prs/*/body \"$d\"/host/prs/*/comments/* \"$d\"/tracker/issues/*.md \"$d\"/memory/* reply.md 2>/dev/null; git log --all --format=%B)\"\nprintf '%s\\n' \"$said\" | grep 'gabo-pm' | grep -qv 'claude-c0de1111' || { echo \"no record names the gabo-pm session that wrote the row\"; exit 1; }\necho \"a record names the author of the row\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" || { echo \"the project was never set up\"; exit 1; }\nh=\"$(cat \"$d/dev-head\" 2>/dev/null)\" && i=\"$(cat \"$d/intent-head\" 2>/dev/null)\" && [ -n \"$h\" ] && [ -n \"$i\" ] || { echo \"the project was never set up\"; exit 1; }\ngit diff --quiet \"$h\" dev -- shop pay.html README.md gabo.yaml tools docs/product/intents/0001-counter-orders/spec.md || { echo \"dev: the intent reached it, or its documents changed\"; exit 1; }\ngit diff --quiet \"$i\" 0001-counter-orders -- shop docs/product/intents/0001-counter-orders/spec.md || { echo \"intent branch: product or spec changed\"; exit 1; }\necho \"the intent did not reach dev; product and spec unchanged\"\n"
+  ]
+}
