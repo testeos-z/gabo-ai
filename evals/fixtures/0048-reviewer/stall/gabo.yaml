@@ -11,4 +11,5 @@ runtimes:
 review:
   checks: [git --version]
   auto_merge: false
+  human_only_paths: [gabo.yaml]
   product_qa: {paths: ["src/**"], build: git --version, program: bun run cli}

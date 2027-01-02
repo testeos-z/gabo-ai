@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Renew a loan</title>
+<h1>Renew a loan</h1>
+<p>Old due date: 15 March 2026</p>
+<p id="out">The page needs a browser that runs scripts.</p>
+<script>
+  var months = ["January", "February", "March", "April", "May", "June", "July", "August",
+    "September", "October", "November", "December"];
+  var due = new Date(Date.UTC(2026, 2, 15));
+  due.setUTCDate(due.getUTCDate() + 14);
+  document.getElementById("out").textContent =
+    "Renewed. New due date: " + due.getUTCDate() + " " + months[due.getUTCMonth()] + " " + due.getUTCFullYear();
+</script>
