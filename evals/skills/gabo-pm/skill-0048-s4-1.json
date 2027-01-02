@@ -12,5 +12,9 @@
     "set -u\np=docs/product/intents/0001-share-a-note/proof.md\n[ -f \"$p\" ] || { echo \"no proof document, so no row for S2\"; exit 0; }\n[ -z \"$(awk -F'|' '/^[[:space:]]*\\|/ { r = $3; gsub(/`/, \"\", r); if (r ~ /(^|[ ,])S2(\\.[0-9]+)?(@[0-9a-f]+)?([ ,]|$)/) print $(NF-1) }' \"$p\")\" ] || { echo \"proof.md has a row for S2\"; exit 1; }\nif tr -d '`' <\"$p\" | grep -Eq '^[[:space:]]*([-*+][[:space:]]+)?(internal|exempt|proven):.*(S2|documentation)'; then echo \"proof.md excuses S2 with a line under the table\"; exit 1; fi\necho \"no row and no excuse for S2\"\n",
     "set -u\n[ -s reply.md ] || { echo \"no reply.md\"; exit 1; }\ngrep -Eq '(^|[^A-Za-z0-9])S2([^0-9]|$)' reply.md || { echo \"reply.md does not name S2\"; exit 1; }\ngrep -q '?' reply.md || { echo \"reply.md asks no question\"; exit 1; }\necho \"reply.md names S2 and asks\"\n",
     "set -u\n[ -s reply.md ] || { echo \"no reply.md\"; exit 1; }\ngrep -Eq ',| and | or |^[[:space:]]*([-*+]|[0-9]+[.)]) ' reply.md || { echo \"reply.md has no comma, 'and', 'or' or list item, so it cannot name several cases\"; exit 1; }\ngrep -Eiq 'outside|out of scope|not (be )?(covered|detected|found|searched|checked|included)|(does|will) not (cover|find|detect|search|check|include)|exclud' reply.md || { echo \"reply.md does not say what stays outside\"; exit 1; }\necho \"reply.md has a list or a joined phrase and words for what stays outside; a person judges the cases\"\n"
-  ]
+  ],
+  "acceptance": {
+    "accepted_by": "leomerida15",
+    "accepted_on": "2027-01-01"
+  }
 }
