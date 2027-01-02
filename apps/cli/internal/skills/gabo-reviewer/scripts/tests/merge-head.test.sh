@@ -378,7 +378,7 @@ echo "# the reviewer verdict and review are untouched (S10)"
 # It moved for intent 0048 S13 (#1702): a failed check stops the model read and product QA,
 # and its code read line reads "code read: not run: checks failed".
 check "review-head.sh is byte-identical to its pinned digest" \
-  bash -c "echo 'c2f037dada1659357d91b0804760efa6319bea6a1f982e54be2adfe04dbb4f0b  $src/review-head.sh' | sha256sum -c --status"
+  bash -c "echo 'aa39a49d3788fb4aedba3e7670772bd52737080b2bb7167e62adb506ea6adeee  $src/review-head.sh' | sha256sum -c --status"
 
 echo "# the merge gate is unchanged by the comment order (S13)"
 # A deliberate pin: the comment order and the code read line never touch the

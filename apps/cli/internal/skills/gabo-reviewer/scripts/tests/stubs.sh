@@ -276,8 +276,9 @@ case "${1:-}" in
         # I0048V14: --intent answers from the fixture intent plan; without one it fails as an older gabo or a missing proof.md does.
         if [[ " $* " == *" --intent "* ]]; then
           [[ -f "$FIXTURE/intent_plan.json" ]] || { echo "Error: read proof.md of intent 0048-close-fixture at dev: file does not exist" >&2; exit 1; }
+          [[ -z "${INTENT_PLAN_ERROR:-}" ]] || echo "$INTENT_PLAN_ERROR" >&2
           cat "$FIXTURE/intent_plan.json"
-          exit 0
+          exit "${INTENT_PLAN_EXIT:-0}"
         fi
         # I0048V17: PLAN_ERROR is a plan that fails with a message of gabo (a product_qa key it cannot read, for example).
         [[ -z "${PLAN_ERROR:-}" ]] || { echo "$PLAN_ERROR" >&2; exit 1; }

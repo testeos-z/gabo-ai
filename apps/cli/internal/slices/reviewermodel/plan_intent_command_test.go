@@ -11,7 +11,7 @@ import (
 const intentHeaderCmd = "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n|---|---|---|---|---|---|---|---|---|---|\n"
 
 const intentCmdProof = "# Proof 0001 Demo\n\n" + "| id | requirement | kind | tool | services | steps | should see | who | when | check |\n|---|---|---|---|---|---|---|---|---|---|\n" +
-	"| V4 | S3.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
+	"| V4 | S1.1 | code | — | — | Run git. | ok | script | pr | git status |\n"
 
 // intentFixture: main has the policy and the proof of intent 0001-demo; feat adds a docs file.
 func intentFixture(t *testing.T, policy, proof string) string {
@@ -31,6 +31,7 @@ func intentFixture(t *testing.T, policy, proof string) string {
 	}
 	write("gabo.yaml", policy)
 	write("docs/product/intents/0001-demo/proof.md", proof)
+	write("docs/product/intents/0001-demo/spec.md", "| id | requirement | acceptance criteria |\n|---|---|---|\n| S1 | Links | Given a Then b. Given c Then d. |\n")
 	planGit(t, dir, "add", "-A")
 	planGit(t, dir, "commit", "-q", "-m", "base")
 	planGit(t, dir, "switch", "-q", "-c", "feat")

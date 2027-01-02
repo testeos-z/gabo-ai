@@ -1311,4 +1311,47 @@ origin v14tree O_INTENT=0048-close-fixture
 check "I0048V14: a base tree that cannot be read fails reviewer/tests, never a silent skip" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14tree/calls.log"
 check "I0048V14: the reason names the failed read of the base tree" grep -qF "could not read the base tree" "$work/v14tree/posted_7.md"
 
+echo "# I0048V14 follow-up: close command rows, refused plans, wrong row types, pipes in names, head names"
+# once_in_calls <name> <pattern> <count>: the fixture's calls.log holds the pattern that many times.
+once_in_calls() { [[ "$(grep -c -- "$2" "$work/$1/calls.log")" -eq "$3" ]]; }
+# intent_rows <rows json>: the plan of gabo reviewer plan --intent with these rows.
+intent_rows() {
+  jq -nc --argjson rows "$1" '{version: 1, intent: "0048-close-fixture", base: "dev", head: "head", base_commit: "b", head_commit: "h", rows: $rows, failing: 0}'
+}
+vet_row='[{"id":"V1","when":"close","kind":"command","check":"go -C apps/cli vet ./...","new":false,"status":"runs","runs":"review.checks"}]'
+origin v14cmd O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_rows "$vet_row")" intent_scenario v14cmd >/dev/null
+check "I0048V14: a close command that review.checks runs runs once, not twice" once_in_calls v14cmd "args=go -C apps/cli vet" 1
+check "I0048V14: a close command that review.checks runs leaves reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14cmd/calls.log"
+
+origin v14cmdnarrow O_INTENT=0048-close-fixture
+SCENARIO_PLAN='{"version": 1, "full": false, "checks": [], "profiles": [], "rubrics": [], "skipped": []}' SCENARIO_INTENT_PLAN="$(intent_rows "$vet_row")" intent_scenario v14cmdnarrow >/dev/null
+check "I0048V14: a close command the narrowed plan left out runs once, from the close row" once_in_calls v14cmdnarrow "args=go -C apps/cli vet" 1
+check "I0048V14: the comment names the close command that ran" grep -qF "go -C apps/cli vet" "$work/v14cmdnarrow/posted_7.md"
+
+npm_row='[{"id":"V1","when":"close","kind":"command","check":"npm test","new":false,"status":"not configured"}]'
+origin v14nc O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_rows "$npm_row")" intent_scenario v14nc >/dev/null
+check "I0048V14: a close command no configured check runs fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14nc/calls.log"
+check "I0048V14: the reason names the close row that no configured check runs" grep -qF "npm test" "$work/v14nc/posted_7.md"
+
+origin v14refuse O_INTENT=0048-close-fixture
+INTENT_PLAN_EXIT=1 INTENT_PLAN_ERROR=$'Error: proof.md of intent 0048-close-fixture at dev has 1 problem(s):\n  - line 3: a pipe line belongs to no table' SCENARIO_INTENT_PLAN="$(intent_rows '[]')" intent_scenario v14refuse >/dev/null
+check "I0048V14: a plan that refuses the proof fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14refuse/calls.log"
+check "I0048V14: the reason names each problem the plan printed" grep -qF "belongs to no table" "$work/v14refuse/posted_7.md"
+
+origin v14type O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN='{"version": 1, "rows": ["x"]}' intent_scenario v14type >/dev/null
+check "I0048V14: a row of the wrong type fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14type/calls.log"
+check "I0048V14: the reason says the plan cannot be read" grep -qF "cannot be read" "$work/v14type/posted_7.md"
+
+origin v14pipe O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture 'check-a|b')" intent_scenario v14pipe >/dev/null
+check "I0048V14: a check name with a pipe fails and its cell is escaped" grep -qF "check-a&#124;b" "$work/v14pipe/posted_7.md"
+
+origin v14head O_INTENT=0048-close.x_1 O_CLOSE_EXIT=1
+SCENARIO_HEAD_BRANCH=0048-close.x_1 SCENARIO_INTENT_PLAN="$(intent_plan 0048-close.x_1 check-close)" scenario v14head >/dev/null
+check "I0048V14: an intent branch with dots and underscores runs its close row" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14head/calls.log"
+check "I0048V14: that intent's close row is named in the comment" grep -qF "check-close" "$work/v14head/posted_7.md"
+
 finish

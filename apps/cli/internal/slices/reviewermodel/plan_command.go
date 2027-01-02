@@ -2,6 +2,7 @@ package reviewermodel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -232,7 +233,7 @@ func runIntent(c *cobra.Command, reader reviewplan.Reader, base, head string, as
 	}
 	intent, _ := c.Flags().GetString("intent")
 	res, err := reader.ReadIntent(base, head, intent)
-	if err != nil {
+	if err != nil && !errors.Is(err, reviewplan.ErrUnreadable) {
 		return err
 	}
 	if asJSON {
@@ -243,6 +244,9 @@ func runIntent(c *cobra.Command, reader reviewplan.Reader, base, head string, as
 		}
 	} else {
 		writeIntentText(c.OutOrStdout(), res)
+	}
+	if err != nil {
+		return err
 	}
 	if n := res.Failing(); n > 0 {
 		return fmt.Errorf("%d scripted row(s) fail the plan", n)
@@ -260,6 +264,7 @@ type intentView struct {
 	HeadCommit string    `json:"head_commit"`
 	Rows       []rowView `json:"rows"`
 	Failing    int       `json:"failing"`
+	Problems   []string  `json:"problems,omitempty"`
 }
 
 type rowView struct {
@@ -282,6 +287,7 @@ func newIntentView(res reviewplan.IntentResult) intentView {
 		HeadCommit: res.HeadCommit,
 		Rows:       []rowView{},
 		Failing:    res.Failing(),
+		Problems:   res.Problems,
 	}
 	for _, r := range res.Rows {
 		v.Rows = append(v.Rows, rowView{ID: r.ID, When: r.When, Kind: kindWord(r), Check: r.Check, New: r.New, Status: r.Status, Runs: r.Runs})
@@ -290,6 +296,9 @@ func newIntentView(res reviewplan.IntentResult) intentView {
 }
 
 func kindWord(r reviewplan.IntentRow) string {
+	if r.Who != "" {
+		return r.Who
+	}
 	if r.Script {
 		return "script"
 	}

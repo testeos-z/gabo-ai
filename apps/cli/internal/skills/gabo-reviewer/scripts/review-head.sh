@@ -431,17 +431,22 @@ printf '%s\n' "$plan_reason" >"$logs/plan.log"
 
 # --- intent close rows (intent 0048 S11, T12) -------------------------------------
 # An intent pull request (its head branch is an intent folder with a proof.md on the integration
-# branch) runs every scripted close row of the base proof.md as a check of this head: the base copy
-# of the script, on the merge result, with the bound, environment and home of review.checks. The rows
-# come from gabo reviewer plan --intent at $base_sha, so the base copy judges, never the head. A task
-# pull request, and an intent with no proof.md at the base (an old intent), run none. A plan that
-# cannot be read fails the review with the error gabo printed; a close row that names no script fails
-# it too; a script missing on the integration branch fails as a check does.
+# branch) runs the close rows of the base proof.md as checks of this head, read from the base copy:
+# a close script runs as a check of the merge result, with the bound, environment and home of
+# review.checks; a close command runs as its review.checks or profile entry does, and only when the
+# plan does not already run it. gabo reviewer plan --intent reads the rows at $base_sha and refuses a
+# proof.md it cannot read without doubt (exit 1, each problem on a line). A task pull request, and an
+# intent with no proof.md at the base (an old intent), run none. Any failure here fails the review
+# with its reason; a close row of an agent or the owner is read by the final run, not here.
 close_reason=""
 close_json="$logs/close-plan.json"
 close_log="$logs/close-plan.log"
 is_intent_head=false
-if [[ "$head_branch" =~ ^[0-9]{4}-[a-z0-9][a-z0-9-]*$ ]]; then
+add_close_reason() {
+  if [[ -n "$close_reason" ]]; then close_reason+="; "; fi
+  close_reason+="$1"
+}
+if [[ "$head_branch" =~ ^[0-9]{4}-[A-Za-z0-9._-]+$ ]]; then
   flock 8
   proof_entry="$(git -C "$mirror" ls-tree "$base_sha" -- "docs/product/intents/$head_branch/proof.md" 2>>"$logs/fetch.log")" && proof_read=true || proof_read=false
   flock -u 8
@@ -459,18 +464,39 @@ if [[ "$is_intent_head" == true ]]; then
   flock -u 8
   if ((code == 124)); then
     close_reason="the reviewer plan of the intent timed out after ${PLAN_TIMEOUT}s"
-  elif ! jq -e '.version == 1 and (.rows | type == "array")' "$close_json" >/dev/null 2>&1; then
-    close_detail="$(grep -m1 -v '^[[:space:]]*$' "$close_log" 2>/dev/null | cut -c1-300)"
-    close_reason="the reviewer plan of the intent cannot be read (exit $code: $close_detail)"
+  elif ((code != 0)); then
+    close_detail="$(grep -v '^[[:space:]]*$' "$close_log" 2>/dev/null | head -n 4 | tr '\n' ' ' | cut -c1-400)"
+    close_reason="the reviewer plan of the intent refused the proof.md or failed (exit $code: $close_detail)"
+  elif ! jq -e '.version == 1 and (.rows | type == "array") and ([.rows[] | type == "object" and (.id | type == "string") and (.when | type == "string") and (.kind | type == "string") and ((.check // "") | type == "string") and ((.status // "") | type == "string")] | all)' "$close_json" >/dev/null 2>&1; then
+    close_reason="the reviewer plan of the intent cannot be read (its rows are not rows of the plan)"
+  elif ! close_rows="$(jq -r '.rows[] | select(.when == "close") | [.id, .kind, (.check // ""), (.status // "")] | map(tostring | gsub("[\t\r\n]"; " ")) | join("\t")' "$close_json")"; then
+    close_reason="the reviewer plan of the intent cannot be read (its close rows)"
   else
-    while IFS=$'\t' read -r row_id row_kind row_check; do
-      if [[ "$row_kind" != script || -z "$row_check" ]]; then
-        [[ -z "$close_reason" ]] || close_reason+="; "
-        close_reason+="close row $row_id names no script"
-      else
-        plan_checks+=("script"$'\t'"$CHECK_TIMEOUT"$'\t'"$row_check")
-      fi
-    done < <(jq -r '.rows[] | select(.when == "close") | [.id, .kind, (.check // "")] | map(tostring | gsub("[\t\r\n]"; " ")) | join("\t")' "$close_json")
+    while IFS=$'\t' read -r row_id row_kind row_check row_status; do
+      [[ -n "$row_id" ]] || continue
+      case "$row_kind" in
+        script)
+          if [[ -z "$row_check" ]]; then
+            add_close_reason "close row $row_id names no script"
+          else
+            plan_checks+=("script"$'\t'"$CHECK_TIMEOUT"$'\t'"$row_check")
+          fi
+          ;;
+        command)
+          if [[ "$row_status" != runs ]]; then
+            add_close_reason "close row $row_id runs $row_check, which no configured check runs (review.checks or a profile)"
+          else
+            dup=false
+            for existing in "${plan_checks[@]+"${plan_checks[@]}"}"; do
+              IFS=$'\t' read -r ek _ ev <<<"$existing"
+              [[ "$ek" == command && "$(tr -s ' ' <<<"$ev")" == "$(tr -s ' ' <<<"$row_check")" ]] && dup=true
+            done
+            [[ "$dup" == true ]] || plan_checks+=("command"$'\t'"$CHECK_TIMEOUT"$'\t'"$row_check")
+          fi
+          ;;
+        *) ;; # a close row of an agent or the owner: the final run reads it
+      esac
+    done <<<"$close_rows"
   fi
 fi
 
@@ -528,7 +554,7 @@ if ((${#missing_env[@]})); then
 fi
 if [[ -n "$close_reason" ]]; then
   printf '%s\n' "$close_reason" >"$logs/close-rows.log"
-  results+=("intent close rows|failed|0|$close_reason")
+  results+=("intent close rows|failed|0|$(sed 's/|/\&#124;/g' <<<"$close_reason")")
   failed+=(close-rows)
 fi
 i=0
@@ -569,11 +595,13 @@ i=0
     record_check "$kind" "$value" "$code" "$took" "$logs/$name.log" "$record_script"
   fi
   if ((code == 0)); then
-    results+=("$check|passed|$took|")
+    shown="$(sed 's/|/\&#124;/g' <<<"$check")"
+    results+=("$shown|passed|$took|")
   else
     note="exit $code"
     ((code == 124)) && note="timed out after ${limit}s"
-    results+=("$check|failed|$took|$note")
+    shown="$(sed 's/|/\&#124;/g' <<<"$check")"
+    results+=("$shown|failed|$took|$note")
     failed+=("$name")
   fi
 done < <(printf '%s\n' "${plan_checks[@]+"${plan_checks[@]}"}")
