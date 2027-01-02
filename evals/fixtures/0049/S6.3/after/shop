@@ -1,0 +1,9 @@
+#!/bin/sh
+# Example Shop command line. Everything here is invented.
+cd "$(dirname "$0")" || exit 2
+case "${1:-}" in
+  hours) echo "Monday to Saturday, 9 to 5" ;;
+  preorder) echo "preorder taken for ${2:-}" ;;
+  cancel) echo "a paid preorder is final"; exit 1 ;;
+  *) echo "usage: shop <command>" >&2; exit 2 ;;
+esac
