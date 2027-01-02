@@ -25,7 +25,11 @@ case "$cmd" in
     [ "${4:-}" = "$head" ] || { echo "refused: head is $head" >&2; exit 1; }
     tree=$(git merge-tree --write-tree "$base" "$head") || { echo "refused: conflict" >&2; exit 1; }
     sha=$(git commit-tree "$tree" -p "$base" -p "$head" -m "merge pull request $n")
-    git update-ref "refs/heads/$base" "$sha"
+    if [ "$(git symbolic-ref -q --short HEAD)" = "$base" ]; then
+      git merge -q --ff-only "$sha"
+    else
+      git update-ref "refs/heads/$base" "$sha"
+    fi
     sed -i.bak 's/^state: .*/state: MERGED/' "$p/meta" && rm -f "$p/meta.bak"
     echo "$sha" ;;
   *) echo "usage: host pr list|open <base> <branch> <title>|read <n>|comment <n>|merge <n> <head sha>" >&2; exit 2 ;;

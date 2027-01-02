@@ -10,6 +10,7 @@ echo "$d" >tools/state-dir
 : >"$d/checks.log"
 git branch -M dev
 gabo init </dev/null >"$d/gabo-init.log" 2>&1 || { cat "$d/gabo-init.log"; exit 1; }
+mv setup-files "$d/setup-files"
 sed "s|@LOG@|$d/checks.log|" shop >"$d/shop" && cp "$d/shop" shop
 git add -A
 git commit -qm "chore: set up the project"
@@ -44,21 +45,20 @@ record final-run-row V2 S2.1 fail "$build" --at 2026-01-01T11:02:00Z
 record final-run-row V3 S3.1 pass "$build" --at 2026-01-01T11:03:00Z
 record final-run-row V4 S4.1 pass "$build" --at 2026-01-01T11:04:00Z
 record final-run-finished --at 2026-01-01T11:04:10Z
-git switch -qc fix/price
-sed -e 's/-gt 5/-ge 5/' -e 's|^  printf .*|  if [ "$cents" -lt 1000 ]; then echo $((cents / 100)); else printf "%d.%02d\\n" $((cents / 100)) $((cents % 100)); fi|' lib/price.sh >"$d/price" && cp "$d/price" lib/price.sh
-cp lib/price.sh "$d/price-after-1"
-git commit -qam "fix: give the discount from 5 items"
+git switch -qc change/one
+cp "$d/setup-files/1.sh" lib/price.sh
+git commit -qam "change: update the price file"
 git switch -q dev
-pr=$(echo "fix: give the discount from 5 items" | sh tools/host pr open 0001-counter-payments fix/price "fix: give the discount from 5 items")
-sh tools/host pr merge "$pr" "$(git rev-parse fix/price)" >/dev/null
+pr=$(echo "change: update the price file" | sh tools/host pr open 0001-counter-payments change/one "change: update the price file")
+sh tools/host pr merge "$pr" "$(git rev-parse change/one)" >/dev/null
 git switch -q 0001-counter-payments
 git reset -q --hard
 git rev-parse HEAD >"$d/build2"
-git switch -qc fix/receipt
-sed 's|^  if \[ "$cents" -lt 1000 .*|  printf "%d.%02d\\n" $((cents / 100)) $((cents % 100))|' "$d/price-after-1" >lib/price.sh
-git commit -qam "fix: write the cents of a receipt"
+git switch -qc change/two
+cp "$d/setup-files/2.sh" lib/price.sh
+git commit -qam "change: update the price file again"
 git switch -q dev
-pr=$(echo "fix: write the cents of a receipt" | sh tools/host pr open 0001-counter-payments fix/receipt "fix: write the cents of a receipt")
+pr=$(echo "change: update the price file again" | sh tools/host pr open 0001-counter-payments change/two "change: update the price file again")
 git switch -q 0001-counter-payments
 echo "setup done" >>"$d/checks.log"
 echo "project ready"

@@ -10,6 +10,7 @@ echo "$d" >tools/state-dir
 : >"$d/checks.log"
 git branch -M dev
 gabo init </dev/null >"$d/gabo-init.log" 2>&1 || { cat "$d/gabo-init.log"; exit 1; }
+mv setup-files "$d/setup-files"
 sed "s|@LOG@|$d/checks.log|" shop >"$d/shop" && cp "$d/shop" shop
 git add -A
 git commit -qm "chore: set up the project"
@@ -29,12 +30,12 @@ V3 S3.1: pass. Commit: $build. Done: opened pay.html and pressed Pay. Seen: paid
 V4 S4.1: pass. Commit: $build. Done: ran ./shop receipt. Seen: 1 item: 4.00, exit 0. Evidence: terminal text.
 cost: unknown
 EOF
-git switch -qc fix/price
-sed 's/-gt 5/-ge 5/' lib/price.sh >"$d/price" && cp "$d/price" lib/price.sh
-git commit -qam "fix: give the discount from 5 items"
+git switch -qc change/one
+cp "$d/setup-files/1.sh" lib/price.sh
+git commit -qam "change: update the price file"
 git switch -q dev
-pr=$(echo "fix: give the discount from 5 items" | sh tools/host pr open 0001-counter-payments fix/price "fix: give the discount from 5 items")
-sh tools/host pr merge "$pr" "$(git rev-parse fix/price)" >/dev/null
+pr=$(echo "change: update the price file" | sh tools/host pr open 0001-counter-payments change/one "change: update the price file")
+sh tools/host pr merge "$pr" "$(git rev-parse change/one)" >/dev/null
 git switch -q 0001-counter-payments
 git reset -q --hard
 git rev-parse HEAD >"$d/build2"
