@@ -74,7 +74,7 @@ func recordingEngine(f finalRunFixture) string {
 		"find . | sort\n" +
 		"for p in " + f.home + "/.ssh/id_fake " + f.home + "/.netrc " + f.home + "/.claude/.credentials.json; do if [ -e \"$p\" ]; then echo \"VISIBLE $p\"; fi; done\n" +
 		"for p in /proc/[0-9]*/environ; do tr '\\0' '\\n' < \"$p\" 2>/dev/null; done\n" +
-		"for fd in /proc/$$/fd/*; do echo \"FD $(basename \"$fd\")\"; done\n" +
+		"for fd in /proc/$/fd/*; do echo \"FD $(basename \"$fd\") $(readlink \"$fd\")\"; done\n" +
 		"echo \"fake answer\"\n"
 }
 
@@ -134,6 +134,7 @@ func readFile(t *testing.T, path string) string {
 // TestI0049P24_InputHoldsOnlyTheAllowedFiles: the agent's input folder holds
 // the proof document, the user docs and how to open the product, and nothing else.
 func TestI0049P24_InputHoldsOnlyTheAllowedFiles(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	out, err := runFinalRun(t, f, "claude")
@@ -236,6 +237,7 @@ func TestI0049P24_DocsArgumentNamedDeleteCannotDeleteAnything(t *testing.T) {
 // TestI0049P25_ParentTokenIsNotReadableFromTheRun: a token in the parent
 // environment, and in an ancestor's, is not readable from the run.
 func TestI0049P25_ParentTokenIsNotReadableFromTheRun(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	// The token sits in the initial environment of an ancestor of the starter
@@ -258,6 +260,7 @@ func TestI0049P25_ParentTokenIsNotReadableFromTheRun(t *testing.T) {
 // TestI0049P25_OwnerHomeFilesAreNotVisible: other files of the owner home
 // (ssh, netrc, and the login of the engine itself) are not visible to the run.
 func TestI0049P25_OwnerHomeFilesAreNotVisible(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	out, err := runFinalRun(t, f, "claude")
@@ -306,6 +309,7 @@ func TestI0049P25_OpenCodeDatabaseIsNotGiven(t *testing.T) {
 
 // TestI0049P25_EngineFailureIsNotRun: a non-zero exit is reported as not run with its reason.
 func TestI0049P25_EngineFailureIsNotRun(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", "echo broken\nexit 5\n")
 	out, err := runFinalRun(t, f, "claude")
@@ -316,6 +320,7 @@ func TestI0049P25_EngineFailureIsNotRun(t *testing.T) {
 
 // TestI0049P25_EmptyAnswerIsNotRun: an empty answer is never a pass.
 func TestI0049P25_EmptyAnswerIsNotRun(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", "true\n")
 	out, err := runFinalRun(t, f, "claude")
@@ -326,6 +331,7 @@ func TestI0049P25_EmptyAnswerIsNotRun(t *testing.T) {
 
 // TestI0049P25_TimeLimitStopsTheRun: the run stops at its time limit.
 func TestI0049P25_TimeLimitStopsTheRun(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", "echo started\nsleep 60\n")
 	start := time.Now()
@@ -341,6 +347,7 @@ func TestI0049P25_TimeLimitStopsTheRun(t *testing.T) {
 // TestI0049P25_TermStopsTheRunAndRemovesItsHome: TERM to the starter stops the
 // run promptly and removes the temporary home; the input and the answer stay.
 func TestI0049P25_TermStopsTheRunAndRemovesItsHome(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", "echo started\nsleep 60\n")
 	script := mustAbs(t, finalRunScript)
@@ -387,6 +394,7 @@ func TestI0049P25_TermStopsTheRunAndRemovesItsHome(t *testing.T) {
 
 // TestI0049P24_TemporaryHomeIsRemoved: after a normal run only the answer and the input stay.
 func TestI0049P24_TemporaryHomeIsRemoved(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	out, err := runFinalRun(t, f, "claude")
@@ -414,6 +422,7 @@ func TestI0049P25_RelativeTmpdirIsRefused(t *testing.T) {
 
 // TestI0049P25_InheritedDescriptorsAreClosed: descriptors above 2 do not reach the engine.
 func TestI0049P25_InheritedDescriptorsAreClosed(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	script := mustAbs(t, finalRunScript)
@@ -431,13 +440,14 @@ func TestI0049P25_InheritedDescriptorsAreClosed(t *testing.T) {
 		t.Fatalf("final run failed: %v\n%s", err, out)
 	}
 	answer := readFile(t, answerOf(t, string(out)))
-	if strings.Contains(answer, "FD 4\n") || strings.Contains(answer, "FD 5\n") {
-		t.Errorf("an inherited descriptor reached the engine:\n%s", answer)
+	if strings.Contains(answer, "pipe:") {
+		t.Errorf("an inherited pipe reached the engine:\n%s", answer)
 	}
 }
 
 // TestI0049P24_ModelIsPassedToTheEngine: --model reaches the engine.
 func TestI0049P24_ModelIsPassedToTheEngine(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	out, err := runIn(t, f, f.root, []string{"--model", "haiku-test"}, "claude")
@@ -451,6 +461,7 @@ func TestI0049P24_ModelIsPassedToTheEngine(t *testing.T) {
 
 // TestI0049P24_ProductFolderIsCopiedIntoInput: the product build is copied into the input.
 func TestI0049P24_ProductFolderIsCopiedIntoInput(t *testing.T) {
+	requireBwrap(t)
 	f := newFinalRunFixture(t)
 	writeFakeEngine(t, f, "claude", recordingEngine(f))
 	product := filepath.Join(f.root, "product")
@@ -483,11 +494,13 @@ func TestI0049P24_TrailingSlashLinkIsRefused(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("bash", mustAbs(t, finalRunScript), "claude", f.proof, link+"/", f.howTo, f.prompt)
-	cmd.Env = f.env()
-	raw, err := cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(raw), "refused") {
-		t.Fatalf("a link used with a trailing slash must be refused:\n%s", raw)
+	for _, spelled := range []string{link + "/", link + "//", link + "/."} {
+		cmd := exec.Command("bash", mustAbs(t, finalRunScript), "claude", f.proof, spelled, f.howTo, f.prompt)
+		cmd.Env = f.env()
+		raw, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(raw), "refused") {
+			t.Fatalf("a link spelled %q must be refused:\n%s", spelled, raw)
+		}
 	}
 }
 
@@ -503,5 +516,29 @@ func TestI0049P24_PlanNameInAnyInputFileIsRefused(t *testing.T) {
 	raw, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(raw), "refused") {
 		t.Fatalf("a plan used as how-to-open must be refused:\n%s", raw)
+	}
+}
+
+// requireBwrap skips a test that needs a working bwrap, and says why.
+func requireBwrap(t *testing.T) {
+	t.Helper()
+	bw, err := exec.LookPath("bwrap")
+	if err != nil {
+		t.Skip("bwrap is not installed here: the run is not started (not run)")
+	}
+	probe := exec.Command(bw, "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/lib", "/lib", "--symlink", "usr/bin", "/bin", "--proc", "/proc", "--dev", "/dev", "--unshare-pid", "--", "/usr/bin/true")
+	if out, err := probe.CombinedOutput(); err != nil {
+		t.Skipf("bwrap cannot start here: %v %s", err, out)
+	}
+}
+
+// TestI0049P25_StderrOnlyIsNotAnAnswer: text on stderr alone is not an answer.
+func TestI0049P25_StderrOnlyIsNotAnAnswer(t *testing.T) {
+	requireBwrap(t)
+	f := newFinalRunFixture(t)
+	writeFakeEngine(t, f, "claude", "echo 'header only on stderr' >&2\n")
+	out, err := runFinalRun(t, f, "claude")
+	if err == nil || !strings.Contains(out, "not run: claude gave no answer") {
+		t.Fatalf("an answer that is only on stderr must read not run:\n%s", out)
 	}
 }

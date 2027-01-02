@@ -79,11 +79,11 @@ case "$engine" in
 esac
 
 # Every path is checked on its own name and made absolute before any use.
-[[ -f "$proof_arg" && ! -L "$proof_arg" && "$(basename -- "$proof_arg")" == "proof.md" ]] || refuse "the proof document must be a regular file named proof.md"
-docs_plain="${docs_arg%/}"
+[[ -f "$proof_arg" && ! -L "$(realpath -m -s -- "$proof_arg")" && "$(basename -- "$proof_arg")" == "proof.md" ]] || refuse "the proof document must be a regular file named proof.md"
+docs_plain="$(realpath -m -s -- "$docs_arg")"
 [[ -d "$docs_arg" && ! -L "$docs_plain" ]] || refuse "the docs folder must be a folder, not a link"
-[[ -f "$howto_arg" && ! -L "$howto_arg" ]] || refuse "how to open the product must be a regular file"
-[[ -f "$prompt_arg" && ! -L "$prompt_arg" ]] || refuse "the prompt must be a regular file"
+[[ -f "$howto_arg" && ! -L "$(realpath -m -s -- "$howto_arg")" ]] || refuse "how to open the product must be a regular file"
+[[ -f "$prompt_arg" && ! -L "$(realpath -m -s -- "$prompt_arg")" ]] || refuse "the prompt must be a regular file"
 proof="$(realpath -e -- "$proof_arg")"
 docs="$(realpath -e -- "$docs_arg")"
 howto="$(realpath -e -- "$howto_arg")"
@@ -91,8 +91,13 @@ prompt_file="$(realpath -e -- "$prompt_arg")"
 
 # Nothing that is a link, hidden, internal (plan, spec, reports, outcomes) or special enters the input.
 check_tree() {
-  local bad
-  if ! bad="$(find "$1" -mindepth 1 \( -type l -o -name '.*' -o -iname 'plan*' -o -iname 'spec*' -o -iname '*report*' -o -iname '*outcome*' -o -iname '*coder*' -o -iname '*.toon' -o \( ! -type f ! -type d \) \) -print -quit 2> /dev/null)"; then
+  local bad names
+  if [[ "${3:-}" == product ]]; then
+    names=(-iname 'plan.md' -o -iname 'spec.md' -o -iname '*.toon')
+  else
+    names=(-iname 'plan*' -o -iname 'spec*' -o -iname '*report*' -o -iname '*outcome*' -o -iname '*coder*' -o -iname '*.toon')
+  fi
+  if ! bad="$(find "$1" -mindepth 1 \( -type l -o -name '.*' -o "${names[@]}" -o \( ! -type f ! -type d \) \) -print -quit 2> /dev/null)"; then
     refuse "$2 cannot be read completely"
   fi
   if [[ -n "$bad" ]]; then
@@ -109,10 +114,10 @@ check_name "$howto_arg" "how to open the product"
 check_name "$prompt_arg" "the prompt"
 check_tree "$docs" "the docs folder"
 if [[ -n "$product" ]]; then
-  product_plain="${product%/}"
+  product_plain="$(realpath -m -s -- "$product")"
   [[ -d "$product" && ! -L "$product_plain" ]] || refuse "the product folder must be a folder, not a link"
   product="$(realpath -e -- "$product")"
-  check_tree "$product" "the product folder"
+  check_tree "$product" "the product folder" product
 fi
 
 tmp_base="$(realpath -e -- "${TMPDIR:-/tmp}" 2> /dev/null || true)"
@@ -230,11 +235,12 @@ run_env=(PATH="${path_prefix}/usr/local/bin:/usr/bin:/bin" HOME="$home_run" LANG
 bwrap_args=("${base[@]}" --bind "$work" "$work" --ro-bind "$bin_dir" "$bin_dir" "${extra_ro[@]}" --bind "$login_real" "$home_run/$login_rel" --chdir "$input")
 
 set +e
-timeout -k 30 "$limit" bwrap "${bwrap_args[@]}" -- env -i "${run_env[@]}" "$real_bin" "${args[@]}" < /dev/null > "$answer" 2>&1 &
+timeout -k 30 "$limit" bwrap "${bwrap_args[@]}" -- env -i "${run_env[@]}" "$real_bin" "${args[@]}" < /dev/null > "$answer" 2> "$work/stderr.txt" &
 child=$!
 wait "$child"
 rc=$?
 child=""
+rm -f -- "$work/stderr.txt"
 set -e
 
 if [[ $rc -eq 124 ]]; then
