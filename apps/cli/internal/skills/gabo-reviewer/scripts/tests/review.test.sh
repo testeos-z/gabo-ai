@@ -46,10 +46,12 @@ scenario() {
   mkdir -p "$fx"
   # I0048V17: SCENARIO_PLAN is the plan of gabo reviewer plan --json for this fixture.
   [[ -z "${SCENARIO_PLAN:-}" ]] || printf '%s\n' "$SCENARIO_PLAN" >"$fx/plan.json"
+  # I0048V14: SCENARIO_INTENT_PLAN is the plan of gabo reviewer plan --intent for this fixture.
+  [[ -z "${SCENARIO_INTENT_PLAN:-}" ]] || printf '%s\n' "$SCENARIO_INTENT_PLAN" >"$fx/intent_plan.json"
   echo "owner" >"$fx/user_login"
-  jq -n --arg sha "${SCENARIO_HEAD:-$HEAD_SHA}" --arg m "${SCENARIO_MERGEABLE:-MERGEABLE}" --arg b "${SCENARIO_BASE:-dev}" \
+  jq -n --arg sha "${SCENARIO_HEAD:-$HEAD_SHA}" --arg h "${SCENARIO_HEAD_BRANCH:-feature}" --arg m "${SCENARIO_MERGEABLE:-MERGEABLE}" --arg b "${SCENARIO_BASE:-dev}" \
     --arg body "${SCENARIO_PR_BODY-}" \
-    '{number:7, state:"OPEN", headRefOid:$sha, baseRefName:$b, isDraft:false, isCrossRepository:false, mergeable:$m, body:$body, author:{login:"owner"}}' >"$fx/pr_7.json"
+    '{number:7, state:"OPEN", headRefOid:$sha, baseRefName:$b, headRefName:$h, isDraft:false, isCrossRepository:false, mergeable:$m, body:$body, author:{login:"owner"}}' >"$fx/pr_7.json"
   pr_files_json "$ORIGIN" >"$fx/files_7"
   if [[ -n "${SCENARIO_ISSUE:-}" ]]; then
     printf '%s\n' "$SCENARIO_ISSUE" >"$fx/issue_789.json"
@@ -1245,5 +1247,68 @@ origin pqlsfail O_NO_CLI=1 O_PR=productqa
 ( PATH="$work/gitwrap:$PATH"; qa_scenario pqlsfail FAIL_LS_TREE=1 CLAUDE_MODE=qa_pass >/dev/null )
 check "I0048V17: a failed git ls-tree reads Product QA not run" grep -qxF '### Product QA (not run)' "$work/pqlsfail/posted_7.md"
 check "I0048V17: a failed git ls-tree names its reason, never not configured" grep -qF 'not run: could not read the merge tree to look for gabo CLI source (apps/cli/cmd/gabo)' "$work/pqlsfail/posted_7.md"
+
+echo "# I0048V14: an intent pull request runs its scripted close rows on the merge result (intent 0048 S11)"
+# intent_plan <slug> <check...>: the fixture of gabo reviewer plan --intent, one close row per check.
+intent_plan() {
+  local slug="$1"
+  shift
+  printf '%s\n' "$@" | jq -R . | jq -sc --arg i "$slug" '{version: 1, intent: $i, base: "dev", head: "head", base_commit: "b", head_commit: "h", rows: [to_entries[] | {id: ("V" + ((.key + 1) | tostring)), when: "close", kind: "script", check: .value, new: false, status: "runs"}], failing: 0}'
+}
+# intent_scenario <name>: a review of PR 7 whose head branch is the intent 0048-close-fixture.
+intent_scenario() {
+  local name="$1"
+  shift
+  SCENARIO_HEAD_BRANCH=0048-close-fixture scenario "$name" "$@"
+}
+origin v14fail O_INTENT=0048-close-fixture O_CLOSE_EXIT=1
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14fail >/dev/null
+check "I0048V14: a close script that exits 1 on the integration branch fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14fail/calls.log"
+check "I0048V14: a failed close script is no merge" no_merge v14fail
+check "I0048V14: the comment names the close script" grep -qF "check-close" "$work/v14fail/posted_7.md"
+
+origin v14pass O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14pass >/dev/null
+check "I0048V14: a close script that exits 0 leaves reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14pass/calls.log"
+check "I0048V14: the comment names the passed close script" grep -qF "check-close" "$work/v14pass/posted_7.md"
+
+origin v14missing O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-gone)" intent_scenario v14missing >/dev/null
+check "I0048V14: a close script missing on the integration branch fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14missing/calls.log"
+check "I0048V14: the comment names the missing close script" grep -qF "check-gone" "$work/v14missing/posted_7.md"
+
+origin v14name O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture 'check clöse')" intent_scenario v14name >/dev/null
+check "I0048V14: a close script name with a space or non-ASCII fails closed" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14name/calls.log"
+
+origin v14edit O_INTENT=0048-close-fixture O_CLOSE_EXIT=1 O_PR=intentedit
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14edit >/dev/null
+check "I0048V14: a head that edits the close script to exit 0 still fails (the base copy judges)" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14edit/calls.log"
+check "I0048V14: a head that edits the close script is no merge" no_merge v14edit
+
+origin v14task
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" scenario v14task >/dev/null
+check "I0048V14: a task pull request runs no close script and asks gabo for no intent plan" bash -c "! grep -q 'reviewer plan --intent' '$work/v14task/calls.log'"
+check "I0048V14: a task pull request names no close script" bash -c "! grep -qF check-close '$work/v14task/posted_7.md'"
+
+origin v14oldintent
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14oldintent >/dev/null
+check "I0048V14: an intent with no proof.md on the base (an old intent) runs no close row" bash -c "! grep -q 'reviewer plan --intent' '$work/v14oldintent/calls.log'"
+check "I0048V14: an old intent keeps reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14oldintent/calls.log"
+
+origin v14proof O_INTENT=0048-close-fixture
+intent_scenario v14proof >/dev/null
+check "I0048V14: a proof.md that cannot be read fails reviewer/tests" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14proof/calls.log"
+check "I0048V14: the reason names the error that gabo printed" grep -qF "read proof.md of intent" "$work/v14proof/posted_7.md"
+
+echo "# I0048V17: the product QA not run reason names the error gabo printed"
+origin pqerr O_PR=productqa O_PRODUCT_QA="$pq_text"
+PLAN_ERROR='Error: review.product_qa: path pattern "src/[" cannot be read' qa_scenario pqerr CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: the not run reason names the key and the error of the plan" grep -qF 'review.product_qa: path pattern "src/[" cannot be read' "$work/pqerr/posted_7.md"
+
+origin v14tree O_INTENT=0048-close-fixture
+( PATH="$work/gitwrap:$PATH"; SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14tree FAIL_LS_TREE=1 >/dev/null )
+check "I0048V14: a base tree that cannot be read fails reviewer/tests, never a silent skip" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/v14tree/calls.log"
+check "I0048V14: the reason names the failed read of the base tree" grep -qF "could not read the base tree" "$work/v14tree/posted_7.md"
 
 finish

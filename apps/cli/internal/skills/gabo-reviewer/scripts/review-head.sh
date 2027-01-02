@@ -58,12 +58,13 @@ if [[ "$ENGINE" == pi && -n "$PI_CREDENTIAL_ENV" ]]; then
   unset "$PI_CREDENTIAL_ENV"
 fi
 
-pr_fields=number,headRefOid,baseRefName,isDraft,isCrossRepository,mergeable,body,author
+pr_fields=number,headRefOid,headRefName,baseRefName,isDraft,isCrossRepository,mergeable,body,author
 info="$("$GH" pr view "$pr" --repo "$REPO" --json "$pr_fields" 2>/dev/null)" || {
   log_event "RETRY" "#$pr could not read the PR"
   exit 1
 }
 sha="$(jq -r .headRefOid <<<"$info")"
+head_branch="$(jq -r '.headRefName // ""' <<<"$info")"
 skip() {
   log_event "SKIP" "#$pr $1"
   exit 0
@@ -310,6 +311,7 @@ plan_file="$logs/plan.json"
 plan_checks=()
 plan_reason=""
 plan_json_ok=false
+plan_detail=""
 plan_profiles="none"
 plan_rubrics="gabo-review-rubric"
 plan_rubric_lines="gabo-review-rubric"
@@ -397,11 +399,13 @@ load_plan() {
     plan_reason="timed out after ${PLAN_TIMEOUT}s"
   elif ((code != 0)); then
     plan_reason="exit $code"
+    plan_detail="$(grep -m1 -v '^[[:space:]]*$' "$plan_file" 2>/dev/null | cut -c1-300)"
   elif ! jq -e '.version == 1 and (.full | type == "boolean") and (.checks | type == "array") and ([.checks[] | ((if has("script") then .script else .command end) | type == "string" and test("[^ \t\r\n]")) and ((.timeout // 1) | type == "number" and . == floor and . >= 1)] | all)' "$plan_file" >/dev/null 2>&1; then
     plan_reason="unreadable or unknown plan JSON"
   fi
   if [[ -n "$plan_reason" ]]; then
     plan_reason="plan unavailable ($plan_reason)"
+    [[ -z "$plan_detail" ]] || plan_reason+=": $plan_detail"
     plan_fail_closed="full list: $plan_reason"
     plan_full_list
     return
@@ -424,6 +428,51 @@ load_plan() {
 }
 load_plan
 printf '%s\n' "$plan_reason" >"$logs/plan.log"
+
+# --- intent close rows (intent 0048 S11, T12) -------------------------------------
+# An intent pull request (its head branch is an intent folder with a proof.md on the integration
+# branch) runs every scripted close row of the base proof.md as a check of this head: the base copy
+# of the script, on the merge result, with the bound, environment and home of review.checks. The rows
+# come from gabo reviewer plan --intent at $base_sha, so the base copy judges, never the head. A task
+# pull request, and an intent with no proof.md at the base (an old intent), run none. A plan that
+# cannot be read fails the review with the error gabo printed; a close row that names no script fails
+# it too; a script missing on the integration branch fails as a check does.
+close_reason=""
+close_json="$logs/close-plan.json"
+close_log="$logs/close-plan.log"
+is_intent_head=false
+if [[ "$head_branch" =~ ^[0-9]{4}-[a-z0-9][a-z0-9-]*$ ]]; then
+  flock 8
+  proof_entry="$(git -C "$mirror" ls-tree "$base_sha" -- "docs/product/intents/$head_branch/proof.md" 2>>"$logs/fetch.log")" && proof_read=true || proof_read=false
+  flock -u 8
+  # A failed read of the base tree is never read as an old intent: it fails the review.
+  if [[ "$proof_read" != true ]]; then
+    close_reason="could not read the base tree to look for the proof.md of intent $head_branch"
+  elif [[ -n "$proof_entry" ]]; then
+    is_intent_head=true
+  fi
+fi
+if [[ "$is_intent_head" == true ]]; then
+  code=0
+  flock 8
+  (cd "$mirror" && run_bounded "$PLAN_TIMEOUT" "$close_log" sh -c 'out="$1"; shift; exec "$@" >"$out"' sh "$close_json" "$GABO_BIN" reviewer plan --intent "$head_branch" --base "$base_sha" --head "$sha" --json) || code=$?
+  flock -u 8
+  if ((code == 124)); then
+    close_reason="the reviewer plan of the intent timed out after ${PLAN_TIMEOUT}s"
+  elif ! jq -e '.version == 1 and (.rows | type == "array")' "$close_json" >/dev/null 2>&1; then
+    close_detail="$(grep -m1 -v '^[[:space:]]*$' "$close_log" 2>/dev/null | cut -c1-300)"
+    close_reason="the reviewer plan of the intent cannot be read (exit $code: $close_detail)"
+  else
+    while IFS=$'\t' read -r row_id row_kind row_check; do
+      if [[ "$row_kind" != script || -z "$row_check" ]]; then
+        [[ -z "$close_reason" ]] || close_reason+="; "
+        close_reason+="close row $row_id names no script"
+      else
+        plan_checks+=("script"$'\t'"$CHECK_TIMEOUT"$'\t'"$row_check")
+      fi
+    done < <(jq -r '.rows[] | select(.when == "close") | [.id, .kind, (.check // "")] | map(tostring | gsub("[\t\r\n]"; " ")) | join("\t")' "$close_json")
+  fi
+fi
 
 # record_check <kind> <entry> <exit> <seconds> <output> [script]: keeps the record of one check
 # that ran on the merge result (intent 0049 S14, D6). gabo reviewer record writes it in the state
@@ -476,6 +525,11 @@ if ((${#missing_env[@]})); then
   } >"$logs/check-env.log"
   results+=("review.check_env|failed|0|unset or empty: ${missing_env[*]}")
   failed+=(check-env)
+fi
+if [[ -n "$close_reason" ]]; then
+  printf '%s\n' "$close_reason" >"$logs/close-rows.log"
+  results+=("intent close rows|failed|0|$close_reason")
+  failed+=(close-rows)
 fi
 i=0
 # A missing variable runs no check at all: no silent skip, no false green.

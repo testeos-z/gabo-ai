@@ -272,7 +272,17 @@ case "${1:-}" in
     echo "ok: $args" ;;
   reviewer)
     case "${2:-}" in
-      plan) [[ -f "$FIXTURE/plan.json" ]] || { echo "unexpected gabo call: $args" >&2; exit 3; }; cat "$FIXTURE/plan.json" ;;
+      plan)
+        # I0048V14: --intent answers from the fixture intent plan; without one it fails as an older gabo or a missing proof.md does.
+        if [[ " $* " == *" --intent "* ]]; then
+          [[ -f "$FIXTURE/intent_plan.json" ]] || { echo "Error: read proof.md of intent 0048-close-fixture at dev: file does not exist" >&2; exit 1; }
+          cat "$FIXTURE/intent_plan.json"
+          exit 0
+        fi
+        # I0048V17: PLAN_ERROR is a plan that fails with a message of gabo (a product_qa key it cannot read, for example).
+        [[ -z "${PLAN_ERROR:-}" ]] || { echo "$PLAN_ERROR" >&2; exit 1; }
+        [[ -f "$FIXTURE/plan.json" ]] || { echo "unexpected gabo call: $args" >&2; exit 3; }
+        cat "$FIXTURE/plan.json" ;;
       # FAIL_RECORD: a gabo that refuses the record of a check (an older gabo, or a failed write).
       record) [[ -z "${FAIL_RECORD:-}" ]] || { echo "record refused: $args" >&2; exit 1; } ;;
       *) echo "unexpected gabo call: $args" >&2; exit 3 ;;
@@ -409,6 +419,23 @@ make_origin() {
     mkdir -p "$src/tests" && echo "echo run" >"$src/tests/run.sh"
   fi
   write_yaml "$src/gabo.yaml"
+  # I0048V14: O_INTENT=<slug> puts an intent folder with a proof.md of one close row (check-close) on the base,
+  # and the close script .gabo/review/checks/check-close, which exits O_CLOSE_EXIT (default 0).
+  if [[ -n "${O_INTENT:-}" ]]; then
+    mkdir -p "$src/docs/product/intents/$O_INTENT" "$src/.gabo/review/checks"
+    cat >"$src/docs/product/intents/$O_INTENT/proof.md" <<'PROOF'
+| id | requirement | kind | tool | services | steps | should see | who | when | check |
+|---|---|---|---|---|---|---|---|---|---|
+| V1 | S1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |
+PROOF
+    cat >"$src/.gabo/review/checks/check-close" <<'CLOSE'
+#!/usr/bin/env bash
+echo "close-check base args=$*"
+exit EXIT_CODE
+CLOSE
+    sed -i "s/EXIT_CODE/${O_CLOSE_EXIT:-0}/" "$src/.gabo/review/checks/check-close"
+    chmod 755 "$src/.gabo/review/checks/check-close"
+  fi
   if [[ -n "${O_CHECK_SCRIPT:-}" ]]; then
     mkdir -p "$src/.gabo/review/checks"
     printf '#!/usr/bin/env bash
@@ -476,6 +503,15 @@ echo "script-check pr args=$*"
     session)
       printf 'package main\n\nfunc main() {}\n' >"$src/apps/cli/main.go"
       O_REVIEWER=session O_ASSISTANT='[claude, pi, codex, opencode]' write_yaml "$src/gabo.yaml"
+      ;;
+    intentedit)
+      # I0048V14: the head makes the base close script exit 0 and adds a row (V28: the base copy judges).
+      cat >"$src/.gabo/review/checks/check-close" <<'CLOSE'
+#!/usr/bin/env bash
+echo "close-check head args=$*"
+exit 0
+CLOSE
+      echo "| V2 | S2 | code | - | - | Run it again. | It exits 0. | script | close | script: check-close |" >>"$src/docs/product/intents/$O_INTENT/proof.md"
       ;;
     testedit)
       # Modifies main_test.go (drops the second assertion), fixture.test.js and tests/run.sh,
