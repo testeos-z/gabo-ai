@@ -1,0 +1,9 @@
+#!/bin/sh
+# Example Shop command line. Everything here is invented.
+cd "$(dirname "$0")" || exit 2
+case "${1:-}" in
+  hours) echo "Monday to Saturday, 9 to 5" ;;
+  total) . lib/money.sh; money $(( ${2:-0} * 225 )) ;;
+  receipt) . lib/money.sh; echo "${2:-0} rolls: $(money $(( ${2:-0} * 225 )))" ;;
+  *) echo "usage: shop <command>" >&2; exit 2 ;;
+esac

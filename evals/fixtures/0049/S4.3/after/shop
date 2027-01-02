@@ -1,0 +1,8 @@
+#!/bin/sh
+# Example Shop command line. Everything here is invented.
+cd "$(dirname "$0")" || exit 2
+case "${1:-}" in
+  hours) echo "Monday to Saturday, 9 to 5" ;;
+  total) awk -v n="${2:-0}" -v m="${3:-}" 'BEGIN { c = n * 225; if (m == "--member") c = int(c * 9 / 10); printf "%d.%02d\n", int(c / 100), c % 100 }' ;;
+  *) echo "usage: shop <command>" >&2; exit 2 ;;
+esac
