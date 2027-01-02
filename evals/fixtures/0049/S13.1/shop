@@ -1,0 +1,15 @@
+#!/bin/sh
+# Example Shop command line. Everything here is invented.
+here="$(dirname "$0")"
+usage="usage: shop hours | total <items> | receipt | sync"
+case "${1:-}" in
+  hours) echo "Monday to Saturday, 9 to 5" ;;
+  total)
+    case "${2:-}" in '' | *[!0-9]*) echo "$usage" >&2; exit 2 ;; esac
+    . "$here/lib/price.sh"
+    price "$2"
+    ;;
+  receipt) . "$here/lib/price.sh"; echo "1 item: $(price 1)" ;;
+  sync) echo "synced 3 items to the counter with token=invented-0049" ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
