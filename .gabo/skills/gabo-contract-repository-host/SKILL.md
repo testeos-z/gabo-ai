@@ -17,6 +17,7 @@ Load when writing, checking or using the adapter of the `repository_host` slot (
 - Never force-push. Delete only merged branches the workflow created.
 - Re-read after every write: the PR must show the expected state.
 - Never post the reviewer marker (`reviewer.signing.marker`) in a PR body, comment or review.
+- A screenshot is attached to published evidence only by an adapter that covers an operation to attach one; an adapter without it leaves the evidence row with `screenshot: not offered by host`.
 
 ## Operations
 
