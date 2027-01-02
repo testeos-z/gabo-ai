@@ -99,6 +99,7 @@ func TestI0048V11IntentRowStatus(t *testing.T) {
 	}{
 		{"uncovered pr row", "| V9 | S1.1 | code | — | — | x | ok | script | pr | nothing-here |", nil, StatusNotConfigured, 1},
 		{"close row marked new", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: go-row-tests I0048V6 (new) |", nil, StatusNew, 0},
+		{"close row marked new, script present", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: orphan-check (new) |", []string{"orphan-check"}, StatusNotConfigured, 0},
 		{"close row unmarked, script missing", "| V9 | S1.2 | code | — | — | x | ok | script | close | script: go-row-tests I0048V6 |", nil, StatusMissingScript, 1},
 		{"pr row with missing script", "| V9 | S1.1 | code | — | — | x | ok | script | pr | script: markdown-links README.md |", nil, StatusMissingScript, 1},
 		{"pr row marked new still fails", "| V9 | S1.1 | code | — | — | x | ok | script | pr | script: markdown-links README.md (new) |", nil, StatusMissingScript, 1},

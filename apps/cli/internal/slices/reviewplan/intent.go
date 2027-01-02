@@ -158,7 +158,7 @@ func intentRowOf(row map[string]string, checks []string, profiles []config.Profi
 	switch {
 	case runs != "" && (!script || exists):
 		out.Status, out.Runs, out.Timeout = StatusRuns, runs, limit
-	case named && isNew && out.When == "close":
+	case named && isNew && !exists && out.When == "close":
 		out.Status, out.Runs = StatusNew, runs
 	case script && !exists:
 		out.Status, out.Runs = StatusMissingScript, runs

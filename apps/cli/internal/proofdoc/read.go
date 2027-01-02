@@ -10,14 +10,15 @@ import (
 // ReadProof reads the proof table of a proof.md without doubt (intent 0048 S12).
 // It returns the rows of the one proof table, with who and when read without
 // their backticks as merge-head.sh reads them, and one problem per line that
-// makes the document unreadable: a table line outside a table, a table that is
-// not the proof table but has a when column or says close, a second proof table,
-// a proof table with no rows, a line of the proof table that is not a row of it
-// (the cells of the header), and an HTML comment that is not closed or that holds
-// a pipe line. Fenced code blocks are not read, and a line that is prose (no
-// leading pipe and fewer than three pipes) is not a table line. A document with a
-// problem is never judged: the reviewer refuses it and gabo check names the same
-// problems (Check).
+// makes the document unreadable: a line outside a table that looks like a proof
+// row (rowLike), a table that is not the proof table but has a when column, says
+// close or is as wide as the proof table, a second proof table, a proof table with
+// no rows or with a repeated column, a line of the proof table that is not a row of
+// it (the cells of the header), and an HTML comment that is not closed or that
+// holds a pipe line. Code blocks are read as any other text: a reader of Markdown
+// fences would hide a row when it gets a fence wrong, so a proof row in a code
+// block is refused, and other code is not. A document with a problem is never
+// judged: the reviewer refuses it and gabo check names the same problems (Check).
 func ReadProof(b []byte) ([]map[string]string, []string) {
 	rows, problems, _ := readProof(b)
 	return rows, problems
@@ -25,7 +26,7 @@ func ReadProof(b []byte) ([]map[string]string, []string) {
 
 // readProof is ReadProof and also reports whether the document has the proof table.
 func readProof(b []byte) ([]map[string]string, []string, bool) {
-	text, problems := stripComments(stripFences(string(b)))
+	text, problems := stripComments(string(b))
 	lines := strings.Split(strings.ReplaceAll(text, "\r", ""), "\n")
 	var (
 		rows      []map[string]string
@@ -44,7 +45,7 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 	}
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
-		if !tableLine(line) {
+		if !tableLine(line) && !(inProof && strings.Contains(line, "|")) {
 			closeTable()
 			continue
 		}
@@ -88,6 +89,9 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 					problems = append(problems, fmt.Sprintf("line %d: a second proof table", i+1))
 				}
 				found, inProof, header, proofRows = true, true, lower, 0
+				if h := repeated(lower); h != "" {
+					problems = append(problems, fmt.Sprintf("line %d: the proof table has the column %s twice", i+1, h))
+				}
 			} else {
 				if slices.ContainsFunc(c, whenHeader) {
 					problems = append(problems, fmt.Sprintf("line %d: a table with a when column is not the proof table", i+1))
@@ -95,39 +99,22 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 				if saysClose(line) {
 					problems = append(problems, fmt.Sprintf("line %d: a table that is not the proof table says close", i+1))
 				}
+				if len(c) >= len(Columns)-1 {
+					problems = append(problems, fmt.Sprintf("line %d: a table as wide as the proof table does not have its ten columns", i+1))
+				}
 			}
 			i++ // the separator line
 			continue
 		}
-		problems = append(problems, fmt.Sprintf("line %d: a pipe line belongs to no table", i+1))
+		if rowLike(line, c) {
+			problems = append(problems, fmt.Sprintf("line %d: a row that belongs to no table", i+1))
+		}
 	}
 	closeTable()
 	if !found {
 		problems = append(problems, "proof.md has no table with the ten columns ("+columnsLine+")")
 	}
 	return rows, problems, found
-}
-
-// stripFences blanks the fenced code blocks of s (three backquotes or tildes), so
-// that a table in a code block is read as code, never as a table. A fence that is
-// not closed blanks the rest of the document.
-func stripFences(s string) string {
-	var out []string
-	inFence := false
-	for _, l := range strings.Split(s, "\n") {
-		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			inFence = !inFence
-			out = append(out, "")
-			continue
-		}
-		if inFence {
-			out = append(out, "")
-			continue
-		}
-		out = append(out, l)
-	}
-	return strings.Join(out, "\n")
 }
 
 // stripComments removes the HTML comments of text, as merge-head.sh does, and
@@ -167,6 +154,26 @@ var (
 // it holds three pipes or more. A line with fewer pipes and no leading pipe is prose.
 func tableLine(line string) bool {
 	return strings.HasPrefix(strings.TrimLeft(line, " \t>"), "|") || strings.Count(line, "|") >= 3
+}
+
+// rowIDRE is the id of a proof row, with a letter after it at most.
+var rowIDRE = regexp.MustCompile("^[*_`\\[]*[A-Za-z] ?[0-9]+[a-z]?\\b")
+
+// rowLike reports whether a line outside every table can be a proof row that
+// lost its table: it starts with a row id, says close, or has more than half of
+// the ten cells. When in doubt it is one.
+func rowLike(line string, cells []string) bool {
+	return len(cells) > len(Columns)/2 || saysClose(line) || (len(cells) > 0 && rowIDRE.MatchString(cells[0]))
+}
+
+// repeated returns the first column name that header holds twice, or "".
+func repeated(header []string) string {
+	for i, h := range header {
+		if h != "" && slices.Contains(header[:i], h) {
+			return h
+		}
+	}
+	return ""
 }
 
 // rowCells splits one line into its cells as merge-head.sh does: a leading

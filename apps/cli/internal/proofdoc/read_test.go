@@ -28,7 +28,7 @@ func TestI0048V14ReadProofProblems(t *testing.T) {
 		{"table with a when column that is not the proof table", "| id | when |\n|---|---|\n| V1 | close |\n", "when column", 0},
 		{"other table says close", "| a | b |\n|---|---|\n| close | x |\n" + "\n" + proofHdr + proofRow("V1", "script", "pr", "script: x"), "says close", 1},
 		{"proof table with no rows", proofHdr, "has no rows", 0},
-		{"pipe line outside any table", proofHdr + proofRow("V1", "script", "pr", "script: x") + "\nV2 | S2 | code | - | - | c | pass | agent | close | -\n", "pipe line", 1},
+		{"pipe line outside any table", proofHdr + proofRow("V1", "script", "pr", "script: x") + "\nV2 | S2 | code | - | - | c | pass | agent | close | -\n", "belongs to no table", 1},
 		{"no proof table", "# Proof\n\nno table here\n", "no table with the ten columns", 0},
 	}
 	for _, tc := range cases {
@@ -120,7 +120,7 @@ func TestI0048V14FalseRefusalsAreAccepted(t *testing.T) {
 		"pipe in prose":                   "Use a | b in the text.\n\n" + proofHdr + row,
 		"pipe in inline code":             "Write `a | b` here.\n\n" + proofHdr + row,
 		"pipe in a fenced block":          "```\n| a | b |\n| c | d |\n```\n\n" + proofHdr + row,
-		"example table in a fenced block": "```markdown\n| id | x |\n|---|---|\n| V9 | close |\n```\n\n" + proofHdr + row,
+		"example table in a fenced block": "```markdown\n| name | x |\n|---|---|\n| V9 | open |\n```\n\n" + proofHdr + row,
 		"disclosed in another table":      "| a | b |\n|---|---|\n| disclosed | x |\n\n" + proofHdr + row,
 		"header with capitals":            "| ID | Requirement | Kind | Tool | Services | Steps | Should See | Who | When | Check |\n|---|---|---|---|---|---|---|---|---|---|\n" + row,
 		"one more column":                 "| id | requirement | kind | tool | services | steps | should see | who | when | check | note |\n|---|---|---|---|---|---|---|---|---|---|---|\n| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: x | n |\n",
@@ -136,14 +136,47 @@ func TestI0048V14FalseRefusalsAreAccepted(t *testing.T) {
 	}
 }
 
+// I0048V14: a proof row is never hidden by a code fence, whatever its marks: the document
+// reads the row or is refused. Each case holds a close row V2 that a reader of fences can lose.
+func TestI0048V14NoFenceHidesARow(t *testing.T) {
+	t.Parallel()
+	pr := proofRow("V1", "script", "pr", "script: x")
+	cl := proofRow("V2", "script", "close", "script: y")
+	wide := strings.Replace(proofHdr, "| check |\n|", "| check | When |\n|---|", 1)
+	cases := map[string]string{
+		"inline code that starts with three marks": proofHdr + pr + "```code``` word\n" + cl,
+		"an unclosed fence before the row":         proofHdr + pr + "\n```\n" + cl,
+		"a longer fence with a short one inside":   "````\n```\n" + proofHdr + pr + "````\n\n" + proofHdr + cl,
+		"tildes with backquotes inside":            "~~~\n```\n~~~\n\n" + proofHdr + pr + "\n```\n" + cl,
+		"a fence mark after four spaces":           proofHdr + pr + "\n    ```\n" + cl,
+		"a fence mark after a tab":                 proofHdr + pr + "\n\t```\n" + cl,
+		"a fence in a list item":                   proofHdr + pr + "\n- a\n\n  ```\n" + cl,
+		"a typo in a fenced row":                   proofHdr + pr + "\n```\n" + strings.Replace(cl, "close", "clsoe", 1) + "```\n",
+		"a short row with an id":                   proofHdr + pr + "\n| P2 | S2 | oops |\n",
+		"a row cut short under the table":          proofHdr + pr + "V2 | close\n",
+		"a column that comes twice":                wide + "| V2 | S1.1 | code | - | - | r | 0 | script | close | script: y | pr |\n",
+		"a second table as wide as the proof":      proofHdr + pr + "\n" + strings.Replace(proofHdr, "when", "whne", 1) + strings.Replace(cl, "close", "clsoe", 1),
+	}
+	for name, doc := range cases {
+		rows, problems := ReadProof([]byte(doc))
+		listed := false
+		for _, r := range rows {
+			listed = listed || (r["id"] == "V2" && r["when"] == "close")
+		}
+		if len(problems) == 0 && !listed {
+			t.Errorf("%s: no problem and no close row V2: rows = %v", name, rows)
+		}
+	}
+}
+
 // I0048V14: a row outside the table, and a row with one cell too many, stay refused.
 func TestI0048V14RowsOutsideTheTableStayRefused(t *testing.T) {
 	t.Parallel()
 	row := proofRow("V1", "script", "pr", "script: x")
 	cases := map[string]string{
-		"a row with a leading pipe after a blank line": row + "\n\n| stray | row |\n",
-		"three pipes and no leading pipe outside":      row + "\n\nV2 | S1.1 | close | x\n",
-		"a row with one cell too many":                 proofHdr + "| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: x | extra |\n",
+		"a row with an id after a blank line":     proofHdr + row + "\n\n| V2 | row |\n",
+		"three pipes and no leading pipe outside": proofHdr + row + "\n\nV2 | S1.1 | close | x\n",
+		"a row with one cell too many":            proofHdr + "| V1 | S1.1 | code | - | - | r | 0 | script | pr | script: x | extra |\n",
 	}
 	for name, doc := range cases {
 		if _, problems := ReadProof([]byte(doc)); len(problems) == 0 {

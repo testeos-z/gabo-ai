@@ -58,13 +58,12 @@ var proofCases = []struct{ name, proof string }{
 // as gabo check reads them. Any other case that the shell reads as unreadable, and the plan
 // accepts, fails the test. A close row the plan does not list fails it in every case.
 var allowedRefusals = map[string]bool{
-	"pipe in prose":                   true,
-	"pipe in inline code":             true,
-	"pipe in a fenced block":          true,
-	"example table in a fenced block": true,
-	"disclosed in another table":      true,
-	"header with capitals":            true,
-	"one more column":                 true,
+	"pipe in prose":              true,
+	"pipe in inline code":        true,
+	"pipe in a fenced block":     true,
+	"disclosed in another table": true,
+	"header with capitals":       true,
+	"one more column":            true,
 }
 
 // I0048V14: for every case of the shared list that proof_close_state reads as close or

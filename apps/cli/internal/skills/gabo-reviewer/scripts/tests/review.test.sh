@@ -1379,6 +1379,15 @@ origin realfence O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 |
 intent_scenario realfence REAL_GABO_PLAN=1 >/dev/null
 check "I0048V14 M3: a fenced example and a pipe in prose are read as today (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/realfence/calls.log"
 
+origin realnew O_REAL_YAML=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close (new) |'
+intent_scenario realnew REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14: a close script marked new that is on the integration branch runs (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/realnew/calls.log"
+check "I0048V14: that script is a check of the comment (real gabo)" grep -qF "check-close" "$work/realnew/posted_7.md"
+
+origin realhide O_REAL_YAML=1 O_CLOSE_EXIT=1 O_INTENT=0048-close-fixture O_INTENT_ROWS='| V1 | S1.1 | code | - | - | Run npm. | ok | script | pr | npm test |\n```code``` word\n| V2 | S1.1 | code | - | - | Run the close script. | It exits 0. | script | close | script: check-close |'
+intent_scenario realhide REAL_GABO_PLAN=1 >/dev/null
+check "I0048V14: a close row after a line that looks like a fence is never skipped (real gabo)" grep -q "^STATUS $HEAD_SHA reviewer/tests failure" "$work/realhide/calls.log"
+
 origin v14timeout O_INTENT=0048-close-fixture O_CLOSE_SLEEP=1
 SCENARIO_INTENT_PLAN="$(intent_rows '[{"id":"V1","when":"close","kind":"script","check":"check-close","new":false,"status":"runs","runs":"profile docs","timeout":1}]')" intent_scenario v14timeout >/dev/null
 check "I0048V14 B1: a close script runs with the timeout of its own entry" grep -qF "timed out after 1s" "$work/v14timeout/posted_7.md"
