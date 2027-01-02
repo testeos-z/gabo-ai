@@ -691,7 +691,7 @@ func TestReviewerScriptsShellTests(t *testing.T) {
 	for _, p := range tests {
 		t.Run(filepath.Base(p), func(t *testing.T) {
 			t.Parallel()
-			out, err := exec.Command("bash", p).CombinedOutput()
+			out, err := runReviewerSuite(t, p)
 			if err != nil {
 				t.Fatalf("bash %s: %v\n%s", p, err, out)
 			}

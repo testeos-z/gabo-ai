@@ -1,7 +1,6 @@
 package skills
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 )
@@ -15,16 +14,8 @@ const i0048V10Cases = 10
 
 func TestI0048V10ProofMergeHold(t *testing.T) {
 	t.Parallel()
-	if testing.Short() {
-		t.Skip("shell tests skipped in -short mode")
-	}
-	for _, tool := range []string{"bash", "jq"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skipf("%s not found: %v", tool, err)
-		}
-	}
-	const script = "gabo-reviewer/scripts/tests/merge-head.test.sh"
-	out, err := exec.Command("bash", script).CombinedOutput()
+	const script = mergeSuite
+	out, err := runReviewerSuite(t, script)
 	if err != nil {
 		t.Fatalf("%s: %v\n%s", script, err, out)
 	}
