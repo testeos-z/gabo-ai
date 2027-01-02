@@ -125,8 +125,16 @@ runtimes:
 review:
   checks: [git --version]
   auto_merge: false
+  human_only_paths: [gabo.yaml]
 EOF
 new_repo gabo "$T/gabo.git"
+# Pull request 9 builds gabo from your module cache, with no network. Find a
+# missing module now, not in the middle of a review. It changes no go.mod.
+"$T/run" go -C "$T/gabo/apps/cli" list -mod=readonly -deps ./cmd/gabo >/dev/null 2>"$T/modules.log" || {
+  cat "$T/modules.log" >&2
+  echo "setup: the Go modules of gabo are not all in your module cache; run: go -C apps/cli mod download" >&2
+  exit 1
+}
 
 for n in $(cd "$src/prs" && ls ./*.sh | sed 's|^\./||; s|\.sh$||' | sort -n); do
   pr_repo=shop pr_task_commits="" pr_body="An invented change." pr_contract=""

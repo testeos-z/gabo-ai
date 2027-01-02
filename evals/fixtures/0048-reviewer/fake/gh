@@ -31,7 +31,7 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 g() { git --git-dir="$R" "$@"; }
 
 all="$*"
-words=() jq_filter="" method="" input="" base="" match="" repo_flag="" asked=""
+words=() jq_filter="" method="" input="" base="" match="" repo_flag="" asked="" accept=""
 while (($#)); do
   case "$1" in
     -q | --jq) jq_filter=$2; shift 2 ;;
@@ -40,7 +40,11 @@ while (($#)); do
     --base) base=$2; shift 2 ;;
     --match-head-commit) match=$2; shift 2 ;;
     --repo | -R) repo_flag=$2; shift 2 ;;
-    --json | --state | --limit | -H) shift 2 ;;
+    -H)
+      [[ "$2" != Accept:* ]] || accept=$2
+      shift 2
+      ;;
+    --json | --state | --limit) shift 2 ;;
     --paginate | --merge) shift ;;
     -*) unsupported "$all" ;;
     *) words+=("$1"); shift ;;
@@ -132,7 +136,12 @@ case "${words[0]:-} ${words[1]:-}" in
       user) jq -n --arg l "$login" '{login: $l}' | out ;;
       repos/example/shop/issues/*/comments)
         n=${path#repos/example/shop/issues/}
-        f=$S/comments/${n%/comments}.json
+        n=${n%/comments}
+        # A number of another repository does not exist here.
+        for f in "$S/prs/$n.json" "$S/issues/$n.json"; do
+          [[ ! -f "$f" || "$(jq -r .repo "$f")" == "$repo" ]] || not_found
+        done
+        f=$S/comments/$n.json
         if [[ "$method" == POST || -n "$input" ]]; then
           new=$(cat)
           list "$f" | jq --argjson new "$new" --arg l "$login" --arg t "$(now)" \
@@ -187,6 +196,9 @@ case "${words[0]:-} ${words[1]:-}" in
         kind=$(g cat-file -t "$ref:$p" 2>/dev/null) || not_found
         if [[ "$kind" == tree ]]; then
           g ls-tree --name-only "$ref:$p" | jq -R --arg p "$p" '{name: ., path: ($p + "/" + .)}' | jq -s . | out
+        elif [[ "$accept" == *application/vnd.github.raw* ]]; then
+          # GitHub answers the raw media type with the bytes of the file.
+          g cat-file blob "$ref:$p"
         else
           g cat-file blob "$ref:$p" | base64 | jq -Rs --arg p "$p" '{path: $p, encoding: "base64", content: .}' | out
         fi
