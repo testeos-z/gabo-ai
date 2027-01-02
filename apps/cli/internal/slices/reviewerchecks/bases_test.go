@@ -413,13 +413,30 @@ func TestI0049P22APISmokeStopsWhenThePortAlreadyAnswers(t *testing.T) {
 	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
 	port := busyServer(t, "hello\n")
 	tmp := t.TempDir()
-	args := []string{port, "/", filepath.Join(want, "want.txt"), "sleep", "30"}
+	marker := filepath.Join(t.TempDir(), "started")
+	args := []string{port, "/", filepath.Join(want, "want.txt"), "touch", marker}
 	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "api-smoke", args...)
 	if code == 0 || !strings.Contains(out, "already answers") {
 		t.Fatalf("exit %d, want a failure that says the port answers: %s", code, out)
 	}
 	if !answers(port) {
 		t.Fatalf("the server on port %s was stopped", port)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatalf("the server command ran: %s exists", marker)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P22APISmokeRefusesAPortItCannotProbe: a port that curl rejects is not a busy port.
+func TestI0049P22APISmokeRefusesAPortItCannotProbe(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	tmp := t.TempDir()
+	args := []string{"70000", "/", filepath.Join(want, "want.txt"), "sh", "-c", "exit 0"}
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "api-smoke", args...)
+	if code != 2 || !strings.Contains(out, "cannot probe") || strings.Contains(out, "already answers") {
+		t.Fatalf("exit %d: %s", code, out)
 	}
 	assertEmpty(t, tmp)
 }
@@ -479,6 +496,37 @@ func TestI0049P23TempProjectCommandRefusesAnUnknownComparison(t *testing.T) {
 	want := wantOutput(t, "hello\n")
 	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", "loose", "0", want, "sh", "-c", "echo hello")
 	if code != 2 || !strings.Contains(out, "exact or partial") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandPartialComparesTextNotNumbers: awk compares two numeric-looking
+// fields as numbers, so 1.10 and 1.1 would match unless the comparison is on text.
+func TestI0049P23TempProjectCommandPartialComparesTextNotNumbers(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	env := []string{"TMPDIR=" + tmp}
+	want := wantOutput(t, "1.10\n")
+	out, code := runBaseEnv(t, t.TempDir(), env, "temp-project-command", "partial", "0", want, "sh", "-c", "echo 1.1")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1 for 1.1 against 1.10: %s", code, out)
+	}
+	out, code = runBaseEnv(t, t.TempDir(), env, "temp-project-command", "partial", "0", want, "sh", "-c", "echo 1.10")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0 for 1.10 against 1.10: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandPartialNeedsAnExpectedLine: an empty expected file would pass
+// any output, so partial refuses it before the command runs.
+func TestI0049P23TempProjectCommandPartialNeedsAnExpectedLine(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	want := wantOutput(t, "")
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", "partial", "0", want, "sh", "-c", "echo anything")
+	if code != 2 || !strings.Contains(out, "at least one line") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 	assertEmpty(t, tmp)

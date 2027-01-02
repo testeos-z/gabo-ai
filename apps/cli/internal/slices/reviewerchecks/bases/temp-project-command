@@ -3,7 +3,8 @@
 # folder and compares its exit code and its combined output with the expected ones. The
 # first argument is the comparison. `exact` passes when the output equals the expected
 # file. `partial` passes when every line of the expected file appears in the output, in
-# the same order, with other lines between them. The exit code must be equal in both. The
+# the same order, with other lines between them, compared as text; it needs at least one
+# expected line. The exit code must be equal in both. The
 # path of each temporary folder is replaced by <tmp> on both sides before the comparison,
 # so a folder that differs only in its path passes. It prints the difference and exits 1
 # when the check fails. The folder and the output are removed when the check ends, also on
@@ -22,6 +23,10 @@ exact | partial) ;;
 *) echo "temp-project-command: the comparison must be exact or partial, got $mode" >&2; exit 2 ;;
 esac
 [ -r "$want_file" ] || { echo "temp-project-command: cannot read $want_file" >&2; exit 2; }
+if [ "$mode" = partial ] && [ ! -s "$want_file" ]; then
+	echo "temp-project-command: partial needs an expected file with at least one line" >&2
+	exit 2
+fi
 base=${TMPDIR:-/tmp}
 base=${base%/}
 base_re=$(printf '%s' "$base" | sed 's/[][\/.*^$&#]/\\&/g')
@@ -42,7 +47,7 @@ if [ "$mode" = exact ]; then
 	cmp -s "$root/want.norm" "$root/got.norm" && output_ok=yes
 else
 	awk 'BEGIN { while ((getline line < ARGV[1]) > 0) want[++n] = line; ARGV[1] = "" }
-		{ if (i < n && $0 == want[i + 1]) i++ }
+		{ if (i < n && ("" $0) == ("" want[i + 1])) i++ }
 		END { exit (i == n) ? 0 : 1 }' "$root/want.norm" "$root/got.norm" && output_ok=yes
 fi
 if [ "$got_exit" = "$want_exit" ] && [ "$output_ok" = yes ]; then

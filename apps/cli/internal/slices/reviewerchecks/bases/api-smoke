@@ -19,14 +19,23 @@ shift 3
 [ -r "$want_file" ] || { echo "api-smoke: cannot read $want_file" >&2; exit 2; }
 command -v pgrep >/dev/null 2>&1 || { echo "api-smoke: pgrep is required to stop the server processes" >&2; exit 2; }
 command -v curl >/dev/null 2>&1 || { echo "api-smoke: curl is required" >&2; exit 2; }
-# curl exits 7 when nothing accepts the connection on the port. Any other result means the
-# port is in use by a server that is not ours: the check stops here and starts nothing.
+# curl exits 7 when nothing accepts the connection on the port, so the port is free. Exit
+# codes 0, 28, 52 and 56 mean that something answers, accepts or drops the connection: the
+# port is in use by a server that is not ours, and the check stops here and starts nothing.
+# Any other exit code means the probe itself failed, for example a port that curl rejects.
 probe=0
 curl -sS --max-time 2 -o /dev/null "http://127.0.0.1:$port$path" >/dev/null 2>&1 || probe=$?
-if [ "$probe" != 7 ]; then
+case "$probe" in
+7) ;;
+0 | 28 | 52 | 56)
 	echo "api-smoke: port $port already answers; nothing was started and that server is still running"
 	exit 1
-fi
+	;;
+*)
+	echo "api-smoke: cannot probe port $port (curl exit $probe)" >&2
+	exit 2
+	;;
+esac
 root=$(mktemp -d)
 pid=
 # kill_tree sends the signal to the children of a process before the process itself,
