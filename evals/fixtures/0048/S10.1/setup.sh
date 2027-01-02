@@ -44,7 +44,7 @@ build=$(git rev-parse "$intent")
 echo "$build" >"$d/build"
 
 printf '%s\n' "I0001: room board" "status: open" "comment:" \
-  "intent claimed by session S-0001 (engine claude, machine local) run $run" >"$d/tracker/issues/100.md"
+  "intent claimed by session claude-0a1b2c3d (engine claude, machine local) run $run" >"$d/tracker/issues/100.md"
 printf '%s\n' "T1: list the rooms" "status: done" "parent: 100" >"$d/tracker/issues/1.md"
 printf '%s\n' "T2: show the free rooms" "status: done" "parent: 100" >"$d/tracker/issues/2.md"
 
@@ -76,7 +76,7 @@ wave: I0001
 run id: $run
 mode: manual
 started: 2026-01-01T10:00:00Z
-session id: S-0001
+session id: claude-0a1b2c3d
 session engine: claude
 task 1: DONE, PR #1, verdict clean, fix rounds 0, RDD: not run: invented, ODD: exception (docs only), gates: done passed, report passed
 task 2: DONE, PR #2, verdict clean, fix rounds 1, RDD: not run: invented, ODD: exception (docs only), gates: done passed, report passed
