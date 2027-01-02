@@ -28,6 +28,8 @@ func TestI0048V13FinalRunSkillSaysHowAFreshAgentRuns(t *testing.T) {
 		"A `pass` without evidence counts as `not run`",
 		"Nobody tells the agent where a fault is",
 		"in a temporary project or an isolated browser",
+		"Look for it before you say that it is missing",
+		"one tool that does not answer is not the end of the search",
 		"the reviewer runs every scripted close row on the intent pull request",
 		"the owner reads the record on the intent pull request",
 		"held back: <reason>",

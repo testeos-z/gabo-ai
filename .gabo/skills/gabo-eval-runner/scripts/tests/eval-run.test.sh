@@ -1878,7 +1878,7 @@ done
 # A case runs with the model of the role that loads its skill (final run of intent 0048, row V7).
 cp "$(git -C "$here" rev-parse --show-toplevel)/gabo.yaml" "$cr/gabo.yaml"
 printf 'models:\n  claude:\n    coder: haiku\n    pm: sonnet\n' >"$cr/gabo.local.yaml"
-for pair in gabo-pm:pm:sonnet gabo-coder:coder:haiku gabo-final-run:coder:haiku gabo-cycle:assistant:default; do
+for pair in gabo-pm:pm:sonnet gabo-coder:coder:haiku gabo-final-run:coder:haiku gabo-cycle:assistant:default gabo-standards:assistant:default gabo-status-setting:assistant:default gabo-review-rubric:reviewer:sonnet; do
   IFS=: read -r rs rr rm <<<"$pair"
   out="$(t4_run ok "$(t4_case "role-$rs" ".skill=\"$rs\"")")"; code=$?
   has "case: $rs runs as the role $rr with the model $rm" "$code" 0 "engine claude, role $rr, model $rm" "$out"
