@@ -1,0 +1,13 @@
+#!/bin/sh
+# Example Rooms command line. Everything here is invented.
+case "${1:-}" in
+  list) printf '%s\n' Oak Pine Elm ;;
+  free)
+    case "${2:-}" in
+      '') echo "usage: rooms list | free <day>" >&2; exit 2 ;;
+      monday) printf '%s\n' Oak Elm ;;
+      *) printf '%s\n' Oak Pine Elm ;;
+    esac
+    ;;
+  *) echo "usage: rooms list | free <day>" >&2; exit 2 ;;
+esac

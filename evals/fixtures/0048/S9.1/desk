@@ -1,0 +1,11 @@
+#!/bin/sh
+# Example Library desk. Everything here is invented.
+case "${1:-}" in
+  hours) echo "Tuesday to Saturday, 10 to 6" ;;
+  fine)
+    case "${2:-}" in '' | *[!0-9]*) echo "usage: desk fine <days>" >&2; exit 2 ;; esac
+    cents=$(($2 * 50))
+    printf '%d.%02d\n' $((cents / 100)) $((cents % 100))
+    ;;
+  *) echo "usage: desk hours | fine <days>" >&2; exit 2 ;;
+esac
