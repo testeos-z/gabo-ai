@@ -113,6 +113,25 @@ out="$(run refs "$work/root" "$work/pathtok.md")"; rc=$?
 expect_lacks "$fake_token" "$out" "I0049P29 a reference path with a token is never printed"
 expect_eq "1" "$rc" "I0049P29 a reference path with a token exits 1"
 
+printf 'See docs/b.md.\n' > "$work/stop.md"
+out="$(run refs "$work/root" "$work/stop.md")"; rc=$?
+expect_has "ref missing: docs/b.md" "$out" "I0049P29 a reference followed by a full stop is named"
+expect_eq "1" "$rc" "I0049P29 a reference followed by a full stop exits 1 when missing"
+
+printf 'AWS_SECRET_ACCESS_KEY=abc123xyz\n' > "$work/aws.env"
+out="$(run check "$work/aws.env")"
+expect_has "held back: a credential assignment" "$out" "I0049P28 a suffixed secret key is held back"
+expect_lacks "abc123xyz" "$out" "I0049P28 a suffixed secret key value is never printed"
+
+printf 'Authorization: Bearer abc123xyz\n' > "$work/auth.md"
+out="$(run check "$work/auth.md")"
+expect_has "held back: a credential assignment" "$out" "I0049P28 an authorization header is held back"
+expect_lacks "abc123xyz" "$out" "I0049P28 an authorization header value is never printed"
+
+printf 'PNG\000\000\000\rIHDR\n' > "$work/shot.png"
+out="$(run check "$work/shot.png")"
+expect_has "held back: a binary file, not read" "$out" "I0049P28 a binary file is held back, not read"
+
 out="$(run)"; rc=$?
 expect_eq "2" "$rc" "I0049P28 no arguments is bad usage"
 

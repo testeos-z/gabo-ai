@@ -20,7 +20,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 token_check="$here/../../gabo-eval-runner/scripts/eval-set.sh"
 # The two patterns this script adds to that list: a credential assignment (a key, optionally
 # quoted, then = or :, then a value) and an email address.
-assign_re="(token|secret|password|passwd|api[_-]?key)[\"']?[[:space:]]*[=:][[:space:]]*[\"']?[^[:space:]\"',}]+"
+assign_re="[A-Za-z0-9_-]*(token|secret|password|passwd|api[_-]?key|authorization)[A-Za-z0-9_-]*[\"']?[[:space:]]*[=:][[:space:]]*[\"']?[^[:space:]\"',}]+"
 mail_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 
 usage() {
@@ -32,6 +32,7 @@ usage() {
 scan() {
   local f="$1" rc
   [[ -f "$f" && -r "$f" ]] || { echo "cannot read the evidence"; return; }
+  [[ "$(LC_ALL=C tr -cd '\000' < "$f" | wc -c)" -eq 0 ]] || { echo "a binary file, not read"; return; }
   [[ -f "$token_check" ]] || { echo "cannot run the token check"; return; }
   bash "$token_check" secret "$f" >/dev/null 2>&1; rc=$?
   case $rc in
@@ -58,7 +59,7 @@ scan_text() {
   local tmp reason
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/evidence-hold.XXXXXX")" || { echo "cannot run the check"; return; }
   [[ -n "$tmp" ]] || { echo "cannot run the check"; return; }
-  printf '%s\n' "$1" > "$tmp/text"
+  printf '%s\n' "$1" > "$tmp/text" || { rm -rf "$tmp"; echo "cannot run the check"; return; }
   reason="$(scan "$tmp/text")"
   rm -rf "$tmp"
   echo "$reason"
@@ -117,7 +118,7 @@ refs() {
     fi
   done < <(printf '%s\n' "$body" | sed -E 's#https?://[^[:space:])>"]+# #g' \
     | tr -c 'A-Za-z0-9_./-' '\n' \
-    | grep -E -- '^[A-Za-z0-9_./-]+\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)$' | sort -u)
+    | sed -E 's/\.+$//' | grep -E -- '^[A-Za-z0-9_./-]+\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)$' | sort -u)
   return "$missing"
 }
 
