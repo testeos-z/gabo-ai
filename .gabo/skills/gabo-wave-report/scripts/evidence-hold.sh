@@ -8,7 +8,9 @@
 #                        of the file (extensions md, sh, json, go, yaml, yml, toml, txt,
 #                        png, svg, html; other names are not read), "ref not checked" for
 #                        each URL (offline; a URL that holds a value is named, not printed).
-# Exit: 0 checked, 1 refused or a missing reference, 2 bad usage. No value is printed.
+# Exit: 0 checked, 1 refused or a missing reference, 2 bad usage. A matched value is never printed.
+# Open limit: the token list of eval-set.sh does not match a token right after a letter, digit or
+# underscore (`shot_<token>`), so such a token is not held; a change to that list is a follow-up.
 # A check that cannot read its input holds the evidence back; it never lets it through.
 # Run with bash.
 set -uo pipefail
