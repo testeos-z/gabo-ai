@@ -274,7 +274,7 @@ func isPlan(rel string) bool {
 
 // humanOnlyRoute is the route a coder reads for a write to a human-only path
 // (intent 0028 S7, S11).
-const humanOnlyRoute = "a human edits this path, or the owner's main session of Claude Code, Codex or OpenCode does; on Pi gabo cannot tell the main session from a coder"
+const humanOnlyRoute = "a human edits this path, or the owner's main session of Claude Code, Codex, OpenCode or Pi does"
 
 // WriteVerdict is what the file-tool hook mode prints and exits with: Exit
 // is 0 (the write runs), ExitFailed (blocked) or ExitAsk (the engine asks),
@@ -307,8 +307,9 @@ type WriteCall struct {
 // call without one whose engine is not named is the main session: no hook
 // names its engine yet, and the human's own edit of gabo.yaml must pass. A
 // named engine is judged as CoderSession judges it: claude and codex give an
-// id to subagents only, so their id-less calls are the main session, and every
-// other engine (pi, opencode) is a coder's.
+// id to subagents only, so their id-less calls are the main session; opencode
+// and pi are main only when GABO_SESSION=main, and every other engine is a
+// coder's.
 func writeSession(agentID, engine, session string) bool {
 	if agentID != "" {
 		return true

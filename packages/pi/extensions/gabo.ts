@@ -21,7 +21,13 @@
 //   appends its lines to the tool result, any other exit appends one warning.
 //   The write is never undone.
 //
-// Every run carries GABO_ENGINE=pi (S16). The exit mapping of a judged call
+// Every run carries GABO_ENGINE=pi (S16) and GABO_SESSION=main|child, set by
+// sessionOf (issue #1744): the relay never passes an inherited GABO_SESSION on.
+// A Pi session is main only when no child marker is set, it is a tui or rpc
+// session and it runs no other gabo role than gabo-assistant; every other
+// reading is child. Known limit: a Pi session started interactively or in rpc
+// mode by other means, without a marker, counts as main.
+// The exit mapping of a judged call
 // is the one of the Claude Code relay (intent 0028 S10, S12, S15): 0 runs the
 // call; 1 blocks it with gabo's text; 3 is an ask Pi cannot show (probe item
 // (d) is no), so it blocks as 1 and says so; any other exit, a signal or a
@@ -40,6 +46,10 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 
 export type GaboEvent = "session_start" | "tool_call";
+
+// The session the relay declares to gabo (GABO_SESSION): main only for the
+// owner's Pi main session, child for everything else.
+export type GaboSession = "main" | "child";
 
 // The two hook modes this relay calls: the file tool (session facts on stdin)
 // and the shell tool (the tool-call JSON on stdin).
@@ -102,10 +112,11 @@ export function sessionFacts(pi: ExtensionAPI, event: GaboEvent): GaboFacts {
   };
 }
 
-// Runs `gabo check --<mode>` in cwd with stdin, GABO_ENGINE=pi and the rest of
-// the environment (GABO_TASK and GABO_OUTCOME_FILE pass through, S16). Exit 0,
+// Runs `gabo check --<mode>` in cwd with stdin, GABO_ENGINE=pi, GABO_SESSION
+// and the rest of the environment (GABO_TASK and GABO_OUTCOME_FILE pass
+// through, S16). Exit 0,
 // 1 or 3 is a run with its stdout; any other outcome is a failed run.
-export function runGabo(cwd: string, mode: GaboMode | undefined, stdin: string): Promise<GaboRun> {
+export function runGabo(cwd: string, mode: GaboMode | undefined, stdin: string, session: GaboSession): Promise<GaboRun> {
   return new Promise((resolve) => {
     let stdout = "";
     let stderr = "";
@@ -120,7 +131,7 @@ export function runGabo(cwd: string, mode: GaboMode | undefined, stdin: string):
     try {
       child = spawn("gabo", mode === undefined ? ["check"] : ["check", `--${mode}`], {
         cwd,
-        env: { ...process.env, GABO_ENGINE },
+        env: { ...process.env, GABO_ENGINE, GABO_SESSION: session },
         stdio: ["pipe", "pipe", "pipe"],
         timeout: GABO_TIMEOUT_MS,
       });
@@ -147,6 +158,68 @@ export function runGabo(cwd: string, mode: GaboMode | undefined, stdin: string):
     });
     child.stdin?.end(stdin);
   });
+}
+
+// The environment markers of a coder or a child session (gentle-pi sets the
+// first in its subagents; gabo sets the other two for a coder).
+const CHILD_MARKERS = ["GENTLE_PI_AGENTS_CHILD", "GABO_TASK", "GABO_OUTCOME_FILE"] as const;
+
+// The roles a Pi session may name with --append-system-prompt or
+// --system-prompt: only gabo-assistant is the owner's main session.
+const MAIN_ROLE = "assistant";
+const ROLE_FLAGS = new Set(["--append-system-prompt", "--system-prompt"]);
+const ROLE_FILE = /^gabo-([A-Za-z0-9_-]+)\.md$/;
+const ROLE_TEXT = /You are gabo-([A-Za-z0-9_-]+)/g;
+
+// Whether one flag value names a gabo role other than gabo-assistant: by the
+// basename of a file (gabo-<role>.md) or by the text of the prompt
+// (You are gabo-<role>). The basename, never the path: a project folder may
+// itself be called gabo-ai.
+function namesCoderRole(value: string): boolean {
+  const base = value.split(/[\\/]/).pop() ?? "";
+  const file = ROLE_FILE.exec(base);
+  if (file && file[1] !== MAIN_ROLE) return true;
+  for (const m of value.matchAll(ROLE_TEXT)) {
+    if (m[1] !== MAIN_ROLE) return true;
+  }
+  return false;
+}
+
+// Whether argv names a gabo role other than gabo-assistant, in either form of
+// a role flag: the value as the next item, or --flag=value. A repeated flag
+// counts every value.
+function argvNamesCoderRole(argv: readonly string[]): boolean {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const eq = arg.indexOf("=");
+    const flag = eq === -1 ? arg : arg.slice(0, eq);
+    if (!ROLE_FLAGS.has(flag)) continue;
+    const value = eq === -1 ? argv[i + 1] : arg.slice(eq + 1);
+    if (typeof value === "string" && namesCoderRole(value)) return true;
+  }
+  return false;
+}
+
+// The session of this Pi process (issues #1514, #1744), fail-closed: "main"
+// only when every marker of the owner's main session holds, and "child" for
+// any other reading, including an error while reading it. ctx.mode must be
+// "tui" or "rpc" (print, json, a missing or other mode are headless); no env
+// marker of a child may be set; and argv names no gabo role but gabo-assistant.
+export function sessionOf(
+  ctx: { readonly mode?: unknown },
+  env: Record<string, string | undefined> = process.env,
+  argv: readonly string[] = process.argv,
+): GaboSession {
+  try {
+    if (ctx.mode !== "tui" && ctx.mode !== "rpc") return "child";
+    for (const key of CHILD_MARKERS) {
+      if (env[key]) return "child";
+    }
+    if (argvNamesCoderRole(argv)) return "child";
+    return "main";
+  } catch {
+    return "child";
+  }
 }
 
 function spawnProblem(err: unknown): GaboRun {
@@ -245,17 +318,17 @@ export async function onToolCall(
   if (!isGaboProject(ctx.cwd)) return undefined;
   if (event.toolName === SHELL_TOOL) {
     const call = JSON.stringify({ tool_name: event.toolName, tool_input: event.input });
-    return judgeShell(ctx, await runGabo(ctx.cwd, "pre-command", call));
+    return judgeShell(ctx, await runGabo(ctx.cwd, "pre-command", call, sessionOf(ctx)));
   }
   if (event.toolName === READ_TOOL) {
     const path = event.input.path;
     if (typeof path !== "string") return undefined;
     const facts = { ...sessionFacts(pi, "tool_call"), target_paths: [path], operation: "read" as const };
-    return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+    return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts), sessionOf(ctx)));
   }
   if (!WRITE_TOOLS.has(event.toolName)) return undefined;
   const facts = { ...sessionFacts(pi, "tool_call"), target_paths: [event.input.path as string] };
-  return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts)));
+  return judgeFile(ctx, await runGabo(ctx.cwd, "pre-write", JSON.stringify(facts), sessionOf(ctx)));
 }
 
 // tool_result after a write or edit (intent 0038 S1, S3, D3; plan T6): the
@@ -317,13 +390,13 @@ export async function onToolResult(
   if (typeof path !== "string") return undefined;
   if (!existsSync(join(ctx.cwd, ".gabo", "VERSION"))) return undefined;
   if (!isGaboPath(ctx.cwd, path)) return undefined;
-  return judgePostWrite(event, await runGabo(ctx.cwd, undefined, ""));
+  return judgePostWrite(event, await runGabo(ctx.cwd, undefined, "", sessionOf(ctx)));
 }
 
 export default function gabo(pi: ExtensionAPI): void {
   pi.on("session_start", async (_event, ctx) => {
     if (!isGaboProject(ctx.cwd)) return;
-    const run = await runGabo(ctx.cwd, "pre-write", JSON.stringify(sessionFacts(pi, "session_start")));
+    const run = await runGabo(ctx.cwd, "pre-write", JSON.stringify(sessionFacts(pi, "session_start")), sessionOf(ctx));
     const result = run.kind === "ran" ? parseResult(run.out) : undefined;
     if (result) showNotifications(ctx, result);
     else warnGaboUnavailable(ctx, "pre-write", run.kind === "ran" ? "unreadable output" : run.problem);

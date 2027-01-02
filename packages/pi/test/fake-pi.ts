@@ -63,12 +63,13 @@ export function fakePi(tools: FakeToolInfo[]) {
   async function fire(
     event: { type: string } & Record<string, unknown>,
     cwd: string,
+    mode: string | null = "tui",
   ): Promise<{ notified: Notified[]; results: unknown[] }> {
     const notified: Notified[] = [];
     const results: unknown[] = [];
     const ctx = {
       cwd,
-      mode: "tui",
+      mode: mode ?? undefined,
       hasUI: true,
       ui: { notify: (message: string, type?: string) => notified.push({ message, type }) },
     };
@@ -84,7 +85,7 @@ export function fakePi(tools: FakeToolInfo[]) {
 }
 
 // A fake `gabo` executable in its own bin dir. Each run records its argv,
-// stdin, working directory and GABO_ENGINE in the bin dir (never in the
+// stdin, working directory, GABO_ENGINE and GABO_SESSION in the bin dir (never in the
 // project), prints the configured stdout and exits with the configured code,
 // or kills itself with SIGKILL after respondKilled().
 export function fakeGabo(binDir: string) {
@@ -104,6 +105,7 @@ export function fakeGabo(binDir: string) {
       'printf "%s" "${GABO_ENGINE-unset}" > "$d/engine"',
       'printf "%s" "${GABO_TASK-unset}" > "$d/task"',
       'printf "%s" "${GABO_OUTCOME_FILE-unset}" > "$d/outcome"',
+      'printf "%s" "${GABO_SESSION-unset}" > "$d/session"',
       '[ -f "$d/killed" ] && kill -KILL $$',
       'cat "$d/out" 2>/dev/null',
       'exit "$(cat "$d/code" 2>/dev/null || echo 0)"',
@@ -119,7 +121,7 @@ export function fakeGabo(binDir: string) {
     respondKilled() {
       writeFileSync(join(binDir, "killed"), "");
     },
-    file(name: "calls" | "argv" | "stdin" | "cwd" | "engine" | "task" | "outcome"): string | undefined {
+    file(name: "calls" | "argv" | "stdin" | "cwd" | "engine" | "task" | "outcome" | "session"): string | undefined {
       try {
         return readFileSync(join(binDir, name), "utf8");
       } catch {
