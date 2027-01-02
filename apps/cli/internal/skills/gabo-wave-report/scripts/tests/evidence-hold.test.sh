@@ -100,7 +100,8 @@ expect_lacks "$fake_token" "$out" "I0049P29 a URL with a token is never printed"
 
 printf 'See docs/a.json5\n' > "$work/ext.md"
 out="$(run refs "$work/root2" "$work/ext.md")"; rc=$?
-expect_lacks "docs/a.json" "$out" "I0049P29 an unknown extension is not read as a prefix"
+expect_has "ref not checked: docs/a.json5" "$out" "I0049P29 an unknown extension is named as not checked"
+expect_lacks "ref ok: docs/a.json" "$out" "I0049P29 an unknown extension is not read as a prefix"
 expect_eq "0" "$rc" "I0049P29 an unknown extension is not checked and exits 0"
 
 printf 'ok\n' > "$work/name-$fake_token.txt"
@@ -131,6 +132,25 @@ expect_lacks "abc123xyz" "$out" "I0049P28 an authorization header value is never
 printf 'PNG\000\000\000\rIHDR\n' > "$work/shot.png"
 out="$(run check "$work/shot.png")"
 expect_has "held back: a binary file, not read" "$out" "I0049P28 a binary file is held back, not read"
+
+printf '%s\n' '{\"token\": \"abc123value\"}' > "$work/escaped.json"
+out="$(run check "$work/escaped.json")"
+expect_has "held back: a credential assignment" "$out" "I0049P28 an escaped JSON token assignment is held back"
+expect_lacks "abc123value" "$out" "I0049P28 an escaped JSON token value is never printed"
+out="$(run seen '{\"token\": \"abc123value\"}')"; rc=$?
+expect_eq "1" "$rc" "I0049P28 an escaped JSON token in seen is refused"
+expect_lacks "abc123value" "$out" "I0049P28 an escaped JSON token is not echoed by seen"
+
+mkdir -p "$work/root3/docs/evidence"
+printf 'See docs/evidence/run.log\n' > "$work/log.md"
+out="$(run refs "$work/root3" "$work/log.md")"; rc=$?
+expect_has "ref not checked: docs/evidence/run.log" "$out" "I0049P29 a path with an unknown extension is named as not checked"
+expect_eq "0" "$rc" "I0049P29 a path with an unknown extension is not a failure"
+
+printf 'https://example.org/x|docs/a.md|\n' > "$work/pipe.md"
+out="$(run refs "$work/root" "$work/pipe.md")"; rc=$?
+expect_has "ref ok: docs/a.md" "$out" "I0049P29 a URL ends at a pipe"
+expect_eq "0" "$rc" "I0049P29 a table with a URL and a path exits 0"
 
 out="$(run)"; rc=$?
 expect_eq "2" "$rc" "I0049P28 no arguments is bad usage"

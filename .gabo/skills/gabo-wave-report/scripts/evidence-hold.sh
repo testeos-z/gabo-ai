@@ -9,8 +9,9 @@
 #                        png, svg, html; other names are not read), "ref not checked" for
 #                        each URL (offline; a URL that holds a value is named, not printed).
 # Exit: 0 checked, 1 refused or a missing reference, 2 bad usage. A matched value is never printed.
-# Open limit: the token list of eval-set.sh does not match a token right after a letter, digit or
-# underscore (`shot_<token>`), so such a token is not held; a change to that list is a follow-up.
+# Open limits: the token list does not match a token right after a letter, digit or underscore
+# (`shot_<token>`); connection strings (user:pass@host), a bare Bearer value, `--password <value>`
+# and personal data other than an email address are not held. Prose such as `tokens: 1200` is held.
 # A check that cannot read its input holds the evidence back; it never lets it through.
 # Run with bash.
 set -uo pipefail
@@ -20,7 +21,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 token_check="$here/../../gabo-eval-runner/scripts/eval-set.sh"
 # The two patterns this script adds to that list: a credential assignment (a key, optionally
 # quoted, then = or :, then a value) and an email address.
-assign_re="[A-Za-z0-9_-]*(token|secret|password|passwd|api[_-]?key|authorization)[A-Za-z0-9_-]*[\"']?[[:space:]]*[=:][[:space:]]*[\"']?[^[:space:]\"',}]+"
+assign_re="[A-Za-z0-9_-]*(token|secret|password|passwd|api[_-]?key|authorization)[A-Za-z0-9_-]*[\\]?[\"']?[[:space:]]*[=:][[:space:]]*[\\]?[\"']?[^[:space:]\"',}]+"
 mail_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 
 usage() {
@@ -88,7 +89,7 @@ seen() {
 }
 
 refs() {
-  local root="$1" f="$2" missing=0 body ref u reason
+  local root="$1" f="$2" missing=0 body tokens ref u reason
   if [[ ! -d "$root" || ! -f "$f" || ! -r "$f" ]]; then
     echo "ref missing: cannot read the summary or the root"
     return 1
@@ -101,7 +102,8 @@ refs() {
     else
       echo "ref not checked: $u"
     fi
-  done < <(printf '%s\n' "$body" | grep -Eo -- 'https?://[^[:space:])>"]+' | sort -u)
+  done < <(printf '%s\n' "$body" | grep -Eo -- 'https?://[^[:space:])>"|`]+' | sort -u)
+  tokens="$(printf '%s\n' "$body" | sed -E 's#https?://[^[:space:])>"|`]+# #g' | tr -c 'A-Za-z0-9_./-' '\n' | sed -E 's/\.+$//' | sort -u)"
   while read -r ref; do
     reason="$(scan_text "$ref")"
     if [[ -n "$reason" ]]; then
@@ -116,9 +118,15 @@ refs() {
       echo "ref missing: $ref"
       missing=1
     fi
-  done < <(printf '%s\n' "$body" | sed -E 's#https?://[^[:space:])>"]+# #g' \
-    | tr -c 'A-Za-z0-9_./-' '\n' \
-    | sed -E 's/\.+$//' | grep -E -- '^[A-Za-z0-9_./-]+\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)$' | sort -u)
+  done < <(printf '%s\n' "$tokens" | grep -E -- '^[A-Za-z0-9_./-]+\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)$')
+  while read -r ref; do
+    reason="$(scan_text "$ref")"
+    if [[ -n "$reason" ]]; then
+      echo "ref not checked: a path held back: $reason"
+    else
+      echo "ref not checked: $ref"
+    fi
+  done < <(printf '%s\n' "$tokens" | grep -E -- '^[A-Za-z0-9_./-]*/[A-Za-z0-9_./-]*\.[A-Za-z0-9]+$' | grep -Ev -- '\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)$')
   return "$missing"
 }
 
