@@ -309,6 +309,7 @@ PLAN_TIMEOUT="${REVIEWER_PLAN_TIMEOUT:-120}"
 plan_file="$logs/plan.json"
 plan_checks=()
 plan_reason=""
+plan_json_ok=false
 plan_profiles="none"
 plan_rubrics="gabo-review-rubric"
 plan_rubric_lines="gabo-review-rubric"
@@ -405,6 +406,7 @@ load_plan() {
     plan_full_list
     return
   fi
+  plan_json_ok=true
   plan_meta
   if [[ "$(jq -r .full "$plan_file")" == true ]]; then
     plan_reason="full list: $(jq -r '.full_reason // ""' "$plan_file")"
@@ -563,16 +565,60 @@ qa_rows=()
 declare -A qa_seen=() qa_rep_st=() qa_rep_flow=() qa_rep_rest=()
 qa_contract_re='^[[:space:]]*([-*][[:space:]]+)?(S[0-9]+):[[:space:]]*(.*)$'
 qa_cmd_re='^gabo [A-Za-z0-9._/:=,@+ -]*$'
+# review.product_qa (intent 0048 S14) is read from the plan of the base commit: gabo reviewer plan
+# --json carries the object product_qa, which the loader reads with the same glob matcher as
+# review.profiles. This script reads no YAML and no glob. A base policy that has the text
+# product_qa, whose plan gives no readable object, is not run, never skipped silently.
+qa_keyed=false
+qa_bad=false
+qa_bad_why=""
+qa_pq_ok=false
+qa_applies_pq=false
+qa_build_cmd=""
+qa_build_script=""
+qa_build_timeout=""
+qa_program=""
+qa_key_re='^[A-Za-z0-9._/:=,@+ -]*$'
+if [[ "$plan_json_ok" == true ]] && jq -e '(.product_qa | type) == "object" and ((.product_qa.configured | type) == "boolean")' "$plan_file" >/dev/null 2>&1; then
+  qa_pq_ok=true
+fi
+if [[ "$qa_pq_ok" == true && "$(jq -r '.product_qa.configured' "$plan_file")" == true ]]; then
+  qa_keyed=true
+  qa_applies_pq="$(jq -r '.product_qa.applies' "$plan_file")"
+  qa_program="$(jq -r '.product_qa.program // ""' "$plan_file")"
+  qa_build_cmd="$(jq -r '.product_qa.build.command // ""' "$plan_file")"
+  qa_build_script="$(jq -r '.product_qa.build.script // ""' "$plan_file")"
+  qa_build_timeout="$(jq -r '.product_qa.build.timeout // ""' "$plan_file")"
+  if [[ -z "$qa_program" || (-z "$qa_build_cmd" && -z "$qa_build_script") ]]; then
+    qa_bad=true
+    qa_bad_why="the plan's product_qa has no program or no build"
+  fi
+elif [[ "$qa_pq_ok" != true ]] && grep -qF product_qa "$base_yaml" 2>/dev/null; then
+  qa_bad=true
+  qa_bad_why="${plan_reason:-the plan has no readable product_qa object}"
+fi
+qa_applicable=false
+qa_pre=""
+if [[ "$qa_bad" == true ]]; then
+  qa_applicable=true
+  qa_pre="not run: review.product_qa is in the base gabo.yaml and the reviewer plan gives no usable product_qa ($qa_bad_why)"
+elif [[ "$qa_keyed" == true ]]; then
+  [[ "$qa_applies_pq" != true ]] || qa_applicable=true
+fi
 # Each contract command runs with this bound (ten lines at most: ten minutes in all):
 # the QA stage stays bounded however many lines a task issue carries.
 QA_CMD_TIMEOUT=60
 qa_reply_re='^\[qa\] (S[0-9]+(\.[0-9]+)?|neighbor [12])( \(([^)]*)\))?: (.*)$'
-while IFS= read -r f; do
-  case "$f" in
-    "" | apps/cli/*_test.go | apps/cli/e2e/* | */testdata/*) ;;
-    apps/cli/* | .gabo/* | .claude/* | .codex/* | .agents/* | .opencode/* | gabo.yaml | */skills/*) qa_applicable=true ;;
-  esac
-done <<<"$changed"
+qa_changed="$(git -C "$mirror" -c core.quotePath=false diff --no-ext-diff --no-textconv --name-only "$base" "$sha" 2>>"$logs/fetch.log")" || qa_changed="$changed"
+# Without the key, the built-in rule for gabo's own source: changes under the gabo CLI tree and its catalog.
+if [[ "$qa_keyed" != true && "$qa_bad" != true ]]; then
+  while IFS= read -r f; do
+    case "$f" in
+      "" | apps/cli/*_test.go | apps/cli/e2e/* | */testdata/*) ;;
+      apps/cli/* | .gabo/* | .claude/* | .codex/* | .agents/* | .opencode/* | gabo.yaml | */skills/*) qa_applicable=true ;;
+    esac
+  done <<<"$qa_changed"
+fi
 qa_trim() {
   local s="$1"
   s="${s#"${s%%[![:space:]]*}"}"
@@ -587,7 +633,21 @@ qa_archive() {
   flock -u 8
   return $s
 }
-if [[ "$qa_applicable" == true ]]; then
+# A project without the key and without gabo's CLI source has no product QA to run (intent 0048 S14).
+# Without the key, a merge tree that cannot be read is not run, never taken for "not configured" (intent 0048 S14).
+# Gabo's CLI source is apps/cli/cmd/gabo: an apps/cli folder of another project does not count.
+if [[ "$qa_keyed" != true && "$qa_bad" != true ]]; then
+  if qa_cli_tree="$(git -C "$mirror" ls-tree -d "$merge_sha" -- apps/cli/cmd/gabo 2>>"$logs/qa.log")"; then
+    if [[ -z "$qa_cli_tree" ]]; then
+      qa_applicable=true
+      qa_pre="not configured: no review.product_qa in the base gabo.yaml and no gabo CLI source (apps/cli/cmd/gabo)"
+    fi
+  else
+    qa_applicable=true
+    qa_pre="not run: could not read the merge tree to look for gabo CLI source (apps/cli/cmd/gabo)"
+  fi
+fi
+if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
   pr_body="$(jq -r '.body // ""' <<<"$info")"
   task="$(grep -oE 'Refs #[0-9]+' <<<"$pr_body" | head -n 1 | tr -dc '0-9')"
   if [[ -z "$task" ]]; then
@@ -612,12 +672,30 @@ if [[ "$qa_applicable" == true ]]; then
       ((qseen == 1)) || qid="$qid.$qseen"
       qtext="$(qa_trim "${BASH_REMATCH[3]}")"
       qstatic=""
-      qcmd="$(grep -oE '`gabo [^`]*`' <<<"$qtext" | head -n 1 | tr -d '`')"
+      if [[ "$qa_keyed" == true ]]; then
+        qcmd=""
+        while IFS= read -r qspan; do
+          qspan="$(tr -d '\140' <<<"$qspan")"
+          if [[ "$qspan" == "$qa_program" || "$qspan" == "$qa_program "* ]]; then
+            qcmd="$qspan"
+            break
+          fi
+        done < <(grep -oE '`[^`]*`' <<<"$qtext")
+        [[ -n "$qcmd" ]] || qcmd="$(grep -oE '`[^`]*`' <<<"$qtext" | head -n 1 | tr -d '`')"
+      else
+        qcmd="$(grep -oE '`gabo [^`]*`' <<<"$qtext" | head -n 1 | tr -d '`')"
+      fi
       if [[ "$qtext" == *"not provable:"* ]]; then
         qstatic="$(qa_trim "${qtext#*not provable:}")"
         qstatic="${qstatic:-not provable}"
       elif [[ -z "$qcmd" ]]; then
-        qstatic="no runnable gabo command on the line"
+        qstatic="no runnable ${qa_program:-gabo} command on the line"
+      elif [[ "$qa_keyed" == true ]]; then
+        if [[ "$qcmd" != "$qa_program" && "$qcmd" != "$qa_program "* ]]; then
+          qstatic="the command does not start with review.product_qa.program"
+        elif [[ ! "$qcmd" =~ $qa_key_re ]]; then
+          qstatic="the command is not a plain invocation"
+        fi
       elif [[ ! "$qcmd" =~ $qa_cmd_re ]]; then
         qstatic="the gabo command is not a plain invocation"
       fi
@@ -637,8 +715,20 @@ if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
   qa_env=(env -i "PATH=$PATH" "HOME=$check_home" CI=true
     "GOCACHE=$WORKDIR/cache/go-build" "GOMODCACHE=$WORKDIR/cache/go-mod" "GOPATH=$WORKDIR/cache/go")
   qa_build=failed
+  if [[ "$qa_keyed" == true && -n "$qa_build_script" ]]; then
+    read -ra qa_bs <<<"$qa_build_script"
+    if copy_base_script "${qa_bs[0]}" "$logs/qa-build-script"; then
+      qa_build_run=("$logs/qa-build-script" "${qa_bs[@]:1}")
+    else
+      qa_build_run=(false)
+    fi
+  elif [[ "$qa_keyed" == true ]]; then
+    read -ra qa_build_run <<<"$qa_build_cmd"
+  else
+    qa_build_run=(go -C "$qa_proj/apps/cli" build -o "$qa_bin" ./cmd/gabo)
+  fi
   if [[ -n "$qa_dir" ]] && mkdir -p "$qa_proj" && qa_archive "$qa_proj" &&
-    (cd "$qa_proj" && run_bounded "$CHECK_TIMEOUT" "$logs/qa-build.log" "${qa_env[@]}" go -C "$qa_proj/apps/cli" build -o "$qa_bin" ./cmd/gabo); then
+    (cd "$qa_proj" && run_bounded "${qa_build_timeout:-$CHECK_TIMEOUT}" "$logs/qa-build.log" "${qa_env[@]}" "${qa_build_run[@]}"); then
     qa_build=passed
   fi
   for ((qk = 0; qk < ${#qa_ids[@]}; qk++)); do
@@ -647,10 +737,16 @@ if [[ "$qa_applicable" == true && -z "$qa_pre" ]]; then
       qa_static[qk]="the build under test failed"
       continue
     fi
-    read -ra qa_argv <<<"${qa_cmds[qk]#gabo }"
+    if [[ "$qa_keyed" == true ]]; then
+      read -ra qa_argv <<<"${qa_cmds[qk]}"
+      qa_exec=("${qa_argv[@]}")
+    else
+      read -ra qa_argv <<<"${qa_cmds[qk]#gabo }"
+      qa_exec=("$qa_bin" "${qa_argv[@]}")
+    fi
     qa_logs[qk]="$logs/qa-${qa_ids[qk]//./-}.log"
     qa_codes[qk]=0
-    (cd "$qa_proj" && run_bounded "$QA_CMD_TIMEOUT" "${qa_logs[qk]}" "${qa_env[@]}" "$qa_bin" "${qa_argv[@]}") || qa_codes[qk]=$?
+    (cd "$qa_proj" && run_bounded "$QA_CMD_TIMEOUT" "${qa_logs[qk]}" "${qa_env[@]}" "${qa_exec[@]}") || qa_codes[qk]=$?
   done
   [[ "$qa_build" != passed ]] || qa_ask=true
 fi
@@ -667,7 +763,11 @@ qa_prompt() {
   fi
   if [[ "$qa_ask" != true ]]; then
     echo
-    echo "Product QA: not run: ${qa_pre:-the build under test failed}. Write no [qa] line."
+    if [[ "$qa_pre" == "not configured:"* ]]; then
+      echo "Product QA: $qa_pre. Write no [qa] line."
+    else
+      echo "Product QA: not run: ${qa_pre:-the build under test failed}. Write no [qa] line."
+    fi
     return 0
   fi
   local qk last nonce
@@ -757,6 +857,8 @@ qa_resolve() {
   done <<<"$qlines"
   if [[ "$qa_applicable" != true ]]; then
     qa_state="not applicable"
+  elif [[ "$qa_pre" == "not configured:"* ]]; then
+    qa_state="not configured"
   elif [[ -n "$qa_pre" ]]; then
     qa_state="not run"
   else

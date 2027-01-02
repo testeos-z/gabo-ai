@@ -183,3 +183,63 @@ func TestPlanReadsTheWorkerProfileOfThePRBody(t *testing.T) {
 		t.Errorf("without --pr-body the output names no worker profile: %v\n%s", err, out)
 	}
 }
+
+// I0048V17: --json carries review.product_qa of the base policy; build is null without the key.
+func TestPlanJSONCarriesProductQA(t *testing.T) {
+	t.Parallel()
+	dir := planFixture(t)
+	planGit(t, dir, "switch", "-q", "main")
+	withKey := planPolicy + "  product_qa:\n    paths: [\"src/**\"]\n    build: git --version\n    program: git\n"
+	if err := os.WriteFile(filepath.Join(dir, "gabo.yaml"), []byte(withKey), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	planGit(t, dir, "commit", "-qam", "key")
+	planGit(t, dir, "switch", "-q", "feat")
+	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "src", "app.txt"), []byte("app\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	planGit(t, dir, "add", "-A")
+	planGit(t, dir, "commit", "-q", "-m", "src")
+
+	type productQA struct {
+		Configured bool     `json:"configured"`
+		Applies    bool     `json:"applies"`
+		Paths      []string `json:"paths"`
+		Build      *struct {
+			Command string `json:"command"`
+		} `json:"build"`
+		Program string `json:"program"`
+	}
+	var got struct {
+		ProductQA productQA `json:"product_qa"`
+	}
+	out, err := runPlan(t, dir, "--base", "main", "--head", "feat", "--json")
+	if err != nil {
+		t.Fatalf("plan --json: %v\n%s", err, out)
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("output is not one JSON object: %v\n%s", err, out)
+	}
+	pq := got.ProductQA
+	if !pq.Configured || !pq.Applies || pq.Program != "git" || pq.Build == nil || pq.Build.Command != "git --version" || !strings.Contains(out, "\"src/**\"") {
+		t.Fatalf("product_qa = %+v, want configured, applies, build git --version, program git", pq)
+	}
+
+	// The base before the key has no product_qa: configured false and build null.
+	out, err = runPlan(t, dir, "--base", "main~1", "--head", "feat", "--json")
+	if err != nil {
+		t.Fatalf("plan --json before the key: %v\n%s", err, out)
+	}
+	got = struct {
+		ProductQA productQA `json:"product_qa"`
+	}{}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("output is not one JSON object: %v\n%s", err, out)
+	}
+	if got.ProductQA.Configured || got.ProductQA.Applies || got.ProductQA.Build != nil || !strings.Contains(out, "\"build\": null") {
+		t.Fatalf("product_qa without the key = %+v, want not configured with build null", got.ProductQA)
+	}
+}

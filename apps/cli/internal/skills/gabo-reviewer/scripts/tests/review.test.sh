@@ -44,6 +44,8 @@ scenario() {
   shift
   local fx="$work/$name"
   mkdir -p "$fx"
+  # I0048V17: SCENARIO_PLAN is the plan of gabo reviewer plan --json for this fixture.
+  [[ -z "${SCENARIO_PLAN:-}" ]] || printf '%s\n' "$SCENARIO_PLAN" >"$fx/plan.json"
   echo "owner" >"$fx/user_login"
   jq -n --arg sha "${SCENARIO_HEAD:-$HEAD_SHA}" --arg m "${SCENARIO_MERGEABLE:-MERGEABLE}" --arg b "${SCENARIO_BASE:-dev}" \
     --arg body "${SCENARIO_PR_BODY-}" \
@@ -1176,5 +1178,72 @@ jq -n '{version: 1, full: false, full_reason: "", profiles: ["docs"], rubrics: [
 scenario f8script >/dev/null
 check "S14: a script check record names its kind and entry" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qF -- '--kind script --entry check-links --strict '"
 check "S14: a script check record names the base copy that ran" bash -c "grep '^gabo-call reviewer record ' '$work/f8script/calls.log' | grep -qE -- ' --script [^ ]+'"
+
+# I0048V17: review.product_qa (intent 0048 S14). The reviewer reads the key from the plan of the base commit
+# (gabo reviewer plan --json, object product_qa); the loader and the glob matcher are tested in Go. Here the
+# fixture plan is written by hand: scenario takes it from SCENARIO_PLAN.
+pq_plan() { # pq_plan <applies true|false> <build json> <program>: a plan with review.product_qa configured
+  jq -n --argjson applies "$1" --argjson build "$2" --arg program "$3" \
+    '{version: 1, base: "dev", head: "head", base_commit: "b", head_commit: "h", profiles: [], full: true, full_reason: "fixture", rubrics: ["gabo-review-rubric"], checks: [], skipped: [], product_qa: {configured: true, applies: $applies, paths: ["src/**"], exclude: [], build: $build, program: $program}}'
+}
+pq_old='{"version": 1, "base": "dev", "head": "head", "base_commit": "b", "head_commit": "h", "profiles": [], "full": true, "full_reason": "fixture", "rubrics": ["gabo-review-rubric"], "checks": [], "skipped": []}'
+pq_text=$'    paths: ["src/**"]\n    build: git --version\n    program: git'
+pq_contract=$'S1: `git --version` prints the version\nS2: `gabo version` prints the version'
+origin pqkey O_PR=productqa O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$(pq_plan true '{"command": "git --version"}' git)" SCENARIO_CONTRACT="$pq_contract" qa_scenario pqkey CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: S1 runs the program of the plan's key and passes" grep -qxF -- '- S1 (`git --version` prints the version): pass `git --version` exit 0' "$work/pqkey/posted_7.md"
+check "I0048V17: S2 does not start with the program and is not run" grep -qxF -- '- S2 (`gabo version` prints the version): not run: the command does not start with review.product_qa.program' "$work/pqkey/posted_7.md"
+check "I0048V17: the Product QA section reads not run while a line is not run" grep -qxF '### Product QA (not run)' "$work/pqkey/posted_7.md"
+check "I0048V17: no gabo CLI is built for a product key" bash -c "! grep -q 'build -o' '$work/pqkey/calls.log'"
+
+origin pqnoapply O_PR=productqa O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$(pq_plan false '{"command": "git --version"}' git)" SCENARIO_CONTRACT="$pq_contract" qa_scenario pqnoapply CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a change the plan does not apply to reads not applicable" grep -qxF '### Product QA (not applicable)' "$work/pqnoapply/posted_7.md"
+
+origin pqbuild O_PR=productqa O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$(pq_plan true '{"command": "git --no-such-option"}' git)" SCENARIO_CONTRACT="$pq_contract" qa_scenario pqbuild CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a failed build of the plan's key reads build under test: failed" grep -qxF 'build under test: failed' "$work/pqbuild/posted_7.md"
+
+origin pqscript O_PR=productqa O_CHECK_SCRIPT=1 O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$(pq_plan true '{"script": "check-links", "timeout": 60}' git)" SCENARIO_CONTRACT="$pq_contract" qa_scenario pqscript CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a build that is a base check script runs and passes" grep -qxF 'build under test: passed' "$work/pqscript/posted_7.md"
+
+origin pqfail O_PR=productqa O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$(pq_plan true '{"command": "git --version"}' git)" SCENARIO_CONTRACT="$pq_contract" qa_scenario pqfail FAIL_CHECK=vet CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a failed check skips the product key run (S13)" grep -qxF 'not run: checks failed' "$work/pqfail/posted_7.md"
+
+origin pqutf8 O_PR=utf8 O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$(pq_plan true '{"command": "git --version"}' git)" SCENARIO_CONTRACT="$pq_contract" qa_scenario pqutf8 CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a non-ASCII path the plan applies to runs the contract" grep -qxF 'build under test: passed' "$work/pqutf8/posted_7.md"
+
+# Silent skip: the base has the key, and the plan gives no readable object: never "not applicable", never a clean skip.
+origin pqnoplan O_PR=productqa O_PRODUCT_QA="$pq_text"
+qa_scenario pqnoplan CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a key with no plan (plan unavailable) reads not run, never skipped" grep -qxF '### Product QA (not run)' "$work/pqnoplan/posted_7.md"
+check "I0048V17: the not run reason names the key and the plan" grep -qF 'not run: review.product_qa is in the base gabo.yaml and the reviewer plan gives no usable product_qa' "$work/pqnoplan/posted_7.md"
+origin pqold O_PR=productqa O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN="$pq_old" qa_scenario pqold CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: a plan of an older gabo with no product_qa object reads not run" grep -qF 'not run: review.product_qa is in the base gabo.yaml' "$work/pqold/posted_7.md"
+origin pqbadobj O_PR=productqa O_PRODUCT_QA="$pq_text"
+SCENARIO_PLAN='{"version": 1, "full": true, "checks": [], "product_qa": "yes"}' qa_scenario pqbadobj CLAUDE_MODE=qa_pass >/dev/null
+check "I0048V17: an unreadable product_qa object reads not run" grep -qF 'not run: review.product_qa is in the base gabo.yaml' "$work/pqbadobj/posted_7.md"
+
+# Without the key: gabo's own source counts only with apps/cli/cmd/gabo; a project without it reads not configured.
+origin pqnocli O_NO_CLI=1 O_PR=skills
+qa_scenario pqnocli >/dev/null
+check "I0048V17: a project without gabo CLI source and without the key reads not configured" grep -qxF '### Product QA (not configured)' "$work/pqnocli/posted_7.md"
+origin pqnocli2 O_NO_CLI=1 O_PR=productqa
+qa_scenario pqnocli2 >/dev/null
+check "I0048V17: a product change in such a project reads not configured too" grep -qxF '### Product QA (not configured)' "$work/pqnocli2/posted_7.md"
+
+# A failed read of the merge tree is not run, never not configured.
+real_git="$(command -v git)"
+mkdir -p "$work/gitwrap"
+printf '#!/usr/bin/env bash\nif [[ -n "${FAIL_LS_TREE:-}" && " $* " == *" ls-tree "* ]]; then echo "fatal: simulated" >&2; exit 128; fi\nexec %s "$@"\n' "$real_git" >"$work/gitwrap/git"
+chmod +x "$work/gitwrap/git"
+origin pqlsfail O_NO_CLI=1 O_PR=productqa
+( PATH="$work/gitwrap:$PATH"; qa_scenario pqlsfail FAIL_LS_TREE=1 CLAUDE_MODE=qa_pass >/dev/null )
+check "I0048V17: a failed git ls-tree reads Product QA not run" grep -qxF '### Product QA (not run)' "$work/pqlsfail/posted_7.md"
+check "I0048V17: a failed git ls-tree names its reason, never not configured" grep -qF 'not run: could not read the merge tree to look for gabo CLI source (apps/cli/cmd/gabo)' "$work/pqlsfail/posted_7.md"
 
 finish
