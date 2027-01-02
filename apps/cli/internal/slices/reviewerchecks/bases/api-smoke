@@ -1,7 +1,9 @@
 #!/bin/sh
-# gabo base check api-smoke: starts the server command, waits until it answers on
-# 127.0.0.1:<port>, gets <path> from it, compares the body with the expected file and
-# stops the server and the processes it started. It passes when the body is equal;
+# gabo base check api-smoke: first it checks that nothing already answers on the port. If
+# something does, it exits 1 without starting a server and leaves that server running.
+# Otherwise it starts the server command, waits until it answers on 127.0.0.1:<port>,
+# gets <path> from it, compares the body with the expected file and stops the server and
+# the processes it started. It passes when the body is equal;
 # otherwise it prints the difference and exits 1. A server that exits before it answers
 # fails the check. The temporary files are removed when the check ends, also on a signal.
 # A usage error exits 2. It needs curl and pgrep.
@@ -16,6 +18,24 @@ want_file=$3
 shift 3
 [ -r "$want_file" ] || { echo "api-smoke: cannot read $want_file" >&2; exit 2; }
 command -v pgrep >/dev/null 2>&1 || { echo "api-smoke: pgrep is required to stop the server processes" >&2; exit 2; }
+command -v curl >/dev/null 2>&1 || { echo "api-smoke: curl is required" >&2; exit 2; }
+# curl exits 7 when nothing accepts the connection on the port, so the port is free. Exit
+# codes 0, 28, 52 and 56 mean that something answers, accepts or drops the connection: the
+# port is in use by a server that is not ours, and the check stops here and starts nothing.
+# Any other exit code means the probe itself failed, for example a port that curl rejects.
+probe=0
+curl -sS --max-time 2 -o /dev/null "http://127.0.0.1:$port$path" >/dev/null 2>&1 || probe=$?
+case "$probe" in
+7) ;;
+0 | 28 | 52 | 56)
+	echo "api-smoke: port $port already answers; nothing was started and that server is still running"
+	exit 1
+	;;
+*)
+	echo "api-smoke: cannot probe port $port (curl exit $probe)" >&2
+	exit 2
+	;;
+esac
 root=$(mktemp -d)
 pid=
 # kill_tree sends the signal to the children of a process before the process itself,
