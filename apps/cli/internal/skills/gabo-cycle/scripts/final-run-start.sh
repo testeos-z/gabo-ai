@@ -54,7 +54,6 @@ command -v "$engine" > /dev/null 2>&1 || not_run "not available (no $engine on P
 owner_home=${HOME:?HOME is not set}
 login_src=()
 login_dst=()
-db=""
 case "$engine" in
   claude)
     login_src=("$owner_home/.claude/.credentials.json")
@@ -69,17 +68,15 @@ case "$engine" in
     login_dst=(".pi/agent/auth.json")
     ;;
   opencode)
-    # OpenCode keeps its login in its database; the run reads it in place
-    # through OPENCODE_DB, as the reviewer does (gabo-reviewer common.sh).
-    db="$owner_home/.local/share/opencode/opencode.db"
+    # OpenCode keeps its login in the owner's database, which also holds the
+    # owner's sessions. The run cannot get that login without those sessions
+    # (review of #1748), so its run is not started.
+    not_run "keeps its login in the owner's database, which a run cannot use without its sessions"
     ;;
 esac
 for src in ${login_src[@]+"${login_src[@]}"}; do
   [[ -f "$src" ]] || not_run "has no login of its own in the owner's home"
 done
-if [[ "$engine" == opencode ]]; then
-  [[ -f "$db" ]] || not_run "has no login (no OpenCode database)"
-fi
 
 work=$(mktemp -d)
 home_run="$work/home"
@@ -104,10 +101,6 @@ case "$engine" in
     extra_env=("CODEX_HOME=$home_run/.codex")
     ;;
   pi) run=(pi --print "$prompt") ;;
-  opencode)
-    run=(opencode run --standalone "$prompt")
-    extra_env=("OPENCODE_DB=$db")
-    ;;
 esac
 
 set +e

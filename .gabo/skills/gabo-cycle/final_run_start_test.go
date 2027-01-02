@@ -205,3 +205,23 @@ func TestI0049P24_HiddenFileInDocsIsRefused(t *testing.T) {
 		t.Errorf("the engine started although the run was refused")
 	}
 }
+
+// TestI0049P25_OpenCodeDatabaseIsNotGiven: OpenCode keeps its login in the
+// owner's database with the owner's sessions, so its run is not started.
+func TestI0049P25_OpenCodeDatabaseIsNotGiven(t *testing.T) {
+	f := newFinalRunFixture(t)
+	writeTestFile(t, filepath.Join(f.home, ".local", "share", "opencode", "opencode.db"), "owner sessions\n")
+	record := filepath.Join(f.root, "child.txt")
+	writeFakeEngine(t, f, "opencode", record)
+
+	out, err := runFinalRun(t, f, "opencode")
+	if err == nil {
+		t.Fatalf("an OpenCode run must not start with the owner database:\n%s", out)
+	}
+	if !strings.Contains(out, "not run: opencode") {
+		t.Errorf("output = %q, want a line naming opencode with not run", out)
+	}
+	if _, statErr := os.Stat(record); statErr == nil {
+		t.Errorf("the OpenCode engine started")
+	}
+}
