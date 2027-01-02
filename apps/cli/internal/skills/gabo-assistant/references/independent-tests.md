@@ -14,7 +14,7 @@ Before any approval, read the row's `## Author input` section in its pull reques
 
 ## Script rows
 
-A new script row counts only after one run of its script with a wrong expected result has failed, recorded in its pull request. A script that also passes waits for the owner; only the script that failed in that run is approved. A new script row is approved by the owner, never by the third agent, and the assistant does not approve it either.
+A new script row counts only after one run of its script with a wrong expected result has failed, recorded in its pull request. A script that also passes waits for the owner; only the script that failed in that run is approved. A row whose script is new (`(new)` in its proof row) is approved by the owner, never by the third agent, and the assistant does not approve it either; a row that reuses a merged script (`(reused)`) may be approved by the third agent.
 
 ## Close summary
 

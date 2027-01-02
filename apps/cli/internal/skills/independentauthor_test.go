@@ -89,7 +89,7 @@ func TestI0049P18ScriptRowNeedsAFailingWrongExpectedRun(t *testing.T) {
 		"never by the third agent",
 	})
 	requireIn(t, "gabo-plan-reviewer/SKILL.md", readCatalog(t, "gabo-plan-reviewer/SKILL.md"), []string{
-		"Never agree to a new script row",
+		"Never agree to a row whose script is new",
 	})
 }
 
@@ -107,7 +107,7 @@ func TestI0049P3ProductRowsNeedAnIntentWithProofDocument(t *testing.T) {
 	})
 	requireIn(t, "gabo-plan-reviewer/SKILL.md", readCatalog(t, "gabo-plan-reviewer/SKILL.md"), []string{
 		"only adds rows to a `proof.md` approved before it and creates no `proof.md`",
-		"A product-row review replies `AGREE` or `NOT AGREE`",
+		"A product-row review replies `AGREE`, `NOT AGREE` or `COUNTER-PROPOSAL`",
 	})
 }
 
