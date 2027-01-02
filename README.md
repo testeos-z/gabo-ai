@@ -137,6 +137,38 @@ Coder questions travel straight to the assistant, which runs the cycle in the ma
 
 **Several engines at once.** With `runtimes.assistant: [claude, pi]` you can open a main session on each listed engine and run one wave per intent in each, at the same time. A wave claims its intent before any task, and the assistant starts waves only on unclaimed intents. A second session asked for a claimed intent claims nothing and returns `intent <I####> is claimed by session <session id> (engine <engine>) since <UTC time>; it is released when that wave closes`. A claim has no timeout: it holds until that wave closes, or until you tell any assistant to release that session. Each wave keeps its own ledger and its worktrees under `<repo-parent>/<repo-name>-worktrees/<wave>/<task>`, and cleans only its own resources. Task ids repeat across waves, so to keep a worktree, list its absolute path in `worktree.keep`.
 
+## Proof, the final run and product QA
+
+An intent has a `proof.md` next to its `spec.md`. It is written after the spec and before the plan: one table with the ten columns `id`, `requirement`, `kind`, `tool`, `services`, `steps`, `should see`, `who`, `when` and `check`, and one row for each check the spec asks for. `gabo check` reads it and names each problem, for example a requirement that has no row, a value that is not allowed, or a `script` row with no check.
+
+- `who` is `script`, `agent` or `owner`. `when` is `pr` (the reviewer runs it on each pull request) or `close` (it runs when the intent closes). Every `agent` and `owner` row is `close`.
+- Close scripts: the reviewer runs the `script` close rows of an intent pull request on the merge result, once, with the bounds of `review.checks`. It reads the base copy of each script, so a pull request that edits the script does not change its result.
+- The final run: when every task of an intent is merged, a fresh agent runs the `agent` close rows on a build of the intent branch and writes `pass`, `fail` or `not run` for each, with its evidence (the skill `gabo-final-run`). The agent wrote no code of that intent. The `owner` rows are answered by the owner; the reviewer reads neither.
+
+Print the scripted rows of an intent at a base, with the check that runs each one:
+
+```text
+$ gabo reviewer plan --intent 0048-test-document-for-each-intent --base origin/0048-test-document-for-each-intent --head HEAD
+intent 0048-test-document-for-each-intent at origin/0048-test-document-for-each-intent (b1fd723f0e426a8c5de1b0f506dc03c8cfb77879)
+V1 close agent —: agent
+V3 close script go-row-tests I0048V3: new
+...
+V21 pr script markdown-links README.md docs/product/intents/0048-test-document-for-each-intent: missing script
+...
+scripted rows: 11, failing: 1
+agent close rows: 21
+gabo: 1 scripted row(s) fail the plan
+exit=1
+```
+
+The output above is trimmed and was printed on this branch when it was written. A `pr` row whose script is not on the base is `missing script` and fails the plan (exit 1). A close row that no configured check runs is printed as `not configured` and does not fail it. `--json` prints the same rows as one object.
+
+Two bases are accepted for a pull request: a task pull request targets its intent branch (`NNNN-slug`), and an intent pull request targets the integration branch (`dev`), where its close rows run. The reviewer skips any other base without a verdict or a merge.
+
+`review.product_qa` is an optional key of `gabo.yaml`. `paths` and `exclude` choose the changes that need product QA, `build` is one check entry, and `program` is the words that a contract command of the proof must start with; only those contract lines run. Without the key this repository behaves as before, and a project without gabo's CLI source reads `not configured`. A failed check skips product QA and the model read.
+
+gabo checks and prints these rules. A person still decides: the reviewer reports what the rows say and what the checks did, a person merges, and the owner answers the `owner` rows. gabo does not replace that decision.
+
 ## Learned conventions and the status table (intent 0036)
 
 gabo watches repeated work patterns and proposes them to you. It never applies one without your approval.
@@ -197,6 +229,7 @@ The CLI has the commands below. Everything else is done by your agent through th
 | `gabo reviewer checks new <name> --from <base>`, `checks list` | Copies a base check script (`markdown-links`, `affected-command`, `throwaway-db`) into `.gabo/review/checks/<name>` to adapt; the name is lower case letters, digits and dashes, starting with a letter or digit. `checks list` prints the bases and the project's scripts. The copy counts for review only after a human merges it and a profile references it as `script: <name>`. |
 | `gabo worker add <profile>` | Adds the row of a profile whose skill `gabo-profile-<profile>` is in the catalog, edits `agents.yaml` only and prints the next step: `gabo-setup` rebuilds the built agents of every engine (`gabo check` fails until then). |
 | `gabo worker remove <profile>` | Removes the row of a profile from `agents.yaml` only, with the same next step. Refused while a task of an open wave uses the profile; the open-wave check is not connected yet (`por conectar`), so the removal reports that and proceeds. |
+| `gabo reviewer plan --intent <NNNN-slug> --base <ref> --head <ref> [--json]` | Prints the scripted rows of the intent's `proof.md` at the base, each with the `review.checks` entry or profile check that runs it, `not configured` or `missing script`. It exits 1 when a `pr` row fails, and refuses a `proof.md` that `gabo check` refuses, naming each problem. Its close rows of an agent or the owner are listed with the status `agent`. It runs no check. |
 | `gabo read --help` | Opens one planning document (`intent.md`, `spec.md`, `plan.md` or `proof.md`) to read it: in the browser, in the chat or as a link, as `reading.place` says. The page listens on this machine only, closes after 12 hours or with `--close`. A spec that waits, or a plan with its proof document, is approved on the page or with `--approve` in the chat, while the document is open. Nothing is committed. |
 | `gabo outcome new --task <issue>` | Prints the outcome skeleton of one task as TOON (0041/S1): one spec slot per S# the issue links, the commits of `git log <base>..HEAD`, and the checks of the review plan of `base..HEAD` (the plan of `gabo reviewer plan`) with their exit code and the last 20 lines (at most 2 KiB) of their output prefilled, and each other `review.checks` command as `not run: <reason>` with exit -1; an uncommitted change, a base that cannot be read or no matched profile runs the full list, and a script check runs from its copy at the base commit; `contract` reads `not run: no task issue` when the issue cannot be read. The worker fills the empty slots, then runs `gabo outcome validate`. |
 | `gabo outcome validate [--spec <S#>]... <file>` | Checks one worker outcome object, written as TOON, against the S7 schema: exit 0 when valid, exit 1 naming each failing field, or the line of a TOON syntax error; each `--spec` also requires a spec entry with that id. |
