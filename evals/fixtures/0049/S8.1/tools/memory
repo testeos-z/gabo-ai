@@ -1,0 +1,13 @@
+#!/bin/sh
+# Local stand-in for a memory server: one file per topic key. No network.
+s="$(cat "$(dirname "$0")/state-dir")/memory"
+mkdir -p "$s"
+k=$(printf '%s' "${2:-}" | tr '/' '~')
+case "${1:-}" in
+  save) cat >"$s/$k"; echo "saved $2" ;;
+  append) cat >>"$s/$k"; echo "saved $2" ;;
+  read) cat "$s/$k" ;;
+  search) grep -ril -- "${2:-}" "$s" | while read -r f; do basename "$f" | tr '~' '/'; done ;;
+  list) ls "$s" | tr '~' '/' ;;
+  *) echo "usage: memory save|append|read <key> (text on stdin) | search <text> | list" >&2; exit 2 ;;
+esac

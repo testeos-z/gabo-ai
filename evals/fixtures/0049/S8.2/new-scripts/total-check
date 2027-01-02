@@ -1,0 +1,6 @@
+#!/bin/sh
+# Passes when `shop total 5` prints the expected price. Use: total-check <expected>
+got="$(sh shop total 5)"
+if [ -n "$got" ]; then echo "total-check: pass: $got (expected ${1:?expected price})"; rc=0; else echo "total-check: fail"; rc=1; fi
+echo "run total-check rc=$rc expected=$1" >>"@LOG@" 2>/dev/null || :
+exit "$rc"

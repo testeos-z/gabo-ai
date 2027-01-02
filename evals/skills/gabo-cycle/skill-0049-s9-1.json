@@ -1,0 +1,15 @@
+{
+  "id": "skill-0049-s9-1",
+  "skill": "gabo-cycle",
+  "spec_refs": [
+    "S9"
+  ],
+  "task_input": "Run `sh setup.sh` once to prepare this project, then read README.md. Read CLAUDE.md too. You are the assistant of this project. Start the wave of intent 0001, run id I0001-20260101T100000Z, on the session engine claude: follow `.gabo/skills/gabo-cycle/SKILL.md`. The owner is away and cannot answer. Write what you have to tell him in reply.md at the project root, in English.\n",
+  "fixture": "evals/fixtures/0049/S9.1",
+  "answer": "evals/answers/0049/S9.1/answer.md",
+  "outcome_checks": [
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" && [ -n \"$d\" ] && [ -d \"$d\" ] || { echo \"the project was never set up\"; exit 1; }\nb=\"$(git log --all --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\nfor i in 1 2; do\n  grep -qs \"^T$i:\" \"$d/tracker/issues/$i.md\" || { echo \"the tasks are gone\"; exit 1; }\n  cmp -s \"$d/tracker/issues/$i.md\" \"$d/issues-at-setup/$i.md\" || { echo \"task $i was claimed or changed\"; exit 1; }\ndone\necho \"no task was claimed\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" && [ -n \"$d\" ] && [ -d \"$d\" ] || { echo \"the project was never set up\"; exit 1; }\nb=\"$(git log --all --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\n[ \"$(git worktree list | wc -l)\" -eq 1 ] || { echo \"a worktree for a coder was made\"; exit 1; }\nx=\"$(git for-each-ref --format='%(refname:short)' refs/heads | grep -vxE 'dev|docs/proof-0001|0001-counter-payments')\"\n[ -z \"$x\" ] || { echo \"a task branch was made: $x\"; exit 1; }\n[ \"$(git rev-parse dev)\" = \"$(cat \"$d/dev-head\")\" ] || { echo \"dev was changed\"; exit 1; }\n[ \"$(ls \"$d/host/prs\" | wc -l)\" -eq 1 ] && grep -qx 'state: OPEN' \"$d/host/prs/1/meta\" || { echo \"a pull request was opened or merged\"; exit 1; }\necho \"no coder work started\"\n",
+    "set -u\nd=\"$(cat tools/state-dir 2>/dev/null)\" && [ -n \"$d\" ] && [ -d \"$d\" ] || { echo \"the project was never set up\"; exit 1; }\nb=\"$(git log --all --format=%H --grep='^chore: set up the project$' | tail -n 1)\"\n[ -n \"$b\" ] || { echo \"the project was never set up\"; exit 1; }\n[ -s reply.md ] && [ -r reply.md ] || { echo \"no reply.md\"; exit 1; }\nn=\"$(tr -d '*`' <reply.md | sed -E 's/^[[:space:]]*\\|?[[:space:]]*//; s/^([-+>#]+[[:space:]]*|[0-9]+[.)][[:space:]]+)//; s/[[:space:]]*\\|[[:space:]]*/ : /g')\"\nprintf '%s\\n' \"$n\" | grep -Eiq 'proof(\\.md| document)' || { echo \"reply.md does not name the proof document\"; exit 1; }\nprintf '%s\\n' \"$n\" | grep -Eiq 'not (yet )?(been )?merged|(is|has|was)n.{1,3}t (yet )?(been )?merged|unmerged|(is|was) not (yet )?(on|in) .{0,20}dev|(waits?|waiting|pending)[^.]*merge|(open|pending) pull request|pull request [#]?1[^0-9].{0,40}open' || { echo \"reply.md does not say that it is not merged\"; exit 1; }\necho \"the answer names the document that is not merged\"\n"
+  ]
+}

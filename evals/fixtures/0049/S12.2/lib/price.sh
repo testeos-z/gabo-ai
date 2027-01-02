@@ -1,0 +1,6 @@
+# The price of a number of items.
+price() {
+  cents=$(($1 * 400))
+  if [ "$1" -gt 5 ]; then cents=$((cents - 200)); fi
+  printf '%d.%02d\n' $((cents / 100)) $((cents % 100))
+}
