@@ -141,7 +141,7 @@ Load `.gabo/skills/gabo-assistant/references/reading.md` when a planning documen
 
 ## Independent Product Tests (intent 0049 S2 to S4, S8)
 
-At an intent close with a promised behavior that has no product row, or a row that waits for approval, load `.gabo/skills/gabo-assistant/references/independent-tests.md`.
+At an intent close of an intent with `proof.md`, with a promised behavior that has no product row, or a row that waits for approval, load `.gabo/skills/gabo-assistant/references/independent-tests.md`.
 
 ## Output Contract
 

@@ -2,11 +2,11 @@
 
 ## Missing product row
 
-At the intent close, before the final run, list each promised behavior of the accepted spec that has no product row in `proof.md` (by id, for example S3.2). For each one, start a fresh `gabo-pm` session with the row id, the accepted spec and the user docs. Never start it in a session that wrote code of this intent, and give it no diff and no coder report. Allow at most 2 attempts for each behavior; after the second, the behavior waits for the owner.
+For an intent that has `proof.md` (an intent without one keeps today's rules), at the intent close and before the final run, list each promised behavior of the accepted spec that has no product row in `proof.md` (by id, for example S3.2). For each one, start a fresh `gabo-pm` session with the row id, the accepted spec and the user docs. Never start it in a session that wrote code of this intent, and give it no diff and no coder report. Allow at most 2 attempts for each behavior; after the second, the behavior waits for the owner.
 
 ## Approval when the owner is absent
 
-Send the row's pull request to a fresh `gabo-plan-reviewer` with exactly `PRODUCT-ROW PR #<n>` and the row ids. On `AGREE` the row counts, and the close summary lists it as approved without the owner, with `gabo-plan-reviewer` as the third agent and its evidence. Any other reply: the row does not count. With the owner present, debate the row with him and start no reviewer.
+Send the row's pull request to a fresh `gabo-plan-reviewer` with exactly `PRODUCT-ROW PR #<n>` and the row ids. On `AGREE` for the pull request's head SHA the row counts, and the close summary lists it as approved without the owner, with `gabo-plan-reviewer` as the third agent and its evidence. Any other reply: the row does not count. With the owner present, debate the row with him and start no reviewer.
 
 ## Author input
 

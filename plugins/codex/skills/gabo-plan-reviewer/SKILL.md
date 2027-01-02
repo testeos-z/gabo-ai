@@ -56,7 +56,7 @@ Input: `PLAN-REVIEW PR #<n>` and the proposal.
 
 Run by a fresh `gabo-plan-reviewer` when the owner is absent and a product row waits for approval. Input: `PRODUCT-ROW PR #<n>` with the row ids. You wrote neither the code nor the row; otherwise do not review.
 
-Check, read-only: the pull request only adds rows; no row is edited or deleted; the spec and the scripts are unchanged; each new row tests only the accepted text it names (quote its Given and Then); each row has evidence of what ran.
+Check, read-only: the pull request only adds rows to a `proof.md` approved before it and creates no `proof.md`; no row is edited or deleted; the spec and the scripts are unchanged; each new row tests only the accepted text it names (quote its Given and Then); each row has evidence of what ran.
 
 It replies `AGREE` followed by at most 5 lines of evidence (file:line), and only when every check passes. Never agree to a new script row, to a row that expects something the accepted text does not say, or to anything you cannot check. Any other reply (`NOT AGREE` with the reason, or `COUNTER-PROPOSAL`) leaves the row waiting for the owner; there is no second round.
 
@@ -68,6 +68,8 @@ The reviewer replies with exactly one of:
 
 - `AGREE` followed by at most 5 lines of evidence (file:line).
 - `COUNTER-PROPOSAL` followed by the different improvement, why, and the evidence.
+
+A product-row review replies `AGREE` or `NOT AGREE` with its reason, as its section says.
 
 
 ## Company conventions (intent 0036 S6)

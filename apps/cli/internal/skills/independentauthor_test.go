@@ -93,6 +93,24 @@ func TestI0049P18ScriptRowNeedsAFailingWrongExpectedRun(t *testing.T) {
 	})
 }
 
+// I0049P3: the product-row rules bind only an intent that has proof.md, and
+// a product-row review covers rows added to an approved proof.md only.
+func TestI0049P3ProductRowsNeedAnIntentWithProofDocument(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-cycle/SKILL.md", readCatalog(t, "gabo-cycle/SKILL.md"), []string{
+		"For an intent that has `proof.md`",
+		"An intent without `proof.md` keeps today's rules",
+	})
+	requireIn(t, independentTestsRef, readCatalog(t, independentTestsRef), []string{
+		"For an intent that has `proof.md`",
+		"On `AGREE` for the pull request's head SHA",
+	})
+	requireIn(t, "gabo-plan-reviewer/SKILL.md", readCatalog(t, "gabo-plan-reviewer/SKILL.md"), []string{
+		"only adds rows to a `proof.md` approved before it and creates no `proof.md`",
+		"A product-row review replies `AGREE` or `NOT AGREE`",
+	})
+}
+
 // The catalog file and its two copies stay byte-identical (intent 0049 T34).
 func TestI0049CopiesStayByteIdentical(t *testing.T) {
 	t.Parallel()
