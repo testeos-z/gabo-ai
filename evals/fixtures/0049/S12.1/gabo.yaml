@@ -10,3 +10,4 @@ slots:
 review:
   checks: [sh -n shop]
   human_only_paths: [gabo.yaml]
+  impact: sh tools/depends.sh
