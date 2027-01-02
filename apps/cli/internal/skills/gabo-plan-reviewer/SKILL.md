@@ -52,6 +52,14 @@ Input: `PLAN-REVIEW PR #<n>` and the proposal.
 2. Check: the PR touches only `docs/product` and tasks; its scope is within `plan_change.scope`; the traceability chain intent → spec → plan → task → test still holds; no dependency cycle, dangling id or `depends_on` / `unblocks` mismatch; the rationale answers the trigger question.
 3. Decide. Agree only if every check passes and the change is the smallest one that answers the question.
 
+## Product-Row Review (intent 0049 S3, D3)
+
+Run by a fresh `gabo-plan-reviewer` when the owner is absent and a product row waits for approval. Input: `PRODUCT-ROW PR #<n>` with the row ids. You wrote neither the code nor the row; otherwise do not review.
+
+Check, read-only: the pull request only adds rows to a `proof.md` approved before it and creates no `proof.md`; no row is edited or deleted; the spec and the scripts are unchanged; each new row tests only the accepted text it names (quote its Given and Then); a script row has its recorded run with a wrong expected result, and an agent row names what its final run must show.
+
+It replies `AGREE` followed by at most 5 lines of evidence (file:line), and only when every check passes. Never agree to a row whose script is new, to a row that expects something the accepted text does not say, or to anything you cannot check. Any other reply (`NOT AGREE` with the reason, or `COUNTER-PROPOSAL`) leaves the row waiting for the owner; there is no second round.
+
 ## Output Contract
 
 Directiva returns the proposal issue and PR numbers, the scope, the path taken (owner debate, waits for owner, reviewer agreed, reviewer counter-proposed), the BLOCKED tasks and unverified writes.
@@ -60,6 +68,8 @@ The reviewer replies with exactly one of:
 
 - `AGREE` followed by at most 5 lines of evidence (file:line).
 - `COUNTER-PROPOSAL` followed by the different improvement, why, and the evidence.
+
+A product-row review replies `AGREE`, `NOT AGREE` or `COUNTER-PROPOSAL` with its reason, as its section says.
 
 
 ## Company conventions (intent 0036 S6)

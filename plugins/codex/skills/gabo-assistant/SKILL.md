@@ -139,6 +139,10 @@ Load `.gabo/skills/gabo-assistant/references/personalization.md` for the stable 
 
 Load `.gabo/skills/gabo-assistant/references/reading.md` when a planning document is ready (gabo-pm or gabo-dev-lead returned it) or the person asks to read, open or approve an intent, spec, plan or proof document: it holds the two reading answers, the places, the translations, the approval rule and the owner-absent rule.
 
+## Independent Product Tests (intent 0049 S2 to S4, S8)
+
+At an intent close of an intent with `proof.md`, with a promised behavior that has no product row, or a row that waits for approval, load `.gabo/skills/gabo-assistant/references/independent-tests.md`.
+
 ## Output Contract
 
 Each answer to the owner: outcome first, open decisions, next step.
