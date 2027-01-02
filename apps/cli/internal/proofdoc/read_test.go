@@ -184,3 +184,44 @@ func TestI0048V14RowsOutsideTheTableStayRefused(t *testing.T) {
 		}
 	}
 }
+
+// I0048V14: a multi-line HTML comment keeps the line numbers of the problems after it.
+func TestI0048V14CommentLinesKeepProblemLines(t *testing.T) {
+	t.Parallel()
+	_, problems := ReadProof([]byte("<!--\na\nb\n-->\nV1 | S1.1 | code | x\n"))
+	if !containsProblem(problems, "line 5: a row that belongs to no table") {
+		t.Fatalf("problems = %q, want the row at line 5", problems)
+	}
+}
+
+// I0048V14: a repeated column is found when its name has backticks or emphasis.
+func TestI0048V14RepeatedColumnIgnoresEmphasis(t *testing.T) {
+	t.Parallel()
+	doc := "| id | requirement | kind | tool | services | steps | should see | `who` | when | check | **who** |\n" +
+		"|---|---|---|---|---|---|---|---|---|---|---|\n" +
+		"| V1 | S1.1 | code | - | - | Run. | 0. | script | pr | script: x | script |\n"
+	if _, problems := ReadProof([]byte(doc)); !containsProblem(problems, "the column who twice") {
+		t.Fatalf("problems = %q, want the repeated who column", problems)
+	}
+}
+
+// I0048V14: a proof table whose names are backticked is the proof table.
+func TestI0048V14BacktickedColumnsAreTheProofTable(t *testing.T) {
+	t.Parallel()
+	doc := "| `id` | `requirement` | `kind` | `tool` | `services` | `steps` | `should see` | `who` | `when` | `check` |\n" +
+		"|---|---|---|---|---|---|---|---|---|---|\n" +
+		proofRow("V1", "script", "pr", "script: x")
+	rows, problems := ReadProof([]byte(doc))
+	if len(problems) != 0 || len(rows) != 1 || rows[0]["who"] != "script" {
+		t.Fatalf("rows = %v, problems = %q; want one row and no problem", rows, problems)
+	}
+}
+
+// I0048V14: close in underscores is the word close, as in the other table that says close.
+func TestI0048V14UnderscoreCloseSaysClose(t *testing.T) {
+	t.Parallel()
+	doc := "| a | b |\n|---|---|\n| _close_ | x |\n\n" + proofHdr + proofRow("V1", "script", "pr", "script: x")
+	if _, problems := ReadProof([]byte(doc)); !containsProblem(problems, "says close") {
+		t.Fatalf("problems = %q, want a table that says close", problems)
+	}
+}
