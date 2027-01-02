@@ -1330,6 +1330,17 @@ SCENARIO_PLAN='{"version": 1, "full": false, "checks": [], "profiles": [], "rubr
 check "I0048V14: a close command the narrowed plan left out runs once, from the close row" once_in_calls v14cmdnarrow "args=go -C apps/cli vet" 1
 check "I0048V14: the comment names the close command that ran" grep -qF "go -C apps/cli vet" "$work/v14cmdnarrow/posted_7.md"
 
+# I0048V14: a close script that two rows name, or that the plan already runs, runs once (intent 0048 S11, T12).
+origin v14dupscript O_INTENT=0048-close-fixture
+SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close check-close)" intent_scenario v14dupscript >/dev/null
+check "I0048V14: a close script that two rows name runs once, not twice" once_in_calls v14dupscript "--kind script --entry check-close" 1
+check "I0048V14: a close script that two rows name leaves reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14dupscript/calls.log"
+
+origin v14planscript O_INTENT=0048-close-fixture
+SCENARIO_PLAN='{"version": 1, "full": false, "checks": [{"script": "check-close"}], "profiles": [], "rubrics": [], "skipped": []}' SCENARIO_INTENT_PLAN="$(intent_plan 0048-close-fixture check-close)" intent_scenario v14planscript >/dev/null
+check "I0048V14: a close script the plan already runs runs once, not twice" once_in_calls v14planscript "--kind script --entry check-close" 1
+check "I0048V14: a close script the plan already runs leaves reviewer/tests success" grep -q "^STATUS $HEAD_SHA reviewer/tests success" "$work/v14planscript/calls.log"
+
 npm_row='[{"id":"V1","when":"close","kind":"command","check":"npm test","new":false,"status":"not configured"}]'
 origin v14nc O_INTENT=0048-close-fixture
 SCENARIO_INTENT_PLAN="$(intent_rows "$npm_row")" intent_scenario v14nc >/dev/null

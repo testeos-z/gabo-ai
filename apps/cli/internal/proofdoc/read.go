@@ -82,7 +82,7 @@ func readProof(b []byte) ([]map[string]string, []string, bool) {
 			inTable, start = true, i+1
 			lower := make([]string, len(c))
 			for j := range c {
-				lower[j] = strings.ToLower(c[j])
+				lower[j] = headerName(c[j])
 			}
 			if containsAll(lower, Columns) {
 				if found {
@@ -140,6 +140,8 @@ func stripComments(s string) (string, []string) {
 		if strings.Contains(after[:j], "|") {
 			problems = append(problems, "an HTML comment holds a pipe line")
 		}
+		// The line breaks of the comment stay, so that the line of a later problem is its own line.
+		out.WriteString(strings.Repeat("\n", strings.Count(rest[i:i+4+j+3], "\n")))
 		rest = after[j+3:]
 	}
 	return out.String(), problems
@@ -147,7 +149,7 @@ func stripComments(s string) (string, []string) {
 
 var (
 	sepCellRE = regexp.MustCompile(`^:?-+:?$`)
-	closeRE   = regexp.MustCompile(`(?i)\bclose\b`)
+	closeRE   = regexp.MustCompile(`(?i)(^|[^a-z0-9])close($|[^a-z0-9])`)
 )
 
 // tableLine reports whether a line can be a table line: it starts with a pipe, or
@@ -226,7 +228,17 @@ func whenHeader(h string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(n)), "when")
 }
 
-// saysClose reports whether a line says close as a word, in any case.
+// headerName is a column name without its backticks, emphasis or case, so that `who` and **who** are who.
+func headerName(h string) string {
+	return strings.ToLower(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if strings.ContainsRune("*_`", r) {
+			return -1
+		}
+		return r
+	}, h)))
+}
+
+// saysClose reports whether a line says close as a word, in any case; underscores and emphasis around it do not hide it.
 func saysClose(line string) bool {
 	return closeRE.MatchString(line)
 }
