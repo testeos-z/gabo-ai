@@ -74,7 +74,7 @@ isolate_vars() {
 skill_role() {
   case "$1" in
     gabo-pm | gabo-dev-lead | gabo-db-master | gabo-frontend | gabo-plan-reviewer | gabo-reviewer) echo "${1#gabo-}" ;;
-    gabo-assistant | gabo-cycle | gabo-setup | gabo-wave-report | gabo-status | gabo-status-wave | gabo-status-task | gabo-status-setting | gabo-standards | gabo-workers) echo assistant ;;
+    gabo-assistant | gabo-cycle | gabo-setup | gabo-wave-report | gabo-status | gabo-status-wave | gabo-status-task | gabo-status-setting | gabo-standards | gabo-reviewer-config | gabo-workers) echo assistant ;;
     gabo-review-*) echo reviewer ;;
     *) echo coder ;;
   esac
