@@ -107,8 +107,10 @@ func commandLine(raw json.RawMessage) (string, error) {
 // 0028 S4, decision 13). A call with an agent id is a subagent's, judged with
 // the coder rules. A call without one is the main session of claude or codex,
 // the two engines that give the id to subagents only (intent 0028 probe, S1
-// b). Every other engine, and an unset engine, gets the coder rules, the
-// stricter reading where an engine gives no id.
+// b). OpenCode and Pi declare their main session with GABO_SESSION=main, and
+// only that value reads as main (issues #1514 and #1744). Every other engine,
+// and an unset engine, gets the coder rules, the stricter reading where an
+// engine gives no id.
 func CoderSession(agentID, engine, session string) bool {
 	if agentID != "" {
 		return true
@@ -116,13 +118,14 @@ func CoderSession(agentID, engine, session string) bool {
 	switch engine {
 	case "claude", "codex":
 		return false
-	case "opencode":
-		// The OpenCode plugin declares its main session with GABO_SESSION=main
-		// (issue #1514); every other value, and no value, is a coder's.
+	case "opencode", "pi":
+		// The OpenCode plugin and the Pi relay declare their main session with
+		// GABO_SESSION=main (issues #1514, #1744); every other value, and no
+		// value, is a coder's.
 		return session != sessionMain
 	}
 	return true
 }
 
-// sessionMain is the session value the OpenCode plugin sends for a main session.
+// sessionMain is the session value the OpenCode plugin and the Pi relay send for a main session.
 const sessionMain = "main"
