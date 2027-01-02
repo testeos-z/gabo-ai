@@ -76,6 +76,33 @@ printf 'See \x60docs/a.md\x60\n' > "$work/summary2.md"
 out="$(run refs "$work/root" "$work/summary2.md")"; rc=$?
 expect_eq "0" "$rc" "I0049P29 all references open exits 0"
 
+mkdir -p "$work/root2/docs"
+printf '# B\n' > "$work/root2/docs/a.json"
+printf '{"token": "abc123def"}\n' > "$work/quoted.json"
+out="$(run check "$work/quoted.json")"
+expect_has "held back: a credential assignment" "$out" "I0049P28 a quoted JSON token assignment is held back"
+expect_lacks "abc123def" "$out" "I0049P28 a quoted JSON token value is never printed"
+
+out="$(run refs "$work/root" "$work/root")"; rc=$?
+expect_has "ref missing: cannot read the summary" "$out" "I0049P29 a directory as summary is refused"
+expect_eq "1" "$rc" "I0049P29 a directory as summary exits 1"
+
+printf 'See ../outside.md\n' > "$work/outside.md"
+out="$(run refs "$work/root" "$work/outside.md")"; rc=$?
+expect_has "ref missing: outside the root: ../outside.md" "$out" "I0049P29 a reference outside the root is missing"
+expect_eq "1" "$rc" "I0049P29 a reference outside the root exits 1"
+
+url="https://example.org/?t=$fake_token"
+printf 'See %s\n' "$url" > "$work/url.md"
+out="$(run refs "$work/root" "$work/url.md")"
+expect_has "ref not checked: a URL held back: a token or key pattern" "$out" "I0049P29 a URL with a token is held back"
+expect_lacks "$fake_token" "$out" "I0049P29 a URL with a token is never printed"
+
+printf 'See docs/a.json5\n' > "$work/ext.md"
+out="$(run refs "$work/root2" "$work/ext.md")"; rc=$?
+expect_lacks "docs/a.json" "$out" "I0049P29 an unknown extension is not read as a prefix"
+expect_eq "0" "$rc" "I0049P29 an unknown extension is not checked and exits 0"
+
 out="$(run)"; rc=$?
 expect_eq "2" "$rc" "I0049P28 no arguments is bad usage"
 

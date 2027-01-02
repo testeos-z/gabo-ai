@@ -4,17 +4,21 @@
 #                        personal data, else "Evidence: held back: <reason>".
 #   seen <text>          prints "Seen: <text>" when the text copies no such value, else
 #                        "Seen: refused: <reason>" and exits 1.
-#   refs <root> <file>   prints "ref ok" or "ref missing" for each repository-relative
-#                        path of the file, and "ref not checked" for each URL (offline).
+#   refs <root> <file>   prints "ref ok" or "ref missing" for each repository-relative path
+#                        of the file (extensions md, sh, json, go, yaml, yml, toml, txt,
+#                        png, svg, html; other names are not read), "ref not checked" for
+#                        each URL (offline; a URL that holds a value is named, not printed).
 # Exit: 0 checked, 1 refused or a missing reference, 2 bad usage. No value is printed.
 # A check that cannot read its input holds the evidence back; it never lets it through.
+# Run with bash.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # The token list is the one of gabo-eval-runner (secret_re in eval-set.sh), not a copy.
 token_check="$here/../../gabo-eval-runner/scripts/eval-set.sh"
-# The two patterns this script adds to that list: a credential assignment and an email address.
-assign_re='(token|secret|password|passwd|api[_-]?key)[[:space:]]*[=:][[:space:]]*[^[:space:]]+'
+# The two patterns this script adds to that list: a credential assignment (a key, optionally
+# quoted, then = or :, then a value) and an email address.
+assign_re="(token|secret|password|passwd|api[_-]?key)[\"']?[[:space:]]*[=:][[:space:]]*[\"']?[^[:space:]\"',}]+"
 mail_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 
 usage() {
@@ -47,6 +51,17 @@ scan() {
   esac
 }
 
+# scan_text <text>: the reason the text is held back, or nothing when it is clean.
+scan_text() {
+  local tmp reason
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/evidence-hold.XXXXXX")" || { echo "cannot run the check"; return; }
+  [[ -n "$tmp" ]] || { echo "cannot run the check"; return; }
+  printf '%s\n' "$1" > "$tmp/text"
+  reason="$(scan "$tmp/text")"
+  rm -rf "$tmp"
+  echo "$reason"
+}
+
 check() {
   local reason
   reason="$(scan "$1")"
@@ -59,12 +74,8 @@ check() {
 }
 
 seen() {
-  local tmp reason
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/evidence-hold.XXXXXX")" || { echo "Seen: refused: cannot run the check"; return 1; }
-  [[ -n "$tmp" ]] || { echo "Seen: refused: cannot run the check"; return 1; }
-  printf '%s\n' "$1" > "$tmp/seen"
-  reason="$(scan "$tmp/seen")"
-  rm -rf "$tmp"
+  local reason
+  reason="$(scan_text "$1")"
   if [[ -n "$reason" ]]; then
     echo "Seen: refused: $reason"
     return 1
@@ -73,23 +84,33 @@ seen() {
 }
 
 refs() {
-  local root="$1" f="$2" missing=0 ref u
-  if [[ ! -d "$root" || ! -r "$f" ]]; then
+  local root="$1" f="$2" missing=0 body ref u reason
+  if [[ ! -d "$root" || ! -f "$f" || ! -r "$f" ]]; then
     echo "ref missing: cannot read the summary or the root"
     return 1
   fi
+  body="$(cat -- "$f" 2>/dev/null)" || { echo "ref missing: cannot read the summary"; return 1; }
   while read -r u; do
-    echo "ref not checked: $u"
-  done < <(grep -Eo -- 'https?://[^[:space:])>"]+' "$f" | sort -u)
+    reason="$(scan_text "$u")"
+    if [[ -n "$reason" ]]; then
+      echo "ref not checked: a URL held back: $reason"
+    else
+      echo "ref not checked: $u"
+    fi
+  done < <(printf '%s\n' "$body" | grep -Eo -- 'https?://[^[:space:])>"]+' | sort -u)
   while read -r ref; do
-    if [[ -e "$root/$ref" ]]; then
+    if [[ "$ref" == *..* ]]; then
+      echo "ref missing: outside the root: $ref"
+      missing=1
+    elif [[ -e "$root/$ref" ]]; then
       echo "ref ok: $ref"
     else
       echo "ref missing: $ref"
       missing=1
     fi
-  done < <(sed -E 's#https?://[^[:space:])>"]+##g' "$f" \
-    | grep -Eo -- '[A-Za-z0-9_./-]+\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)' | sort -u)
+  done < <(printf '%s\n' "$body" | sed -E 's#https?://[^[:space:])>"]+# #g' \
+    | tr -c 'A-Za-z0-9_./-' '\n' \
+    | grep -E -- '^[A-Za-z0-9_./-]+\.(md|sh|json|go|yaml|yml|toml|txt|png|svg|html)$' | sort -u)
   return "$missing"
 }
 
