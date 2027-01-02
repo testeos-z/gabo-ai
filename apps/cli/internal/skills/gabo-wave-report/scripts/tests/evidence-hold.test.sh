@@ -103,6 +103,16 @@ out="$(run refs "$work/root2" "$work/ext.md")"; rc=$?
 expect_lacks "docs/a.json" "$out" "I0049P29 an unknown extension is not read as a prefix"
 expect_eq "0" "$rc" "I0049P29 an unknown extension is not checked and exits 0"
 
+printf 'ok\n' > "$work/name-$fake_token.txt"
+out="$(run check "$work/name-$fake_token.txt")"
+expect_has "Evidence: held back: a token or key pattern" "$out" "I0049P28 a file name with a token is held back"
+expect_lacks "$fake_token" "$out" "I0049P28 a file name with a token is never printed"
+
+printf 'See docs/%s.md\n' "$fake_token" > "$work/pathtok.md"
+out="$(run refs "$work/root" "$work/pathtok.md")"; rc=$?
+expect_lacks "$fake_token" "$out" "I0049P29 a reference path with a token is never printed"
+expect_eq "1" "$rc" "I0049P29 a reference path with a token exits 1"
+
 out="$(run)"; rc=$?
 expect_eq "2" "$rc" "I0049P28 no arguments is bad usage"
 

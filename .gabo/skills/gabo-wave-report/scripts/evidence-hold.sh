@@ -65,6 +65,7 @@ scan_text() {
 check() {
   local reason
   reason="$(scan "$1")"
+  [[ -n "$reason" ]] || reason="$(scan_text "$1")"
   if [[ -n "$reason" ]]; then
     echo "Evidence: held back: $reason"
   else
@@ -99,7 +100,11 @@ refs() {
     fi
   done < <(printf '%s\n' "$body" | grep -Eo -- 'https?://[^[:space:])>"]+' | sort -u)
   while read -r ref; do
-    if [[ "$ref" == *..* ]]; then
+    reason="$(scan_text "$ref")"
+    if [[ -n "$reason" ]]; then
+      echo "ref held back: $reason"
+      missing=1
+    elif [[ "$ref" == *..* ]]; then
       echo "ref missing: outside the root: $ref"
       missing=1
     elif [[ -e "$root/$ref" ]]; then
