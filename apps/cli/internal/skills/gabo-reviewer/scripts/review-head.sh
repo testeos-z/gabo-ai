@@ -433,8 +433,8 @@ printf '%s\n' "$plan_reason" >"$logs/plan.log"
 # An intent pull request (its head branch is an intent folder with a proof.md on the integration
 # branch) runs the close rows of the base proof.md as checks of this head, read from the base copy:
 # a close script runs as a check of the merge result, with the bound, environment and home of
-# review.checks and the timeout of its entry; a close command runs as its review.checks or profile
-# entry does, once, and only when the plan does not already run it. The decision is taken from the
+# review.checks and the timeout of its entry; a close command or script runs as its review.checks or
+# profile entry does, once, and only when the plan or an earlier close row does not already run it. The decision is taken from the
 # rows and the problems of the plan's JSON, on any exit code: gabo reviewer plan --intent exits 1 for
 # a pr row that no entry runs too, and that row belongs to the wave start gate, not to this review. A
 # document the plan refuses fails the review with its problems. A task pull request, and an intent with
@@ -485,7 +485,12 @@ if [[ "$is_intent_head" == true ]]; then
           elif [[ "$row_status" == "missing script" || "$row_status" == new ]]; then
             add_close_reason "close row $row_id runs script $row_check, which is not on $BASE_BRANCH"
           else
-            plan_checks+=("script"$'\t'"$limit"$'\t'"$row_check")
+            dup=false
+            for existing in "${plan_checks[@]+"${plan_checks[@]}"}"; do
+              IFS=$'\t' read -r ek _ ev <<<"$existing"
+              [[ "$ek" == script && "$(tr -s ' ' <<<"$ev")" == "$(tr -s ' ' <<<"$row_check")" ]] && dup=true
+            done
+            [[ "$dup" == true ]] || plan_checks+=("script"$'\t'"$limit"$'\t'"$row_check")
           fi
           ;;
         command)
