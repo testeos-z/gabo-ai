@@ -23,6 +23,7 @@ import (
 )
 
 //go:embed */SKILL.md */examples/*.md */templates/*.md
+//go:embed gabo-cycle/scripts/*.sh
 //go:embed gabo-setup/instruction-blocks.md
 //go:embed gabo-setup/references/*.md
 //go:embed gabo-agent-templates/agents.yaml
