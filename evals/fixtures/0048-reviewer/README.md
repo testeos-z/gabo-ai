@@ -11,8 +11,8 @@ It serves rows V24 to V26 and V28 to V30 of the proof document of intent 0048.
 A Linux shell with bash, git 2.38 or newer, jq, flock, setsid, base64, sed, awk,
 tar and Go, and a gabo binary. Go must be as new as the `go` line of
 `apps/cli/go.mod` asks (now 1.27); `setup.sh` stops if it is older. The Go modules of gabo must already be in your
-module cache: `go -C apps/cli mod download`. Without them the build in pull
-request 9 fails.
+module cache: `go -C apps/cli mod download`. `setup.sh` checks this and stops if
+one is missing.
 
 ## Start the reviewer on one pull request
 
