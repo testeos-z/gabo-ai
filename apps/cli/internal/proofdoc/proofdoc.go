@@ -30,7 +30,7 @@ var (
 	idRE      = regexp.MustCompile(`^[A-Z][0-9]+$`)
 	reqRE     = regexp.MustCompile(`^(S[0-9]+)(?:\.([0-9]+))?(?:@[0-9a-f]{8})?$`)
 	reqSpecRE = regexp.MustCompile(`^S[0-9]+$`)
-	givenRE   = regexp.MustCompile(`(?i)(?:^|\. |; |: |<br>)\s*given\b`)
+	givenRE   = regexp.MustCompile(`(?i)(?:^|\. |; |: |, |<br\s*/?>)[\s*_-]*given\b`)
 )
 
 const (
@@ -200,12 +200,15 @@ func isProduct(row map[string]string) bool {
 // behaviorRE is a behavior of a requirement, as S2.3.
 var behaviorRE = regexp.MustCompile(`^(S[0-9]+)\.([0-9]+)$`)
 
-// provenBehaviors reads the proven lines (spec section 2): behaviors, a comma,
-// then product rows of another intent (0049/P2). It returns the behaviors that
-// the lines prove (as S2.3), those proven only in other intents, and one problem
-// for each line that names a behavior the spec does not have, a row of this
-// document, or a row that is no product row of the intent it names. A row of
-// another intent is read only when rowsOf is set.
+// provenBehaviors reads the proven lines (spec section 2): behaviors, separated
+// by spaces, a comma, then product rows of this document or of another intent
+// (0049/P2), separated by spaces. It returns the behaviors that the lines prove
+// (as S2.3), those that only rows of other intents prove (by an agent close row
+// there, which the requirement here needs no close row for), and one problem for
+// each line that names a behavior the spec does not have, a row of this document,
+// or a row that is no product row of the intent it names. A row of another
+// intent is read only when rowsOf is set; without it such a row counts as proven
+// and gabo check judges it.
 func provenBehaviors(lines []string, own []map[string]string, ownNum string, counts map[string]int, rowsOf ProofRows) ([]string, []string, []string) {
 	var proves, otherProves, problems []string
 	for _, line := range lines {
@@ -224,15 +227,21 @@ func provenBehaviors(lines []string, own []map[string]string, ownNum string, cou
 			}
 			lineProves = append(lineProves, m[1]+"."+m[2])
 		}
-		allOther := true
+		allAgent := true
 		for _, tok := range rowIDs {
+			if behaviorRE.MatchString(tok) {
+				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s after the comma, where a row goes: separate behaviors from rows with the comma only, and behaviors with spaces (proven: S2.2 S2.3, 0049/P2)", tok))
+				continue
+			}
 			num, id, cross := strings.Cut(tok, "/")
 			if !cross {
 				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which is not a row of another intent: a proven line names a row of another intent (for example 0049/P2)", tok))
+				allAgent = false
 				continue
 			}
 			if ownNum != "" && num == ownNum {
 				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which is this intent: a proven line names a row of another intent (for example 0049/P2)", tok))
+				allAgent = false
 				continue
 			}
 			if rowsOf == nil {
@@ -242,15 +251,15 @@ func provenBehaviors(lines []string, own []map[string]string, ownNum string, cou
 			switch row, ok := findRow(rows, id); {
 			case !found:
 				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, but intent %s has no proof.md: write that proof.md, or name a product row of an intent that has one", tok, num))
+				allAgent = false
 			case !ok:
 				lineProblems = append(lineProblems, fmt.Sprintf("proven names %s, which intent %s has no row %s: name a product row of intent %s that exists", tok, num, id, num))
+				allAgent = false
 			case !isProduct(row):
 				lineProblems = append(lineProblems, notProduct(tok))
-			}
-		}
-		for _, tok := range rowIDs {
-			if _, _, cross := strings.Cut(tok, "/"); !cross {
-				allOther = false
+				allAgent = false
+			case row["who"] != "agent":
+				allAgent = false
 			}
 		}
 		if len(lineProblems) > 0 {
@@ -258,7 +267,7 @@ func provenBehaviors(lines []string, own []map[string]string, ownNum string, cou
 			continue
 		}
 		proves = append(proves, lineProves...)
-		if allOther && rowsOf != nil {
+		if allAgent {
 			otherProves = append(otherProves, lineProves...)
 		}
 	}

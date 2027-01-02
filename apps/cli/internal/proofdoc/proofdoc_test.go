@@ -207,7 +207,7 @@ func lookup0049(num string) ([]map[string]string, bool) {
 	}
 	var rows []map[string]string
 	for _, id := range []string{"P2", "P10", "P22", "P23"} {
-		rows = append(rows, map[string]string{"id": id, "kind": "command", "when": "close"})
+		rows = append(rows, map[string]string{"id": id, "kind": "command", "when": "close", "who": "agent"})
 	}
 	return rows, true
 }
@@ -373,4 +373,40 @@ func TestI0049P11MarksInCodeBlocksAndBullets(t *testing.T) {
 		"S1 has no product test: add a row with who agent, when close, a kind other than code, that names S1")
 	wantProblems(t, problems(t, specDoc, complete+"\ninternal: S9, private\n"),
 		"internal: S9 names no requirement of spec.md: write the id of a requirement of spec.md")
+}
+
+// I0049P2 (review round 3): without the rows of other intents (the reviewer
+// plan) a requirement proven only in other intents is not refused; a requirement
+// proven by a script row of another intent needs an agent close row here.
+func TestI0049P2ProvenInAnotherIntentWithoutItsRowsIsNotRefused(t *testing.T) {
+	t.Parallel()
+	doc := proofHeader + v2 + v3 + v4 + v5 + "\nproven: S1.1, 0049/P2\n"
+	wantProblems(t, CheckWith([]byte(specDoc), []byte(doc), "0001", nil))
+}
+
+func TestI0049P2ProvenByAScriptRowOfAnotherIntentNeedsAnAgentRow(t *testing.T) {
+	t.Parallel()
+	script := func(num string) ([]map[string]string, bool) {
+		return []map[string]string{{"id": "P35", "kind": "command", "when": "close", "who": "script"}}, num == "0049"
+	}
+	doc := proofHeader + v2 + v3 + v4 + v5 + "\nproven: S1.1, 0049/P35\n"
+	wantProblems(t, problemsWith(specDoc, doc, script),
+		"S1 has no agent close row: add a row with who agent and when close that names S1")
+}
+
+// I0049P10 (review round 3): Given in bold, after a <br/> or a comma counts; a
+// comma between behaviors is named as a mistake, with the way to write it.
+func TestI0049P10GivenFormsAndCommaAreRead(t *testing.T) {
+	t.Parallel()
+	spec := "| id | requirement | acceptance criteria |\n|---|---|---|\n" +
+		"| S1 | Links | **Given** a Then b.<br/>Given c Then d, Given e Then f. |\n"
+	_, got, _, _ := specRequirements([]byte(spec))
+	if got["S1"] != 3 {
+		t.Fatalf("behaviors = %v, want S1 3", got)
+	}
+	doc := proofHeader + v2 + v3 + v4 + v5 + "\nproven: S2.2, S2.3, 0049/P2\n"
+	out := problemsWith(specDoc, doc, lookup0049)
+	if len(out) == 0 || !strings.Contains(out[0], "separate behaviors from rows with the comma only") {
+		t.Fatalf("problems = %q, want the comma line first", out)
+	}
 }
