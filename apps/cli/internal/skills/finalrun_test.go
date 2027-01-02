@@ -1,6 +1,9 @@
 package skills
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Intent 0048 plan T13 (S9, S10, S12, D6, D7): the final run skill and the
 // landing rules that start it. Each test carries the proof row of its case.
@@ -27,6 +30,9 @@ func TestI0048V13FinalRunSkillSaysHowAFreshAgentRuns(t *testing.T) {
 		"in a temporary project or an isolated browser",
 		"the reviewer runs every scripted close row on the intent pull request",
 		"the owner reads the record on the intent pull request",
+		"held back: <reason>",
+		"The `Seen:` text always goes with the row",
+		"a credential or personal data",
 		"before it opens he is needed only for a waiver",
 		"`context` rows",
 		"`owner` rows",
@@ -51,6 +57,7 @@ func TestI0048V13LandingRulesStartTheFinalRun(t *testing.T) {
 		"run again after a new commit",
 		"impact is `unknown`",
 		"each `proven` line as `proven in <NNNN>`",
+		"At the repetition limit of the plan nothing more runs, and one question goes to the owner.",
 		"An intent with no close row has no final run",
 		"The reviewer never merges the intent pull request of an intent with close rows",
 		"With close rows and a BLOCKED task there is no final run, so the intent pull request does not open; the wave report says so.",
@@ -69,11 +76,59 @@ func TestI0048V13CloseAndE2EPointAtTheFinalRun(t *testing.T) {
 	})
 	requireIn(t, "gabo-assistant/references/wave-close.md", readCatalog(t, "gabo-assistant/references/wave-close.md"), []string{
 		"`gabo-final-run`",
-		"summary",
+		"When the intent has close rows, the summary also carries the `gabo-final-run` record: the `owner` rows as questions, each `proven` line as `proven in <NNNN>`, and the rows approved without the owner.",
 		"`owner` rows as questions",
 	})
 	requireIn(t, "gabo-review-e2e/SKILL.md", readCatalog(t, "gabo-review-e2e/SKILL.md"), []string{
 		"`gabo-final-run`",
 		"D6",
+	})
+}
+
+
+// Intent 0048 T15 (S16), I0048V19: the final run writes the stamps the wave report
+// prints, so a finished wave does not print unknown by default.
+func TestI0048V19LandingRulesStampTheFinalRun(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-cycle/references/landing-branches.md", readCatalog(t, "gabo-cycle/references/landing-branches.md"), []string{
+		"`final-run-started`",
+		"one `final-run-row` for each record line",
+		"`final-run-finished` when the record is complete",
+		"`final-run-cost`",
+		"scripted close row",
+		"from the reviewer's comment on the intent pull request",
+	})
+}
+
+// Intent 0048 T15 (S16), I0048V19: each review of a head stamps its code read.
+func TestI0048V19OutcomesStampTheCodeReads(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-cycle/references/outcomes.md", readCatalog(t, "gabo-cycle/references/outcomes.md"), []string{
+		"stamp code-read",
+		"last `code read:` line",
+		"once per pull request and head",
+		"the intent pull request's review",
+	})
+}
+
+// Intent 0048 T15 (S16), I0048V19: the wave report no longer says the cycle writes nothing.
+func TestI0048V19WaveReportStampsCodeReadsBeforeTheFinalRun(t *testing.T) {
+	t.Parallel()
+	doc := readCatalog(t, "gabo-wave-report/SKILL.md")
+	requireIn(t, "gabo-wave-report", doc, []string{
+		"Before running `final-run`, stamp each missing code read as `gabo-cycle/references/outcomes.md` describes",
+		"`gabo-cycle/references/landing-branches.md`",
+	})
+	if strings.Contains(doc, "the cycle does not write them yet") {
+		t.Error("gabo-wave-report SKILL.md still says the cycle does not write the final run and code read stamps")
+	}
+}
+
+// Intent 0048 T15 (S16), I0048V19, follow-up of T13: a secret or personal value is never copied in Seen.
+func TestI0048V19FinalRunNeverCopiesASecretInSeen(t *testing.T) {
+	t.Parallel()
+	requireIn(t, "gabo-final-run/SKILL.md", readCatalog(t, "gabo-final-run/SKILL.md"), []string{
+		"A secret or personal value is never copied in `Seen:`",
+		"the text describes it",
 	})
 }

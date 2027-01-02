@@ -3,6 +3,7 @@
 #   | saves add <topic key> <observation id> | saves read <topic key> | saves unverified
 #   | stamp check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check>
 #   | caps --engine <engine> [--paused]
+#   | final-run
 #   | usage
 #   | outcome <kind> [--answer <answer>] <lock> <task> <engine> <rule...>
 #   | outcomes <file>
@@ -15,6 +16,10 @@
 # under ${XDG_STATE_HOME:-$HOME/.local/state}/gabo/waves/<id>/ (stamps, saves).
 # caps reads wave.* of ./gabo.yaml read-only.
 set -eu
+is_sha() {
+  case $1 in '' | *[!0-9a-f]*) return 1 ;; esac
+  [ "${#1}" -eq 40 ]
+}
 
 if [ "${1:-}" = --wave ]; then
   [ $# -ge 2 ] || { echo "wave-record: no wave id" >&2; exit 2; }
@@ -59,8 +64,8 @@ case $cmd in
       fi
     fi
     case $event:$# in
-      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1 | check-time:[7-9] | check-time:[1-9][0-9]*) ;;
-      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name> | check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check>" >&2; exit 2 ;;
+      wave-started:0 | wave-reported:0 | pr-opened:1 | pr-merged:1 | session-started:2 | incident:3 | skill-loaded:2 | profile-used:1 | check-time:[7-9] | check-time:[1-9][0-9]* | final-run-started:2 | final-run-row:[45] | final-run-finished:0 | final-run-cost:1 | code-read:3) ;;
+      *) echo "wave-record: usage: stamp wave-started | session-started <agent> <task id> | pr-opened <pr> | pr-merged <pr> | incident <task id> <pr> owner|assistant|reviewer | wave-reported | skill-loaded <name> <cost|unknown> | profile-used <name> | check-time <project> <task> <pr> <sha> <seconds|unknown> <passed|failed> <check> | final-run-started <intent> <build sha> | final-run-row <row id> <S#,...> <pass|fail|not-run> <commit sha> [<reason>] | final-run-finished | final-run-cost <amount|unknown> | code-read <pr> <sha> <pass|fail|not-run>" >&2; exit 2 ;;
     esac
     if [ "$event" = check-time ]; then
       case $1 in '' | *[[:space:]]*) echo "wave-record: stamp check-time: the project is one word" >&2; exit 2 ;; esac
@@ -93,6 +98,37 @@ case $cmd in
       case $2 in
         '' | *[!0-9]*) echo "wave-record: stamp incident: the PR is a number" >&2; exit 2 ;;
       esac
+    fi
+    if [ "$event" = final-run-started ]; then
+      case $1 in '' | *[!A-Za-z0-9._-]*) echo "wave-record: stamp final-run-started: the intent is one word" >&2; exit 2 ;; esac
+      is_sha "$2" || { echo "wave-record: stamp final-run-started: the build is a 40-character lowercase sha" >&2; exit 2; }
+    fi
+    if [ "$event" = final-run-row ]; then
+      case $1 in '' | *[!A-Za-z0-9._-]*) echo "wave-record: stamp final-run-row: the row id is one word" >&2; exit 2 ;; esac
+      case $2 in '' | *[!A-Za-z0-9._,-]*) echo "wave-record: stamp final-run-row: the requirements are one word, comma-separated" >&2; exit 2 ;; esac
+      case $3 in
+        pass | fail) ;;
+        not-run) [ -n "${5:-}" ] || { echo "wave-record: stamp final-run-row: not-run needs a reason" >&2; exit 2; } ;;
+        *) echo "wave-record: stamp final-run-row: the result is pass, fail or not-run" >&2; exit 2 ;;
+      esac
+      is_sha "$4" || { echo "wave-record: stamp final-run-row: the commit is a 40-character lowercase sha" >&2; exit 2; }
+    fi
+    if [ "$event" = final-run-row ] && [ $# -ge 5 ]; then
+      reason_nl='
+'
+      case $5 in *"$reason_nl"*) echo "wave-record: stamp final-run-row: the reason is one line" >&2; exit 2 ;; esac
+      case $5 in *[![:space:]]*) ;; *) echo "wave-record: stamp final-run-row: the reason is not only spaces" >&2; exit 2 ;; esac
+    fi
+    if [ "$event" = final-run-row ] || [ "$event" = final-run-finished ] || [ "$event" = final-run-cost ]; then
+      grep -q '^final-run-started ' "$stamps" 2>/dev/null || { echo "wave-record: stamp $event: no final run started (stamp final-run-started first)" >&2; exit 2; }
+    fi
+    if [ "$event" = final-run-cost ]; then
+      case $1 in unknown) ;; '' | .* | *. | *.*.* | *[!0-9.]*) echo "wave-record: stamp final-run-cost: the cost is a number or unknown" >&2; exit 2 ;; esac
+    fi
+    if [ "$event" = code-read ]; then
+      case $1 in '' | *[!0-9]*) echo "wave-record: stamp code-read: the PR is a number" >&2; exit 2 ;; esac
+      is_sha "$2" || { echo "wave-record: stamp code-read: the sha is a 40-character lowercase sha" >&2; exit 2; }
+      case $3 in pass | fail | not-run) ;; *) echo "wave-record: stamp code-read: the result is pass, fail or not-run" >&2; exit 2 ;; esac
     fi
     mkdir -p "$dir"
     line="$event${*:+ $*} ${at:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
@@ -379,8 +415,62 @@ case $cmd in
         print line
       }' "$file"
     ;;
+  final-run)
+    [ $# -eq 0 ] || { echo "wave-record: usage: final-run takes no arguments" >&2; exit 2; }
+    [ -f "$stamps" ] || stamps=/dev/null
+    awk '
+      function epoch(t,  y, m, d, a) {
+        y = substr(t, 1, 4) + 0; m = substr(t, 6, 2) + 0; d = substr(t, 9, 2) + 0
+        a = int((14 - m) / 12); y -= a; m += 12 * a - 3
+        d = d + int((153 * m + 2) / 5) + 365 * y + int(y / 4) - int(y / 100) + int(y / 400)
+        return d * 86400 + substr(t, 12, 2) * 3600 + substr(t, 15, 2) * 60 + substr(t, 18, 2)
+      }
+      # The final run is shown by its latest start: the build, the time from that start to its finish,
+      # and the cost after it. Rows keep their latest result and commit, because a new commit runs again
+      # only the rows it affects (intent 0048 S10).
+      $1 == "final-run-started" { started = 1; intent = $2; build = $3; st = epoch($NF); fin = ""; cost = "" }
+      $1 == "final-run-row" && started {
+        if (!($2 in rowS)) rorder[++rown] = $2
+        rowS[$2] = $3; rowres[$2] = $4; rowsha[$2] = $5; why[$2] = ""
+        for (j = 6; j < NF; j++) why[$2] = why[$2] (j > 6 ? " " : "") $j
+      }
+      $1 == "final-run-finished" && started { fin = epoch($NF) }
+      $1 == "final-run-cost" && started { cost = $2 }
+      # A code read that did not run (not-run) is not a read (intent 0048 S13, S16).
+      $1 == "code-read" {
+        stamped++
+        if ($4 == "not-run") next
+        reads++
+        if ($2 in seen) reread++
+        seen[$2] = 1
+      }
+      END {
+        if (!started) {
+          print "final run: unknown (no final run recorded)"
+          print "final run rows: unknown (no final run recorded)"
+          print "final run time: unknown (no final run recorded)"
+          print "final run cost: unknown (no final run recorded)"
+        } else {
+          print "final run: intent " intent ", build " build
+          if (rown == 0) print "final run rows: unknown (no row recorded)"
+          for (i = 1; i <= rown; i++) {
+            k = rorder[i]
+            res = rowres[k]
+            if (res == "not-run") res = "not run: " why[k]
+            print "final run row " k " " rowS[k] ": " res ", commit " rowsha[k]
+          }
+          if (fin == "") print "final run time: unknown (no final-run-finished stamp)"
+          else if (fin < st) print "final run time: unknown (the finish stamp is before the start)"
+          else print "final run time: " (fin - st) " s"
+          if (cost == "" || cost == "unknown") print "final run cost: unknown (no cost recorded)"
+          else print "final run cost: " cost
+        }
+        if (stamped == 0) print "code reads: unknown (no code read recorded)"
+        else print "code reads: " (reads + 0) ", re-reads: " (reread + 0)
+      }' "$stamps"
+    ;;
   *)
-    echo "wave-record: usage: [--wave <id>] stamp <event> <args...> | measures | saves ... | caps --engine <engine> [--paused] | outcome ... | outcomes <file>" >&2
+    echo "wave-record: usage: [--wave <id>] stamp <event> <args...> | measures | saves ... | caps --engine <engine> [--paused] | outcome ... | outcomes <file> | final-run" >&2
     exit 2
     ;;
 esac

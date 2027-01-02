@@ -36,6 +36,8 @@ One line per row, in the order of `proof.md`. Each line names the commit where e
 
 `<row id> <S#>: pass | fail | not run: <reason>. Commit: <sha>. Done: <what was done>. Seen: <what was seen>. Evidence: <path or text>.`
 
+Evidence that holds a credential or personal data is held back: its part of the line reads `Evidence: held back: <reason>`, and the row says why (intent 0048 spec section 2, "What the final run keeps"). The `Seen:` text always goes with the row, also when the evidence is held back. A secret or personal value is never copied in `Seen:`: the text describes it, for example "a token of 40 characters in the config file".
+
 A `context` row keeps its own id and names the earlier journey it reuses.
 
 ## Output Contract
