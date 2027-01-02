@@ -229,7 +229,7 @@ func TestThrowawayDBRunsTheCommandWithADatabaseRemovedAfterwards(t *testing.T) {
 func TestI0048V9TempProjectCommandPassesOnRightResult(t *testing.T) {
 	t.Parallel()
 	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
-	out, code := runBase(t, t.TempDir(), "temp-project-command", "0", filepath.Join(want, "want.txt"), "sh", "-c", "echo hello")
+	out, code := runBase(t, t.TempDir(), "temp-project-command", "exact", "0", filepath.Join(want, "want.txt"), "sh", "-c", "echo hello")
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, out)
 	}
@@ -239,7 +239,7 @@ func TestI0048V9TempProjectCommandPassesOnRightResult(t *testing.T) {
 func TestI0048V9TempProjectCommandFailsOnWrongResultWithDifference(t *testing.T) {
 	t.Parallel()
 	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
-	out, code := runBase(t, t.TempDir(), "temp-project-command", "0", filepath.Join(want, "want.txt"), "sh", "-c", "echo bye; exit 3")
+	out, code := runBase(t, t.TempDir(), "temp-project-command", "exact", "0", filepath.Join(want, "want.txt"), "sh", "-c", "echo bye; exit 3")
 	if code != 1 || !strings.Contains(out, "expected exit 0, got 3") || !strings.Contains(out, "-hello") || !strings.Contains(out, "+bye") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
@@ -254,7 +254,7 @@ func TestI0048V9TempProjectCommandRemovesItsFolders(t *testing.T) {
 		code    int
 	}{{[]string{"sh", "-c", "echo hello"}, 0}, {[]string{"sh", "-c", "echo bye"}, 1}} {
 		tmp := t.TempDir()
-		args := append([]string{"0", filepath.Join(want, "want.txt")}, c.command...)
+		args := append([]string{"exact", "0", filepath.Join(want, "want.txt")}, c.command...)
 		out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", args...)
 		if code != c.code {
 			t.Fatalf("exit %d, want %d: %s", code, c.code, out)
@@ -376,4 +376,158 @@ func serverLogExists(tmp string) bool {
 		}
 	}
 	return false
+}
+
+// busyServer starts an HTTP server on a free port that answers body, and returns the port.
+// The server stays up until the test ends.
+func busyServer(t *testing.T, body string) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		_ = http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			fmt.Fprint(w, body)
+		}))
+	}()
+	return strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+}
+
+// wantOutput writes an expected output file holding content and returns its path.
+func wantOutput(t *testing.T, content string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "want.txt")
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestI0049P22APISmokeStopsWhenThePortAlreadyAnswers: the body of the busy server matches, so
+// a check that starts nothing of its own would pass. It must fail, say so, start no server and
+// leave the running one alone.
+func TestI0049P22APISmokeStopsWhenThePortAlreadyAnswers(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	port := busyServer(t, "hello\n")
+	tmp := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "started")
+	args := []string{port, "/", filepath.Join(want, "want.txt"), "touch", marker}
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "api-smoke", args...)
+	if code == 0 || !strings.Contains(out, "already answers") {
+		t.Fatalf("exit %d, want a failure that says the port answers: %s", code, out)
+	}
+	if !answers(port) {
+		t.Fatalf("the server on port %s was stopped", port)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatalf("the server command ran: %s exists", marker)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P22APISmokeRefusesAPortItCannotProbe: a port that curl rejects is not a busy port.
+func TestI0049P22APISmokeRefusesAPortItCannotProbe(t *testing.T) {
+	t.Parallel()
+	want := writeTree(t, map[string]string{"want.txt": "hello\n"})
+	tmp := t.TempDir()
+	args := []string{"70000", "/", filepath.Join(want, "want.txt"), "sh", "-c", "exit 0"}
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "api-smoke", args...)
+	if code != 2 || !strings.Contains(out, "cannot probe") || strings.Contains(out, "already answers") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandExactPassesWhenOnlyTheFolderDiffers: the expected output names
+// another temporary folder, and the command prints its own; only the folder differs.
+func TestI0049P23TempProjectCommandExactPassesWhenOnlyTheFolderDiffers(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	want := wantOutput(t, tmp+"/tmp.OLDRUN/project\n")
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", "exact", "0", want, "sh", "-c", "pwd")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandExactFailsOnAnyOtherDifference: the folder differs and so does a line.
+func TestI0049P23TempProjectCommandExactFailsOnAnyOtherDifference(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	want := wantOutput(t, tmp+"/tmp.OLDRUN/project\nhello\n")
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", "exact", "0", want, "sh", "-c", "pwd; echo bye")
+	if code != 1 || !strings.Contains(out, "-hello") || !strings.Contains(out, "+bye") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandPartialPassesWhenTheLinesAppearInOrder: partial accepts other
+// lines between the expected ones, in the same order; exact and a reversed order do not pass.
+func TestI0049P23TempProjectCommandPartialPassesWhenTheLinesAppearInOrder(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	env := []string{"TMPDIR=" + tmp}
+	command := []string{"sh", "-c", "echo start; echo hello; echo extra; echo end"}
+	inOrder := wantOutput(t, "hello\nend\n")
+	reversed := wantOutput(t, "end\nhello\n")
+	cases := []struct {
+		mode, want string
+		code       int
+	}{{"partial", inOrder, 0}, {"partial", reversed, 1}, {"exact", inOrder, 1}}
+	for _, c := range cases {
+		args := append([]string{c.mode, "0", c.want}, command...)
+		out, code := runBaseEnv(t, t.TempDir(), env, "temp-project-command", args...)
+		if code != c.code {
+			t.Fatalf("%s with %s: exit %d, want %d: %s", c.mode, c.want, code, c.code, out)
+		}
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandRefusesAnUnknownComparison: the comparison is the first argument.
+func TestI0049P23TempProjectCommandRefusesAnUnknownComparison(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	want := wantOutput(t, "hello\n")
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", "loose", "0", want, "sh", "-c", "echo hello")
+	if code != 2 || !strings.Contains(out, "exact or partial") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandPartialComparesTextNotNumbers: awk compares two numeric-looking
+// fields as numbers, so 1.10 and 1.1 would match unless the comparison is on text.
+func TestI0049P23TempProjectCommandPartialComparesTextNotNumbers(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	env := []string{"TMPDIR=" + tmp}
+	want := wantOutput(t, "1.10\n")
+	out, code := runBaseEnv(t, t.TempDir(), env, "temp-project-command", "partial", "0", want, "sh", "-c", "echo 1.1")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1 for 1.1 against 1.10: %s", code, out)
+	}
+	out, code = runBaseEnv(t, t.TempDir(), env, "temp-project-command", "partial", "0", want, "sh", "-c", "echo 1.10")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0 for 1.10 against 1.10: %s", code, out)
+	}
+	assertEmpty(t, tmp)
+}
+
+// TestI0049P23TempProjectCommandPartialNeedsAnExpectedLine: an empty expected file would pass
+// any output, so partial refuses it before the command runs.
+func TestI0049P23TempProjectCommandPartialNeedsAnExpectedLine(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	want := wantOutput(t, "")
+	out, code := runBaseEnv(t, t.TempDir(), []string{"TMPDIR=" + tmp}, "temp-project-command", "partial", "0", want, "sh", "-c", "echo anything")
+	if code != 2 || !strings.Contains(out, "at least one line") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertEmpty(t, tmp)
 }

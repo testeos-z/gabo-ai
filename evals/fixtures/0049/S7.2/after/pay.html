@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Example Shop: pay</title>
+<h1>Pay your cart</h1>
+<p>Total: <strong>12.00</strong> demo coins</p>
+<form onsubmit="document.getElementById('state').textContent='paid';return false">
+  <button type="submit">Pay</button>
+</form>
+<p>Made for small screens.</p>
+<p id="state" role="status">waiting</p>
+</html>
